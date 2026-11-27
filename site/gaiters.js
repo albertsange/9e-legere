@@ -122,7 +122,10 @@
     // below the ankle the body flares only a little; the rest of the bottom circumference
     // is taken by the instep slit and the spat that fills it
     var CB = function (h) { return h >= m.hAnk ? C(h) : C(m.hAnk) + (C(h) - C(m.hAnk)) * 0.3; };
-    var vW = Math.max(40, C(m.hBot) - CB(m.hBot)), vLen = Math.min(Math.max(70, vW * 1.1), m.hAnk - m.hBot + 30);
+    // the body keeps its full width: only a slit (a 1 cm wedge) is cut at the front. When worn the slit
+    // spreads over the instep and the spat fills the opening, adding the extra circumference E at the bottom
+    var E = Math.max(0, C(m.hBot) - CB(m.hBot)), vW = 10, vLen = Math.max(60, Math.min(m.hAnk - m.hBot + 20, 110));
+    vLen = Math.max(vLen, (E + vW) / (2 * 0.95));
     var SB = 0.75, Cref = Infinity, h;
     for (h = m.hBot; h <= m.hTop + m.rise; h += 2) Cref = Math.min(Cref, CB(h));
     var WL = function (h) { return SB * Cref + (CB(h) - Cref) / 2; }, WS = function (h) { return (1 - SB) * Cref + (CB(h) - Cref) / 2; };
@@ -157,7 +160,7 @@
     mk.push({ t: 'btn', p: [sx, m.hBot + 14], r: m.btnD / 2 }, { t: 'txt', p: [sx + 9, m.hBot + 13], s: tr('kStrB'), z: 3 });
     pcs.push({ name: 'B · ' + tr('pB'), cut: tr('cCloth'), P: P, mk: mk, grain: [0.78 * WS(m.hLow), m.hLow - 50, m.hLow + 50], lab: [11, m.hLow + 20] });
     // C — spat
-    var Lv = Math.hypot(vLen, vW / 2), R = Lv + m.spDrop, half = Math.atan2(vW / 2, vLen) + 0.35;
+    var Lv = Math.hypot(vLen, vW / 2), R = Lv + m.spDrop, half = Math.max(0.3, Math.asin(Math.min(0.95, (E + vW) / (2 * Lv))));
     P = [[0, 0]];
     for (i = 0; i <= 40; i++) { var a = -half + 2 * half * i / 40; P.push([R * Math.sin(a), -R * Math.cos(a)]); }
     mk = [-half, half].map(function (a) { return { t: 'notch', p: [Lv * Math.sin(a), -Lv * Math.cos(a)] }; });
