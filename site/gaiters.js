@@ -71,11 +71,16 @@
     pG: { en: 'Buttonhole facing', ca: 'Tira dels traus', fr: 'Parementure des boutonnières', it: 'Paramontura delle asole', de: 'Knopflochbesatz' },
     pH: { en: 'Button facing', ca: 'Tira dels botons', fr: 'Parementure des boutons', it: 'Paramontura dei bottoni', de: 'Knopfbesatz' },
     pF: { en: 'Under-strap · leather ×2 · trim to fit', ca: 'Sotapeu · cuir ×2 · retalla-la a mida', fr: 'Sous-pied · cuir ×2 · recouper à la longueur', it: 'Sottopiede · cuoio ×2 · rifilare a misura', de: 'Steg · Leder ×2 · auf Länge kürzen' },
-    cCloth: { en: 'Cloth ×2 (mirrored pair)', ca: 'Drap ×2 (parell simètric)', fr: 'Drap ×2 (paire symétrique)', it: 'Panno ×2 (coppia speculare)', de: 'Tuch ×2 (spiegelgleiches Paar)' },
-    cSpat: { en: 'Cloth ×2, linen ×2', ca: 'Drap ×2, lli ×2', fr: 'Drap ×2, toile ×2', it: 'Panno ×2, lino ×2', de: 'Tuch ×2, Leinen ×2' },
-    cLinen: { en: 'Linen ×2 (mirrored)', ca: 'Lli ×2 (simètric)', fr: 'Toile ×2 (symétrique)', it: 'Lino ×2 (speculare)', de: 'Leinen ×2 (spiegelgleich)' },
-    cPip: { en: 'Linen ×2 (mirrored), white piping on top', ca: 'Lli ×2 (simètric), ribet blanc a dalt', fr: 'Toile ×2 (symétrique), passepoil blanc en haut', it: 'Lino ×2 (speculare), filetto bianco in alto', de: 'Leinen ×2 (spiegelgleich), weiße Paspel oben' },
-    cLen: { en: 'Linen ×2, grain lengthwise', ca: 'Lli ×2, fil al llarg', fr: 'Toile ×2, droit fil en long', it: 'Lino ×2, drittofilo in lunghezza', de: 'Leinen ×2, Fadenlauf längs' },
+    cCloth: { en: '{o} ×2 (mirrored pair)', ca: '{o} ×2 (parell simètric)', fr: '{o} ×2 (paire symétrique)', it: '{o} ×2 (coppia speculare)', de: '{o} ×2 (spiegelgleiches Paar)' },
+    mEst: { en: 'Estamette', ca: 'Estamette', fr: 'Estamette', it: 'Estamette', de: 'Estamette' },
+    mToile: { en: 'Linen canvas', ca: 'Lona de lli', fr: 'Toile de lin', it: 'Tela di lino', de: 'Leinenleinwand' },
+    mLin: { en: 'Linen (lining)', ca: 'Lli (lining)', fr: 'Lin (doublure)', it: 'Lino (fodera)', de: 'Leinen (Futter)' },
+    ver: { en: 'Version {v}', ca: 'Versió {v}', fr: 'Version {v}', it: 'Versione {v}', de: 'Version {v}' },
+    verNote: { en: 'Created November 2026 · reviewed by Caporal Toilette on 27 November 2026', ca: 'Creada el novembre de 2026 · revisada per Caporal Toilette el 27 de novembre de 2026', fr: 'Créée en novembre 2026 · revue par le caporal Toilette le 27 novembre 2026', it: 'Creata a novembre 2026 · rivista dal caporale Toilette il 27 novembre 2026', de: 'Erstellt im November 2026 · geprüft von Caporal Toilette am 27. November 2026' },
+    cSpat: { en: '{o} ×2, {l} ×2', ca: '{o} ×2, {l} ×2', fr: '{o} ×2, {l} ×2', it: '{o} ×2, {l} ×2', de: '{o} ×2, {l} ×2' },
+    cLinen: { en: '{l} ×2 (mirrored)', ca: '{l} ×2 (simètric)', fr: '{l} ×2 (symétrique)', it: '{l} ×2 (speculare)', de: '{l} ×2 (spiegelgleich)' },
+    cPip: { en: '{l} ×2 (mirrored), white piping on top', ca: '{l} ×2 (simètric), ribet blanc a dalt', fr: '{l} ×2 (symétrique), passepoil blanc en haut', it: '{l} ×2 (speculare), filetto bianco in alto', de: '{l} ×2 (spiegelgleich), weiße Paspel oben' },
+    cLen: { en: '{l} ×2, grain lengthwise', ca: '{l} ×2, fil al llarg', fr: '{l} ×2, droit fil en long', it: '{l} ×2, drittofilo in lunghezza', de: '{l} ×2, Fadenlauf längs' },
     kBtn: { en: 'button line', ca: 'línia de botons', fr: 'ligne des boutons', it: 'linea dei bottoni', de: 'Knopflinie' },
     k11: { en: '11th buttonhole: fastens to the trousers', ca: '11è trau: es corda al pantaló', fr: '11e boutonnière : s’attache au pantalon', it: '11a asola: si abbottona ai pantaloni', de: '11. Knopfloch: wird an der Hose befestigt' },
     kTas: { en: 'tassel', ca: 'borla', fr: 'gland', it: 'nappina', de: 'Quaste' },
@@ -142,8 +147,8 @@
     // a quarter of the way from the widest point of the calf to the hollow below the knee
     var C0 = pchip([m.hBot, m.hAnk, m.hCalf, m.hGar], [m.cBot, m.cAnk, m.cCalf, m.cGar]), hCf = m.hCalf;
     m.hTop = m.hCalf + TOPF * (m.hGar - m.hCalf);
-    // ease: 0.5 cm at the ankle and below, rising to 1 cm at the calf and above
-    var ez = function (h) { return h <= m.hAnk ? 5 : h >= hCf ? 10 : 5 + 5 * (h - m.hAnk) / (hCf - m.hAnk); };
+    // no ease: gaiters are worn tight against the leg (the unit's current model)
+    var ez = function () { return 0; };
     var C = function (h) { return C0(h) + ez(h); }, hMid = (m.hAnk + hCf) / 2;
     // below the ankle the body flares only a little; the rest of the bottom circumference
     // is taken by the instep slit and the spat that fills it
@@ -161,6 +166,7 @@
       if (m.nw && dx < m.nw / 2) t -= m.nd * (1 - dx / (m.nw / 2));
       return t;
     };
+    var MAT = { o: tr(m.hun ? 'mEst' : 'mToile'), l: tr('mLin') }, lc = function (x) { return x.charAt(0).toLowerCase() + x.slice(1); };
     var N = 100, pcs = [], yTop = Tp(0), hLin = Math.max(m.hAnk, m.hBot + vLen) + 20, xf = Math.max(XL(0.25, m.hBot), vW / 2 + 15);
     var nH = m.nBtn + 1, by = function (i) { return m.hBot + 15 + (yTop - 15 - (m.hBot + 15)) * i / (nH - 1); }, bh = m.btnD + 3, i, P, mk, s, t, hB;
     // A — front and inner side (buttonholes)
@@ -174,7 +180,7 @@
     if (m.hun) { var xt = XL(0.25, m.hTop); mk.push({ t: 'dot', p: [xt, Tp(0.25) - 6] }, { t: 'txt', p: [xt + 4, Tp(0.25) - 7], s: tr('kTas'), z: 3 }); }
     var xi = XL(0.5, m.hBot);
     mk.push({ t: 'dot', p: [xi, m.hBot + 8] }, { t: 'txt', p: [xi + 3, m.hBot + 12], s: tr('kStrIn'), z: 3 }, { t: 'notch', p: [xf, m.hBot + vLen] });
-    pcs.push({ name: 'A · ' + tr('pA'), cut: tr('cCloth'), P: P, mk: mk, grain: [0.78 * WL(hMid), hMid - 50, hMid + 50], lab: [30, hMid + 20] });
+    pcs.push({ name: 'A · ' + tr('pA'), cut: tr('cCloth', MAT), P: P, mk: mk, grain: [0.78 * WL(hMid), hMid - 50, hMid + 50], lab: [30, hMid + 20] });
     // B — back and outer side (buttons)
     P = [[-m.ul, m.hBot], [WS(m.hBot), m.hBot]];
     for (i = 0; i <= N; i++) { h = m.hBot + (hB - m.hBot) * i / N; P.push([WS(h), h]); }
@@ -184,13 +190,13 @@
     for (i = 0; i < nH - 1; i++) mk.push({ t: 'btn', p: [0, by(i)], r: m.btnD / 2 });
     var sx = 0.5 * WS(m.hBot);
     mk.push({ t: 'btn', p: [sx, m.hBot + 14], r: m.btnD / 2 }, { t: 'txt', p: [sx + 9, m.hBot + 13], s: tr('kStrB'), z: 3 });
-    pcs.push({ name: 'B · ' + tr('pB'), cut: tr('cCloth'), P: P, mk: mk, grain: [0.78 * WS(hMid), hMid - 50, hMid + 50], lab: [11, hMid + 20] });
+    pcs.push({ name: 'B · ' + tr('pB'), cut: tr('cCloth', MAT), P: P, mk: mk, grain: [0.78 * WS(hMid), hMid - 50, hMid + 50], lab: [11, hMid + 20] });
     // C — spat
     var Lv = Math.hypot(vLen, vW / 2), R = Lv + m.spDrop, half = Math.max(0.3, Math.asin(Math.min(0.95, (E + vW) / (2 * Lv))));
     P = [[0, 0]];
     for (i = 0; i <= 40; i++) { var a = -half + 2 * half * i / 40; P.push([R * Math.sin(a), -R * Math.cos(a)]); }
     mk = [-half, half].map(function (a) { return { t: 'notch', p: [Lv * Math.sin(a), -Lv * Math.cos(a)] }; });
-    pcs.push({ name: 'C · ' + tr('pC'), cut: tr('cSpat'), P: P, mk: mk, lab: [0, -0.55 * R], mid: true });
+    pcs.push({ name: 'C · ' + tr('pC'), cut: tr('cSpat', { o: MAT.o, l: lc(MAT.l) }), P: P, mk: mk, lab: [0, -0.55 * R], mid: true });
     // D, E — top facings
     var fac = function (s0, s1, X) {
       var Q = [], j, ss;
@@ -199,28 +205,28 @@
       return Q;
     };
     t = Tp(0.55) - m.facD / 2;
-    pcs.push({ name: 'D · ' + tr('pD'), cut: tr(m.hun ? 'cPip' : 'cLinen'), P: fac(0, SB, XL), mk: [], lab: [XL(0.55, t), t + 1], mid: true });
+    pcs.push({ name: 'D · ' + tr('pD'), cut: tr(m.hun ? 'cPip' : 'cLinen', MAT), P: fac(0, SB, XL), mk: [], lab: [XL(0.55, t), t + 1], mid: true });
     t = Tp(0.875) - m.facD / 2;
-    pcs.push({ name: 'E · ' + tr('pE'), cut: tr('cLinen'), P: fac(SB, 1, XS), mk: [], lab: [XS(0.875, t), t + 1], mid: true });
+    pcs.push({ name: 'E · ' + tr('pE'), cut: tr('cLinen', MAT), P: fac(SB, 1, XS), mk: [], lab: [XS(0.875, t), t + 1], mid: true });
     // I, J — bottom linings
     var xs = Math.min(-m.lap + m.fh - 10, xf - vW / 2 - 10);
     P = [[xs, m.hBot], [xf - vW / 2, m.hBot], [xf, m.hBot + vLen], [xf + vW / 2, m.hBot]];
     for (i = 0; i <= 40; i++) { h = m.hBot + (hLin - m.hBot) * i / 40; P.push([WL(h), h]); }
     P.push([xs, hLin]);
-    pcs.push({ name: 'I · ' + tr('pI'), cut: tr('cLinen'), P: P, mk: [{ t: 'notch', p: [xf, m.hBot + vLen] }], lab: [(xf + vW + WL(hLin)) / 2, hLin - 22], mid: true });
+    pcs.push({ name: 'I · ' + tr('pI'), cut: tr('cLinen', MAT), P: P, mk: [{ t: 'notch', p: [xf, m.hBot + vLen] }], lab: [(xf + vW + WL(hLin)) / 2, hLin - 22], mid: true });
     xs = -m.ul + m.fu - 10;
     P = [[xs, m.hBot], [WS(m.hBot), m.hBot]];
     for (i = 0; i <= 40; i++) { h = m.hBot + (hLin - m.hBot) * i / 40; P.push([WS(h), h]); }
     P.push([xs, hLin]);
-    pcs.push({ name: 'J · ' + tr('pJ'), cut: tr('cLinen'), P: P, mk: [], lab: [(xs + WS(hLin)) / 2, hLin - 22], mid: true, small: true });
+    pcs.push({ name: 'J · ' + tr('pJ'), cut: tr('cLinen', MAT), P: P, mk: [], lab: [(xs + WS(hLin)) / 2, hLin - 22], mid: true, small: true });
     // G, H — closure facings
     var H = yTop - m.hBot;
     mk = []; for (i = 0; i < nH; i++) mk.push({ t: 'bh', a: [m.lap - 2.5, by(i) - m.hBot], b: [m.lap - 2.5 + bh, by(i) - m.hBot] });
     mk.push({ t: 'vtxt', p: [5, H * 0.12], s: tr('kToA'), z: 3 });
-    pcs.push({ name: 'G · ' + tr('pG'), cut: tr('cLen'), P: [[0, 0], [m.fh, 0], [m.fh, H], [0, H]], mk: mk, vlab: [40, 45], lab: [0, H / 2] });
+    pcs.push({ name: 'G · ' + tr('pG'), cut: tr('cLen', MAT), P: [[0, 0], [m.fh, 0], [m.fh, H], [0, H]], mk: mk, vlab: [m.fh - 9, m.fh - 4], lab: [0, H / 2] });
     mk = []; for (i = 0; i < nH - 1; i++) mk.push({ t: 'btn', p: [m.ul, by(i) - m.hBot], r: m.btnD / 2 });
     mk.push({ t: 'vtxt', p: [5, H * 0.12], s: tr('kToB'), z: 3 });
-    pcs.push({ name: 'H · ' + tr('pH'), cut: tr('cLen'), P: [[0, 0], [m.fu, 0], [m.fu, H], [0, H]], mk: mk, vlab: [43, 48], lab: [0, H / 2] });
+    pcs.push({ name: 'H · ' + tr('pH'), cut: tr('cLen', MAT), P: [[0, 0], [m.fu, 0], [m.fu, H], [0, H]], mk: mk, vlab: [m.fu - 7, m.fu - 2.5], lab: [0, H / 2] });
     // F — strap
     var L = 2 * m.hBot + 150, w = m.strapW;
     pcs.push({ name: 'F · ' + tr('pF'), cut: '', P: [[0, 0], [L, 0], [L, w], [0, w]], noSA: true, tiny: true, mk: [{ t: 'bh', a: [L - 8, w / 2], b: [L - 8 - bh, w / 2] }], lab: [6, w / 2 - 1.1] });
@@ -327,7 +333,7 @@
   }
 
   /* ---------- title block (cartouche), fixed in a corner of the pattern ---------- */
-  var CW = 170, CH = 120;
+  var CW = 170, CH = 130, VERSION = '3.1';
   function fmtCm(v) { return (Math.round(v) / 10).toLocaleString(LG); }
   function cartouche(d, m, grid, nSheets) {
     var rect = function (x, y, w, h, st) { d.path([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], true, st); };
@@ -340,9 +346,9 @@
     var s1 = 3.9, a = tw('fell', s1, '9'), b = tw('fell', s1 * 0.55, 'me'), c = tw('fell', s1, ' Demie Brigade Légère'), x0 = 29 - (a + b + c) / 2;
     d.text(x0, 55, s1, '9', { font: 'fell', color: NAVY }); d.text(x0 + a, 53.4, s1 * 0.55, 'me', { font: 'fell', color: NAVY }); d.text(x0 + a + b, 55, s1, ' Demie Brigade Légère', { font: 'fell', color: NAVY });
     d.path([[58, 7], [58, CH - 7]], false, { stroke: NAVY, lw: 0.3 });
-    rect(4, 62, 50, 50, { stroke: BLACK, lw: 0.35, square: true });
-    d.text(29, 86, 4.2, '5 × 5 cm', { font: 'fell', anchor: 'mid' });
-    d.text(29, 91, 2.8, tr('lTest'), { font: 'labm', anchor: 'mid', color: GREY });
+    rect(4, 67, 50, 50, { stroke: BLACK, lw: 0.35, square: true });
+    d.text(29, 91, 4.2, '5 × 5 cm', { font: 'fell', anchor: 'mid' });
+    d.text(29, 96, 2.8, tr('lTest'), { font: 'labm', anchor: 'mid', color: GREY });
     // right panel: title
     var X = 63, R = CW - 6, W = R - X, title = m.hun ? 'Guêtres à la hongroise' : 'Guêtres de toile', ts = Math.min(9.5, 9.5 * W / tw('fell', 9.5, title));
     d.text(X, 15, ts, title, { font: 'fell', color: NAVY });
@@ -381,8 +387,11 @@
     d.path([[X, ly - 1], [X + 9, ly - 1]], false, { stroke: BLACK, lw: 0.4 }); d.path([[X + 9, ly - 1], [X + 6, ly - 2.2], [X + 6, ly + 0.2]], true, { fill: BLACK }); d.text(X + 11, ly, 2.9, tr('lGrain'));
     d.path([[Xm + 2.5, ly - 1], [Xm + 4.5, ly - 3], [Xm + 6.5, ly - 1], [Xm + 4.5, ly + 1]], true, { fill: BLACK }); d.text(Xm + 11, ly, 2.9, tr('lNotch'));
     rule(100);
+    d.text(X, 105.5, 3.4, tr('ver', { v: VERSION }), { font: 'lab', color: NAVY });
+    d.text(X, 110, 2.7, tr('verNote'), { color: GREY });
+    rule(113);
     var lines = wrap(tr('i1') + ' ' + tr('i3'), Math.floor(W / (2.8 * 0.47)));
-    lines.slice(0, 4).forEach(function (s, i) { d.text(X, 105 + i * 3.6, 2.8, s, { color: GREY }); });
+    lines.slice(0, 3).forEach(function (s, i) { d.text(X, 117.5 + i * 3.5, 2.8, s, { color: GREY }); });
   }
 
   /* ---------- nesting on a 5 mm grid ---------- */
@@ -622,7 +631,7 @@
       IDS.forEach(function (k) { v[k] = parseFloat(String(q(k).value).replace(',', '.')); m[k] = v[k] * 10; });
       var hun = q('style').value === 'hun', sa = q('sa').checked, fmt = q('fmt').value;
       try { localStorage.setItem('9e-gaiterM', JSON.stringify(v)); localStorage.setItem('9e-gaiterOpt', JSON.stringify({ style: q('style').value, fmt: fmt, sa: sa, who: q('who').value })); } catch (e) { /* ignore */ }
-      m.hun = hun; m.fmt = fmt; m.who = q('who').value.trim(); m.sa = sa ? 10 : 0; m.nBtn = 10; m.btnD = 13.5; m.lap = 15; m.fh = 45; m.ul = 30; m.fu = 50;
+      m.hun = hun; m.fmt = fmt; m.who = q('who').value.trim(); m.sa = sa ? 10 : 0; m.nBtn = 10; m.btnD = 13.5; m.lap = 10; m.fh = 40; m.ul = 12; m.fu = 34;
       m.rise = hun ? 30 : 0; m.drop = hun ? 20 : 0; m.nd = hun ? 25 : 0; m.nw = hun ? 30 : 0; m.vLen = 70; m.vW = 40; m.spDrop = 30; m.facD = 60; m.strapW = 20;
       btn.disabled = true; btn.textContent = tr('working'); st.textContent = ''; st.classList.remove('err');
       loadAssets(function () {
