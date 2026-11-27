@@ -739,3 +739,59 @@ table.dp-stock{border-collapse:collapse;width:100%;min-width:0;margin:.3rem 0 .6
 .dp-deps-ed{margin:0 0 1.2rem;max-width:44rem}
 .dp-info{min-width:0}
 .dp-ref .ver-specs{min-width:0;max-width:32rem}
+
+/* gaiter pattern generator (guetres › 9e pattern) */
+.pgen{margin:2.4rem 0 1rem;padding:1.3rem 1.3rem 1.1rem;background:var(--sheet);border:1px solid var(--line);border-top:3px solid var(--bleu);border-radius:3px}
+.pgen .pgen-h{margin-top:0}
+.pgen-intro{font-size:1.08rem;line-height:1.6;margin:0 0 1.1rem;max-width:62ch}
+.pgen-grid{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:1.4rem;align-items:start}
+.pgen-fig{margin:0;position:sticky;top:calc(var(--barh) + 4rem)}
+.pgen-fig figcaption{font-family:var(--label);letter-spacing:.05em;color:var(--muted);font-size:.85rem;text-align:center;margin-top:.3rem}
+.pgen-leg{width:100%;height:auto;display:block}
+.pgen-leg .pg-skin{fill:#f1efe8;stroke:var(--muted);stroke-width:1.2}
+.pgen-leg .pg-gaiter{fill:#1b2233;stroke:var(--muted);stroke-width:.8}
+.pgen-leg .pg-pip{fill:none;stroke:#fff;stroke-width:1.6}
+.pgen-leg .pg-tas{fill:var(--chasseur);stroke:var(--ecarlate);stroke-width:1.4}
+.pgen *,.pgen *::before,.pgen *::after{box-sizing:border-box}
+.pgen-leg .pg-shoe{fill:#6b7080}
+.pgen-leg .pg-floor{stroke:var(--muted);stroke-width:1.5}
+.pgen-leg .pg-m{stroke:var(--bleu);stroke-width:1.6;stroke-dasharray:5 3}
+.pgen-leg .pg-h{stroke:var(--bleu);stroke-width:.8;opacity:.35}
+.pgen-leg .pg-ar{fill:none;stroke:var(--bleu);stroke-width:1;opacity:.6}
+.pgen-leg .pg-n{fill:var(--bleu)}
+.pgen-leg .pg-nt{fill:var(--on-bleu);font:700 13px var(--label)}
+.pgen-how{margin:0 0 .6rem;color:var(--muted);font-size:.95rem}
+.pg-head,.pg-row{display:grid;grid-template-columns:1.9rem minmax(0,1fr) 5.6rem 5.6rem;gap:.6rem;align-items:center}
+.pg-head{font-family:var(--label);letter-spacing:.05em;font-size:.8rem;color:var(--muted);padding-bottom:.2rem;border-bottom:1px solid var(--line)}
+.pg-head span{text-align:right;line-height:1.2}
+.pg-row{padding:.55rem 0;border-bottom:1px solid var(--line)}
+.pg-num{width:1.7rem;height:1.7rem;border-radius:50%;background:var(--bleu);color:var(--on-bleu);display:inline-flex;align-items:center;justify-content:center;font:700 .9rem var(--label)}
+.pg-lab strong{display:block;font-weight:600;line-height:1.25}
+.pg-lab small{display:block;color:var(--muted);font-size:.86rem;line-height:1.3;margin-top:.1rem}
+.pg-in{display:block}
+.pg-in span{display:none}
+.pg-in input,.pg-sel select{width:100%;font:1rem var(--body);padding:.5rem .55rem;min-height:44px;border:1px solid var(--line);border-radius:3px;background:var(--paper);color:var(--ink)}
+.pg-in input{text-align:right}
+.pg-in input:focus,.pg-sel select:focus{outline:2px solid var(--bleu);outline-offset:1px}
+.pgen-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem 1.2rem;margin:1.3rem 0 .6rem}
+.pg-sel span{display:block;font-family:var(--label);letter-spacing:.05em;font-size:.85rem;color:var(--muted);margin-bottom:.25rem}
+.pg-chk{grid-column:1/-1;display:flex;align-items:center;gap:.6rem;cursor:pointer}
+.pg-chk input{width:1.3rem;height:1.3rem;accent-color:var(--bleu)}
+.pgen-pieces{font-size:.92rem;color:var(--muted);margin:.4rem 0 1rem;max-width:72ch}
+.pgen-go{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem}
+.btn.pgen-btn{font-size:1.1rem;padding:.75rem 1.6rem;min-height:48px}
+.pgen-status{margin:0;font-weight:600;color:var(--chasseur)}
+.pgen-status.err{color:var(--ecarlate)}
+.pgen-note{font-size:.88rem;color:var(--muted);margin:.9rem 0 0}
+@media (max-width:640px){
+  .pgen{padding:1rem .8rem}
+  .pgen-grid{grid-template-columns:minmax(0,1fr)}
+  .pgen-fig{position:static;max-width:150px;margin:0 auto}
+  .pg-head{display:none}
+  .pg-row{grid-template-columns:1.9rem minmax(0,1fr) minmax(0,1fr);row-gap:.4rem}
+  .pg-row .pg-lab{grid-column:2/4}
+  .pg-row .pg-in:first-of-type{grid-column:2}
+  .pg-in span{display:block;font-size:.78rem;color:var(--muted);font-family:var(--label);letter-spacing:.04em}
+  .pg-row-sole > span:last-child{display:none}
+  .pgen-opts{grid-template-columns:minmax(0,1fr)}
+}
