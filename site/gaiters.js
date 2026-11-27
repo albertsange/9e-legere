@@ -20,16 +20,15 @@
     m_h: { en: 'Your measurements', ca: 'Les teves mesures', fr: 'Vos mesures', it: 'Le tue misure', de: 'Ihre Maße' },
     hgt: { en: 'Height from the floor', ca: 'Alçada des de terra', fr: 'Hauteur depuis le sol', it: 'Altezza da terra', de: 'Höhe über dem Boden' },
     circ: { en: 'Circumference', ca: 'Contorn', fr: 'Tour', it: 'Circonferenza', de: 'Umfang' },
-    l1: { en: 'Top of the gaiter', ca: 'Part de dalt de la polaina', fr: 'Haut de la guêtre', it: 'Bordo superiore della ghetta', de: 'Oberkante der Gamasche' },
-    h1: { en: 'Side of the leg, middle of the calf', ca: 'Costat de la cama, a mig bessó', fr: 'Côté de la jambe, à mi-mollet', it: 'Lato della gamba, a metà polpaccio', de: 'Seite des Beins, Wadenmitte' },
-    l2: { en: 'Lower calf', ca: 'Bessó baix', fr: 'Bas du mollet', it: 'Polpaccio basso', de: 'Untere Wade' },
-    h2: { en: 'About halfway between ankle and top', ca: 'Més o menys a mig camí entre el turmell i dalt', fr: 'À peu près à mi-chemin entre la cheville et le haut', it: 'Circa a metà tra caviglia e bordo superiore', de: 'Etwa in der Mitte zwischen Knöchel und Oberkante' },
+    l1: { en: 'Below the knee', ca: 'Sota el genoll', fr: 'Sous le genou', it: 'Sotto il ginocchio', de: 'Unter dem Knie' },
+    h1: { en: 'The hollow just below the knee, where garters are tied', ca: 'El buit just sota el genoll, on es lliguen les lligacames', fr: 'Le creux juste sous le genou, où l\u2019on noue les jarretières', it: 'L\u2019incavo appena sotto il ginocchio, dove si legano le giarrettiere', de: 'Die Mulde direkt unter dem Knie, wo die Strumpfbänder gebunden werden' },
+    l2: { en: 'Widest point of the calf', ca: 'Punt més ample del bessó', fr: 'Point le plus large du mollet', it: 'Punto più largo del polpaccio', de: 'Breiteste Stelle der Wade' },
+    h2: { en: 'Round the fullest part of the calf', ca: 'Contorn per la part més gruixuda del bessó', fr: 'Tour à l\u2019endroit le plus fort du mollet', it: 'Circonferenza nel punto più grosso del polpaccio', de: 'Umfang an der stärksten Stelle der Wade' },
     l3: { en: 'Ankle', ca: 'Turmell', fr: 'Cheville', it: 'Caviglia', de: 'Knöchel' },
     h3: { en: 'Narrowest point above the ankle bone', ca: 'Punt més estret per sobre de l’os del turmell', fr: 'Point le plus étroit au-dessus de la malléole', it: 'Punto più stretto sopra il malleolo', de: 'Schmalste Stelle über dem Knöchel' },
     l4: { en: 'Bottom of the gaiter', ca: 'Part de baix de la polaina', fr: 'Bas de la guêtre', it: 'Bordo inferiore della ghetta', de: 'Unterkante der Gamasche' },
-    h4: { en: 'Heel counter of the shoe; measure round the heel and across the front of the ankle', ca: 'Contrafort de la sabata; el contorn passa pel taló i per davant del turmell', fr: 'Contrefort du soulier ; le tour passe par le talon et devant la cheville', it: 'Contrafforte della scarpa; la circonferenza passa per il tallone e davanti alla caviglia', de: 'Fersenkappe des Schuhs; Umfang um die Ferse und vorn über den Knöchel' },
-    l5: { en: 'Sole width under the instep', ca: 'Amplada de la sola sota l’arc del peu', fr: 'Largeur de la semelle sous la cambrure', it: 'Larghezza della suola sotto l’arco', de: 'Sohlenbreite unter dem Spann' },
-    h5: { en: 'For the under-strap', ca: 'Per a la sotapeu', fr: 'Pour le sous-pied', it: 'Per il sottopiede', de: 'Für den Steg' },
+    h4: { en: 'Where the gaiter ends at the side, on the shoe (about 3–4 cm from the floor); circumference round the heel and across the front of the ankle', ca: 'On acaba la polaina al lateral, sobre la sabata (uns 3–4 cm de terra); contorn pel taló i per davant del turmell', fr: 'Où la guêtre s\u2019arrête sur le côté, sur le soulier (environ 3–4 cm du sol)\u00a0; tour par le talon et devant la cheville', it: 'Dove finisce la ghetta sul lato, sopra la scarpa (circa 3–4 cm da terra); circonferenza per il tallone e davanti alla caviglia', de: 'Wo die Gamasche seitlich auf dem Schuh endet (etwa 3–4 cm über dem Boden); Umfang um die Ferse und vorn über den Knöchel' },
+    topnote: { en: 'You do not choose the height of the gaiter: its top is placed automatically a quarter of the way from the widest point of the calf to the knee, so that every gaiter of the 9e ends at the same place on the leg.', ca: 'L\u2019alçada de la polaina no l\u2019has de triar: la part de dalt es col·loca automàticament a una quarta part del camí entre el punt més ample del bessó i el genoll, perquè totes les polaines del 9e acabin al mateix lloc de la cama.', fr: 'Vous ne choisissez pas la hauteur de la guêtre\u00a0: le haut est placé automatiquement au quart de la distance entre le point le plus large du mollet et le genou, pour que toutes les guêtres du 9e s\u2019arrêtent au même endroit de la jambe.', it: 'Non scegli l\u2019altezza della ghetta: il bordo superiore viene posto automaticamente a un quarto della distanza tra il punto più largo del polpaccio e il ginocchio, così tutte le ghette del 9e finiscono nello stesso punto della gamba.', de: 'Die Höhe der Gamasche wählen Sie nicht: die Oberkante wird automatisch auf ein Viertel des Weges von der breitesten Wadenstelle zum Knie gesetzt, damit alle Gamaschen des 9e an derselben Stelle des Beins enden.' },
     set_h: { en: 'Construction', ca: 'Confecció', fr: 'Confection', it: 'Confezione', de: 'Ausführung' },
     style: { en: 'Gaiter style', ca: 'Model de polaina', fr: 'Modèle de guêtre', it: 'Modello di ghetta', de: 'Gamaschenform' },
     hun: { en: 'Hungarian (Otto plate)', ca: 'Hongaresa (làmina d’Otto)', fr: 'À la hongroise (planche d’Otto)', it: 'All’ungherese (tavola di Otto)', de: 'Ungarisch (Tafel von Otto)' },
@@ -58,7 +57,7 @@
     ready_a4: { en: 'Pattern ready: {n} A4 sheets.', ca: 'Patró a punt: {n} fulls A4.', fr: 'Patron prêt\u00a0: {n} feuilles A4.', it: 'Cartamodello pronto: {n} fogli A4.', de: 'Schnittmuster fertig: {n} A4-Blätter.' },
     ready_big: { en: 'Pattern ready: one sheet of {w} × {h} cm.', ca: 'Patró a punt: un full de {w} × {h} cm.', fr: 'Patron prêt\u00a0: une feuille de {w} × {h} cm.', it: 'Cartamodello pronto: un foglio di {w} × {h} cm.', de: 'Schnittmuster fertig: ein Blatt von {w} × {h} cm.' },
     err_fill: { en: 'Fill in every measurement.', ca: 'Omple totes les mesures.', fr: 'Remplissez toutes les mesures.', it: 'Compila tutte le misure.', de: 'Bitte alle Maße ausfüllen.' },
-    err_order: { en: 'Heights must increase from the bottom to the top of the gaiter.', ca: 'Les alçades han d’anar creixent de baix a dalt de la polaina.', fr: 'Les hauteurs doivent croître du bas vers le haut de la guêtre.', it: 'Le altezze devono crescere dal basso verso l’alto della ghetta.', de: 'Die Höhen müssen von der Unter- zur Oberkante der Gamasche zunehmen.' },
+    err_order: { en: 'Heights must increase: bottom, ankle, calf, knee.', ca: 'Les alçades han d\u2019anar creixent: baix, turmell, bessó, genoll.', fr: 'Les hauteurs doivent croître\u00a0: bas, cheville, mollet, genou.', it: 'Le altezze devono crescere: fondo, caviglia, polpaccio, ginocchio.', de: 'Die Höhen müssen zunehmen: unten, Knöchel, Wade, Knie.' },
     err_pack: { en: 'The pieces could not be arranged. Check the measurements.', ca: 'No s’han pogut col·locar les peces. Revisa les mesures.', fr: 'Les pièces n’ont pas pu être disposées. Vérifiez les mesures.', it: 'Non è stato possibile disporre i pezzi. Controlla le misure.', de: 'Die Teile konnten nicht angeordnet werden. Bitte Maße prüfen.' },
     fig: { en: 'Where to measure', ca: 'On cal mesurar', fr: 'Où mesurer', it: 'Dove misurare', de: 'Wo messen' },
     // PDF texts
@@ -71,7 +70,7 @@
     pJ: { en: 'Bottom lining, back', ca: 'Folre de baix, darrere', fr: 'Doublure du bas, arrière', it: 'Fodera inferiore, dietro', de: 'Unteres Futter, hinten' },
     pG: { en: 'Buttonhole facing', ca: 'Tira dels traus', fr: 'Parementure des boutonnières', it: 'Paramontura delle asole', de: 'Knopflochbesatz' },
     pH: { en: 'Button facing', ca: 'Tira dels botons', fr: 'Parementure des boutons', it: 'Paramontura dei bottoni', de: 'Knopfbesatz' },
-    pF: { en: 'Under-strap · leather ×2 · no allowance', ca: 'Sotapeu · cuir ×2 · sense marge', fr: 'Sous-pied · cuir ×2 · sans valeur de couture', it: 'Sottopiede · cuoio ×2 · senza margine', de: 'Steg · Leder ×2 · ohne Zugabe' },
+    pF: { en: 'Under-strap · leather ×2 · trim to fit', ca: 'Sotapeu · cuir ×2 · retalla-la a mida', fr: 'Sous-pied · cuir ×2 · recouper à la longueur', it: 'Sottopiede · cuoio ×2 · rifilare a misura', de: 'Steg · Leder ×2 · auf Länge kürzen' },
     cCloth: { en: 'Cloth ×2 (mirrored pair)', ca: 'Drap ×2 (parell simètric)', fr: 'Drap ×2 (paire symétrique)', it: 'Panno ×2 (coppia speculare)', de: 'Tuch ×2 (spiegelgleiches Paar)' },
     cSpat: { en: 'Cloth ×2, linen ×2', ca: 'Drap ×2, lli ×2', fr: 'Drap ×2, toile ×2', it: 'Panno ×2, lino ×2', de: 'Tuch ×2, Leinen ×2' },
     cLinen: { en: 'Linen ×2 (mirrored)', ca: 'Lli ×2 (simètric)', fr: 'Toile ×2 (symétrique)', it: 'Lino ×2 (speculare)', de: 'Leinen ×2 (spiegelgleich)' },
@@ -92,6 +91,27 @@
     i2n: { en: 'No seam allowance: the line drawn is the stitching line; add the allowance when cutting.', ca: 'Sense marge de costura: la línia és la de costura; afegeix el marge en tallar.', fr: 'Sans valeur de couture : le trait est la ligne de couture ; ajouter la valeur en coupant.', it: 'Senza margine di cucitura: la linea è quella di cucitura; aggiungi il margine al taglio.', de: 'Ohne Nahtzugabe: die Linie ist die Nählinie; Zugabe beim Zuschneiden hinzufügen.' },
     i3: { en: 'Cut cloth and linen folded double: each piece gives a pair, left and right leg.', ca: 'Talla el drap i el lli doblegats: cada peça dona un parell, cama esquerra i dreta.', fr: 'Couper drap et toile pliés en double : chaque pièce donne une paire, jambe gauche et droite.', it: 'Taglia panno e lino piegati in doppio: ogni pezzo dà una coppia, gamba sinistra e destra.', de: 'Tuch und Leinen doppelt gelegt zuschneiden: jedes Teil ergibt ein Paar, linkes und rechtes Bein.' },
     iSheets: { en: 'Sheets: {n} (dotted = not printed)', ca: 'Fulls: {n} (puntejat = no s’imprimeix)', fr: 'Feuilles : {n} (pointillé = non imprimée)', it: 'Fogli: {n} (tratteggio = non stampato)', de: 'Blätter: {n} (gepunktet = nicht gedruckt)' },
+    lTest: { en: 'Test square', ca: 'Quadrat de prova', fr: 'Carré de contrôle', it: 'Quadrato di prova', de: 'Prüfquadrat' },
+    fFor: { en: 'Pattern made for', ca: 'Patró fet per a', fr: 'Patron établi pour', it: 'Cartamodello fatto per', de: 'Schnittmuster für' },
+    fMeas: { en: 'Measurements: height / circumference', ca: 'Mesures: alçada / contorn', fr: 'Mesures\u00a0: hauteur / tour', it: 'Misure: altezza / circonferenza', de: 'Maße: Höhe / Umfang' },
+    kneeS: { en: 'Knee', ca: 'Genoll', fr: 'Genou', it: 'Ginocchio', de: 'Knie' },
+    calfS: { en: 'Calf', ca: 'Bessó', fr: 'Mollet', it: 'Polpaccio', de: 'Wade' },
+    ankS: { en: 'Ankle', ca: 'Turmell', fr: 'Cheville', it: 'Caviglia', de: 'Knöchel' },
+    botS: { en: 'Bottom', ca: 'Baix', fr: 'Bas', it: 'Fondo', de: 'Unten' },
+    fHeight: { en: 'Height of the gaiter', ca: 'Alçada de la polaina', fr: 'Hauteur de la guêtre', it: 'Altezza della ghetta', de: 'Höhe der Gamasche' },
+    fSide: { en: 'at the side', ca: 'al lateral', fr: 'sur le côté', it: 'sul lato', de: 'seitlich' },
+    fSa: { en: 'Seam allowance', ca: 'Marge de costura', fr: 'Valeur de couture', it: 'Margine di cucitura', de: 'Nahtzugabe' },
+    saYes: { en: '1 cm, included', ca: '1 cm, inclòs', fr: '1 cm, comprise', it: '1 cm, incluso', de: '1 cm, enthalten' },
+    saNo: { en: 'not included', ca: 'no inclòs', fr: 'non comprise', it: 'non incluso', de: 'nicht enthalten' },
+    fDate: { en: 'Date', ca: 'Data', fr: 'Date', it: 'Data', de: 'Datum' },
+    fSheets: { en: 'A4 sheets: {n}', ca: 'Fulls A4: {n}', fr: 'Feuilles A4\u00a0: {n}', it: 'Fogli A4: {n}', de: 'A4-Blätter: {n}' },
+    fSheet: { en: 'Format', ca: 'Format', fr: 'Format', it: 'Formato', de: 'Format' },
+    fOneSheet: { en: 'One large sheet', ca: 'Un sol full gran', fr: 'Une grande feuille', it: 'Un foglio grande', de: 'Ein großes Blatt' },
+    lCut: { en: 'Cutting line', ca: 'Línia de tall', fr: 'Ligne de coupe', it: 'Linea di taglio', de: 'Schnittlinie' },
+    lSew: { en: 'Stitching line', ca: 'Línia de costura', fr: 'Ligne de couture', it: 'Linea di cucitura', de: 'Nählinie' },
+    lGrain: { en: 'Grain of the cloth', ca: 'Fil de la roba', fr: 'Droit fil', it: 'Drittofilo', de: 'Fadenlauf' },
+    lNotch: { en: 'Notch: match the pieces', ca: 'Aplom: fes coincidir les peces', fr: 'Cran\u00a0: faire coïncider les pièces', it: 'Tacca: far coincidere i pezzi', de: 'Passzeichen: Teile anlegen' },
+    whoL: { en: 'Pattern made for', ca: 'Patró fet per a', fr: 'Patron établi pour', it: 'Cartamodello fatto per', de: 'Schnittmuster für' },
     iTile: { en: 'row {r} of {R} · column {c} of {C}', ca: 'fila {r} de {R} · columna {c} de {C}', fr: 'rangée {r} sur {R} · colonne {c} sur {C}', it: 'riga {r} di {R} · colonna {c} di {C}', de: 'Reihe {r} von {R} · Spalte {c} von {C}' }
   };
   var LG = 'en';
@@ -106,19 +126,25 @@
     for (i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : 3 * (h[i - 1] + h[i]) / ((2 * h[i] + h[i - 1]) / d[i - 1] + (h[i] + 2 * h[i - 1]) / d[i]);
     return function (x) {
       if (x <= xs[0]) return ys[0];
-      if (x >= xs[n - 1]) return ys[n - 1] + Math.max(0, d[n - 2]) * 0.5 * (x - xs[n - 1]);
+      if (x >= xs[n - 1]) return ys[n - 1] + Math.min(0, d[n - 2]) * 0.5 * (x - xs[n - 1]);
       var k = 0; while (x > xs[k + 1]) k++;
       var t = (x - xs[k]) / h[k], t2 = t * t, t3 = t2 * t;
       return (2 * t3 - 3 * t2 + 1) * ys[k] + (t3 - 2 * t2 + t) * h[k] * m[k] + (-2 * t3 + 3 * t2) * ys[k + 1] + (t3 - t2) * h[k] * m[k + 1];
     };
   }
-  var IDS = ['hTop', 'cTop', 'hLow', 'cLow', 'hAnk', 'cAnk', 'hBot', 'cBot', 'sole'];
-  var DEF = { hTop: 34, cTop: 39, hLow: 22, cLow: 33, hAnk: 11, cAnk: 25, hBot: 5, cBot: 32, sole: 9 };
+  var IDS = ['hGar', 'cGar', 'hCalf', 'cCalf', 'hAnk', 'cAnk', 'hBot', 'cBot'];
+  var TOPF = 0.25, DEF = { hGar: 46, cGar: 36, hCalf: 34, cCalf: 39, hAnk: 12, cAnk: 24, hBot: 4, cBot: 33 };
 
   function build(m) {
     if (IDS.some(function (k) { return !isFinite(m[k]) || m[k] <= 0; })) return { warn: tr('err_fill') };
-    if (!(m.hBot < m.hAnk && m.hAnk < m.hLow && m.hLow < m.hTop)) return { warn: tr('err_order') };
-    var C0 = pchip([m.hBot, m.hAnk, m.hLow, m.hTop], [m.cBot, m.cAnk, m.cLow, m.cTop]), C = function (h) { return C0(h) + m.ease; };
+    if (!(m.hBot < m.hAnk && m.hAnk < m.hCalf && m.hCalf < m.hGar)) return { warn: tr('err_order') };
+    // the leg profile goes up to the knee; the top of the gaiter ("à la moitié du mollet") is placed
+    // a quarter of the way from the widest point of the calf to the hollow below the knee
+    var C0 = pchip([m.hBot, m.hAnk, m.hCalf, m.hGar], [m.cBot, m.cAnk, m.cCalf, m.cGar]), hCf = m.hCalf;
+    m.hTop = m.hCalf + TOPF * (m.hGar - m.hCalf);
+    // ease: 0.5 cm at the ankle and below, rising to 1 cm at the calf and above
+    var ez = function (h) { return h <= m.hAnk ? 5 : h >= hCf ? 10 : 5 + 5 * (h - m.hAnk) / (hCf - m.hAnk); };
+    var C = function (h) { return C0(h) + ez(h); }, hMid = (m.hAnk + hCf) / 2;
     // below the ankle the body flares only a little; the rest of the bottom circumference
     // is taken by the instep slit and the spat that fills it
     var CB = function (h) { return h >= m.hAnk ? C(h) : C(m.hAnk) + (C(h) - C(m.hAnk)) * 0.3; };
@@ -148,7 +174,7 @@
     if (m.hun) { var xt = XL(0.25, m.hTop); mk.push({ t: 'dot', p: [xt, Tp(0.25) - 6] }, { t: 'txt', p: [xt + 4, Tp(0.25) - 7], s: tr('kTas'), z: 3 }); }
     var xi = XL(0.5, m.hBot);
     mk.push({ t: 'dot', p: [xi, m.hBot + 8] }, { t: 'txt', p: [xi + 3, m.hBot + 12], s: tr('kStrIn'), z: 3 }, { t: 'notch', p: [xf, m.hBot + vLen] });
-    pcs.push({ name: 'A · ' + tr('pA'), cut: tr('cCloth'), P: P, mk: mk, grain: [0.78 * WL(m.hLow), m.hLow - 50, m.hLow + 50], lab: [30, m.hLow + 20] });
+    pcs.push({ name: 'A · ' + tr('pA'), cut: tr('cCloth'), P: P, mk: mk, grain: [0.78 * WL(hMid), hMid - 50, hMid + 50], lab: [30, hMid + 20] });
     // B — back and outer side (buttons)
     P = [[-m.ul, m.hBot], [WS(m.hBot), m.hBot]];
     for (i = 0; i <= N; i++) { h = m.hBot + (hB - m.hBot) * i / N; P.push([WS(h), h]); }
@@ -158,7 +184,7 @@
     for (i = 0; i < nH - 1; i++) mk.push({ t: 'btn', p: [0, by(i)], r: m.btnD / 2 });
     var sx = 0.5 * WS(m.hBot);
     mk.push({ t: 'btn', p: [sx, m.hBot + 14], r: m.btnD / 2 }, { t: 'txt', p: [sx + 9, m.hBot + 13], s: tr('kStrB'), z: 3 });
-    pcs.push({ name: 'B · ' + tr('pB'), cut: tr('cCloth'), P: P, mk: mk, grain: [0.78 * WS(m.hLow), m.hLow - 50, m.hLow + 50], lab: [11, m.hLow + 20] });
+    pcs.push({ name: 'B · ' + tr('pB'), cut: tr('cCloth'), P: P, mk: mk, grain: [0.78 * WS(hMid), hMid - 50, hMid + 50], lab: [11, hMid + 20] });
     // C — spat
     var Lv = Math.hypot(vLen, vW / 2), R = Lv + m.spDrop, half = Math.max(0.3, Math.asin(Math.min(0.95, (E + vW) / (2 * Lv))));
     P = [[0, 0]];
@@ -196,58 +222,167 @@
     mk.push({ t: 'vtxt', p: [5, H * 0.12], s: tr('kToB'), z: 3 });
     pcs.push({ name: 'H · ' + tr('pH'), cut: tr('cLen'), P: [[0, 0], [m.fu, 0], [m.fu, H], [0, H]], mk: mk, vlab: [43, 48], lab: [0, H / 2] });
     // F — strap
-    var L = 2 * m.hBot + m.sole + 40, w = m.strapW;
+    var L = 2 * m.hBot + 150, w = m.strapW;
     pcs.push({ name: 'F · ' + tr('pF'), cut: '', P: [[0, 0], [L, 0], [L, w], [0, w]], noSA: true, tiny: true, mk: [{ t: 'bh', a: [L - 8, w / 2], b: [L - 8 - bh, w / 2] }], lab: [6, w / 2 - 1.1] });
     return { pcs: pcs };
   }
 
-  /* ---------- PDF drawing (mm, y down) ---------- */
+  /* ---------- drawing: one description, drawn both to the PDF and to the on-screen SVG ---------- */
   function f2(v) { return (Math.round(v * 100) / 100).toString(); }
-  function latin(s) { return String(s).replace(/[‘’]/g, "'").replace(/ /g, ' ').replace(/[^\x20-\xff]/g, '?').replace(/([()\\])/g, '\\$1'); }
-  function pathS(pts, close) { return pts.map(function (p, i) { return f2(p[0]) + ' ' + f2(p[1]) + (i ? ' l' : ' m'); }).join(' ') + (close ? ' h' : ''); }
-  function circ(cx, cy, r) { var p = []; for (var i = 0; i < 24; i++) { var a = i / 24 * 2 * Math.PI; p.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return pathS(p, true); }
-  function txt(x, y, size, s, o) {
-    o = o || {}; var th = (o.rot || 0) * Math.PI / 180, c = Math.cos(th), sn = Math.sin(th);
-    var w = String(s).length * size * (o.bold ? 0.56 : 0.5), dx = o.anchor === 'mid' ? -w / 2 : o.anchor === 'end' ? -w : 0;
-    x += dx * c; y += dx * sn;
-    return (o.col || '0 g') + ' BT /' + (o.bold ? 'F2' : 'F1') + ' 1 Tf ' + f2(size * c) + ' ' + f2(size * sn) + ' ' + f2(size * sn) + ' ' + f2(-size * c) + ' ' + f2(x) + ' ' + f2(y) + ' Tm (' + latin(s) + ') Tj ET ';
+  var NAVY = [0.12, 0.23, 0.47], BLACK = [0, 0, 0], WHITE = [1, 1, 1], GREY = [0.5, 0.5, 0.5], LGREY = [0.72, 0.72, 0.72];
+  var FONTS = { body: 'F1', lab: 'F2', fell: 'F3', labm: 'F4' }, FKEY = { F1: 'Body', F2: 'Lab', F3: 'Fell', F4: 'LabM' };
+  var SVGF = { body: "Alegreya, Georgia, serif", lab: "'Alegreya Sans SC', 'Gill Sans', sans-serif", fell: "'IM Fell French Canon SC', Georgia, serif", labm: "'Alegreya Sans SC', 'Gill Sans', sans-serif" };
+  var SVGW = { body: 400, lab: 700, fell: 400, labm: 500 }, APPROX = { body: 0.48, lab: 0.52, fell: 0.52, labm: 0.5 };
+  var WIN = { 0x20AC: 128, 0x201A: 130, 0x192: 131, 0x201E: 132, 0x2026: 133, 0x2020: 134, 0x2021: 135, 0x2C6: 136, 0x2030: 137, 0x160: 138, 0x2039: 139, 0x152: 140, 0x17D: 142, 0x2018: 145, 0x2019: 146, 0x201C: 147, 0x201D: 148, 0x2022: 149, 0x2013: 150, 0x2014: 151, 0x2DC: 152, 0x2122: 153, 0x161: 154, 0x203A: 155, 0x153: 156, 0x17E: 158, 0x178: 159 };
+  function assets() { return (typeof window !== 'undefined' && window.GaiterAssets) || null; }
+  function winCodes(s) { var out = []; s = String(s); for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); if (c === 0xa0) c = 32; else if (c > 255) c = WIN[c] || 63; else if (c >= 128 && c < 160) c = 63; out.push(c); } return out; }
+  function tw(font, size, s) {
+    var A = assets(), f = A && A[FKEY[FONTS[font]]];
+    if (!f) return String(s).length * size * APPROX[font];
+    var w = 0; winCodes(s).forEach(function (c) { w += c >= 32 ? (f.w[c - 32] || 500) : 500; });
+    return w / 1000 * size;
   }
-  var BLUE = '0.12 0.23 0.47';
+  function hex(c) { return '#' + c.map(function (v) { return ('0' + Math.round(v * 255).toString(16)).slice(-2); }).join(''); }
+
+  function PdfPen() { this.o = ''; }
+  PdfPen.prototype = {
+    seg: function (pts, close) { return pts.map(function (p, i) { return f2(p[0]) + ' ' + f2(p[1]) + (i ? ' l' : ' m'); }).join(' ') + (close ? ' h' : ''); },
+    path: function (pts, close, st) {
+      var o = 'q ' + (st.square ? '0 j 0 J ' : '1 j 1 J ') + (st.dash ? '[' + st.dash.join(' ') + '] 0 d ' : '');
+      if (st.stroke) o += st.stroke.join(' ') + ' RG ' + f2(st.lw || 0.3) + ' w ';
+      if (st.fill) o += st.fill.join(' ') + ' rg ';
+      this.o += o + this.seg(pts, close) + (st.fill && st.stroke ? ' B' : st.fill ? ' f' : ' S') + ' Q ';
+    },
+    circle: function (cx, cy, r, st) { var p = []; for (var i = 0; i < 36; i++) { var a = i / 36 * 2 * Math.PI; p.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } this.path(p, true, st); },
+    text: function (x, y, size, s, o) {
+      o = o || {}; var font = o.font || 'body', th = (o.rot || 0) * Math.PI / 180, c = Math.cos(th), sn = Math.sin(th), w = tw(font, size, s);
+      var dx = o.anchor === 'mid' ? -w / 2 : o.anchor === 'end' ? -w : 0; x += dx * c; y += dx * sn;
+      var str = winCodes(s).map(function (k) { return k === 40 || k === 41 || k === 92 ? '\\' + String.fromCharCode(k) : String.fromCharCode(k); }).join('');
+      this.o += (o.color || BLACK).join(' ') + ' rg BT /' + FONTS[font] + ' 1 Tf ' + f2(size * c) + ' ' + f2(size * sn) + ' ' + f2(size * sn) + ' ' + f2(-size * c) + ' ' + f2(x) + ' ' + f2(y) + ' Tm (' + str + ') Tj ET ';
+    },
+    image: function (x, y, w, h) { this.o += 'q ' + f2(w) + ' 0 0 ' + f2(-h) + ' ' + f2(x) + ' ' + f2(y + h) + ' cm /Im1 Do Q '; this.img = true; },
+    group: function (mat, e, f, fn) { this.o += 'q ' + mat.join(' ') + ' ' + f2(e) + ' ' + f2(f) + ' cm '; fn(this); this.o += 'Q\n'; }
+  };
+  function SvgPen() { this.o = ''; }
+  SvgPen.prototype = {
+    path: function (pts, close, st) {
+      this.o += '<path d="M' + pts.map(function (p) { return f2(p[0]) + ',' + f2(p[1]); }).join('L') + (close ? 'Z' : '') + '" fill="' + (st.fill ? hex(st.fill) : 'none') + '"' +
+        (st.stroke ? ' stroke="' + hex(st.stroke) + '" stroke-width="' + f2(st.lw || 0.3) + '"' + (st.square ? '' : ' stroke-linejoin="round" stroke-linecap="round"') + (st.dash ? ' stroke-dasharray="' + st.dash.join(' ') + '"' : '') : '') + '/>';
+    },
+    circle: function (cx, cy, r, st) {
+      this.o += '<circle cx="' + f2(cx) + '" cy="' + f2(cy) + '" r="' + f2(r) + '" fill="' + (st.fill ? hex(st.fill) : 'none') + '"' + (st.stroke ? ' stroke="' + hex(st.stroke) + '" stroke-width="' + f2(st.lw || 0.3) + '"' : '') + '/>';
+    },
+    text: function (x, y, size, s, o) {
+      o = o || {}; var font = o.font || 'body', th = (o.rot || 0) * Math.PI / 180, w = tw(font, size, s);
+      var dx = o.anchor === 'mid' ? -w / 2 : o.anchor === 'end' ? -w : 0; x += dx * Math.cos(th); y += dx * Math.sin(th);
+      this.o += '<text x="' + f2(x) + '" y="' + f2(y) + '" font-size="' + f2(size) + '" font-family="' + esc(SVGF[font]) + '" font-weight="' + SVGW[font] + '" fill="' + hex(o.color || BLACK) + '"' +
+        (o.rot ? ' transform="rotate(' + o.rot + ' ' + f2(x) + ' ' + f2(y) + ')"' : '') + '>' + esc(s) + '</text>';
+    },
+    image: function (x, y, w, h) { var A = assets(); if (A && A.logoPng) this.o += '<image href="' + A.logoPng + '" x="' + f2(x) + '" y="' + f2(y) + '" width="' + f2(w) + '" height="' + f2(h) + '"/>'; },
+    group: function (mat, e, f, fn) { this.o += '<g transform="matrix(' + mat.join(' ') + ' ' + f2(e) + ' ' + f2(f) + ')">'; fn(this); this.o += '</g>'; }
+  };
+
   function normalise(pc) {
     var mx = Infinity, my = Infinity;
     pc.P.forEach(function (p) { mx = Math.min(mx, p[0]); my = Math.min(my, -p[1]); });
     var Nf = function (p) { return [p[0] - mx, -p[1] - my]; };
     return { pts: pc.P.map(Nf), Nf: Nf };
   }
-  function pieceOps(pc, sa) {
-    var nn = normalise(pc), Nf = nn.Nf, path = pathS(nn.pts, true), o = '1 j 1 J [] 0 d ';
-    if (!pc.noSA && sa > 0) o += '0 G ' + f2(2 * sa + 0.35) + ' w ' + path + ' S 1 G ' + f2(2 * sa - 0.35) + ' w ' + path + ' S 1 g ' + path + ' f 0.35 G 0.3 w [3 2] 0 d ' + path + ' S [] 0 d ';
-    else o += '1 g ' + path + ' f 0 G 0.4 w ' + path + ' S ';
+  function pieceDraw(d, pc, sa) {
+    var nn = normalise(pc), Nf = nn.Nf, P = nn.pts;
+    if (!pc.noSA && sa > 0) {
+      d.path(P, true, { stroke: BLACK, lw: 2 * sa + 0.35 });
+      d.path(P, true, { stroke: WHITE, lw: 2 * sa - 0.35 });
+      d.path(P, true, { fill: WHITE });
+      d.path(P, true, { stroke: GREY, lw: 0.3, dash: [2.5, 1.5] });
+    } else { d.path(P, true, { fill: WHITE }); d.path(P, true, { stroke: BLACK, lw: 0.4 }); }
     pc.mk.forEach(function (k) {
       var a, b, c;
-      if (k.t === 'cl') { a = Nf(k.a); b = Nf(k.b); o += '0.55 G 0.3 w [1 1.5] 0 d ' + pathS([a, b]) + ' S [] 0 d ' + txt(a[0] + 1.2, a[1] - 4, 2.6, tr('kBtn'), { rot: -90, col: '0.45 g' }); }
-      if (k.t === 'bh') { a = Nf(k.a); b = Nf(k.b); o += '0 G 0.6 w ' + pathS([a, b]) + ' S 0.4 w ' + pathS([[a[0], a[1] - 1.5], [a[0], a[1] + 1.5]]) + ' S ' + pathS([[b[0], b[1] - 1.5], [b[0], b[1] + 1.5]]) + ' S '; }
-      if (k.t === 'btn') { c = Nf(k.p); o += '0 G 0.35 w ' + circ(c[0], c[1], k.r) + ' S 0.3 w ' + pathS([[c[0] - 1.5, c[1]], [c[0] + 1.5, c[1]]]) + ' S ' + pathS([[c[0], c[1] - 1.5], [c[0], c[1] + 1.5]]) + ' S '; }
-      if (k.t === 'dot') { c = Nf(k.p); o += '0 g ' + circ(c[0], c[1], 1.2) + ' f '; }
-      if (k.t === 'notch') { c = Nf(k.p); o += '0 g ' + pathS([[c[0] - 2, c[1]], [c[0], c[1] - 2], [c[0] + 2, c[1]], [c[0], c[1] + 2]], true) + ' f '; }
-      if (k.t === 'txt') { c = Nf(k.p); o += txt(c[0], c[1], k.z, k.s); }
-      if (k.t === 'vtxt') { c = Nf(k.p); o += txt(c[0], c[1], k.z, k.s, { rot: -90, anchor: 'end' }); }
+      if (k.t === 'cl') { a = Nf(k.a); b = Nf(k.b); d.path([a, b], false, { stroke: LGREY, lw: 0.3, dash: [0.6, 1.4] }); d.text(a[0] + 1.3, a[1] - 4, 2.6, tr('kBtn'), { rot: -90, font: 'labm', color: GREY }); }
+      if (k.t === 'bh') { a = Nf(k.a); b = Nf(k.b); d.path([a, b], false, { stroke: BLACK, lw: 0.6 }); d.path([[a[0], a[1] - 1.5], [a[0], a[1] + 1.5]], false, { stroke: BLACK, lw: 0.4 }); d.path([[b[0], b[1] - 1.5], [b[0], b[1] + 1.5]], false, { stroke: BLACK, lw: 0.4 }); }
+      if (k.t === 'btn') { c = Nf(k.p); d.circle(c[0], c[1], k.r, { stroke: BLACK, lw: 0.35 }); d.path([[c[0] - 1.5, c[1]], [c[0] + 1.5, c[1]]], false, { stroke: BLACK, lw: 0.3 }); d.path([[c[0], c[1] - 1.5], [c[0], c[1] + 1.5]], false, { stroke: BLACK, lw: 0.3 }); }
+      if (k.t === 'dot') { c = Nf(k.p); d.circle(c[0], c[1], 1.2, { fill: BLACK }); }
+      if (k.t === 'notch') { c = Nf(k.p); d.path([[c[0] - 2, c[1]], [c[0], c[1] - 2], [c[0] + 2, c[1]], [c[0], c[1] + 2]], true, { fill: BLACK }); }
+      if (k.t === 'txt') { c = Nf(k.p); d.text(c[0], c[1], k.z + 0.3, k.s, { font: 'labm' }); }
+      if (k.t === 'vtxt') { c = Nf(k.p); d.text(c[0], c[1], k.z + 0.3, k.s, { font: 'labm', rot: -90, anchor: 'end' }); }
     });
     if (pc.grain) {
       var g = pc.grain, ga = Nf([g[0], g[1]]), gb = Nf([g[0], g[2]]);
-      o += '0 G 0.4 w ' + pathS([ga, gb]) + ' S 0 g ' + pathS([[ga[0], ga[1]], [ga[0] - 1.5, ga[1] - 4], [ga[0] + 1.5, ga[1] - 4]], true) + ' f ' +
-        pathS([[gb[0], gb[1]], [gb[0] - 1.5, gb[1] + 4], [gb[0] + 1.5, gb[1] + 4]], true) + ' f ' + txt(ga[0] + 3.5, (ga[1] + gb[1]) / 2, 3, tr('kGrain'), { rot: -90, anchor: 'mid' });
+      d.path([ga, gb], false, { stroke: BLACK, lw: 0.4 });
+      d.path([[ga[0], ga[1]], [ga[0] - 1.6, ga[1] - 4.5], [ga[0] + 1.6, ga[1] - 4.5]], true, { fill: BLACK });
+      d.path([[gb[0], gb[1]], [gb[0] - 1.6, gb[1] + 4.5], [gb[0] + 1.6, gb[1] + 4.5]], true, { fill: BLACK });
+      d.text(ga[0] + 3.6, (ga[1] + gb[1]) / 2, 3, tr('kGrain'), { rot: -90, anchor: 'mid', font: 'labm' });
     }
     var Lb = Nf(pc.lab);
     if (pc.vlab) {
       var n1 = Nf([pc.vlab[0], pc.lab[1]]), n2 = Nf([pc.vlab[1], pc.lab[1]]);
-      o += txt(n1[0], n1[1], 4, pc.name, { bold: true, rot: -90, anchor: 'mid' }) + txt(n2[0], n2[1], 3, pc.cut, { rot: -90, anchor: 'mid' });
-    } else if (pc.tiny) o += txt(Lb[0], Lb[1], 3, pc.name, { bold: true });
+      d.text(n1[0], n1[1], 4.4, pc.name, { font: 'lab', rot: -90, anchor: 'mid', color: NAVY });
+      d.text(n2[0], n2[1], 3.2, pc.cut, { rot: -90, anchor: 'mid' });
+    } else if (pc.tiny) d.text(Lb[0], Lb[1] + 0.3, 3.4, pc.name, { font: 'lab', color: NAVY });
     else {
-      var an = pc.mid ? 'mid' : undefined, zs = pc.small ? 3.4 : 4.2;
-      o += txt(Lb[0], Lb[1], zs, pc.name, { bold: true, anchor: an }) + txt(Lb[0], Lb[1] + zs + 1, pc.small ? 2.8 : 3.2, pc.cut, { anchor: an });
+      var an = pc.mid ? 'mid' : undefined, zs = pc.small ? 3.8 : 5;
+      d.text(Lb[0], Lb[1], zs, pc.name, { font: 'lab', anchor: an, color: NAVY });
+      d.text(Lb[0], Lb[1] + zs + 0.8, pc.small ? 3 : 3.5, pc.cut, { anchor: an });
     }
-    return o;
+  }
+
+  /* ---------- title block (cartouche), fixed in a corner of the pattern ---------- */
+  var CW = 170, CH = 120;
+  function fmtCm(v) { return (Math.round(v) / 10).toLocaleString(LG); }
+  function cartouche(d, m, grid, nSheets) {
+    var rect = function (x, y, w, h, st) { d.path([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], true, st); };
+    rect(0, 0, CW, CH, { fill: WHITE });
+    rect(0, 0, CW, CH, { stroke: NAVY, lw: 0.9, square: true });
+    rect(2.2, 2.2, CW - 4.4, CH - 4.4, { stroke: NAVY, lw: 0.3, square: true });
+    [[2.2, 2.2], [CW - 2.2, 2.2], [2.2, CH - 2.2], [CW - 2.2, CH - 2.2]].forEach(function (p) { d.path([[p[0] - 1.8, p[1]], [p[0], p[1] - 1.8], [p[0] + 1.8, p[1]], [p[0], p[1] + 1.8]], true, { fill: NAVY }); });
+    // left panel: emblem, regiment name, test square
+    d.image(8, 6.5, 42, 42);
+    var s1 = 3.9, a = tw('fell', s1, '9'), b = tw('fell', s1 * 0.55, 'me'), c = tw('fell', s1, ' Demie Brigade Légère'), x0 = 29 - (a + b + c) / 2;
+    d.text(x0, 55, s1, '9', { font: 'fell', color: NAVY }); d.text(x0 + a, 53.4, s1 * 0.55, 'me', { font: 'fell', color: NAVY }); d.text(x0 + a + b, 55, s1, ' Demie Brigade Légère', { font: 'fell', color: NAVY });
+    d.path([[58, 7], [58, CH - 7]], false, { stroke: NAVY, lw: 0.3 });
+    rect(4, 62, 50, 50, { stroke: BLACK, lw: 0.35, square: true });
+    d.text(29, 86, 4.2, '5 × 5 cm', { font: 'fell', anchor: 'mid' });
+    d.text(29, 91, 2.8, tr('lTest'), { font: 'labm', anchor: 'mid', color: GREY });
+    // right panel: title
+    var X = 63, R = CW - 6, W = R - X, title = m.hun ? 'Guêtres à la hongroise' : 'Guêtres de toile', ts = Math.min(9.5, 9.5 * W / tw('fell', 9.5, title));
+    d.text(X, 15, ts, title, { font: 'fell', color: NAVY });
+    d.text(X, 22.5, 5.2, 'Modèle 1800', { font: 'fell' });
+    d.text(R, 22.5, 3.2, 'Dépôt de la Catalogne · Fet a Catalunya', { anchor: 'end', color: GREY });
+    d.path([[X, 26], [R, 26]], false, { stroke: NAVY, lw: 0.5, square: true });
+    var lab = function (x, y, s) { d.text(x, y, 2.7, s, { font: 'labm', color: GREY }); };
+    var rule = function (y) { d.path([[X, y], [R, y]], false, { stroke: LGREY, lw: 0.25, square: true }); };
+    var Xm = X + W / 2;
+    lab(X, 31.5, tr('fFor'));
+    var who = m.who || '—', wsz = Math.min(6.5, 6.5 * W / Math.max(1, tw('fell', 6.5, who)));
+    d.text(X, 38.5, wsz, who, { font: 'fell' });
+    rule(41.5);
+    lab(X, 46, tr('fMeas'));
+    var ms = tr('kneeS') + ' ' + fmtCm(m.hGar) + ' / ' + fmtCm(m.cGar) + ' · ' + tr('calfS') + ' ' + fmtCm(m.hCalf) + ' / ' + fmtCm(m.cCalf) + ' · ' + tr('ankS') + ' ' + fmtCm(m.hAnk) + ' / ' + fmtCm(m.cAnk) + ' · ' + tr('botS') + ' ' + fmtCm(m.hBot) + ' / ' + fmtCm(m.cBot) + ' cm';
+    d.text(X, 51, Math.min(3.4, 3.4 * W / tw('body', 3.4, ms)), ms);
+    rule(54);
+    lab(X, 58.5, tr('fHeight')); lab(Xm, 58.5, tr('fSa'));
+    d.text(X, 63.5, 3.6, fmtCm(m.hTop - m.hBot) + ' cm · ' + tr('fSide')); d.text(Xm, 63.5, 3.6, m.sa ? tr('saYes') : tr('saNo'));
+    rule(66.5);
+    lab(X, 71, tr('fDate')); d.text(X, 76, 3.6, new Date().toLocaleDateString(LG, { day: 'numeric', month: 'long', year: 'numeric' }));
+    if (grid) {
+      lab(Xm, 71, tr('fSheets', { n: nSheets }));
+      var sc = Math.min((R - Xm) / (grid.c * TW), 9 / (grid.r * TH)), w = TW * sc, h = TH * sc;
+      for (var j = 0; j < grid.r; j++) for (var i = 0; i < grid.c; i++) {
+        var on = grid.used.has(j * 10 + i), px = Xm + i * w, py = 72.5 + j * h;
+        rect(px, py, w, h, on ? { stroke: NAVY, lw: 0.25, fill: [0.86, 0.89, 0.95], square: true } : { stroke: LGREY, lw: 0.2, dash: [0.6, 0.6], square: true });
+      }
+    } else { lab(Xm, 71, tr('fSheet')); d.text(Xm, 76, 3.6, tr('fOneSheet')); }
+    rule(84);
+    // legend
+    var ly = 90;
+    d.path([[X, ly - 1], [X + 9, ly - 1]], false, { stroke: BLACK, lw: 0.5 }); d.text(X + 11, ly, 2.9, tr('lCut'));
+    d.path([[Xm, ly - 1], [Xm + 9, ly - 1]], false, { stroke: GREY, lw: 0.35, dash: [2.5, 1.5] }); d.text(Xm + 11, ly, 2.9, tr('lSew'));
+    ly = 96;
+    d.path([[X, ly - 1], [X + 9, ly - 1]], false, { stroke: BLACK, lw: 0.4 }); d.path([[X + 9, ly - 1], [X + 6, ly - 2.2], [X + 6, ly + 0.2]], true, { fill: BLACK }); d.text(X + 11, ly, 2.9, tr('lGrain'));
+    d.path([[Xm + 2.5, ly - 1], [Xm + 4.5, ly - 3], [Xm + 6.5, ly - 1], [Xm + 4.5, ly + 1]], true, { fill: BLACK }); d.text(Xm + 11, ly, 2.9, tr('lNotch'));
+    rule(100);
+    var lines = wrap(tr('i1') + ' ' + tr('i3'), Math.floor(W / (2.8 * 0.47)));
+    lines.slice(0, 4).forEach(function (s, i) { d.text(X, 105 + i * 3.6, 2.8, s, { color: GREY }); });
   }
 
   /* ---------- nesting on a 5 mm grid ---------- */
@@ -271,68 +406,60 @@
     }
     return { cw: cw, ch: ch, spans: spans, cells: cells, mat: M, sh: sh };
   }
-  function pack(items, Wc, Hc, mode, tile) {
+  // fixed: [item, corner] — the title block is placed first in its corner; the pieces are packed around it
+  function pack(items, Wc, Hc, mode, fixed) {
     var pre = [], occ = [], out = [], y, x, j;
     for (j = 0; j < Hc; j++) { pre.push(new Int32Array(Wc + 1)); occ.push(new Uint8Array(Wc)); }
-    function fits(r, x, y, info) {
-      if (info && tile) { var tx = x % tile[0], ty = y % tile[1]; if (tx + r.cw > tile[0] || ty + r.ch > tile[1]) return false; }
-      for (var j = 0; j < r.ch; j++) { var s = r.spans[j]; if (!s) continue; var row = pre[y + j]; if (row[x + s[1] + 1] - row[x + s[0]]) return false; }
-      return true;
+    function fits(r, x, y) { for (var j = 0; j < r.ch; j++) { var s = r.spans[j]; if (!s) continue; var row = pre[y + j]; if (row[x + s[1] + 1] - row[x + s[0]]) return false; } return true; }
+    function put(it, x, y, r) {
+      for (var j = 0; j < r.ch; j++) {
+        var s = r.spans[j]; if (!s) continue;
+        var o = occ[y + j], p = pre[y + j];
+        for (var i = s[0]; i <= s[1]; i++) o[x + i] = 1;
+        for (i = 0; i < Wc; i++) p[i + 1] = p[i] + o[i];
+      }
+      out.push({ it: it, x: x, y: y, r: r });
     }
+    if (fixed) { var fr = fixed[0].rs[0]; if (fr.cw > Wc || fr.ch > Hc) return null; put(fixed[0], Wc - fr.cw, fixed[1] === 'br' ? Hc - fr.ch - 4 : 0, fr); }
     for (var n = 0; n < items.length; n++) {
       var it = items[n], best = null;
       for (var q = 0; q < it.rs.length; q++) {
         var r = it.rs[q], found = null;
         if (r.cw > Wc || r.ch > Hc) continue;
         if (mode === 2) {
-          for (x = 0; x <= Wc - r.cw && !found; x++) { if (best && x > best.x) break; for (y = 0; y <= Hc - r.ch; y++) if (fits(r, x, y, it.info)) { found = { x: x, y: y, r: r }; break; } }
+          for (x = 0; x <= Wc - r.cw && !found; x++) { if (best && x > best.x) break; for (y = 0; y <= Hc - r.ch; y++) if (fits(r, x, y)) { found = { x: x, y: y, r: r }; break; } }
           if (found && (!best || found.x < best.x || (found.x === best.x && found.y < best.y))) best = found;
           continue;
         }
-        for (y = 0; y <= Hc - r.ch && !found; y++) { if (best && !mode && y > best.y) break; for (x = 0; x <= Wc - r.cw; x++) if (fits(r, x, y, it.info)) { found = { x: x, y: y, r: r }; break; } }
+        for (y = 0; y <= Hc - r.ch && !found; y++) { if (best && !mode && y > best.y) break; for (x = 0; x <= Wc - r.cw; x++) if (fits(r, x, y)) { found = { x: x, y: y, r: r }; break; } }
         if (found) { found.k = mode ? found.y + found.r.ch : found.y; if (!best || found.k < best.k || (found.k === best.k && found.x < best.x)) best = found; }
       }
       if (!best) return null;
-      for (j = 0; j < best.r.ch; j++) {
-        var s = best.r.spans[j]; if (!s) continue;
-        var o = occ[best.y + j], p = pre[best.y + j];
-        for (var i = s[0]; i <= s[1]; i++) o[best.x + i] = 1;
-        for (i = 0; i < Wc; i++) p[i + 1] = p[i] + o[i];
-      }
-      out.push({ it: it, x: best.x, y: best.y, r: best.r });
+      put(it, best.x, best.y, best.r);
     }
     return out;
   }
 
-  var TW = 190, TH = 277, INFO_W = 120, INFO_H = 84;
+  var TW = 190, TH = 275;
   function wrap(s, n) { var out = [], line = ''; String(s).split(' ').forEach(function (w) { if ((line + ' ' + w).trim().length > n && line) { out.push(line); line = w; } else line = (line + ' ' + w).trim(); }); if (line) out.push(line); return out; }
-  function infoOps(m, grid) {
-    var o = '0 G 0.3 w [2 1.5] 0 d ' + pathS([[0, 0], [INFO_W, 0], [INFO_W, INFO_H], [0, INFO_H]], true) + ' S [] 0 d ';
-    o += txt(4, 8, 4.4, tr(m.hun ? 'iHun' : 'iPlain') + ' · 9e Léger 1807', { bold: true });
-    o += '0 G 0.4 w ' + pathS([[4, 14], [54, 14], [54, 64], [4, 64]], true) + ' S ' + txt(29, 40.5, 3.6, '5 × 5 cm', { anchor: 'mid' });
-    var lines = [];
-    [tr('i1'), tr(m.sa ? 'i2' : 'i2n'), tr('i3')].forEach(function (p) { lines = lines.concat(wrap(p, 42), ['']); });
-    var y = 17;
-    lines.forEach(function (s) { if (s) o += txt(59, y, 2.7, s); y += s ? 3.6 : 1.6; });
-    if (grid) {
-      var oy = y + 4, s = Math.min(56 / (grid.c * TW), (INFO_H - 3 - oy) / (grid.r * TH)), w = TW * s, h = TH * s, ox = 59;
-      o += txt(ox, oy - 1.5, 2.7, tr('iSheets', { n: grid.used.size }), { bold: true });
-      for (var jj = 0; jj < grid.r; jj++) for (var ii = 0; ii < grid.c; ii++) {
-        var box = pathS([[ox + ii * w, oy + jj * h], [ox + (ii + 1) * w, oy + jj * h], [ox + (ii + 1) * w, oy + (jj + 1) * h], [ox + ii * w, oy + (jj + 1) * h]], true);
-        if (!grid.used.has(jj * 10 + ii)) { o += '0.7 G 0.2 w [1 1] 0 d ' + box + ' S [] 0 d '; continue; }
-        o += BLUE + ' RG 0.3 w ' + box + ' S ' + txt(ox + ii * w + w / 2, oy + jj * h + h / 2 + 1, 2.6, String.fromCharCode(65 + jj) + (ii + 1), { anchor: 'mid', col: BLUE + ' rg' });
-      }
-    }
-    return o;
-  }
+  function b64bin(s) { return typeof atob === 'function' ? atob(s) : Buffer.from(s, 'base64').toString('latin1'); }
   function makePDF(pages) {
-    var k = 72 / 25.4, objs = [], kids = [], id = 5;
+    var k = 72 / 25.4, objs = [], kids = [], A = assets(), id = 3, fontRefs = [], imgRef = null;
     objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
-    objs[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
-    objs[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+    ['F1', 'F2', 'F3', 'F4'].forEach(function (F, i) {
+      var f = A && A[FKEY[F]];
+      if (!f) { objs[id] = '<< /Type /Font /Subtype /Type1 /BaseFont /' + (i === 1 ? 'Helvetica-Bold' : 'Helvetica') + ' /Encoding /WinAnsiEncoding >>'; fontRefs.push('/' + F + ' ' + id + ' 0 R'); id++; return; }
+      var bin = b64bin(f.b64), ff = id++, fd = id++, fo = id++;
+      objs[ff] = '<< /Length ' + bin.length + ' /Length1 ' + bin.length + ' >>\nstream\n' + bin + '\nendstream';
+      objs[fd] = '<< /Type /FontDescriptor /FontName /' + f.name + ' /Flags 32 /FontBBox [' + f.bbox.join(' ') + '] /ItalicAngle 0 /Ascent ' + f.asc + ' /Descent ' + f.desc + ' /CapHeight ' + f.cap + ' /StemV 80 /FontFile2 ' + ff + ' 0 R >>';
+      objs[fo] = '<< /Type /Font /Subtype /TrueType /BaseFont /' + f.name + ' /FirstChar 32 /LastChar 255 /Widths [' + f.w.join(' ') + '] /FontDescriptor ' + fd + ' 0 R /Encoding /WinAnsiEncoding >>';
+      fontRefs.push('/' + F + ' ' + fo + ' 0 R');
+    });
+    if (A && A.logo) { var lb = b64bin(A.logo.b64); imgRef = id++; objs[imgRef] = '<< /Type /XObject /Subtype /Image /Width ' + A.logo.w + ' /Height ' + A.logo.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ' + lb.length + ' >>\nstream\n' + lb + '\nendstream'; }
+    var res = '<< /Font << ' + fontRefs.join(' ') + ' >>' + (imgRef ? ' /XObject << /Im1 ' + imgRef + ' 0 R >>' : '') + ' >>';
     pages.forEach(function (p) {
       var pid = id++, cid = id++; kids.push(pid + ' 0 R');
-      objs[pid] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + f2(p.w * k) + ' ' + f2(p.h * k) + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + cid + ' 0 R >>';
+      objs[pid] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + f2(p.w * k) + ' ' + f2(p.h * k) + '] /Resources ' + res + ' /Contents ' + cid + ' 0 R >>';
       objs[cid] = '<< /Length ' + p.c.length + ' >>\nstream\n' + p.c + '\nendstream';
     });
     objs[2] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + kids.length + ' >>';
@@ -341,7 +468,7 @@
     var x = s.length;
     s += 'xref\n0 ' + objs.length + '\n0000000000 65535 f \n';
     for (i = 1; i < objs.length; i++) s += String(off[i]).padStart(10, '0') + ' 00000 n \n';
-    s += 'trailer\n<< /Size ' + objs.length + ' /Root 1 0 R >>\nstartxref\n' + x + '\n%%EOF';
+    s += 'trailer\n<< /Size ' + objs.length + ' /Root 1 0 R /Info << /Title (9e Leger - gaiter pattern) /Producer (9e-legere.com) >> >>\nstartxref\n' + x + '\n%%EOF';
     var b = new Uint8Array(s.length); for (i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 255;
     return b;
   }
@@ -349,109 +476,90 @@
   function generate(m) {
     var R = build(m); if (R.warn) return { warn: R.warn };
     var k = 72 / 25.4, gap = 2, items = [];
-    R.pcs.forEach(function (pc) { var D = (pc.noSA ? 0 : m.sa) + gap, pts = normalise(pc).pts; items.push({ pc: pc, ops: pieceOps(pc, m.sa), rs: [0, 1, 2, 3].map(function (q) { return raster(pts, q, D); }) }); });
-    items.push({ info: true, rs: [raster([[0, 0], [INFO_W, 0], [INFO_W, INFO_H], [0, INFO_H]], 0, gap)] });
+    R.pcs.forEach(function (pc) { var D = (pc.noSA ? 0 : m.sa) + gap, pts = normalise(pc).pts; items.push({ pc: pc, rs: [0, 1, 2, 3].map(function (q) { return raster(pts, q, D); }) }); });
+    var cart = { info: true, rs: [raster([[0, 0], [CW, 0], [CW, CH], [0, CH]], 0, gap)] };
     var dim = function (i) { return Math.max(i.rs[0].cw, i.rs[0].ch); };
     var orders = [items.slice().sort(function (a, b) { return b.rs[0].cells - a.rs[0].cells; }), items.slice().sort(function (a, b) { return dim(b) - dim(a); }),
       items.slice().sort(function (a, b) { return Math.min(b.rs[0].cw, b.rs[0].ch) - Math.min(a.rs[0].cw, a.rs[0].ch); })];
-    var area = items.reduce(function (s, i) { return s + i.rs[0].cells; }, 0) * RES * RES, placed = null, grid = null, pages = [];
+    var area = (items.reduce(function (s, i) { return s + i.rs[0].cells; }, 0) + cart.rs[0].cells) * RES * RES, placed = null, grid = null, pages = [];
+    var tc = [TW / RES, TH / RES];
     if (m.fmt === 'a4') {
-      var lb = Math.max(1, Math.ceil(area / (TW * TH))), tc = [Math.floor(TW / RES), Math.floor(TH / RES)], bestN = Infinity, grids = [], c, r;
+      var lb = Math.max(1, Math.ceil(area / (TW * TH))), bestN = Infinity, grids = [], c, r;
       var usedOf = function (res) { var u = new Set(); res.forEach(function (p) { p.r.spans.forEach(function (sp, j) { if (!sp) return; var ty = Math.floor((p.y + j) / tc[1]); for (var i = sp[0]; i <= sp[1]; i += 4) u.add(ty * 10 + Math.floor((p.x + i) / tc[0])); u.add(ty * 10 + Math.floor((p.x + sp[1]) / tc[0])); }); }); return u; };
       var consider = function (res, c, r) { if (!res) return; var u = usedOf(res); if (u.size < bestN || (u.size === bestN && c * r < grid.c * grid.r)) { bestN = u.size; placed = res; grid = { c: c, r: r, used: u }; } };
       for (c = 1; c <= 5; c++) for (r = 1; r <= 5; r++) if (c * r >= lb && c * r <= lb + 4) grids.push([c, r]);
-      grids.forEach(function (g) { orders.forEach(function (o) { [0, 1, 2].forEach(function (md) { consider(pack(o, Math.floor(g[0] * TW / RES), Math.floor(g[1] * TH / RES), md, tc), g[0], g[1]); }); }); });
+      grids.forEach(function (g) { orders.forEach(function (o) { [0, 1, 2].forEach(function (md) { consider(pack(o, g[0] * tc[0], g[1] * tc[1], md, [cart, 'br']), g[0], g[1]); }); }); });
       var seed = 12345, rnd = function () { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }, t0 = Date.now();
       while (bestN > lb && Date.now() - t0 < 1500) grids.forEach(function (g) {
         var o = items.slice().sort(function (p, q) { return q.rs[0].cells * (0.6 + 0.8 * rnd()) - p.rs[0].cells * (0.6 + 0.8 * rnd()); });
-        consider(pack(o, Math.floor(g[0] * TW / RES), Math.floor(g[1] * TH / RES), Math.floor(rnd() * 3), tc), g[0], g[1]);
+        consider(pack(o, g[0] * tc[0], g[1] * tc[1], Math.floor(rnd() * 3), [cart, 'br']), g[0], g[1]);
       });
     } else {
       var bh = Infinity;
-      orders.forEach(function (o) { [0, 1, 2].forEach(function (md) { var res = pack(o, Math.floor(900 / RES), Math.floor(2500 / RES), md, null); if (res) { var h = Math.max.apply(null, res.map(function (p) { return p.y + p.r.ch; })); if (h < bh) { bh = h; placed = res; } } }); });
+      orders.forEach(function (o) { [0, 1, 2].forEach(function (md) { var res = pack(o, 900 / RES, 2500 / RES, md, [cart, 'tr']); if (res) { var h = Math.max.apply(null, res.map(function (p) { return p.y + p.r.ch; })); if (h < bh) { bh = h; placed = res; } } }); });
     }
     if (!placed) return { warn: tr('err_pack') };
-    var draw = function (p) { var M = p.r.mat; return 'q ' + M.join(' ') + ' ' + f2(p.x * RES + p.r.sh[0]) + ' ' + f2(p.y * RES + p.r.sh[1]) + ' cm ' + (p.it.info ? infoOps(m, grid) : p.it.ops) + ' Q\n'; };
-    var boxes = placed.map(function (p) { return [p.x * RES, p.y * RES, (p.x + p.r.cw) * RES, (p.y + p.r.ch) * RES]; });
+    var nSheets = grid ? grid.used.size : 1;
+    var drawAll = function (d, box) {
+      placed.forEach(function (p) {
+        var b = [p.x * RES, p.y * RES, (p.x + p.r.cw) * RES, (p.y + p.r.ch) * RES];
+        if (box && !(b[0] < box[2] && b[2] > box[0] && b[1] < box[3] && b[3] > box[1])) return;
+        d.group(p.r.mat, p.x * RES + p.r.sh[0], p.y * RES + p.r.sh[1], function (dd) { if (p.it.info) cartouche(dd, m, grid, nSheets); else pieceDraw(dd, p.it.pc, m.sa); });
+      });
+    };
+    var tileMarks = function (d, i, j) {
+      var x0 = i * TW, y0 = j * TH;
+      d.path([[x0 + 0.25, y0 + 0.25], [x0 + TW - 0.25, y0 + 0.25], [x0 + TW - 0.25, y0 + TH - 0.25], [x0 + 0.25, y0 + TH - 0.25]], true, { stroke: NAVY, lw: 0.4, square: true });
+      d.text(x0 + TW - 5, y0 + TH - 6, 9, String.fromCharCode(65 + j) + (i + 1), { font: 'fell', anchor: 'end', color: NAVY });
+      d.text(x0 + TW - 5, y0 + TH - 16, 2.8, tr('iTile', { r: j + 1, R: grid.r, c: i + 1, C: grid.c }), { anchor: 'end', color: NAVY, font: 'labm' });
+    };
+    var LW, LH;
     if (grid) {
+      LW = grid.c * TW; LH = grid.r * TH;
       for (var j = 0; j < grid.r; j++) for (var i = 0; i < grid.c; i++) {
         if (!grid.used.has(j * 10 + i)) continue;
-        var x0 = i * TW, y0 = j * TH, lbl = String.fromCharCode(65 + j) + (i + 1), body = '';
-        placed.forEach(function (p, n) { var b = boxes[n]; if (b[0] < x0 + TW && b[2] > x0 && b[1] < y0 + TH && b[3] > y0) body += draw(p); });
-        pages.push({ w: 210, h: 297, c: 'q ' + f2(k) + ' 0 0 ' + f2(-k) + ' ' + f2(k * (10 - x0)) + ' ' + f2(k * (287 + y0)) + ' cm ' + x0 + ' ' + y0 + ' ' + TW + ' ' + TH + ' re W n\n' + body +
-          BLUE + ' RG 0.4 w [] 0 d ' + pathS([[x0 + 0.2, y0 + 0.2], [x0 + TW - 0.2, y0 + 0.2], [x0 + TW - 0.2, y0 + TH - 0.2], [x0 + 0.2, y0 + TH - 0.2]], true) + ' S ' +
-          txt(x0 + TW - 4, y0 + TH - 5, 6, lbl, { bold: true, anchor: 'end', col: BLUE + ' rg' }) +
-          txt(x0 + TW - 4, y0 + TH - 12, 2.8, tr('iTile', { r: j + 1, R: grid.r, c: i + 1, C: grid.c }), { anchor: 'end', col: BLUE + ' rg' }) + 'Q' });
+        var x0 = i * TW, y0 = j * TH, pen = new PdfPen();
+        drawAll(pen, [x0, y0, x0 + TW, y0 + TH]); tileMarks(pen, i, j);
+        pages.push({ w: 210, h: 297, c: 'q ' + f2(k) + ' 0 0 ' + f2(-k) + ' ' + f2(k * (10 - x0)) + ' ' + f2(k * (287 + y0)) + ' cm ' + x0 + ' ' + y0 + ' ' + TW + ' ' + TH + ' re W n\n' + pen.o + 'Q' });
       }
     } else {
-      var W = Math.max.apply(null, boxes.map(function (b) { return b[2]; })) + 10, Hh = Math.max.apply(null, boxes.map(function (b) { return b[3]; })) + 10;
-      pages.push({ w: W, h: Hh, c: 'q ' + f2(k) + ' 0 0 ' + f2(-k) + ' ' + f2(5 * k) + ' ' + f2((Hh - 5) * k) + ' cm\n' + placed.map(draw).join('') + 'Q' });
+      LW = Math.max.apply(null, placed.map(function (p) { return (p.x + p.r.cw) * RES; })); LH = Math.max.apply(null, placed.map(function (p) { return (p.y + p.r.ch) * RES; }));
+      var pb = new PdfPen(); drawAll(pb, null);
+      pages.push({ w: LW + 10, h: LH + 10, c: 'q ' + f2(k) + ' 0 0 ' + f2(-k) + ' ' + f2(5 * k) + ' ' + f2((LH + 5) * k) + ' cm\n' + pb.o + 'Q' });
     }
-    var LW = grid ? grid.c * TW : Math.max.apply(null, boxes.map(function (b) { return b[2]; })), LH = grid ? grid.r * TH : Math.max.apply(null, boxes.map(function (b) { return b[3]; }));
-    return { bytes: makePDF(pages), grid: grid, pages: pages, placed: placed, W: LW, H: LH, m: m };
+    // on-screen preview drawn from the same description
+    var sv = new SvgPen(); drawAll(sv, null);
+    if (grid) for (var jj = 0; jj < grid.r; jj++) for (var ii = 0; ii < grid.c; ii++) if (grid.used.has(jj * 10 + ii)) tileMarks(sv, ii, jj);
+    var svg = '<svg class="pgen-svg" viewBox="-4 -4 ' + f2(LW + 8) + ' ' + f2(LH + 8) + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + esc(tr('prev')) + '"><rect x="-4" y="-4" width="' + f2(LW + 8) + '" height="' + f2(LH + 8) + '" fill="#fff"/>' + sv.o + '</svg>';
+    return { bytes: makePDF(pages), grid: grid, pages: pages, svg: svg, nSheets: nSheets };
   }
 
-
-  /* ---------- on-screen preview (SVG, same layout as the PDF) ---------- */
-  function sTxt(x, y, size, str, o) {
-    o = o || {};
-    return '<text x="' + f2(x) + '" y="' + f2(y) + '" font-size="' + size + '"' + (o.bold ? ' font-weight="700"' : '') + (o.anchor === 'mid' ? ' text-anchor="middle"' : o.anchor === 'end' ? ' text-anchor="end"' : '') +
-      (o.rot ? ' transform="rotate(' + o.rot + ' ' + f2(x) + ' ' + f2(y) + ')"' : '') + (o.fill ? ' fill="' + o.fill + '"' : '') + '>' + esc(str) + '</text>';
-  }
-  function dPath(pts) { return 'M' + pts.map(function (p) { return f2(p[0]) + ',' + f2(p[1]); }).join('L') + 'Z'; }
-  function ln(a, b, st) { return '<line x1="' + f2(a[0]) + '" y1="' + f2(a[1]) + '" x2="' + f2(b[0]) + '" y2="' + f2(b[1]) + '" ' + st + '/>'; }
-  function pieceSvg(pc, sa) {
-    var nn = normalise(pc), Nf = nn.Nf, d = dPath(nn.pts), o = '';
-    if (!pc.noSA && sa > 0) o += '<path d="' + d + '" fill="none" stroke="#000" stroke-width="' + f2(2 * sa + 0.8) + '" stroke-linejoin="round"/><path d="' + d + '" fill="none" stroke="#fff" stroke-width="' + f2(2 * sa - 0.8) + '" stroke-linejoin="round"/><path d="' + d + '" fill="#fff" stroke="#888" stroke-width="0.6" stroke-dasharray="3 2"/>';
-    else o += '<path d="' + d + '" fill="#fff" stroke="#000" stroke-width="0.8"/>';
-    pc.mk.forEach(function (k) {
-      var c;
-      if (k.t === 'cl') o += ln(Nf(k.a), Nf(k.b), 'stroke="#999" stroke-width="0.6" stroke-dasharray="1 1.5"');
-      if (k.t === 'bh') o += ln(Nf(k.a), Nf(k.b), 'stroke="#000" stroke-width="1.2"');
-      if (k.t === 'btn') { c = Nf(k.p); o += '<circle cx="' + f2(c[0]) + '" cy="' + f2(c[1]) + '" r="' + k.r + '" fill="none" stroke="#000" stroke-width="0.8"/>'; }
-      if (k.t === 'dot') { c = Nf(k.p); o += '<circle cx="' + f2(c[0]) + '" cy="' + f2(c[1]) + '" r="1.8"/>'; }
-      if (k.t === 'notch') { c = Nf(k.p); o += '<path d="M' + f2(c[0] - 2.5) + ',' + f2(c[1]) + 'l2.5,-2.5l2.5,2.5l-2.5,2.5z"/>'; }
-    });
-    if (pc.grain) { var g = pc.grain; o += ln(Nf([g[0], g[1]]), Nf([g[0], g[2]]), 'stroke="#000" stroke-width="0.7"'); }
-    var Lb = Nf(pc.lab);
-    if (pc.vlab) { var n1 = Nf([pc.vlab[0], pc.lab[1]]); o += sTxt(n1[0], n1[1], 6, pc.name, { bold: true, rot: -90, anchor: 'mid' }); }
-    else if (pc.tiny) o += sTxt(Lb[0], Lb[1] + 1.5, 6, pc.name, { bold: true });
-    else o += sTxt(Lb[0], Lb[1], pc.small ? 6 : 8, pc.name, { bold: true, anchor: pc.mid ? 'mid' : undefined });
-    return o;
-  }
-  function previewSvg(r) {
-    var m = r.m, g = r.grid, o = '<svg class="pgen-svg" viewBox="-4 -4 ' + f2(r.W + 8) + ' ' + f2(r.H + 8) + '" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, Arial, sans-serif" role="img" aria-label="' + esc(tr('prev')) + '">' +
-      '<rect x="-4" y="-4" width="' + f2(r.W + 8) + '" height="' + f2(r.H + 8) + '" fill="#fff"/>';
-    r.placed.forEach(function (p) {
-      o += '<g transform="matrix(' + p.r.mat.join(' ') + ' ' + f2(p.x * RES + p.r.sh[0]) + ' ' + f2(p.y * RES + p.r.sh[1]) + ')">';
-      if (p.it.info) o += '<rect width="' + INFO_W + '" height="' + INFO_H + '" fill="#fff" stroke="#000" stroke-width="0.6" stroke-dasharray="2 1.5"/>' + sTxt(4, 9, 6, tr(m.hun ? 'iHun' : 'iPlain'), { bold: true }) +
-        '<rect x="4" y="14" width="50" height="50" fill="none" stroke="#000" stroke-width="0.7"/>' + sTxt(29, 41, 5, '5 × 5 cm', { anchor: 'mid' });
-      else o += pieceSvg(p.it.pc, m.sa);
-      o += '</g>';
-    });
-    if (g) for (var j = 0; j < g.r; j++) for (var i = 0; i < g.c; i++) {
-      if (!g.used.has(j * 10 + i)) continue;
-      o += '<rect x="' + (i * TW + 1) + '" y="' + (j * TH + 1) + '" width="' + (TW - 2) + '" height="' + (TH - 2) + '" fill="none" stroke="#2c4fb0" stroke-width="1.8" opacity=".7"/>' +
-        sTxt(i * TW + TW - 6, j * TH + TH - 8, 22, String.fromCharCode(65 + j) + (i + 1), { bold: true, anchor: 'end', fill: '#2c4fb0' });
-    }
-    return o + '</svg>';
-  }
   /* ---------- user interface ---------- */
   function legSvg() {
     // side view of the lower leg (toe to the left) with the gaiter; numbered lines match the measurement rows
-    var lines = [[1, 112], [2, 185], [3, 252], [4, 298]];
+    var lines = [[1, 34], [2, 82], [3, 252], [4, 316]];
     return '<svg class="pgen-leg" viewBox="0 0 200 340" role="img" aria-label="' + esc(tr('fig')) + '">' +
       '<path class="pg-skin" d="M68 0 C70 80 72 180 72 250 C72 262 74 272 78 282 L128 300 C122 284 118 270 120 250 C124 220 148 180 155 130 C160 90 156 40 146 0 Z"/>' +
       '<path class="pg-shoe" d="M128 298 C110 294 92 290 80 284 C64 292 40 304 26 312 C18 317 18 324 20 330 L134 330 L134 306 Z"/>' +
-      '<path class="pg-gaiter" d="M70 100 L80 97 L86 106 L93 98 C110 101 135 108 156 117 C155 160 133 205 123 240 C118 258 120 280 129 301 L100 297 C92 296 84 292 78 288 L56 304 L66 282 C71 270 72 250 72 220 C72 180 71 140 70 100 Z"/>' +
-      '<path class="pg-pip" d="M70 100 L80 97 L86 106 L93 98 C110 101 135 108 156 117"/>' +
-      '<circle class="pg-tas" cx="86" cy="111" r="3.2"/>' +
+      '<path class="pg-gaiter" d="M69 70 L79 67 L85 76 L92 68 C110 71 135 76 158 82 C160 140 133 205 123 240 C118 258 120 284 132 316 L100 316 L80 304 L40 318 L64 286 C71 270 72 250 72 220 C72 180 70 120 69 70 Z"/>' +
+      '<path class="pg-pip" d="M69 70 L79 67 L85 76 L92 68 C110 71 135 76 158 82"/>' +
+      '<circle class="pg-tas" cx="85" cy="81" r="3.2"/>' +
       '<line class="pg-floor" x1="4" y1="330" x2="196" y2="330"/>' +
       lines.map(function (l) {
         return '<line class="pg-h" x1="12" y1="' + l[1] + '" x2="12" y2="330"/><path class="pg-ar" d="M8.5 ' + (l[1] + 6) + ' L12 ' + l[1] + ' L15.5 ' + (l[1] + 6) + '"/>' +
           '<line class="pg-m" x1="12" y1="' + l[1] + '" x2="172" y2="' + l[1] + '"/>' +
           '<circle class="pg-n" cx="184" cy="' + l[1] + '" r="10"/><text class="pg-nt" x="184" y="' + (l[1] + 4.5) + '" text-anchor="middle">' + l[0] + '</text>';
       }).join('') + '</svg>';
+  }
+  // fonts and emblem for the PDF (about 300 KB), loaded the first time a pattern is generated
+  var SELF = (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) || '';
+  function loadAssets(cb) {
+    var go = function () { setTimeout(cb, 30); };
+    if (assets() || !SELF) return go();
+    var sc = document.createElement('script');
+    sc.src = SELF.replace(/gaiters\.js(\?.*)?$/, 'gaiters-assets.js$1');
+    sc.onload = go; sc.onerror = go;
+    document.head.appendChild(sc);
   }
   function mount(el) {
     LG = document.documentElement.lang || 'en';
@@ -468,11 +576,12 @@
       '<div class="pgen-grid"><figure class="pgen-fig">' + legSvg() + '<figcaption>' + esc(tr('fig')) + '</figcaption></figure>' +
       '<div class="pgen-form"><p class="pgen-how">' + esc(tr('howto')) + '</p>' +
       '<div class="pg-head"><span></span><span></span><span>' + esc(tr('hgt')) + '</span><span>' + esc(tr('circ')) + '</span></div>' +
-      row(1, 'l1', 'h1', 'hTop', 'cTop') + row(2, 'l2', 'h2', 'hLow', 'cLow') + row(3, 'l3', 'h3', 'hAnk', 'cAnk') + row(4, 'l4', 'h4', 'hBot', 'cBot') +
-      '<div class="pg-row pg-row-sole"><span class="pg-num" aria-hidden="true">5</span><div class="pg-lab"><strong>' + esc(tr('l5')) + '</strong><small>' + esc(tr('h5')) + '</small></div><label class="pg-in"><span>cm</span>' + num('sole') + '</label><span></span></div>' +
+      row(1, 'l1', 'h1', 'hGar', 'cGar') + row(2, 'l2', 'h2', 'hCalf', 'cCalf') + row(3, 'l3', 'h3', 'hAnk', 'cAnk') + row(4, 'l4', 'h4', 'hBot', 'cBot') +
+      '<p class="pgen-topnote">' + esc(tr('topnote')) + '</p>' +
       '</div></div>' +
       '<div class="pgen-opts"><label class="pg-sel"><span>' + esc(tr('style')) + '</span><select id="pg-style"><option value="hun">' + esc(tr('hun')) + '</option><option value="plain">' + esc(tr('plain')) + '</option></select></label>' +
       '<label class="pg-sel"><span>' + esc(tr('fmt')) + '</span><select id="pg-fmt"><option value="a4">' + esc(tr('a4')) + '</option><option value="big">' + esc(tr('big')) + '</option></select></label>' +
+      '<label class="pg-sel pg-who"><span>' + esc(tr('whoL')) + '</span><input type="text" id="pg-who" maxlength="60" autocomplete="off"></label>' +
       '<label class="pg-chk"><input type="checkbox" id="pg-sa"> <span>' + esc(tr('sa')) + '</span></label></div>' +
       '<p class="pgen-pieces">' + esc(tr('pieces')) + '</p>' +
       '<div class="pgen-go"><button type="button" class="btn pgen-btn" id="pg-gen">' + esc(tr('gen')) + '</button><p class="pgen-status" id="pg-status" aria-live="polite"></p></div>' +
@@ -483,6 +592,7 @@
     if (opt.style) q('style').value = opt.style;
     if (opt.fmt) q('fmt').value = opt.fmt;
     q('sa').checked = opt.sa !== false;
+    q('who').value = el.getAttribute('data-pgen-name') || opt.who || '';
     var btn = q('gen'), st = q('status'), pv = q('prev'), last = null;
     q('dl').addEventListener('click', function () {
       if (!last) return;
@@ -497,31 +607,31 @@
       var v = {}, m = {};
       IDS.forEach(function (k) { v[k] = parseFloat(String(q(k).value).replace(',', '.')); m[k] = v[k] * 10; });
       var hun = q('style').value === 'hun', sa = q('sa').checked, fmt = q('fmt').value;
-      try { localStorage.setItem('9e-gaiterM', JSON.stringify(v)); localStorage.setItem('9e-gaiterOpt', JSON.stringify({ style: q('style').value, fmt: fmt, sa: sa })); } catch (e) { /* ignore */ }
-      m.hun = hun; m.fmt = fmt; m.ease = 15; m.sa = sa ? 10 : 0; m.nBtn = 10; m.btnD = 13.5; m.lap = 15; m.fh = 45; m.ul = 30; m.fu = 50;
+      try { localStorage.setItem('9e-gaiterM', JSON.stringify(v)); localStorage.setItem('9e-gaiterOpt', JSON.stringify({ style: q('style').value, fmt: fmt, sa: sa, who: q('who').value })); } catch (e) { /* ignore */ }
+      m.hun = hun; m.fmt = fmt; m.who = q('who').value.trim(); m.sa = sa ? 10 : 0; m.nBtn = 10; m.btnD = 13.5; m.lap = 15; m.fh = 45; m.ul = 30; m.fu = 50;
       m.rise = hun ? 30 : 0; m.drop = hun ? 20 : 0; m.nd = hun ? 25 : 0; m.nw = hun ? 30 : 0; m.vLen = 70; m.vW = 40; m.spDrop = 30; m.facD = 60; m.strapW = 20;
       btn.disabled = true; btn.textContent = tr('working'); st.textContent = ''; st.classList.remove('err');
-      setTimeout(function () {
+      loadAssets(function () {
         try {
           var r = generate(m);
           if (r.warn) { st.textContent = r.warn; st.classList.add('err'); pv.hidden = true; last = null; }
           else {
             last = { bytes: r.bytes, name: 'gaiter-pattern-' + (hun ? 'hungarian' : 'plain') + '-' + (r.grid ? 'A4' : 'large-sheet') + '.pdf' };
             var p = r.pages[0];
-            st.textContent = r.grid ? tr('ready_a4', { n: r.pages.length }) : tr('ready_big', { w: (p.w / 10).toFixed(0), h: (p.h / 10).toFixed(0) });
-            q('box').innerHTML = previewSvg(r);
+            st.textContent = r.grid ? tr('ready_a4', { n: r.nSheets }) : tr('ready_big', { w: (p.w / 10).toFixed(0), h: (p.h / 10).toFixed(0) });
+            q('box').innerHTML = r.svg;
             q('hint').textContent = r.grid ? tr('prevA4') : '';
             pv.hidden = false;
             if (pv.scrollIntoView) pv.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }
         } catch (e) { st.textContent = e.message; st.classList.add('err'); }
         btn.disabled = false; btn.textContent = tr('gen');
-      }, 30);
+      });
     });
     el.setAttribute('data-ready', '1');
   }
   function scan() { var els = document.querySelectorAll('[data-pgen]:not([data-ready])'); for (var i = 0; i < els.length; i++) mount(els[i]); }
-  window.GaiterPattern = { generate: generate, build: build, _prev: function (r) { return previewSvg(r); }, setLang: function (l) { LG = l; } };
+  window.GaiterPattern = { generate: generate, build: build, setLang: function (l) { LG = l; } };
   if (typeof document !== 'undefined' && document.addEventListener) {
     var start = function () { scan(); new MutationObserver(scan).observe(document.body, { childList: true, subtree: true }); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

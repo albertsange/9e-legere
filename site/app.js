@@ -1216,7 +1216,7 @@ function campaignBlock() {
         ((PV('just') || E) ? '<h3 class="sum-h">' + esc(t('just')) + '</h3>' + F('priv.just.' + lg, PV('just'), 'p', '', { pid: id }) : '') +
         ((PV('build') || E && pv.build) ? '<h3 class="sum-h">' + esc(t('build_h')) + '</h3>' + F('priv.build.' + lg, PV('build'), 'div', 'build-list', { pid: id }) : '') +
         (st === 'pending' && !E ? '<p><a class="tlink" href="#decisions">' + esc(L((S.site.decisions || {}).title) || t('decisions')) + '</a></p>' : '') +
-        (id === 'guetres' && !E ? '<section class="pgen" data-pgen="guetres"></section>' : '') + '</div>';
+        (id === 'guetres' && !E ? '<section class="pgen" data-pgen="guetres" data-pgen-name="' + esc(S.profile ? (S.profile.nom_guerre || S.profile.first_name || '') : '') + '"></section>' : '') + '</div>';
       var dlIdx = panels.map(function (x) { return x[0]; }).indexOf('dl');
       panels.splice(dlIdx < 0 ? panels.length : dlIdx, 0, ['model9', null, m9]);
       var addImg = E ? '<div class="fig-add"><button type="button" class="btn fig-add-btn" data-act="fig-add">📷 ' + esc(t('add_img_here')) + '</button><span class="muted">' + esc(t('add_img_hint')) + '</span></div>' : '';
