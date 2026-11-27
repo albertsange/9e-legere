@@ -38,7 +38,10 @@
     fmt: { en: 'Print format', ca: 'Format d’impressió', fr: 'Format d’impression', it: 'Formato di stampa', de: 'Druckformat' },
     a4: { en: 'A4 sheets (home printer)', ca: 'Fulls A4 (impressora de casa)', fr: 'Feuilles A4 (imprimante domestique)', it: 'Fogli A4 (stampante di casa)', de: 'A4-Blätter (Heimdrucker)' },
     big: { en: 'One large sheet (print shop)', ca: 'Un sol full gran (copisteria)', fr: 'Une grande feuille (reprographie)', it: 'Un unico foglio grande (copisteria)', de: 'Ein großes Blatt (Copyshop)' },
-    gen: { en: 'Generate PDF', ca: 'Genera el PDF', fr: 'Générer le PDF', it: 'Genera il PDF', de: 'PDF erstellen' },
+    gen: { en: 'Generate pattern', ca: 'Genera el patró', fr: 'Générer le patron', it: 'Genera il cartamodello', de: 'Schnittmuster erstellen' },
+    dl: { en: 'Download PDF', ca: 'Descarrega el PDF', fr: 'Télécharger le PDF', it: 'Scarica il PDF', de: 'PDF herunterladen' },
+    prev: { en: 'Preview', ca: 'Previsualització', fr: 'Aperçu', it: 'Anteprima', de: 'Vorschau' },
+    prevA4: { en: 'The blue frames are the A4 sheets.', ca: 'Els requadres blaus són els fulls A4.', fr: 'Les cadres bleus sont les feuilles A4.', it: 'I riquadri blu sono i fogli A4.', de: 'Die blauen Rahmen sind die A4-Blätter.' },
     working: { en: 'Generating…', ca: 'Generant…', fr: 'Génération…', it: 'Generazione…', de: 'Wird erstellt…' },
     note: {
       en: 'Print at 100 % (actual size) and check the 5 cm square before cutting. Make a trial in cheap cloth first.',
@@ -52,8 +55,8 @@
       fr: 'Le patron contient : A et B, guêtre (drap) ; C, pointe avant (drap et toile) ; D et E, parementures du haut ; G et H, parementures de la fermeture ; I et J, doublures du bas (toile) ; F, sous-pied (cuir).',
       it: 'Il cartamodello contiene: A e B, ghetta (panno); C, punta anteriore (panno e lino); D ed E, paramonture superiori; G e H, paramonture della chiusura; I e J, fodere inferiori (lino); F, sottopiede (cuoio).',
       de: 'Das Schnittmuster enthält: A und B, Gamasche (Tuch); C, Vorderspitze (Tuch und Leinen); D und E, obere Besätze; G und H, Verschlussbesätze; I und J, untere Futter (Leinen); F, Steg (Leder).' },
-    ready_a4: { en: 'PDF ready: {n} A4 sheets.', ca: 'PDF a punt: {n} fulls A4.', fr: 'PDF prêt : {n} feuilles A4.', it: 'PDF pronto: {n} fogli A4.', de: 'PDF fertig: {n} A4-Blätter.' },
-    ready_big: { en: 'PDF ready: one sheet of {w} × {h} cm.', ca: 'PDF a punt: un full de {w} × {h} cm.', fr: 'PDF prêt : une feuille de {w} × {h} cm.', it: 'PDF pronto: un foglio di {w} × {h} cm.', de: 'PDF fertig: ein Blatt von {w} × {h} cm.' },
+    ready_a4: { en: 'Pattern ready: {n} A4 sheets.', ca: 'Patró a punt: {n} fulls A4.', fr: 'Patron prêt\u00a0: {n} feuilles A4.', it: 'Cartamodello pronto: {n} fogli A4.', de: 'Schnittmuster fertig: {n} A4-Blätter.' },
+    ready_big: { en: 'Pattern ready: one sheet of {w} × {h} cm.', ca: 'Patró a punt: un full de {w} × {h} cm.', fr: 'Patron prêt\u00a0: une feuille de {w} × {h} cm.', it: 'Cartamodello pronto: un foglio di {w} × {h} cm.', de: 'Schnittmuster fertig: ein Blatt von {w} × {h} cm.' },
     err_fill: { en: 'Fill in every measurement.', ca: 'Omple totes les mesures.', fr: 'Remplissez toutes les mesures.', it: 'Compila tutte le misure.', de: 'Bitte alle Maße ausfüllen.' },
     err_order: { en: 'Heights must increase from the bottom to the top of the gaiter.', ca: 'Les alçades han d’anar creixent de baix a dalt de la polaina.', fr: 'Les hauteurs doivent croître du bas vers le haut de la guêtre.', it: 'Le altezze devono crescere dal basso verso l’alto della ghetta.', de: 'Die Höhen müssen von der Unter- zur Oberkante der Gamasche zunehmen.' },
     err_pack: { en: 'The pieces could not be arranged. Check the measurements.', ca: 'No s’han pogut col·locar les peces. Revisa les mesures.', fr: 'Les pièces n’ont pas pu être disposées. Vérifiez les mesures.', it: 'Non è stato possibile disporre i pezzi. Controlla le misure.', de: 'Die Teile konnten nicht angeordnet werden. Bitte Maße prüfen.' },
@@ -116,19 +119,23 @@
     if (IDS.some(function (k) { return !isFinite(m[k]) || m[k] <= 0; })) return { warn: tr('err_fill') };
     if (!(m.hBot < m.hAnk && m.hAnk < m.hLow && m.hLow < m.hTop)) return { warn: tr('err_order') };
     var C0 = pchip([m.hBot, m.hAnk, m.hLow, m.hTop], [m.cBot, m.cAnk, m.cLow, m.cTop]), C = function (h) { return C0(h) + m.ease; };
+    // below the ankle the body flares only a little; the rest of the bottom circumference
+    // is taken by the instep slit and the spat that fills it
+    var CB = function (h) { return h >= m.hAnk ? C(h) : C(m.hAnk) + (C(h) - C(m.hAnk)) * 0.3; };
+    var vW = Math.max(40, C(m.hBot) - CB(m.hBot)), vLen = Math.min(Math.max(70, vW * 1.1), m.hAnk - m.hBot + 30);
     var SB = 0.75, Cref = Infinity, h;
-    for (h = m.hBot; h <= m.hTop + m.rise; h += 2) Cref = Math.min(Cref, C(h));
-    var WL = function (h) { return SB * Cref + (C(h) - Cref) / 2; }, WS = function (h) { return (1 - SB) * Cref + (C(h) - Cref) / 2; };
+    for (h = m.hBot; h <= m.hTop + m.rise; h += 2) Cref = Math.min(Cref, CB(h));
+    var WL = function (h) { return SB * Cref + (CB(h) - Cref) / 2; }, WS = function (h) { return (1 - SB) * Cref + (CB(h) - Cref) / 2; };
     var XL = function (s, h) { return s / SB * WL(h); }, XS = function (s, h) { return (1 - s) / (1 - SB) * WS(h); };
     var Tp = function (s) {
       var phi = s - 0.25, c = Math.cos(2 * Math.PI * phi), t = m.hTop + (c > 0 ? m.rise * c : m.drop * c), dx = Math.abs(phi) * C(m.hTop);
       if (m.nw && dx < m.nw / 2) t -= m.nd * (1 - dx / (m.nw / 2));
       return t;
     };
-    var N = 100, pcs = [], yTop = Tp(0), hLin = Math.max(m.hAnk, m.hBot + m.vLen) + 20, xf = XL(0.25, m.hBot);
+    var N = 100, pcs = [], yTop = Tp(0), hLin = Math.max(m.hAnk, m.hBot + vLen) + 20, xf = Math.max(XL(0.25, m.hBot), vW / 2 + 15);
     var nH = m.nBtn + 1, by = function (i) { return m.hBot + 15 + (yTop - 15 - (m.hBot + 15)) * i / (nH - 1); }, bh = m.btnD + 3, i, P, mk, s, t, hB;
     // A — front and inner side (buttonholes)
-    P = [[-m.lap, m.hBot], [xf - m.vW / 2, m.hBot], [xf, m.hBot + m.vLen], [xf + m.vW / 2, m.hBot]]; hB = Tp(SB);
+    P = [[-m.lap, m.hBot], [xf - vW / 2, m.hBot], [xf, m.hBot + vLen], [xf + vW / 2, m.hBot]]; hB = Tp(SB);
     for (i = 0; i <= N; i++) { h = m.hBot + (hB - m.hBot) * i / N; P.push([WL(h), h]); }
     for (i = N; i >= 0; i--) { s = SB * i / N; t = Tp(s); P.push([XL(s, t), t]); }
     P.push([-m.lap, yTop]);
@@ -137,7 +144,7 @@
     mk.push({ t: 'txt', p: [bh + 3, by(nH - 1) - 1], s: tr('k11'), z: 3 });
     if (m.hun) { var xt = XL(0.25, m.hTop); mk.push({ t: 'dot', p: [xt, Tp(0.25) - 6] }, { t: 'txt', p: [xt + 4, Tp(0.25) - 7], s: tr('kTas'), z: 3 }); }
     var xi = XL(0.5, m.hBot);
-    mk.push({ t: 'dot', p: [xi, m.hBot + 8] }, { t: 'txt', p: [xi + 3, m.hBot + 12], s: tr('kStrIn'), z: 3 }, { t: 'notch', p: [xf, m.hBot + m.vLen] });
+    mk.push({ t: 'dot', p: [xi, m.hBot + 8] }, { t: 'txt', p: [xi + 3, m.hBot + 12], s: tr('kStrIn'), z: 3 }, { t: 'notch', p: [xf, m.hBot + vLen] });
     pcs.push({ name: 'A · ' + tr('pA'), cut: tr('cCloth'), P: P, mk: mk, grain: [0.78 * WL(m.hLow), m.hLow - 50, m.hLow + 50], lab: [30, m.hLow + 20] });
     // B — back and outer side (buttons)
     P = [[-m.ul, m.hBot], [WS(m.hBot), m.hBot]];
@@ -150,7 +157,7 @@
     mk.push({ t: 'btn', p: [sx, m.hBot + 14], r: m.btnD / 2 }, { t: 'txt', p: [sx + 9, m.hBot + 13], s: tr('kStrB'), z: 3 });
     pcs.push({ name: 'B · ' + tr('pB'), cut: tr('cCloth'), P: P, mk: mk, grain: [0.78 * WS(m.hLow), m.hLow - 50, m.hLow + 50], lab: [11, m.hLow + 20] });
     // C — spat
-    var Lv = Math.hypot(m.vLen, m.vW / 2), R = Lv + m.spDrop, half = Math.atan2(m.vW / 2, m.vLen) + 0.35;
+    var Lv = Math.hypot(vLen, vW / 2), R = Lv + m.spDrop, half = Math.atan2(vW / 2, vLen) + 0.35;
     P = [[0, 0]];
     for (i = 0; i <= 40; i++) { var a = -half + 2 * half * i / 40; P.push([R * Math.sin(a), -R * Math.cos(a)]); }
     mk = [-half, half].map(function (a) { return { t: 'notch', p: [Lv * Math.sin(a), -Lv * Math.cos(a)] }; });
@@ -167,11 +174,11 @@
     t = Tp(0.875) - m.facD / 2;
     pcs.push({ name: 'E · ' + tr('pE'), cut: tr('cLinen'), P: fac(SB, 1, XS), mk: [], lab: [XS(0.875, t), t + 1], mid: true });
     // I, J — bottom linings
-    var xs = -m.lap + m.fh - 10;
-    P = [[xs, m.hBot], [xf - m.vW / 2, m.hBot], [xf, m.hBot + m.vLen], [xf + m.vW / 2, m.hBot]];
+    var xs = Math.min(-m.lap + m.fh - 10, xf - vW / 2 - 10);
+    P = [[xs, m.hBot], [xf - vW / 2, m.hBot], [xf, m.hBot + vLen], [xf + vW / 2, m.hBot]];
     for (i = 0; i <= 40; i++) { h = m.hBot + (hLin - m.hBot) * i / 40; P.push([WL(h), h]); }
     P.push([xs, hLin]);
-    pcs.push({ name: 'I · ' + tr('pI'), cut: tr('cLinen'), P: P, mk: [{ t: 'notch', p: [xf, m.hBot + m.vLen] }], lab: [(xf + m.vW + WL(hLin)) / 2, hLin - 22], mid: true });
+    pcs.push({ name: 'I · ' + tr('pI'), cut: tr('cLinen'), P: P, mk: [{ t: 'notch', p: [xf, m.hBot + vLen] }], lab: [(xf + vW + WL(hLin)) / 2, hLin - 22], mid: true });
     xs = -m.ul + m.fu - 10;
     P = [[xs, m.hBot], [WS(m.hBot), m.hBot]];
     for (i = 0; i <= 40; i++) { h = m.hBot + (hLin - m.hBot) * i / 40; P.push([WS(h), h]); }
@@ -377,9 +384,55 @@
       var W = Math.max.apply(null, boxes.map(function (b) { return b[2]; })) + 10, Hh = Math.max.apply(null, boxes.map(function (b) { return b[3]; })) + 10;
       pages.push({ w: W, h: Hh, c: 'q ' + f2(k) + ' 0 0 ' + f2(-k) + ' ' + f2(5 * k) + ' ' + f2((Hh - 5) * k) + ' cm\n' + placed.map(draw).join('') + 'Q' });
     }
-    return { bytes: makePDF(pages), grid: grid, pages: pages };
+    var LW = grid ? grid.c * TW : Math.max.apply(null, boxes.map(function (b) { return b[2]; })), LH = grid ? grid.r * TH : Math.max.apply(null, boxes.map(function (b) { return b[3]; }));
+    return { bytes: makePDF(pages), grid: grid, pages: pages, placed: placed, W: LW, H: LH, m: m };
   }
 
+
+  /* ---------- on-screen preview (SVG, same layout as the PDF) ---------- */
+  function sTxt(x, y, size, str, o) {
+    o = o || {};
+    return '<text x="' + f2(x) + '" y="' + f2(y) + '" font-size="' + size + '"' + (o.bold ? ' font-weight="700"' : '') + (o.anchor === 'mid' ? ' text-anchor="middle"' : o.anchor === 'end' ? ' text-anchor="end"' : '') +
+      (o.rot ? ' transform="rotate(' + o.rot + ' ' + f2(x) + ' ' + f2(y) + ')"' : '') + (o.fill ? ' fill="' + o.fill + '"' : '') + '>' + esc(str) + '</text>';
+  }
+  function dPath(pts) { return 'M' + pts.map(function (p) { return f2(p[0]) + ',' + f2(p[1]); }).join('L') + 'Z'; }
+  function ln(a, b, st) { return '<line x1="' + f2(a[0]) + '" y1="' + f2(a[1]) + '" x2="' + f2(b[0]) + '" y2="' + f2(b[1]) + '" ' + st + '/>'; }
+  function pieceSvg(pc, sa) {
+    var nn = normalise(pc), Nf = nn.Nf, d = dPath(nn.pts), o = '';
+    if (!pc.noSA && sa > 0) o += '<path d="' + d + '" fill="none" stroke="#000" stroke-width="' + f2(2 * sa + 0.8) + '" stroke-linejoin="round"/><path d="' + d + '" fill="none" stroke="#fff" stroke-width="' + f2(2 * sa - 0.8) + '" stroke-linejoin="round"/><path d="' + d + '" fill="#fff" stroke="#888" stroke-width="0.6" stroke-dasharray="3 2"/>';
+    else o += '<path d="' + d + '" fill="#fff" stroke="#000" stroke-width="0.8"/>';
+    pc.mk.forEach(function (k) {
+      var c;
+      if (k.t === 'cl') o += ln(Nf(k.a), Nf(k.b), 'stroke="#999" stroke-width="0.6" stroke-dasharray="1 1.5"');
+      if (k.t === 'bh') o += ln(Nf(k.a), Nf(k.b), 'stroke="#000" stroke-width="1.2"');
+      if (k.t === 'btn') { c = Nf(k.p); o += '<circle cx="' + f2(c[0]) + '" cy="' + f2(c[1]) + '" r="' + k.r + '" fill="none" stroke="#000" stroke-width="0.8"/>'; }
+      if (k.t === 'dot') { c = Nf(k.p); o += '<circle cx="' + f2(c[0]) + '" cy="' + f2(c[1]) + '" r="1.8"/>'; }
+      if (k.t === 'notch') { c = Nf(k.p); o += '<path d="M' + f2(c[0] - 2.5) + ',' + f2(c[1]) + 'l2.5,-2.5l2.5,2.5l-2.5,2.5z"/>'; }
+    });
+    if (pc.grain) { var g = pc.grain; o += ln(Nf([g[0], g[1]]), Nf([g[0], g[2]]), 'stroke="#000" stroke-width="0.7"'); }
+    var Lb = Nf(pc.lab);
+    if (pc.vlab) { var n1 = Nf([pc.vlab[0], pc.lab[1]]); o += sTxt(n1[0], n1[1], 6, pc.name, { bold: true, rot: -90, anchor: 'mid' }); }
+    else if (pc.tiny) o += sTxt(Lb[0], Lb[1] + 1.5, 6, pc.name, { bold: true });
+    else o += sTxt(Lb[0], Lb[1], pc.small ? 6 : 8, pc.name, { bold: true, anchor: pc.mid ? 'mid' : undefined });
+    return o;
+  }
+  function previewSvg(r) {
+    var m = r.m, g = r.grid, o = '<svg class="pgen-svg" viewBox="-4 -4 ' + f2(r.W + 8) + ' ' + f2(r.H + 8) + '" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, Arial, sans-serif" role="img" aria-label="' + esc(tr('prev')) + '">' +
+      '<rect x="-4" y="-4" width="' + f2(r.W + 8) + '" height="' + f2(r.H + 8) + '" fill="#fff"/>';
+    r.placed.forEach(function (p) {
+      o += '<g transform="matrix(' + p.r.mat.join(' ') + ' ' + f2(p.x * RES + p.r.sh[0]) + ' ' + f2(p.y * RES + p.r.sh[1]) + ')">';
+      if (p.it.info) o += '<rect width="' + INFO_W + '" height="' + INFO_H + '" fill="#fff" stroke="#000" stroke-width="0.6" stroke-dasharray="2 1.5"/>' + sTxt(4, 9, 6, tr(m.hun ? 'iHun' : 'iPlain'), { bold: true }) +
+        '<rect x="4" y="14" width="50" height="50" fill="none" stroke="#000" stroke-width="0.7"/>' + sTxt(29, 41, 5, '5 × 5 cm', { anchor: 'mid' });
+      else o += pieceSvg(p.it.pc, m.sa);
+      o += '</g>';
+    });
+    if (g) for (var j = 0; j < g.r; j++) for (var i = 0; i < g.c; i++) {
+      if (!g.used.has(j * 10 + i)) continue;
+      o += '<rect x="' + (i * TW + 1) + '" y="' + (j * TH + 1) + '" width="' + (TW - 2) + '" height="' + (TH - 2) + '" fill="none" stroke="#2c4fb0" stroke-width="1.8" opacity=".7"/>' +
+        sTxt(i * TW + TW - 6, j * TH + TH - 8, 22, String.fromCharCode(65 + j) + (i + 1), { bold: true, anchor: 'end', fill: '#2c4fb0' });
+    }
+    return o + '</svg>';
+  }
   /* ---------- user interface ---------- */
   function legSvg() {
     // side view of the lower leg (toe to the left) with the gaiter; numbered lines match the measurement rows
@@ -420,12 +473,23 @@
       '<label class="pg-chk"><input type="checkbox" id="pg-sa"> <span>' + esc(tr('sa')) + '</span></label></div>' +
       '<p class="pgen-pieces">' + esc(tr('pieces')) + '</p>' +
       '<div class="pgen-go"><button type="button" class="btn pgen-btn" id="pg-gen">' + esc(tr('gen')) + '</button><p class="pgen-status" id="pg-status" aria-live="polite"></p></div>' +
+      '<div class="pgen-prev" id="pg-prev" hidden><div class="pgen-prev-bar"><h4>' + esc(tr('prev')) + '</h4><button type="button" class="btn pgen-btn pgen-dl" id="pg-dl">' + esc(tr('dl')) + '</button></div>' +
+      '<p class="pgen-prev-hint" id="pg-hint"></p><div class="pgen-prev-box" id="pg-box"></div></div>' +
       '<p class="pgen-note">' + esc(tr('note')) + '</p>';
     var q = function (id) { return el.querySelector('#pg-' + id); };
     if (opt.style) q('style').value = opt.style;
     if (opt.fmt) q('fmt').value = opt.fmt;
     q('sa').checked = opt.sa !== false;
-    var btn = q('gen'), st = q('status');
+    var btn = q('gen'), st = q('status'), pv = q('prev'), last = null;
+    q('dl').addEventListener('click', function () {
+      if (!last) return;
+      var url = URL.createObjectURL(new Blob([last.bytes], { type: 'application/pdf' })), a = document.createElement('a');
+      a.href = url; a.download = last.name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    });
+    // any change to the form makes the preview out of date
+    var stale = function (e) { if (pv.hidden || pv.contains(e.target)) return; pv.hidden = true; last = null; st.textContent = ''; };
+    el.addEventListener('input', stale); el.addEventListener('change', stale);
     btn.addEventListener('click', function () {
       var v = {}, m = {};
       IDS.forEach(function (k) { v[k] = parseFloat(String(q(k).value).replace(',', '.')); m[k] = v[k] * 10; });
@@ -437,14 +501,15 @@
       setTimeout(function () {
         try {
           var r = generate(m);
-          if (r.warn) { st.textContent = r.warn; st.classList.add('err'); }
+          if (r.warn) { st.textContent = r.warn; st.classList.add('err'); pv.hidden = true; last = null; }
           else {
-            var name = 'gaiter-pattern-' + (hun ? 'hungarian' : 'plain') + '-' + (r.grid ? 'A4' : 'large-sheet') + '.pdf';
-            var url = URL.createObjectURL(new Blob([r.bytes], { type: 'application/pdf' })), a = document.createElement('a');
-            a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-            setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+            last = { bytes: r.bytes, name: 'gaiter-pattern-' + (hun ? 'hungarian' : 'plain') + '-' + (r.grid ? 'A4' : 'large-sheet') + '.pdf' };
             var p = r.pages[0];
             st.textContent = r.grid ? tr('ready_a4', { n: r.pages.length }) : tr('ready_big', { w: (p.w / 10).toFixed(0), h: (p.h / 10).toFixed(0) });
+            q('box').innerHTML = previewSvg(r);
+            q('hint').textContent = r.grid ? tr('prevA4') : '';
+            pv.hidden = false;
+            if (pv.scrollIntoView) pv.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }
         } catch (e) { st.textContent = e.message; st.classList.add('err'); }
         btn.disabled = false; btn.textContent = tr('gen');
@@ -453,7 +518,7 @@
     el.setAttribute('data-ready', '1');
   }
   function scan() { var els = document.querySelectorAll('[data-pgen]:not([data-ready])'); for (var i = 0; i < els.length; i++) mount(els[i]); }
-  window.GaiterPattern = { generate: generate, build: build, setLang: function (l) { LG = l; } };
+  window.GaiterPattern = { generate: generate, build: build, _prev: function (r) { return previewSvg(r); }, setLang: function (l) { LG = l; } };
   if (typeof document !== 'undefined' && document.addEventListener) {
     var start = function () { scan(); new MutationObserver(scan).observe(document.body, { childList: true, subtree: true }); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
