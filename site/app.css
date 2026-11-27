@@ -776,7 +776,6 @@ table.dp-stock{border-collapse:collapse;width:100%;min-width:0;margin:.3rem 0 .6
 .pgen-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem 1.2rem;margin:1.3rem 0 .6rem}
 .pg-sel span{display:block;font-family:var(--label);letter-spacing:.05em;font-size:.85rem;color:var(--muted);margin-bottom:.25rem}
 .pg-sel input{width:100%;font:1rem var(--body);padding:.5rem .55rem;min-height:44px;border:1px solid var(--line);border-radius:3px;background:var(--paper);color:var(--ink)}
-.pg-who{grid-column:1/-1}
 .pg-chk{grid-column:1/-1;display:flex;align-items:center;gap:.6rem;cursor:pointer}
 .pg-chk input{width:1.3rem;height:1.3rem;accent-color:var(--bleu)}
 .pgen-pieces{font-size:.92rem;color:var(--muted);margin:.4rem 0 1rem;max-width:72ch}
@@ -805,3 +804,9 @@ table.dp-stock{border-collapse:collapse;width:100%;min-width:0;margin:.3rem 0 .6
 .pgen-prev-box{background:#fff;border:1px solid var(--line);border-radius:3px;padding:.4rem;max-height:75vh;overflow:auto}
 .pgen-svg{display:block;width:100%;height:auto}
 .pgen-topnote{margin:.7rem 0 0;padding:.55rem .7rem;font-size:.9rem;line-height:1.45;background:var(--quote-bg);border-radius:3px}
+.pg-model{display:block;max-width:26rem;margin:0 0 1.2rem}
+.pg-sel select{-webkit-appearance:none;appearance:none;cursor:pointer;padding-right:2.6rem;font:1.05rem var(--display);letter-spacing:.01em;color:var(--bleu);background-color:var(--paper);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231f3a78' stroke-width='1.6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .85rem center;background-size:.8rem;border:1px solid var(--line);border-bottom:2px solid var(--bleu);border-radius:3px;transition:border-color .15s,background-color .15s}
+.pg-sel select:hover{border-color:var(--bleu)}
+.pg-model select{font-size:1.25rem;padding:.6rem 2.8rem .6rem .8rem;min-height:52px}
+:root[data-theme="dark"] .pg-sel select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238fa8e6' stroke-width='1.6'/%3E%3C/svg%3E")}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .pg-sel select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238fa8e6' stroke-width='1.6'/%3E%3C/svg%3E")}}

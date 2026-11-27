@@ -31,8 +31,8 @@
     topnote: { en: 'You do not choose the height of the gaiter: its top is placed automatically a quarter of the way from the widest point of the calf to the knee, so that every gaiter of the 9e ends at the same place on the leg.', ca: 'L\u2019alçada de la polaina no l\u2019has de triar: la part de dalt es col·loca automàticament a una quarta part del camí entre el punt més ample del bessó i el genoll, perquè totes les polaines del 9e acabin al mateix lloc de la cama.', fr: 'Vous ne choisissez pas la hauteur de la guêtre\u00a0: le haut est placé automatiquement au quart de la distance entre le point le plus large du mollet et le genou, pour que toutes les guêtres du 9e s\u2019arrêtent au même endroit de la jambe.', it: 'Non scegli l\u2019altezza della ghetta: il bordo superiore viene posto automaticamente a un quarto della distanza tra il punto più largo del polpaccio e il ginocchio, così tutte le ghette del 9e finiscono nello stesso punto della gamba.', de: 'Die Höhe der Gamasche wählen Sie nicht: die Oberkante wird automatisch auf ein Viertel des Weges von der breitesten Wadenstelle zum Knie gesetzt, damit alle Gamaschen des 9e an derselben Stelle des Beins enden.' },
     set_h: { en: 'Construction', ca: 'Confecció', fr: 'Confection', it: 'Confezione', de: 'Ausführung' },
     style: { en: 'Gaiter style', ca: 'Model de polaina', fr: 'Modèle de guêtre', it: 'Modello di ghetta', de: 'Gamaschenform' },
-    hun: { en: 'Hungarian (Otto plate)', ca: 'Hongaresa (làmina d’Otto)', fr: 'À la hongroise (planche d’Otto)', it: 'All’ungherese (tavola di Otto)', de: 'Ungarisch (Tafel von Otto)' },
-    plain: { en: 'Plain (straight top)', ca: 'Normal (vora de dalt recta)', fr: 'Simple (haut droit)', it: 'Semplice (bordo dritto)', de: 'Einfach (gerade Oberkante)' },
+    hun: { en: 'Guêtres à la hongroise', ca: 'Guêtres à la hongroise', fr: 'Guêtres à la hongroise', it: 'Guêtres à la hongroise', de: 'Guêtres à la hongroise' },
+    plain: { en: 'Guêtres de toile', ca: 'Guêtres de toile', fr: 'Guêtres de toile', it: 'Guêtres de toile', de: 'Guêtres de toile' },
     sa: { en: 'Include seam allowance (1 cm)', ca: 'Inclou el marge de costura (1 cm)', fr: 'Inclure la valeur de couture (1 cm)', it: 'Includi il margine di cucitura (1 cm)', de: 'Nahtzugabe einschließen (1 cm)' },
     fmt: { en: 'Print format', ca: 'Format d’impressió', fr: 'Format d’impression', it: 'Formato di stampa', de: 'Druckformat' },
     a4: { en: 'A4 sheets (home printer)', ca: 'Fulls A4 (impressora de casa)', fr: 'Feuilles A4 (imprimante domestique)', it: 'Fogli A4 (stampante di casa)', de: 'A4-Blätter (Heimdrucker)' },
@@ -535,16 +535,29 @@
   }
 
   /* ---------- user interface ---------- */
-  function legSvg() {
+  function legSvg(style) {
     // side view of the lower leg (toe to the left) with the gaiter; numbered lines match the measurement rows
-    var lines = [[1, 34], [2, 82], [3, 252], [4, 316]];
+    var hun = style !== 'plain', lines = [[1, 34], [2, 100], [3, 236], [4, 320]];
+    var top = hun ? 'M69 78 L79 75 L85 84 L92 76 C110 79 136 83 158 88' : 'M69 82 C100 83 130 85 158 88';
+    var body = top + ' C163 124 152 172 134 214 C125 236 122 262 124 290 L128 320 L32 320 C46 313 62 302 68 286 C72 272 72 256 72 236 C72 180 70 130 69 ' + (hun ? 78 : 82) + ' Z';
+    var gFill = hun ? '#1b2233' : '#ece4cf', gLine = hun ? '#5a6275' : '#9a8d6c', bFill = hun ? '#d9d2bd' : '#7a6c4e';
+    var btns = ''; for (var i = 0; i < 10; i++) { var y = 98 + i * 22.6, x = 99 - i * 0.6; btns += '<circle cx="' + x + '" cy="' + y.toFixed(1) + '" r="2.1" fill="' + bFill + '"/>'; }
+    var deco = hun ?
+      // white band along the heart-shaped top, and the tassel of Otto's plate hanging from the notch
+      '<path d="M69 81 L79 78 L85 87 L92 79 C110 82 136 86 158 91" fill="none" stroke="#fff" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>' +
+      '<path d="M85 88 L85 95" stroke="#b3261e" stroke-width="1.4"/>' +
+      '<circle cx="85" cy="97.5" r="3.4" fill="#b3261e"/>' +
+      '<path d="M81.6 100 L88.4 100 L91.5 114 C88 116 82 116 78.5 114 Z" fill="#2f6b46"/>' +
+      '<path d="M82 103 L80.8 114 M84 103 L83.6 115 M86 103 L86.4 115 M88 103 L89.2 114" stroke="#1d4a2e" stroke-width=".7"/>' +
+      '<path d="M81.6 100.6 L88.4 100.6" stroke="#fff" stroke-width="1.2"/>'
+      : '<path d="' + top + '" fill="none" stroke="' + gLine + '" stroke-width="1.6"/>';
     return '<svg class="pgen-leg" viewBox="0 0 200 340" role="img" aria-label="' + esc(tr('fig')) + '">' +
       '<path class="pg-skin" d="M68 0 C70 80 72 180 72 250 C72 262 74 272 78 282 L128 300 C122 284 118 270 120 250 C124 220 148 180 155 130 C160 90 156 40 146 0 Z"/>' +
-      '<path class="pg-shoe" d="M128 298 C110 294 92 290 80 284 C64 292 40 304 26 312 C18 317 18 324 20 330 L134 330 L134 306 Z"/>' +
-      '<path class="pg-gaiter" d="M69 70 L79 67 L85 76 L92 68 C110 71 135 76 158 82 C160 140 133 205 123 240 C118 258 120 284 132 316 L100 316 L80 304 L40 318 L64 286 C71 270 72 250 72 220 C72 180 70 120 69 70 Z"/>' +
-      '<path class="pg-pip" d="M69 70 L79 67 L85 76 L92 68 C110 71 135 76 158 82"/>' +
-      '<circle class="pg-tas" cx="85" cy="81" r="3.2"/>' +
-      '<line class="pg-floor" x1="4" y1="330" x2="196" y2="330"/>' +
+      '<path d="M138 330 L16 330 C9 330 8 321 15 316 C28 307 48 301 66 298 L132 296 C138 304 140 318 138 330 Z" fill="#2a2a2e"/>' +
+      '<path d="M12 326 L140 326 L140 331 L12 331 Z" fill="#111"/>' +
+      '<path d="M' + body.slice(1) + '" fill="' + gFill + '" stroke="' + gLine + '" stroke-width=".9" stroke-linejoin="round"/>' +
+      '<path d="M100 92 L94 320" stroke="' + gLine + '" stroke-width=".6" opacity=".7"/>' + btns + deco +
+      '<line class="pg-floor" x1="4" y1="331" x2="196" y2="331"/>' +
       lines.map(function (l) {
         return '<line class="pg-h" x1="12" y1="' + l[1] + '" x2="12" y2="330"/><path class="pg-ar" d="M8.5 ' + (l[1] + 6) + ' L12 ' + l[1] + ' L15.5 ' + (l[1] + 6) + '"/>' +
           '<line class="pg-m" x1="12" y1="' + l[1] + '" x2="172" y2="' + l[1] + '"/>' +
@@ -573,15 +586,15 @@
     };
     el.innerHTML = '<h3 class="sum-h pgen-h">' + esc(tr('title')) + '</h3>' +
       '<p class="pgen-intro">' + esc(tr('intro')) + '</p>' +
-      '<div class="pgen-grid"><figure class="pgen-fig">' + legSvg() + '<figcaption>' + esc(tr('fig')) + '</figcaption></figure>' +
+      '<label class="pg-sel pg-model"><span>' + esc(tr('style')) + '</span><select id="pg-style"><option value="hun">' + esc(tr('hun')) + '</option><option value="plain">' + esc(tr('plain')) + '</option></select></label>' +
+      '<div class="pgen-grid"><figure class="pgen-fig"><div id="pg-fig">' + legSvg(opt.style) + '</div><figcaption>' + esc(tr('fig')) + '</figcaption></figure>' +
       '<div class="pgen-form"><p class="pgen-how">' + esc(tr('howto')) + '</p>' +
       '<div class="pg-head"><span></span><span></span><span>' + esc(tr('hgt')) + '</span><span>' + esc(tr('circ')) + '</span></div>' +
       row(1, 'l1', 'h1', 'hGar', 'cGar') + row(2, 'l2', 'h2', 'hCalf', 'cCalf') + row(3, 'l3', 'h3', 'hAnk', 'cAnk') + row(4, 'l4', 'h4', 'hBot', 'cBot') +
       '<p class="pgen-topnote">' + esc(tr('topnote')) + '</p>' +
       '</div></div>' +
-      '<div class="pgen-opts"><label class="pg-sel"><span>' + esc(tr('style')) + '</span><select id="pg-style"><option value="hun">' + esc(tr('hun')) + '</option><option value="plain">' + esc(tr('plain')) + '</option></select></label>' +
-      '<label class="pg-sel"><span>' + esc(tr('fmt')) + '</span><select id="pg-fmt"><option value="a4">' + esc(tr('a4')) + '</option><option value="big">' + esc(tr('big')) + '</option></select></label>' +
-      '<label class="pg-sel pg-who"><span>' + esc(tr('whoL')) + '</span><input type="text" id="pg-who" maxlength="60" autocomplete="off"></label>' +
+      '<div class="pgen-opts"><label class="pg-sel"><span>' + esc(tr('fmt')) + '</span><select id="pg-fmt"><option value="a4">' + esc(tr('a4')) + '</option><option value="big">' + esc(tr('big')) + '</option></select></label>' +
+      '<label class="pg-sel"><span>' + esc(tr('whoL')) + '</span><input type="text" id="pg-who" maxlength="60" autocomplete="off"></label>' +
       '<label class="pg-chk"><input type="checkbox" id="pg-sa"> <span>' + esc(tr('sa')) + '</span></label></div>' +
       '<p class="pgen-pieces">' + esc(tr('pieces')) + '</p>' +
       '<div class="pgen-go"><button type="button" class="btn pgen-btn" id="pg-gen">' + esc(tr('gen')) + '</button><p class="pgen-status" id="pg-status" aria-live="polite"></p></div>' +
@@ -592,6 +605,7 @@
     if (opt.style) q('style').value = opt.style;
     if (opt.fmt) q('fmt').value = opt.fmt;
     q('sa').checked = opt.sa !== false;
+    q('style').addEventListener('change', function () { q('fig').innerHTML = legSvg(q('style').value); });
     q('who').value = el.getAttribute('data-pgen-name') || opt.who || '';
     var btn = q('gen'), st = q('status'), pv = q('prev'), last = null;
     q('dl').addEventListener('click', function () {
@@ -631,7 +645,7 @@
     el.setAttribute('data-ready', '1');
   }
   function scan() { var els = document.querySelectorAll('[data-pgen]:not([data-ready])'); for (var i = 0; i < els.length; i++) mount(els[i]); }
-  window.GaiterPattern = { generate: generate, build: build, setLang: function (l) { LG = l; } };
+  window.GaiterPattern = { generate: generate, build: build, _leg: function (s) { return legSvg(s); }, setLang: function (l) { LG = l; } };
   if (typeof document !== 'undefined' && document.addEventListener) {
     var start = function () { scan(); new MutationObserver(scan).observe(document.body, { childList: true, subtree: true }); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
