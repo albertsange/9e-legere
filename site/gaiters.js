@@ -539,7 +539,7 @@
     // side view of the lower leg (toe to the left) with the gaiter; numbered lines match the measurement rows
     var hun = style !== 'plain', lines = [[1, 34], [2, 100], [3, 236], [4, 320]];
     var top = hun ? 'M69 78 L79 75 L85 84 L92 76 C110 79 136 83 158 88' : 'M69 82 C100 83 130 85 158 88';
-    var body = top + ' C163 124 152 172 134 214 C125 236 122 262 124 290 L128 320 L32 320 C46 313 62 302 68 286 C72 272 72 256 72 236 C72 180 70 130 69 ' + (hun ? 78 : 82) + ' Z';
+    var body = top + ' C163 124 152 172 134 214 C125 236 122 258 124 278 C126 296 134 310 143 321 L13 321 C24 305 46 295 64 287 C71 276 72 258 72 236 C72 180 70 130 69 ' + (hun ? 78 : 82) + ' Z';
     var gFill = hun ? '#1b2233' : '#ece4cf', gLine = hun ? '#5a6275' : '#9a8d6c', bFill = hun ? '#d9d2bd' : '#7a6c4e';
     var btns = ''; for (var i = 0; i < 10; i++) { var y = 98 + i * 22.6, x = 99 - i * 0.6; btns += '<circle cx="' + x + '" cy="' + y.toFixed(1) + '" r="2.1" fill="' + bFill + '"/>'; }
     var deco = hun ?
@@ -553,7 +553,7 @@
       : '<path d="' + top + '" fill="none" stroke="' + gLine + '" stroke-width="1.6"/>';
     return '<svg class="pgen-leg" viewBox="0 0 200 340" role="img" aria-label="' + esc(tr('fig')) + '">' +
       '<path class="pg-skin" d="M68 0 C70 80 72 180 72 250 C72 262 74 272 78 282 L128 300 C122 284 118 270 120 250 C124 220 148 180 155 130 C160 90 156 40 146 0 Z"/>' +
-      '<path d="M138 330 L16 330 C9 330 8 321 15 316 C28 307 48 301 66 298 L132 296 C138 304 140 318 138 330 Z" fill="#2a2a2e"/>' +
+      '<path d="M138 330 L16 330 C9 330 8 321 15 316 C28 307 48 301 66 298 L126 304 C131 310 136 318 138 330 Z" fill="#2a2a2e"/>' +
       '<path d="M12 326 L140 326 L140 331 L12 331 Z" fill="#111"/>' +
       '<path d="M' + body.slice(1) + '" fill="' + gFill + '" stroke="' + gLine + '" stroke-width=".9" stroke-linejoin="round"/>' +
       '<path d="M100 92 L94 320" stroke="' + gLine + '" stroke-width=".6" opacity=".7"/>' + btns + deco +
