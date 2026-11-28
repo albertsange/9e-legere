@@ -70,6 +70,7 @@
     pJ: { en: 'Bottom lining, back', ca: 'Folre de baix, darrere', fr: 'Doublure du bas, arrière', it: 'Fodera inferiore, dietro', de: 'Unteres Futter, hinten' },
     pG: { en: 'Buttonhole facing', ca: 'Tira dels traus', fr: 'Parementure des boutonnières', it: 'Paramontura delle asole', de: 'Knopflochbesatz' },
     pH: { en: 'Button facing', ca: 'Tira dels botons', fr: 'Parementure des boutons', it: 'Paramontura dei bottoni', de: 'Knopfbesatz' },
+    pFl: { en: 'Under-strap · linen tape ×2 · trim to fit', ca: 'Sotapeu · cinta de lli ×2 · retalla-la a mida', fr: 'Sous-pied · ruban de lin ×2 · recouper à la longueur', it: 'Sottopiede · nastro di lino ×2 · rifilare a misura', de: 'Steg · Leinenband ×2 · auf Länge kürzen' },
     pF: { en: 'Under-strap · leather ×2 · trim to fit', ca: 'Sotapeu · cuir ×2 · retalla-la a mida', fr: 'Sous-pied · cuir ×2 · recouper à la longueur', it: 'Sottopiede · cuoio ×2 · rifilare a misura', de: 'Steg · Leder ×2 · auf Länge kürzen' },
     cCloth: { en: '{o} ×2 (mirrored pair)', ca: '{o} ×2 (parell simètric)', fr: '{o} ×2 (paire symétrique)', it: '{o} ×2 (coppia speculare)', de: '{o} ×2 (spiegelgleiches Paar)' },
     mEst: { en: 'Estamette', ca: 'Estamette', fr: 'Estamette', it: 'Estamette', de: 'Estamette' },
@@ -230,7 +231,7 @@
     pcs.push({ name: 'H · ' + tr('pH'), cut: tr('cLen', MAT), P: [[0, 0], [m.fu, 0], [m.fu, H], [0, H]], mk: mk, vlab: [m.fu - 7, m.fu - 2.5], lab: [0, H / 2] });
     // F — strap
     var L = 2 * m.hBot + 150, w = m.strapW;
-    pcs.push({ name: 'F · ' + tr('pF'), cut: '', P: [[0, 0], [L, 0], [L, w], [0, w]], noSA: true, tiny: true, mk: [{ t: 'bh', a: [L - 8, w / 2], b: [L - 8 - bh, w / 2] }], lab: [6, w / 2 - 1.1] });
+    pcs.push({ name: 'F · ' + tr(m.hun ? 'pF' : 'pFl'), cut: '', P: [[0, 0], [L, 0], [L, w], [0, w]], noSA: true, tiny: true, mk: [{ t: 'bh', a: [L - 8, w / 2], b: [L - 8 - bh, w / 2] }], lab: [6, w / 2 - 1.1] });
     return { pcs: pcs };
   }
 
@@ -343,18 +344,20 @@
     rect(2.2, 2.2, CW - 4.4, CH - 4.4, { stroke: NAVY, lw: 0.3, square: true });
     [[2.2, 2.2], [CW - 2.2, 2.2], [2.2, CH - 2.2], [CW - 2.2, CH - 2.2]].forEach(function (p) { d.path([[p[0] - 1.8, p[1]], [p[0], p[1] - 1.8], [p[0] + 1.8, p[1]], [p[0], p[1] + 1.8]], true, { fill: NAVY }); });
     // left panel: emblem, regiment name, test square
-    var DA = (assets() && assets().depotAspect) || 0.93;
-    d.image('depot', 6, 6, 46, 46 * DA);
-    d.text(29, 54.5, 4.3, 'Dépôt de la Catalogne', { font: 'fell', anchor: 'mid', color: NAVY });
-    var s1 = 3, a = tw('fell', s1, '9'), b = tw('fell', s1 * 0.55, 'me'), c = tw('fell', s1, ' Demie Brigade Légère'), x0 = 29 - (a + b + c) / 2;
-    d.text(x0, 60, s1, '9', { font: 'fell', color: NAVY }); d.text(x0 + a, 58.8, s1 * 0.55, 'me', { font: 'fell', color: NAVY }); d.text(x0 + a + b, 60, s1, ' Demie Brigade Légère', { font: 'fell', color: NAVY });
+    // the regiment is the main mark; the Dépôt de la Catalogne is smaller, below it
+    d.image('horn', 11, 5, 36, 36);
+    var s1 = 4.4, a = tw('fell', s1, '9'), b = tw('fell', s1 * 0.55, 'me'), c = tw('fell', s1, ' Demie Brigade Légère'), sc1 = Math.min(1, 50 / (a + b + c));
+    s1 *= sc1; a *= sc1; b *= sc1; c *= sc1; var x0 = 29 - (a + b + c) / 2;
+    d.text(x0, 48.5, s1, '9', { font: 'fell', color: NAVY }); d.text(x0 + a, 46.8, s1 * 0.55, 'me', { font: 'fell', color: NAVY }); d.text(x0 + a + b, 48.5, s1, ' Demie Brigade Légère', { font: 'fell', color: NAVY });
+    var DA = (assets() && assets().depotAspect) || 0.93, dw = 11, dtx = tw('fell', 2.9, 'Dépôt de la Catalogne'), dx0 = 29 - (dw + 1.8 + dtx) / 2;
+    d.image('depot', dx0, 52.5, dw, dw * DA);
+    d.text(dx0 + dw + 1.8, 59.5, 2.9, 'Dépôt de la Catalogne', { font: 'fell', color: NAVY });
     d.path([[58, 7], [58, CH - 7]], false, { stroke: NAVY, lw: 0.3 });
     rect(4, 67, 50, 50, { stroke: BLACK, lw: 0.35, square: true });
     d.text(29, 91, 4.2, '5 × 5 cm', { font: 'fell', anchor: 'mid' });
     d.text(29, 96, 2.8, tr('lTest'), { font: 'labm', anchor: 'mid', color: GREY });
     // right panel: title
-    var X = 63, R = CW - 6, W = R - X, title = m.hun ? 'Guêtres à la hongroise' : 'Guêtres de toile', ts = Math.min(9.5, 9.5 * (W - 19) / tw('fell', 9.5, title));
-    d.image('horn', R - 14, 3.8, 14, 14);
+    var X = 63, R = CW - 6, W = R - X, title = m.hun ? 'Guêtres à la hongroise' : 'Guêtres de toile', ts = Math.min(9.5, 9.5 * W / tw('fell', 9.5, title));
     d.text(X, 15, ts, title, { font: 'fell', color: NAVY });
     d.text(X, 22.5, 5.2, 'Modèle 1800', { font: 'fell' });
     d.text(R, 22.5, 3.2, 'Fet a Catalunya', { anchor: 'end', color: GREY });

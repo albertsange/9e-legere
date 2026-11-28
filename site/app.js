@@ -16,7 +16,24 @@
   var LANG_NAMES = { ca: 'Català', en: 'English', it: 'Italiano', fr: 'Français', de: 'Deutsch' };
   var LOCKED = { reg: 1, evid: 1, model9: 1, dl: 1 };
   // items members can make themselves: pattern generator (gaiters.js) and assembly guide (site/docs, built by tools/manuals)
-  var MAKE = { guetres: { pattern: true, guide: { file: 'docs/guetres-guide-', langs: ['ca', 'en', 'fr', 'it', 'de'], pages: 10, v: '3.2' } } };
+  // period images of the 9e and surviving pieces, stored in site/img/refs and shown in the photos tab of the items they show
+  var REFIMG = {
+    v1803: ['9e-voltigeur-1803', U5('Voltigeur de la 9e demi-brigade légère al Camp de Mart, 1803.', 'Voltigeur of the 9e demi-brigade légère at the Champ de Mars, 1803.', 'Voltigeur della 9e demi-brigade légère al Campo di Marte, 1803.', 'Voltigeur de la 9e demi-brigade légère au Champ de Mars, 1803.', 'Voltigeur der 9e demi-brigade légère auf dem Marsfeld, 1803.')],
+    c1804: ['9e-chasseur-1804', U5('Chasseur de la 9e demi-brigade légère, 1804 (aquarel·la amb dedicatòria manuscrita).', 'Chasseur of the 9e demi-brigade légère, 1804 (watercolour with a handwritten dedication).', 'Chasseur della 9e demi-brigade légère, 1804 (acquerello con dedica manoscritta).', 'Chasseur de la 9e demi-brigade légère, 1804 (aquarelle avec dédicace manuscrite).', 'Chasseur der 9e demi-brigade légère, 1804 (Aquarell mit handschriftlicher Widmung).')],
+    otto: ['9e-otto-grenadier-fusilier', U5('Granader i fuseller del 9e, làmina del manuscrit d\u2019Otto (c. 1807).', 'Grenadier and fusilier of the 9e, plate of Otto\u2019s manuscript (c. 1807).', 'Granatiere e fuciliere del 9e, tavola del manoscritto di Otto (c. 1807).', 'Grenadier et fusilier du 9e, planche du manuscrit d\u2019Otto (v. 1807).', 'Grenadier und Füsilier des 9e, Tafel der Otto-Handschrift (um 1807).')],
+    gblack: ['gaiter-black-surviving', U5('Polaina negra conservada, amb els botons i la sotapeu.', 'Surviving black gaiter with its buttons and under-strap.', 'Ghetta nera conservata, con i bottoni e il sottopiede.', 'Guêtre noire conservée, avec ses boutons et son sous-pied.', 'Erhaltene schwarze Gamasche mit Knöpfen und Steg.')],
+    g1807: ['gaiter-1807-inside', U5('Interior d\u2019una polaina conservada marcada 1807: folre de lli al peu i al tancament.', 'Inside of a surviving gaiter marked 1807: linen lining at the foot and along the closure.', 'Interno di una ghetta conservata segnata 1807: fodera di lino al piede e lungo la chiusura.', 'Intérieur d\u2019une guêtre conservée marquée 1807 : doublure de lin au pied et le long de la fermeture.', 'Innenseite einer erhaltenen, mit 1807 gezeichneten Gamasche: Leinenfutter am Fuß und am Verschluss.')]
+  };
+  var REFS = { guetres: ['v1803', 'c1804', 'otto', 'gblack', 'g1807'], shako: ['v1803', 'c1804', 'otto'], plumet: ['v1803', 'c1804', 'otto'], pompon: ['c1804', 'otto'], habit: ['v1803', 'c1804', 'otto'], pantalon: ['v1803', 'c1804', 'otto'], epaulettes: ['v1803', 'otto'], cordon: ['v1803', 'c1804', 'otto'], plaque: ['v1803', 'otto'], buffleterie: ['c1804', 'otto'], giberne: ['c1804', 'otto'], havresac: ['c1804', 'otto'], dragonne: ['v1803', 'otto'] };
+  function U5(ca, en, it, fr, de) { return { ca: ca, en: en, it: it, fr: fr, de: de }; }
+  function refsHtml(id) {
+    var r = REFS[id]; if (!r) return '';
+    return '<h3 class="sum-h">' + esc(t('refs_h')) + '</h3><div class="refs-grid">' + r.map(function (k) {
+      var im = REFIMG[k], src = 'img/refs/' + im[0] + '.jpg';
+      return '<figure class="ref-fig"><a href="' + src + '" target="_blank" rel="noopener"><img src="' + src + '" alt="" loading="lazy"></a><figcaption>' + esc(L(im[1])) + '</figcaption></figure>';
+    }).join('') + '</div>';
+  }
+  var MAKE = { guetres: { pattern: true, guide: { file: 'docs/guetres-guide-', langs: ['ca', 'en', 'fr', 'it', 'de'], pages: 11, v: '3.2' } } };
   var PUBLIC_BUCKET = 'public-media', PRIVATE_BUCKET = 'private-media';
 
   var sb = window.__SB || (window.supabase && CFG.SUPABASE_URL && CFG.SUPABASE_URL.indexOf('YOUR-') < 0
@@ -1272,7 +1289,7 @@ function campaignBlock() {
       if (member && pr) {
         panels.push(['rr', null, rrHtml(id, pr, E, pr.versions ? { vs: pr.versions, cp: 'priv.versions' } : (E ? { vs: [], cp: 'priv.versions' } : null))]);
         panels.push(['docs', byK.reg[1], byK.reg[2]]);
-        panels.push(['pics', (byK.evid[1] || 0) + (byK.dl[1] || 0) || null, byK.evid[2] + '<h3 class="sum-h">' + esc(t('t_dl')) + '</h3>' + byK.dl[2]]);
+        panels.push(['pics', (byK.evid[1] || 0) + (byK.dl[1] || 0) + (REFS[id] ? REFS[id].length : 0) || null, refsHtml(id) + byK.evid[2] + '<h3 class="sum-h">' + esc(t('t_dl')) + '</h3>' + byK.dl[2]]);
         panels.push(byK.model9);
       }
     }

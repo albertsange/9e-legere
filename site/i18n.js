@@ -28,6 +28,7 @@ window.I18N = (function () {
     t_sum: U("Resum", "Summary", "Riepilogo", "Résumé", "Übersicht"),
     t_parts: U("Fitxa del producte", "Product sheet", "Scheda del prodotto", "Fiche du produit", "Produktblatt"),
     t_model9: U("Model 9e", "9e pattern", "Modello 9e", "Modèle 9e", "Modell 9e"),
+    refs_h: U("Imatges del 9e i peces conservades", "Images of the 9e and surviving pieces", "Immagini del 9e e pezzi conservati", "Images du 9e et pièces conservées", "Bilder des 9e und erhaltene Stücke"),
     m9_std: U("L'estàndard del 9e", "The 9e standard", "Lo standard del 9e", "Le modèle du 9e", "Der Standard des 9e"),
     m9_make: U("Fes-te-les tu mateix", "Make your own", "Fattele da te", "Faites les vôtres", "Selbst anfertigen"),
     m9_make_p: U("Tot el que cal per confeccionar la peça segons l'estàndard del 9e, en tres passos.", "Everything you need to make the item to the 9e standard, in three steps.", "Tutto il necessario per confezionare il capo secondo lo standard del 9e, in tre passi.", "Tout le nécessaire pour confectionner la pièce selon le modèle du 9e, en trois étapes.", "Alles, was Sie brauchen, um das Stück nach dem Standard des 9e anzufertigen, in drei Schritten."),

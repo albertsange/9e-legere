@@ -12,7 +12,7 @@ export_pieces.js, so they follow the shape of the generator.
 """
 import base64, html, json, math, os, re, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(__file__))
-from guetres_content import T, VERSION
+from guetres_content import T, VERSION, REFS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
@@ -27,7 +27,9 @@ SEAM, ACC = '#2f8f5b', '#b07a1e'           # seam to sew (green), notes (ochre)
 
 def esc(s): return html.escape(str(s), quote=True)
 def data_uri(path, mime='image/png'): return 'data:%s;base64,%s' % (mime, base64.b64encode(open(path, 'rb').read()).decode())
-LOGO = {k: data_uri(os.path.join(HERE, 'assets', k + '.png')) for k in ['depot-navy', 'depot-white', 'depot_full-white', 'depot_full-navy', 'horn-navy', 'horn-white']}
+LOGO = {k: data_uri(os.path.join(HERE, 'assets', k + '.png')) for k in ['depot-navy', 'horn-navy']}
+REFIMG = {k: data_uri(os.path.join(HERE, 'assets', 'refs', k + '.jpg'), 'image/jpeg') for k in REFS}
+REG = '9<sup>me</sup> Demie Brigade Légère'
 
 # ---------- drawing helpers (pattern mm, y down) ----------
 def pts(P, dx=0, dy=0, mx=1):
@@ -183,19 +185,18 @@ CSS = open(os.path.join(HERE, 'guide.css')).read()
 def page(inner, cls='', n=None, t=None):
     head = ''
     if t is not None:
-        head = ('<header class="run"><img src="%s" alt=""><span>%s</span><span class="run-r">9<sup>me</sup> Demie Brigade Légère</span></header>' % (LOGO['depot-navy'], esc(t['running'])) +
-                '<footer class="foot"><span>Dépôt de la Catalogne · %s</span><span>%s · %s %d</span></footer>' % (esc(t['back']), esc(t['version'].format(v=VERSION)), esc(t['page']), n))
+        head = ('<header class="run"><img src="%s" alt=""><span class="run-reg">%s</span><span class="run-r">%s</span></header>' % (LOGO['horn-navy'], REG, esc(t['running'])) +
+                '<footer class="foot"><span class="foot-dep"><img src="%s" alt="">Dépôt de la Catalogne · %s</span><span>%s · %s %d</span></footer>' % (LOGO['depot-navy'], esc(t['back']), esc(t['version'].format(v=VERSION)), esc(t['page']), n))
     return '<section class="page %s">%s%s</section>' % (cls, head, inner)
 
 def build_html(lg):
     t = T[lg]; pages = []
     # cover
     pages.append(page(
-        '<div class="cover-top"><img class="cover-horn" src="%s" alt=""><span>9<sup>me</sup> Demie Brigade Légère</span></div>' % LOGO['horn-white'] +
-        '<img class="cover-logo" src="%s" alt="Dépôt de la Catalogne">' % LOGO['depot-white'] +
-        '<p class="cover-depot">Dépôt de la Catalogne</p>' +
-        '<p class="cover-kicker">%s</p><h1>%s</h1><p class="cover-models">%s</p>' % (esc(t['kicker']), esc(t['title']), esc(t['models'])) +
-        '<p class="cover-note">%s</p><p class="cover-ver">%s · %s</p>' % (esc(t['cover_note']), esc(t['version'].format(v=VERSION)), esc(t['lang'])), 'cover'))
+        '<div class="frame"><img class="cover-horn" src="%s" alt="9e Léger"><p class="cover-reg">%s</p>' % (LOGO['horn-navy'], REG) +
+        '<div class="cover-mid"><p class="cover-kicker">%s</p><h1>%s</h1><p class="cover-models">%s</p></div>' % (esc(t['kicker']), esc(t['title']), esc(t['models'])) +
+        '<p class="cover-note">%s</p><p class="cover-ver">%s · %s</p>' % (esc(t['cover_note']), esc(t['version'].format(v=VERSION)), esc(t['lang'])) +
+        '<p class="cover-dep"><img src="%s" alt="">Dépôt de la Catalogne</p></div>' % LOGO['depot-navy'], 'cover'))
     n = 2
     # the object + contents
     toc = '<nav class="toc"><h4>%s</h4><ol>%s</ol></nav>' % (esc(t['toc_h']), ''.join('<li>%s</li>' % esc(x) for x in t['toc']))
@@ -209,6 +210,10 @@ def build_html(lg):
     src = '<h2>%s</h2><p class="muted">%s</p><ol class="tl">%s</ol>' % (esc(t['src_h']), esc(t['src_intro']),
           ''.join('<li><span class="yr">%s</span><p>%s</p></li>' % (esc(y), esc(x)) for y, x in t['src']))
     pages.append(page(src, '', n, t)); n += 1
+    fig = lambda i, cls: '<figure class="%s"><img src="%s" alt=""><figcaption>%s</figcaption></figure>' % (cls, REFIMG[REFS[i]], esc(t['imgs'][i]))
+    imgs = ('<h2>%s</h2><p class="muted">%s</p><div class="refs3">%s</div><div class="refs2">%s</div>' %
+            (esc(t['img_h']), esc(t['img_intro']), fig(0, 'r') + fig(1, 'r') + fig(2, 'r'), fig(3, 'r2') + fig(4, 'r2')))
+    pages.append(page(imgs, '', n, t)); n += 1
     # materials + pieces
     rows = ''.join('<tr><th>%s</th><td>%s</td><td>%s</td></tr>' % tuple(esc(x) for x in r) for r in t['mat'])
     mat = ('<h2>%s</h2><table class="mat"><thead><tr>%s</tr></thead><tbody>%s</tbody></table>' % (esc(t['mat_h']), ''.join('<th>%s</th>' % esc(x) for x in t['mat_cols']), rows) +
@@ -232,11 +237,12 @@ def build_html(lg):
         pages.append(page(('<h2>%s</h2>' % esc(t['steps_h']) if k == 0 else '') + '<div class="steps">%s</div>%s' % (cardsS, extra), '', n, t)); n += 1
     # wearing, credits
     wear = '<h2>%s</h2><ul class="wear">%s</ul>' % (esc(t['wear_h']), ''.join('<li>%s</li>' % esc(w) for w in t['wear']))
-    cred = '<h2>%s</h2><p>%s</p><p class="made"><img src="%s" alt="">%s</p>' % (esc(t['cred_h']), esc(t['cred_p']), LOGO['depot-navy'], esc(t['cred_made']))
+    cred = '<h2>%s</h2><p>%s</p><p class="made"><img src="%s" alt="">%s</p>' % (esc(t['cred_h']), esc(t['cred_p']), LOGO['horn-navy'], esc(t['cred_made']))
     pages.append(page(wear + cred, '', n, t)); n += 1
-    # back cover
-    pages.append(page('<img class="back-logo" src="%s" alt="Dépôt de la Catalogne"><p class="back-made">%s</p><p class="back-sub">Dépôt de la Catalogne · 9e Léger · %s</p>' %
-                      (LOGO['depot_full-white'], esc(t['back']), esc(t['version'].format(v=VERSION))), 'cover back'))
+    # back cover: the regiment first, the depot small; no other marks
+    pages.append(page('<div class="frame back"><img class="cover-horn" src="%s" alt=""><p class="cover-reg">%s</p><p class="back-made">%s</p>'
+                      '<p class="cover-dep"><img src="%s" alt="">Dépôt de la Catalogne</p><p class="cover-ver">%s</p></div>' %
+                      (LOGO['horn-navy'], REG, esc(t['back']), LOGO['depot-navy'], esc(t['version'].format(v=VERSION))), 'cover'))
     fonts = os.path.join(HERE, 'fonts')
     return ('<!DOCTYPE html><html lang="%s"><head><meta charset="utf-8"><title>%s</title><style>%s</style></head><body>%s</body></html>' %
             (lg, esc(t['title'] + ' · ' + t['kicker']), CSS.replace('FONTS/', 'file://' + fonts + '/'), ''.join(pages)))

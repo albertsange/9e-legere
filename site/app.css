@@ -854,3 +854,8 @@ button.m9-step:hover,button.m9-step:focus-visible{border-color:var(--bleu);trans
   .guide-card{grid-template-columns:minmax(0,110px) minmax(0,1fr);gap:.9rem}
 }
 @media (prefers-reduced-motion: reduce){button.m9-step,.guide-cover img{transition:none}button.m9-step:hover{transform:none}}
+/* period images of the 9e (photos tab) */
+.refs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:1rem;margin:0 0 1.6rem}
+.ref-fig{margin:0;background:var(--sheet);border:1px solid var(--line);border-radius:3px;padding:.5rem}
+.ref-fig img{display:block;width:100%;height:220px;object-fit:cover;object-position:center top;border-radius:2px}
+.ref-fig figcaption{font-size:.85rem;color:var(--muted);margin-top:.4rem;line-height:1.35}
