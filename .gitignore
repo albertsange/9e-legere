@@ -3,3 +3,4 @@ seed.json
 private-images/
 *.zip
 .DS_Store
+__pycache__/
