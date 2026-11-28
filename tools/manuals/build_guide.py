@@ -94,6 +94,13 @@ def d_facing():
     c += arrow((80, -230), (36, -230)) + label(10, -250, 'G', 30) + label(150, -300, 'A', 34, '#f4efe2')
     return svg(c, bbox([A], 16))
 
+def d_facing_b():
+    B = pts(piece('B')['P']); top = B[-1][1]; bot = B[0][1]
+    H = [(-12, bot), (22, bot), (22, top), (-12, top)]
+    c = outer(B) + lining(H, 0.95) + seam([(-12, bot), (-12, top)])
+    c += arrow((75, -230), (30, -230)) + label(5, -250, 'H', 30) + label(80, -300, 'B', 34, '#f4efe2')
+    return svg(c, bbox([B], 16))
+
 def d_slit():
     A = pts(piece('A')['P']); C = piece('C')['P']; bt = E['A']['bottom']
     apex = bt[2]; Cq = pts(C, dx=apex[0], dy=-apex[1])
@@ -152,21 +159,20 @@ def d_pair():
 
 def d_pieces(t):
     """All the pieces of one gaiter, laid out in rows, coloured by material."""
-    order = ['A', 'B', 'D', 'E', 'C', 'I', 'J', 'G', 'H', 'F']
+    order = ['A', 'B', 'D', 'E', 'C', 'C2', 'I', 'J', 'G', 'H', 'F']
     rowW, gap, x, y, rowH, c, allQ = 820, 26, 0, 0, 0, '', []
     for pid in order:
-        P = piece(pid)['P']
+        P = piece(pid[0])['P']
         if pid in 'GH':  # long strips are drawn lying down
             P = [(p[1], p[0]) for p in P]
         mnx = min(p[0] for p in P); mxh = max(p[1] for p in P)
         w = max(p[0] for p in P) - mnx; h = mxh - min(p[1] for p in P)
         if x + w > rowW and x > 0: x, y, rowH = 0, y + rowH + gap, 0
         Q = pts(P, dx=x - mnx, dy=y + mxh)
-        fill, st = (OUTF, OUTS) if pid in 'AB' else ((LEA, '#5d3a1f') if pid == 'F' else (LINF, LINS))
+        fill, st = (OUTF, OUTS) if pid in ('A', 'B', 'C') else ((LEA, '#5d3a1f') if pid == 'F' else (LINF, LINS))
         c += path(Q, fill=fill, stroke=st, stroke_width=1.5)
-        if pid == 'C': c += path(Q, fill='none', stroke=LINS, stroke_width=5, stroke_dasharray='2 7')
         cx = x + w / 2; cy = y + h / 2
-        c += label(cx, cy + 10, pid, 30 if pid not in 'FGH' else 20, '#f4efe2' if pid in 'ABF' else NAVY)
+        c += label(cx, cy + 10, pid[0], 30 if pid not in ('F', 'G', 'H') else 20, '#f4efe2' if pid in ('A', 'B', 'C', 'F') else NAVY)
         allQ.append(Q); x += w + gap; rowH = max(rowH, h)
     return svg(c, bbox(allQ, 10))
 
@@ -177,7 +183,7 @@ ICON = {
     'prep': '<svg viewBox="0 0 60 60" width="22mm"><circle cx="30" cy="30" r="29" fill="#eef1f8"/><path d="M14 40 H46 C46 31 40 25 31 25 H22 L14 40 Z" fill="#fff" stroke="#1f3a78" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 25 V20 H36" fill="none" stroke="#1f3a78" stroke-width="2.2"/><path d="M20 47 Q22 44 20 41 M28 48 Q30 45 28 42 M36 48 Q38 45 36 42" fill="none" stroke="#9aa3b5" stroke-width="1.8"/></svg>',
 }
 
-STEP_FIG = [d_cut, d_facing, d_slit, d_back, d_lining, d_top, lambda: d_holes('bh'), lambda: d_holes('btn'), d_strap, d_pair]
+STEP_FIG = [d_cut, d_facing, d_facing_b, d_slit, d_back, d_lining, d_top, lambda: d_holes('bh'), lambda: d_holes('btn'), d_strap, d_pair]
 
 # ---------- page assembly ----------
 CSS = open(os.path.join(HERE, 'guide.css')).read()
@@ -186,7 +192,7 @@ def page(inner, cls='', n=None, t=None):
     head = ''
     if t is not None:
         head = ('<header class="run"><img src="%s" alt=""><span class="run-reg">%s</span><span class="run-r">%s</span></header>' % (LOGO['horn-navy'], REG, esc(t['running'])) +
-                '<footer class="foot"><span class="foot-dep"><img src="%s" alt="">Dépôt de la Catalogne · %s</span><span>%s · %s %d</span></footer>' % (LOGO['depot-navy'], esc(t['back']), esc(t['version'].format(v=VERSION)), esc(t['page']), n))
+                '<footer class="foot"><span class="foot-dep"><img src="%s" alt="">Dépôt de la Catalogne</span><span>%s · %s %d</span></footer>' % (LOGO['depot-navy'], esc(t['version'].format(v=VERSION)), esc(t['page']), n))
     return '<section class="page %s">%s%s</section>' % (cls, head, inner)
 
 def build_html(lg):
@@ -240,9 +246,9 @@ def build_html(lg):
     cred = '<h2>%s</h2><p>%s</p><p class="made"><img src="%s" alt="">%s</p>' % (esc(t['cred_h']), esc(t['cred_p']), LOGO['horn-navy'], esc(t['cred_made']))
     pages.append(page(wear + cred, '', n, t)); n += 1
     # back cover: the regiment first, the depot small; no other marks
-    pages.append(page('<div class="frame back"><img class="cover-horn" src="%s" alt=""><p class="cover-reg">%s</p><p class="back-made">%s</p>'
+    pages.append(page('<div class="frame back"><img class="cover-horn" src="%s" alt=""><p class="cover-reg">%s</p>'
                       '<p class="cover-dep"><img src="%s" alt="">Dépôt de la Catalogne</p><p class="cover-ver">%s</p></div>' %
-                      (LOGO['horn-navy'], REG, esc(t['back']), LOGO['depot-navy'], esc(t['version'].format(v=VERSION))), 'cover'))
+                      (LOGO['horn-navy'], REG, LOGO['depot-navy'], esc(t['version'].format(v=VERSION))), 'cover'))
     fonts = os.path.join(HERE, 'fonts')
     return ('<!DOCTYPE html><html lang="%s"><head><meta charset="utf-8"><title>%s</title><style>%s</style></head><body>%s</body></html>' %
             (lg, esc(t['title'] + ' · ' + t['kicker']), CSS.replace('FONTS/', 'file://' + fonts + '/'), ''.join(pages)))

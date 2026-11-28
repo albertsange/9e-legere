@@ -335,7 +335,7 @@
   }
 
   /* ---------- title block (cartouche), fixed in a corner of the pattern ---------- */
-  var CW = 170, CH = 130, VERSION = '3.2';
+  var CW = 170, CH = 130, VERSION = '3.3';
   function fmtCm(v) { return (Math.round(v) / 10).toLocaleString(LG); }
   function cartouche(d, m, grid, nSheets) {
     var rect = function (x, y, w, h, st) { d.path([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], true, st); };
@@ -644,7 +644,7 @@
       IDS.forEach(function (k) { v[k] = parseFloat(String(q(k).value).replace(',', '.')); m[k] = v[k] * 10; });
       var hun = q('style').value === 'hun', sa = q('sa').checked, fmt = q('fmt').value;
       try { localStorage.setItem('9e-gaiterM', JSON.stringify(v)); localStorage.setItem('9e-gaiterOpt', JSON.stringify({ style: q('style').value, fmt: fmt, sa: sa, who: q('who').value })); } catch (e) { /* ignore */ }
-      m.hun = hun; m.fmt = fmt; m.who = q('who').value.trim(); m.sa = sa ? 10 : 0; m.nBtn = 10; m.btnD = 13.5; m.lap = 10; m.fh = 40; m.ul = 12; m.fu = 34;
+      m.hun = hun; m.fmt = fmt; m.who = q('who').value.trim(); m.sa = sa ? 10 : 0; m.nBtn = 10; m.btnD = 12; m.lap = 10; m.fh = 40; m.ul = 12; m.fu = 34;
       m.rise = hun ? 30 : 0; m.drop = hun ? 20 : 0; m.nd = hun ? 22 : 0; m.nw = hun ? 50 : 0; m.vLen = 70; m.vW = 40; m.spDrop = 30; m.facD = 60; m.strapW = 20;
       btn.disabled = true; btn.textContent = tr('working'); st.textContent = ''; st.classList.remove('err');
       loadAssets(function () {

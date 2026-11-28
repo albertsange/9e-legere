@@ -538,3 +538,100 @@ T['de'].update(
 )
 for _lg in T:
     st = list(T[_lg]['steps']); st[5] = T[_lg]['step6']; st[8] = T[_lg]['step9']; T[_lg]['steps'] = st
+
+# ---------------------------------------------------------------------------
+# Revision of 28 Nov 2026, evening (user's corrections):
+# - dates of the images of the 9e: chasseur died 1803, posthumous portrait c. 1803-1804;
+#   voltigeur at the camp of Boulogne c. 1805; Otto's manuscript 1808;
+# - the surviving gaiters are of the period but not of the 9e;
+# - black gaiters for duty and full dress (no note on the parade);
+# - buttons 12 mm, leather (black) or wood (linen); linen thread for both;
+# - closure facings in two steps, free edges and lining fixed with an overcast stitch;
+# - machine sewing allowed, but the piping seam is sewn by hand and visible (9e standard).
+# ---------------------------------------------------------------------------
+VERSION = '3.3'
+REFS = ['9e-chasseur-1803', '9e-voltigeur-boulogne-1805', '9e-otto-1808', 'gaiter-black-surviving', 'gaiter-1807-inside']
+
+_R = {
+ 'en': dict(
+    m_hun_p='Black estamette, cut like a Hungarian boot with a rounded heart at the front, a white band along the top and a green and red tassel, as on the plate of Otto\'s manuscript. Worn on duty and in full dress.',
+    std_p='Natural linen for the march; black for duty and for full dress. The gaiter reaches to the middle of the calf, closes with ten small buttons on the outer side and has an eleventh buttonhole that fastens to the trousers. It may be sewn by machine, but the seam that joins the piping is always sewn by hand and left visible.',
+    img_srcs=[('1803–1804', 'Posthumous portrait of a chasseur of the 9e demi-brigade légère who died in 1803: black gaiters reaching to mid-calf over blue trousers.'),
+              ('c. 1805', 'A voltigeur of the 9e at the camp of Boulogne wears black gaiters to the middle of the calf, with a pale edge along the top, over tight trousers.'),
+              ('1808', 'Plate of Otto\'s manuscript, grenadier and fusilier of the 9e: black gaiters cut à la hongroise, with a white band along the top and a tassel at the front.')],
+    img_intro='The 9e has left us three images of its own men. Together with surviving gaiters of the period from other units, they are the reference for the shape of our gaiters.',
+    imgs=['Chasseur of the 9e demi-brigade légère who died in 1803: posthumous watercolour with a handwritten dedication (c. 1803–1804).', 'Voltigeur of the 9e at the camp of Boulogne (c. 1805).', 'Grenadier and fusilier of the 9e, plate of Otto\'s manuscript (1808).', 'Surviving period gaiter (not of the 9e), with its buttons and under-strap.', 'Inside of a surviving period gaiter marked 1807 (not of the 9e): linen lining at the foot and along the closure.'],
+    btn=('Buttons', '22 small leather buttons, 12 mm', '22 small wooden buttons, 12 mm'), thread=('Thread', 'Linen thread and beeswax', 'Linen thread and beeswax'),
+    s2=('Buttonhole facing (A)', 'Sew the buttonhole facing G to the front edge of A, right sides together, 1 cm from the edge. Turn it to the inside and press: A now passes 1 cm beyond the button line. Fasten the free edge of the facing to the inside of A with an overcast stitch.'),
+    s3=('Button facing (B)', 'Sew the button facing H to the edge of B in the same way, 1 cm from the edge. Turn it inside and press: B passes 1.2 cm beyond the button line. Fasten its free edge inside with an overcast stitch.'),
+    lin=('Prick-stitch the top edge of the lining.', 'Fasten the top edge of the lining with an overcast stitch.'),
+    tip2='The gaiters may be sewn by machine, but the 9e standard requires the seam that joins the piping to be sewn by hand and left visible.',
+    cred=('the period images of the 9e (Champ de Mars 1803, chasseur 1804, Otto\'s manuscript) and the surviving gaiters', 'the period images of the 9e (chasseur 1803–1804, camp of Boulogne c. 1805, Otto\'s manuscript 1808) and surviving gaiters of the period')),
+ 'ca': dict(
+    m_hun_p='D\'estamette negre, tallades com una bota hongaresa, amb un cor arrodonit al davant, una banda blanca a dalt i una borla verda i vermella, com a la làmina del manuscrit d\'Otto. Per al servei i el vestit de gala.',
+    std_p='Lli natural per a les marxes; negres per al servei i el vestit de gala. La polaina arriba a mig bessó, es corda amb deu botonets al costat de fora i té un onzè trau que es corda al pantaló. Es pot cosir a màquina, però la costura d\'unió del passepoil es fa sempre a mà i queda visible.',
+    img_srcs=[('1803–1804', 'Retrat pòstum d\'un chasseur de la 9e demi-brigade légère mort el 1803: polaines negres fins a mig bessó sobre el pantaló blau.'),
+              ('c. 1805', 'Un voltigeur del 9e al camp de Boulogne porta polaines negres fins a mig bessó, amb la vora de dalt clara, sobre un pantaló ajustat.'),
+              ('1808', 'Làmina del manuscrit d\'Otto, granader i fuseller del 9e: polaines negres tallades à la hongroise, amb una banda blanca a dalt i una borla al davant.')],
+    img_intro='El 9e ens ha deixat tres imatges dels seus homes. Juntament amb polaines conservades de l\'època, d\'altres unitats, són la referència per a la forma de les nostres.',
+    imgs=['Chasseur de la 9e demi-brigade légère mort el 1803: aquarel·la pòstuma amb una dedicatòria manuscrita (c. 1803–1804).', 'Voltigeur del 9e al camp de Boulogne (c. 1805).', 'Granader i fuseller del 9e, làmina del manuscrit d\'Otto (1808).', 'Polaina d\'època conservada (no del 9e), amb els botons i la sotapeu.', 'Interior d\'una polaina d\'època conservada marcada 1807 (no del 9e): folre de lli al peu i al llarg del tancament.'],
+    btn=('Botons', '22 botonets de cuir de 12 mm', '22 botonets de fusta de 12 mm'), thread=('Fil', 'Fil de lli i cera d\'abella', 'Fil de lli i cera d\'abella'),
+    s2=('Tira dels traus (A)', 'Cus la tira dels traus G a la vora de davant de l\'A, cara bona amb cara bona, a 1 cm de la vora. Gira-la cap a dins i planxa: l\'A passa ara 1 cm més enllà de la línia de botons. Fixa la vora lliure de la tira a l\'interior de l\'A amb punt de sobrefilat.'),
+    s3=('Tira dels botons (B)', 'Cus la tira dels botons H a la vora de la B de la mateixa manera, a 1 cm de la vora. Gira-la cap a dins i planxa: la B passa 1,2 cm més enllà de la línia de botons. Fixa\'n la vora lliure per dins amb punt de sobrefilat.'),
+    lin=('Fixa la vora de dalt del folre amb punt de pic.', 'Fixa la vora de dalt del folre amb punt de sobrefilat.'),
+    tip2='Les polaines es poden cosir a màquina, però l\'estàndard del 9e demana que la costura d\'unió del passepoil sigui feta a mà i visible.',
+    cred=('les imatges d\'època del 9e (Camp de Mart 1803, chasseur 1804, manuscrit d\'Otto) i les polaines conservades', 'les imatges d\'època del 9e (chasseur 1803–1804, camp de Boulogne c. 1805, manuscrit d\'Otto 1808) i polaines conservades de l\'època')),
+ 'fr': dict(
+    m_hun_p='En estamette noire, coupées comme une botte à la hongroise, avec un cœur arrondi sur le devant, une bande blanche en haut et un gland vert et rouge, comme sur la planche du manuscrit d\'Otto. Pour le service et la grande tenue.',
+    std_p='Toile naturelle pour les marches ; noires pour le service et la grande tenue. La guêtre monte à la moitié du mollet, se ferme par dix petits boutons sur le côté extérieur et porte une onzième boutonnière qui s\'attache au pantalon. Elle peut être cousue à la machine, mais la couture qui fixe le passepoil est toujours faite à la main et reste visible.',
+    img_srcs=[('1803–1804', 'Portrait posthume d\'un chasseur de la 9e demi-brigade légère mort en 1803 : guêtres noires montant à mi-mollet sur le pantalon bleu.'),
+              ('v. 1805', 'Un voltigeur du 9e au camp de Boulogne porte des guêtres noires à mi-mollet, au bord supérieur clair, sur un pantalon collant.'),
+              ('1808', 'Planche du manuscrit d\'Otto, grenadier et fusilier du 9e : guêtres noires coupées à la hongroise, avec une bande blanche en haut et un gland sur le devant.')],
+    img_intro='Le 9e nous a laissé trois images de ses propres hommes. Avec des guêtres d\'époque conservées, provenant d\'autres unités, elles sont la référence de la forme de nos guêtres.',
+    imgs=['Chasseur de la 9e demi-brigade légère mort en 1803 : aquarelle posthume avec une dédicace manuscrite (v. 1803–1804).', 'Voltigeur du 9e au camp de Boulogne (v. 1805).', 'Grenadier et fusilier du 9e, planche du manuscrit d\'Otto (1808).', 'Guêtre d\'époque conservée (pas du 9e), avec ses boutons et son sous-pied.', 'Intérieur d\'une guêtre d\'époque conservée marquée 1807 (pas du 9e) : doublure de lin au pied et le long de la fermeture.'],
+    btn=('Boutons', '22 petits boutons de cuir de 12 mm', '22 petits boutons de bois de 12 mm'), thread=('Fil', 'Fil de lin et cire d\'abeille', 'Fil de lin et cire d\'abeille'),
+    s2=('Parementure des boutonnières (A)', 'Cousez la parementure G sur le bord avant de A, endroit contre endroit, à 1 cm du bord. Retournez-la à l\'intérieur et repassez : A dépasse alors la ligne des boutons de 1 cm. Fixez le bord libre de la parementure à l\'intérieur de A au point de surjet.'),
+    s3=('Parementure des boutons (B)', 'Cousez de la même façon la parementure H sur le bord de B, à 1 cm du bord. Retournez-la à l\'intérieur et repassez : B dépasse la ligne des boutons de 1,2 cm. Fixez son bord libre à l\'intérieur au point de surjet.'),
+    lin=('Fixez le haut de la doublure au point piqué.', 'Fixez le haut de la doublure au point de surjet.'),
+    tip2='Les guêtres peuvent être cousues à la machine, mais le modèle du 9e exige que la couture qui fixe le passepoil soit faite à la main et reste visible.',
+    cred=('les images d\'époque du 9e (Champ de Mars 1803, chasseur 1804, manuscrit d\'Otto) et les guêtres conservées', 'les images d\'époque du 9e (chasseur 1803–1804, camp de Boulogne v. 1805, manuscrit d\'Otto 1808) et des guêtres d\'époque conservées')),
+ 'it': dict(
+    m_hun_p='Di estamette nera, tagliate come uno stivale all\'ungherese, con un cuore arrotondato davanti, una banda bianca in alto e una nappina verde e rossa, come nella tavola del manoscritto di Otto. Per il servizio e la grande uniforme.',
+    std_p='Lino naturale per le marce; nere per il servizio e la grande uniforme. La ghetta arriva a metà polpaccio, si chiude con dieci bottoncini sul lato esterno e ha un\'undicesima asola che si abbottona ai pantaloni. Si può cucire a macchina, ma la cucitura che fissa il filetto si fa sempre a mano e resta visibile.',
+    img_srcs=[('1803–1804', 'Ritratto postumo di un chasseur della 9e demi-brigade légère morto nel 1803: ghette nere fino a metà polpaccio sopra i pantaloni blu.'),
+              ('c. 1805', 'Un voltigeur del 9e al campo di Boulogne porta ghette nere fino a metà polpaccio, con il bordo superiore chiaro, sopra pantaloni aderenti.'),
+              ('1808', 'Tavola del manoscritto di Otto, granatiere e fuciliere del 9e: ghette nere tagliate all\'ungherese, con una banda bianca in alto e una nappina davanti.')],
+    img_intro='Il 9e ci ha lasciato tre immagini dei suoi uomini. Insieme a ghette d\'epoca conservate, di altre unità, sono il riferimento per la forma delle nostre.',
+    imgs=['Chasseur della 9e demi-brigade légère morto nel 1803: acquerello postumo con una dedica manoscritta (c. 1803–1804).', 'Voltigeur del 9e al campo di Boulogne (c. 1805).', 'Granatiere e fuciliere del 9e, tavola del manoscritto di Otto (1808).', 'Ghetta d\'epoca conservata (non del 9e), con i bottoni e il sottopiede.', 'Interno di una ghetta d\'epoca conservata segnata 1807 (non del 9e): fodera di lino al piede e lungo la chiusura.'],
+    btn=('Bottoni', '22 bottoncini di cuoio da 12 mm', '22 bottoncini di legno da 12 mm'), thread=('Filo', 'Filo di lino e cera d\'api', 'Filo di lino e cera d\'api'),
+    s2=('Paramontura delle asole (A)', 'Cuci la paramontura G sul bordo anteriore di A, dritto contro dritto, a 1 cm dal bordo. Rivoltala all\'interno e stira: A ora supera la linea dei bottoni di 1 cm. Fissa il bordo libero della paramontura all\'interno di A a sopraggitto.'),
+    s3=('Paramontura dei bottoni (B)', 'Cuci allo stesso modo la paramontura H sul bordo di B, a 1 cm dal bordo. Rivoltala all\'interno e stira: B supera la linea dei bottoni di 1,2 cm. Fissane il bordo libero all\'interno a sopraggitto.'),
+    lin=('Fissa il bordo superiore della fodera a punto indietro.', 'Fissa il bordo superiore della fodera a sopraggitto.'),
+    tip2='Le ghette si possono cucire a macchina, ma lo standard del 9e richiede che la cucitura che fissa il filetto sia fatta a mano e resti visibile.',
+    cred=('le immagini d\'epoca del 9e (Campo di Marte 1803, chasseur 1804, manoscritto di Otto) e le ghette conservate', 'le immagini d\'epoca del 9e (chasseur 1803–1804, campo di Boulogne c. 1805, manoscritto di Otto 1808) e ghette d\'epoca conservate')),
+ 'de': dict(
+    m_hun_p='Aus schwarzem Estamette, geschnitten wie ein ungarischer Stiefel, mit abgerundetem Herz vorn, weißem Band oben und grün-roter Quaste wie auf der Tafel der Otto-Handschrift. Für den Dienst und die Paradeuniform.',
+    std_p='Naturleinen für den Marsch; schwarz für den Dienst und die Paradeuniform. Die Gamasche reicht bis zur Wadenmitte, schließt mit zehn kleinen Knöpfen an der Außenseite und hat ein elftes Knopfloch, das an der Hose befestigt wird. Sie darf mit der Maschine genäht werden, die Naht der Paspel wird jedoch immer von Hand genäht und bleibt sichtbar.',
+    img_srcs=[('1803–1804', 'Posthumes Bildnis eines 1803 gestorbenen Chasseurs der 9e demi-brigade légère: schwarze Gamaschen bis zur Wadenmitte über der blauen Hose.'),
+              ('um 1805', 'Ein Voltigeur des 9e im Lager von Boulogne trägt schwarze Gamaschen bis zur Wadenmitte mit hellem oberem Rand über enger Hose.'),
+              ('1808', 'Tafel der Otto-Handschrift, Grenadier und Füsilier des 9e: schwarze Gamaschen à la hongroise mit weißem Band oben und einer Quaste vorn.')],
+    img_intro='Der 9e hat uns drei Bilder seiner eigenen Soldaten hinterlassen. Zusammen mit erhaltenen Gamaschen der Zeit aus anderen Einheiten sind sie die Vorlage für die Form unserer Gamaschen.',
+    imgs=['1803 gestorbener Chasseur der 9e demi-brigade légère: posthumes Aquarell mit handschriftlicher Widmung (um 1803–1804).', 'Voltigeur des 9e im Lager von Boulogne (um 1805).', 'Grenadier und Füsilier des 9e, Tafel der Otto-Handschrift (1808).', 'Erhaltene Gamasche der Zeit (nicht vom 9e) mit Knöpfen und Steg.', 'Innenseite einer erhaltenen, mit 1807 gezeichneten Gamasche der Zeit (nicht vom 9e): Leinenfutter am Fuß und entlang des Verschlusses.'],
+    btn=('Knöpfe', '22 kleine Lederknöpfe, 12 mm', '22 kleine Holzknöpfe, 12 mm'), thread=('Garn', 'Leinengarn und Bienenwachs', 'Leinengarn und Bienenwachs'),
+    s2=('Knopflochbesatz (A)', 'Den Knopflochbesatz G rechts auf rechts an die Vorderkante von A nähen, 1 cm vom Rand. Nach innen wenden und bügeln: A reicht nun 1 cm über die Knopflinie. Die freie Kante des Besatzes innen mit überwendlichen Stichen an A befestigen.'),
+    s3=('Knopfbesatz (B)', 'Den Knopfbesatz H ebenso an die Kante von B nähen, 1 cm vom Rand. Nach innen wenden und bügeln: B reicht 1,2 cm über die Knopflinie. Die freie Kante innen mit überwendlichen Stichen befestigen.'),
+    lin=('Die Oberkante des Futters mit Pikierstich befestigen.', 'Die Oberkante des Futters mit überwendlichen Stichen befestigen.'),
+    tip2='Die Gamaschen dürfen mit der Maschine genäht werden, aber der Standard des 9e verlangt, dass die Naht, die die Paspel hält, von Hand genäht wird und sichtbar bleibt.',
+    cred=('den zeitgenössischen Bildern des 9e (Marsfeld 1803, Chasseur 1804, Otto-Handschrift) und den erhaltenen Gamaschen', 'den zeitgenössischen Bildern des 9e (Chasseur 1803–1804, Lager von Boulogne um 1805, Otto-Handschrift 1808) und erhaltenen Gamaschen der Zeit')),
+}
+for _lg, r in _R.items():
+    d = T[_lg]
+    d['m_hun_p'] = r['m_hun_p']; d['std_p'] = r['std_p']; d['img_intro'] = r['img_intro']; d['imgs'] = r['imgs']; d['tip2'] = r['tip2']
+    src = [s for s in d['src'] if not any(s[0].startswith(p) for p in ('1803', '1804', 'c. 1807', 'v. 1807', 'um 1807'))]
+    d['src'] = src[:3] + r['img_srcs'] + src[3:]
+    d['mat'] = [r['btn'] if m[0] == r['btn'][0] else (r['thread'] if m[0] == r['thread'][0] else m) for m in d['mat']]
+    old = d['steps']
+    assert r['lin'][0] in old[4][1], _lg
+    d['steps'] = [old[0], r['s2'], r['s3'], old[2], old[3], (old[4][0], old[4][1].replace(r['lin'][0], r['lin'][1])), old[5], old[6], old[7], old[8], old[9]]
+    assert r['cred'][0] in d['cred_p'], _lg
+    d['cred_p'] = d['cred_p'].replace(r['cred'][0], r['cred'][1])
