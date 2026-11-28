@@ -49,11 +49,11 @@
       it: 'Stampa al 100 % (dimensione reale) e controlla il quadrato di 5 cm prima di tagliare. Fai prima una prova con una stoffa economica.',
       de: 'Drucken Sie mit 100 % (Originalgröße) und prüfen Sie das 5-cm-Quadrat vor dem Zuschneiden. Nähen Sie zuerst ein Probestück aus billigem Stoff.' },
     pieces: {
-      en: 'The pattern contains: A and B, gaiter (cloth); C, spat (cloth and linen); D and E, top facings; G and H, closure facings; I and J, bottom linings (linen); F, under-strap (leather).',
-      ca: 'El patró conté: A i B, polaina (drap); C, peça de l’empenya (drap i lli); D i E, folres de dalt; G i H, tires del tancament; I i J, folres de baix (lli); F, sotapeu (cuir).',
-      fr: 'Le patron contient : A et B, guêtre (drap) ; C, pointe avant (drap et toile) ; D et E, parementures du haut ; G et H, parementures de la fermeture ; I et J, doublures du bas (toile) ; F, sous-pied (cuir).',
-      it: 'Il cartamodello contiene: A e B, ghetta (panno); C, punta anteriore (panno e lino); D ed E, paramonture superiori; G e H, paramonture della chiusura; I e J, fodere inferiori (lino); F, sottopiede (cuoio).',
-      de: 'Das Schnittmuster enthält: A und B, Gamasche (Tuch); C, Vorderspitze (Tuch und Leinen); D und E, obere Besätze; G und H, Verschlussbesätze; I und J, untere Futter (Leinen); F, Steg (Leder).' },
+      en: 'The pattern contains: A and B, gaiter (outer fabric: estamette or linen canvas); C, spat (outer fabric and lining); D and E, top facings; G and H, closure facings; I and J, bottom linings (linen); F, under-strap (leather).',
+      ca: 'El patró conté: A i B, polaina (roba de fora: estamette o lona de lli); C, peça de l\u2019empenya (roba de fora i folre); D i E, folres de dalt; G i H, tires del tancament; I i J, folres de baix (lli); F, sotapeu (cuir).',
+      fr: 'Le patron contient\u00a0: A et B, guêtre (tissu extérieur\u00a0: estamette ou toile de lin)\u00a0; C, pointe avant (tissu extérieur et doublure)\u00a0; D et E, parementures du haut\u00a0; G et H, parementures de la fermeture\u00a0; I et J, doublures du bas (lin)\u00a0; F, sous-pied (cuir).',
+      it: 'Il cartamodello contiene: A e B, ghetta (tessuto esterno: estamette o tela di lino); C, punta anteriore (tessuto esterno e fodera); D ed E, paramonture superiori; G e H, paramonture della chiusura; I e J, fodere inferiori (lino); F, sottopiede (cuoio).',
+      de: 'Das Schnittmuster enthält: A und B, Gamasche (Oberstoff: Estamette oder Leinen); C, Vorderspitze (Oberstoff und Futter); D und E, obere Besätze; G und H, Verschlussbesätze; I und J, untere Futter (Leinen); F, Steg (Leder).' },
     ready_a4: { en: 'Pattern ready: {n} A4 sheets.', ca: 'Patró a punt: {n} fulls A4.', fr: 'Patron prêt\u00a0: {n} feuilles A4.', it: 'Cartamodello pronto: {n} fogli A4.', de: 'Schnittmuster fertig: {n} A4-Blätter.' },
     ready_big: { en: 'Pattern ready: one sheet of {w} × {h} cm.', ca: 'Patró a punt: un full de {w} × {h} cm.', fr: 'Patron prêt\u00a0: une feuille de {w} × {h} cm.', it: 'Cartamodello pronto: un foglio di {w} × {h} cm.', de: 'Schnittmuster fertig: ein Blatt von {w} × {h} cm.' },
     err_fill: { en: 'Fill in every measurement.', ca: 'Omple totes les mesures.', fr: 'Remplissez toutes les mesures.', it: 'Compila tutte le misure.', de: 'Bitte alle Maße ausfüllen.' },
@@ -161,9 +161,10 @@
     for (h = m.hBot; h <= m.hTop + m.rise; h += 2) Cref = Math.min(Cref, CB(h));
     var WL = function (h) { return SB * Cref + (CB(h) - Cref) / 2; }, WS = function (h) { return (1 - SB) * Cref + (CB(h) - Cref) / 2; };
     var XL = function (s, h) { return s / SB * WL(h); }, XS = function (s, h) { return (1 - s) / (1 - SB) * WS(h); };
-    var Tp = function (s) {
+    var Tp = function (s, noNotch) {
       var phi = s - 0.25, c = Math.cos(2 * Math.PI * phi), t = m.hTop + (c > 0 ? m.rise * c : m.drop * c), dx = Math.abs(phi) * C(m.hTop);
-      if (m.nw && dx < m.nw / 2) t -= m.nd * (1 - dx / (m.nw / 2));
+      // rounded heart: a smooth dip (cos²) instead of a V, so the lobes and the bottom of the notch are round
+      if (m.nw && dx < m.nw / 2 && !noNotch) t -= m.nd * Math.pow(Math.cos(Math.PI / 2 * dx / (m.nw / 2)), 2);
       return t;
     };
     var MAT = { o: tr(m.hun ? 'mEst' : 'mToile'), l: tr('mLin') }, lc = function (x) { return x.charAt(0).toLowerCase() + x.slice(1); };
@@ -201,7 +202,7 @@
     var fac = function (s0, s1, X) {
       var Q = [], j, ss;
       for (j = 0; j <= N; j++) { ss = s0 + (s1 - s0) * j / N; Q.push([X(ss, Tp(ss)), Tp(ss)]); }
-      for (j = N; j >= 0; j--) { ss = s0 + (s1 - s0) * j / N; Q.push([X(ss, Tp(ss) - m.facD), Tp(ss) - m.facD]); }
+      for (j = N; j >= 0; j--) { ss = s0 + (s1 - s0) * j / N; Q.push([X(ss, Tp(ss, true) - m.facD), Tp(ss, true) - m.facD]); } // lower edge: no point
       return Q;
     };
     t = Tp(0.55) - m.facD / 2;
@@ -266,7 +267,7 @@
       var str = winCodes(s).map(function (k) { return k === 40 || k === 41 || k === 92 ? '\\' + String.fromCharCode(k) : String.fromCharCode(k); }).join('');
       this.o += (o.color || BLACK).join(' ') + ' rg BT /' + FONTS[font] + ' 1 Tf ' + f2(size * c) + ' ' + f2(size * sn) + ' ' + f2(size * sn) + ' ' + f2(-size * c) + ' ' + f2(x) + ' ' + f2(y) + ' Tm (' + str + ') Tj ET ';
     },
-    image: function (x, y, w, h) { this.o += 'q ' + f2(w) + ' 0 0 ' + f2(-h) + ' ' + f2(x) + ' ' + f2(y + h) + ' cm /Im1 Do Q '; this.img = true; },
+    image: function (key, x, y, w, h) { this.o += 'q ' + f2(w) + ' 0 0 ' + f2(-h) + ' ' + f2(x) + ' ' + f2(y + h) + ' cm /' + (key === 'depot' ? 'Im2' : 'Im1') + ' Do Q '; },
     group: function (mat, e, f, fn) { this.o += 'q ' + mat.join(' ') + ' ' + f2(e) + ' ' + f2(f) + ' cm '; fn(this); this.o += 'Q\n'; }
   };
   function SvgPen() { this.o = ''; }
@@ -284,7 +285,7 @@
       this.o += '<text x="' + f2(x) + '" y="' + f2(y) + '" font-size="' + f2(size) + '" font-family="' + esc(SVGF[font]) + '" font-weight="' + SVGW[font] + '" fill="' + hex(o.color || BLACK) + '"' +
         (o.rot ? ' transform="rotate(' + o.rot + ' ' + f2(x) + ' ' + f2(y) + ')"' : '') + '>' + esc(s) + '</text>';
     },
-    image: function (x, y, w, h) { var A = assets(); if (A && A.logoPng) this.o += '<image href="' + A.logoPng + '" x="' + f2(x) + '" y="' + f2(y) + '" width="' + f2(w) + '" height="' + f2(h) + '"/>'; },
+    image: function (key, x, y, w, h) { var A = assets(), src = A && (key === 'depot' ? A.depotPng : A.logoPng); if (src) this.o += '<image href="' + src + '" x="' + f2(x) + '" y="' + f2(y) + '" width="' + f2(w) + '" height="' + f2(h) + '" preserveAspectRatio="xMidYMid meet"/>'; },
     group: function (mat, e, f, fn) { this.o += '<g transform="matrix(' + mat.join(' ') + ' ' + f2(e) + ' ' + f2(f) + ')">'; fn(this); this.o += '</g>'; }
   };
 
@@ -333,7 +334,7 @@
   }
 
   /* ---------- title block (cartouche), fixed in a corner of the pattern ---------- */
-  var CW = 170, CH = 130, VERSION = '3.1';
+  var CW = 170, CH = 130, VERSION = '3.2';
   function fmtCm(v) { return (Math.round(v) / 10).toLocaleString(LG); }
   function cartouche(d, m, grid, nSheets) {
     var rect = function (x, y, w, h, st) { d.path([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], true, st); };
@@ -342,18 +343,21 @@
     rect(2.2, 2.2, CW - 4.4, CH - 4.4, { stroke: NAVY, lw: 0.3, square: true });
     [[2.2, 2.2], [CW - 2.2, 2.2], [2.2, CH - 2.2], [CW - 2.2, CH - 2.2]].forEach(function (p) { d.path([[p[0] - 1.8, p[1]], [p[0], p[1] - 1.8], [p[0] + 1.8, p[1]], [p[0], p[1] + 1.8]], true, { fill: NAVY }); });
     // left panel: emblem, regiment name, test square
-    d.image(8, 6.5, 42, 42);
-    var s1 = 3.9, a = tw('fell', s1, '9'), b = tw('fell', s1 * 0.55, 'me'), c = tw('fell', s1, ' Demie Brigade Légère'), x0 = 29 - (a + b + c) / 2;
-    d.text(x0, 55, s1, '9', { font: 'fell', color: NAVY }); d.text(x0 + a, 53.4, s1 * 0.55, 'me', { font: 'fell', color: NAVY }); d.text(x0 + a + b, 55, s1, ' Demie Brigade Légère', { font: 'fell', color: NAVY });
+    var DA = (assets() && assets().depotAspect) || 0.93;
+    d.image('depot', 6, 6, 46, 46 * DA);
+    d.text(29, 54.5, 4.3, 'Dépôt de la Catalogne', { font: 'fell', anchor: 'mid', color: NAVY });
+    var s1 = 3, a = tw('fell', s1, '9'), b = tw('fell', s1 * 0.55, 'me'), c = tw('fell', s1, ' Demie Brigade Légère'), x0 = 29 - (a + b + c) / 2;
+    d.text(x0, 60, s1, '9', { font: 'fell', color: NAVY }); d.text(x0 + a, 58.8, s1 * 0.55, 'me', { font: 'fell', color: NAVY }); d.text(x0 + a + b, 60, s1, ' Demie Brigade Légère', { font: 'fell', color: NAVY });
     d.path([[58, 7], [58, CH - 7]], false, { stroke: NAVY, lw: 0.3 });
     rect(4, 67, 50, 50, { stroke: BLACK, lw: 0.35, square: true });
     d.text(29, 91, 4.2, '5 × 5 cm', { font: 'fell', anchor: 'mid' });
     d.text(29, 96, 2.8, tr('lTest'), { font: 'labm', anchor: 'mid', color: GREY });
     // right panel: title
-    var X = 63, R = CW - 6, W = R - X, title = m.hun ? 'Guêtres à la hongroise' : 'Guêtres de toile', ts = Math.min(9.5, 9.5 * W / tw('fell', 9.5, title));
+    var X = 63, R = CW - 6, W = R - X, title = m.hun ? 'Guêtres à la hongroise' : 'Guêtres de toile', ts = Math.min(9.5, 9.5 * (W - 19) / tw('fell', 9.5, title));
+    d.image('horn', R - 14, 3.8, 14, 14);
     d.text(X, 15, ts, title, { font: 'fell', color: NAVY });
     d.text(X, 22.5, 5.2, 'Modèle 1800', { font: 'fell' });
-    d.text(R, 22.5, 3.2, 'Dépôt de la Catalogne · Fet a Catalunya', { anchor: 'end', color: GREY });
+    d.text(R, 22.5, 3.2, 'Fet a Catalunya', { anchor: 'end', color: GREY });
     d.path([[X, 26], [R, 26]], false, { stroke: NAVY, lw: 0.5, square: true });
     var lab = function (x, y, s) { d.text(x, y, 2.7, s, { font: 'labm', color: GREY }); };
     var rule = function (y) { d.path([[X, y], [R, y]], false, { stroke: LGREY, lw: 0.25, square: true }); };
@@ -453,7 +457,7 @@
   function wrap(s, n) { var out = [], line = ''; String(s).split(' ').forEach(function (w) { if ((line + ' ' + w).trim().length > n && line) { out.push(line); line = w; } else line = (line + ' ' + w).trim(); }); if (line) out.push(line); return out; }
   function b64bin(s) { return typeof atob === 'function' ? atob(s) : Buffer.from(s, 'base64').toString('latin1'); }
   function makePDF(pages) {
-    var k = 72 / 25.4, objs = [], kids = [], A = assets(), id = 3, fontRefs = [], imgRef = null;
+    var k = 72 / 25.4, objs = [], kids = [], A = assets(), id = 3, fontRefs = [];
     objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
     ['F1', 'F2', 'F3', 'F4'].forEach(function (F, i) {
       var f = A && A[FKEY[F]];
@@ -464,8 +468,14 @@
       objs[fo] = '<< /Type /Font /Subtype /TrueType /BaseFont /' + f.name + ' /FirstChar 32 /LastChar 255 /Widths [' + f.w.join(' ') + '] /FontDescriptor ' + fd + ' 0 R /Encoding /WinAnsiEncoding >>';
       fontRefs.push('/' + F + ' ' + fo + ' 0 R');
     });
-    if (A && A.logo) { var lb = b64bin(A.logo.b64); imgRef = id++; objs[imgRef] = '<< /Type /XObject /Subtype /Image /Width ' + A.logo.w + ' /Height ' + A.logo.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ' + lb.length + ' >>\nstream\n' + lb + '\nendstream'; }
-    var res = '<< /Font << ' + fontRefs.join(' ') + ' >>' + (imgRef ? ' /XObject << /Im1 ' + imgRef + ' 0 R >>' : '') + ' >>';
+    var xo = [];
+    [['Im1', 'logo'], ['Im2', 'depot']].forEach(function (k) {
+      var im = A && A[k[1]]; if (!im) return;
+      var lb = b64bin(im.b64), r = id++;
+      objs[r] = '<< /Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ' + lb.length + ' >>\nstream\n' + lb + '\nendstream';
+      xo.push('/' + k[0] + ' ' + r + ' 0 R');
+    });
+    var res = '<< /Font << ' + fontRefs.join(' ') + ' >>' + (xo.length ? ' /XObject << ' + xo.join(' ') + ' >>' : '') + ' >>';
     pages.forEach(function (p) {
       var pid = id++, cid = id++; kids.push(pid + ' 0 R');
       objs[pid] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + f2(p.w * k) + ' ' + f2(p.h * k) + '] /Resources ' + res + ' /Contents ' + cid + ' 0 R >>';
@@ -632,7 +642,7 @@
       var hun = q('style').value === 'hun', sa = q('sa').checked, fmt = q('fmt').value;
       try { localStorage.setItem('9e-gaiterM', JSON.stringify(v)); localStorage.setItem('9e-gaiterOpt', JSON.stringify({ style: q('style').value, fmt: fmt, sa: sa, who: q('who').value })); } catch (e) { /* ignore */ }
       m.hun = hun; m.fmt = fmt; m.who = q('who').value.trim(); m.sa = sa ? 10 : 0; m.nBtn = 10; m.btnD = 13.5; m.lap = 10; m.fh = 40; m.ul = 12; m.fu = 34;
-      m.rise = hun ? 30 : 0; m.drop = hun ? 20 : 0; m.nd = hun ? 25 : 0; m.nw = hun ? 30 : 0; m.vLen = 70; m.vW = 40; m.spDrop = 30; m.facD = 60; m.strapW = 20;
+      m.rise = hun ? 30 : 0; m.drop = hun ? 20 : 0; m.nd = hun ? 22 : 0; m.nw = hun ? 50 : 0; m.vLen = 70; m.vW = 40; m.spDrop = 30; m.facD = 60; m.strapW = 20;
       btn.disabled = true; btn.textContent = tr('working'); st.textContent = ''; st.classList.remove('err');
       loadAssets(function () {
         try {

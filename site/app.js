@@ -15,6 +15,8 @@
   };
   var LANG_NAMES = { ca: 'Català', en: 'English', it: 'Italiano', fr: 'Français', de: 'Deutsch' };
   var LOCKED = { reg: 1, evid: 1, model9: 1, dl: 1 };
+  // items members can make themselves: pattern generator (gaiters.js) and assembly guide (site/docs, built by tools/manuals)
+  var MAKE = { guetres: { pattern: true, guide: { file: 'docs/guetres-guide-', langs: ['ca', 'en', 'fr', 'it', 'de'], pages: 10, v: '3.2' } } };
   var PUBLIC_BUCKET = 'public-media', PRIVATE_BUCKET = 'private-media';
 
   var sb = window.__SB || (window.supabase && CFG.SUPABASE_URL && CFG.SUPABASE_URL.indexOf('YOUR-') < 0
@@ -1209,14 +1211,46 @@ function campaignBlock() {
       // the 9e standard is its own members-only tab, just before Downloads
       var pv = pr || {}, PV = function (k) { return E ? (pv[k] || {})[lg] : L(pv[k]); };
       var st = pv.std_status || (p.status === 'pending' ? 'pending' : 'proposed');
-      var m9 = '<div class="model9">' +
-        '<p class="m9-state"><strong>' + esc(t('std_state')) + ':</strong> ' +
-        (E ? '<select data-path="priv.std_status" aria-label="' + esc(t('std_state')) + '">' + ['decided', 'proposed', 'pending'].map(function (k) { return '<option value="' + k + '"' + (k === st ? ' selected' : '') + '>' + esc(t('sst_' + k)) + '</option>'; }).join('') + '</select>' : esc(t('sst_' + st))) + '</p>' +
+      // items that the members can make themselves: the tab becomes a hub (standard, then pattern and assembly guide)
+      var mk = !E && MAKE[id], gl = mk && mk.guide ? (mk.guide.langs.indexOf(lg) >= 0 ? lg : 'en') : null;
+      var stdInner = '<p class="m9-state"><strong>' + esc(t('std_state')) + ':</strong> ' +
+        (E ? '<select data-path="priv.std_status" aria-label="' + esc(t('std_state')) + '">' + ['decided', 'proposed', 'pending'].map(function (k) { return '<option value="' + k + '"' + (k === st ? ' selected' : '') + '>' + esc(t('sst_' + k)) + '</option>'; }).join('') + '</select>' : '<span class="m9-chip st-' + st + '">' + esc(t('sst_' + st)) + '</span>') + '</p>' +
         F('priv.std.' + lg, PV('std'), 'div', 'std-body', { pid: id }) +
-        ((PV('just') || E) ? '<h3 class="sum-h">' + esc(t('just')) + '</h3>' + F('priv.just.' + lg, PV('just'), 'p', '', { pid: id }) : '') +
+        ((PV('just') || E) ? (mk ? '<details class="m9-why"><summary>' + esc(t('just')) + '</summary>' + F('priv.just.' + lg, PV('just'), 'p', '', { pid: id }) + '</details>' : '<h3 class="sum-h">' + esc(t('just')) + '</h3>' + F('priv.just.' + lg, PV('just'), 'p', '', { pid: id })) : '') +
         ((PV('build') || E && pv.build) ? '<h3 class="sum-h">' + esc(t('build_h')) + '</h3>' + F('priv.build.' + lg, PV('build'), 'div', 'build-list', { pid: id }) : '') +
-        (st === 'pending' && !E ? '<p><a class="tlink" href="#decisions">' + esc(L((S.site.decisions || {}).title) || t('decisions')) + '</a></p>' : '') +
-        (id === 'guetres' && !E ? '<section class="pgen" data-pgen="guetres" data-pgen-name="' + esc(S.profile ? (S.profile.nom_guerre || S.profile.first_name || '') : '') + '"></section>' : '') + '</div>';
+        (st === 'pending' && !E ? '<p><a class="tlink" href="#decisions">' + esc(L((S.site.decisions || {}).title) || t('decisions')) + '</a></p>' : '');
+      var m9;
+      if (!mk) m9 = '<div class="model9">' + stdInner + '</div>';
+      else {
+        var sid = function (k) { return 'm9-' + k + '-' + id; };
+        var ico = {
+          std: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6-4.5-4.2 6.1-.8z"/></svg>',
+          pat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 17l3-8 3 5 2-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/></svg>',
+          guide: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5C6.5 3.5 9.5 3.5 12 5c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 5v14.5" stroke="currentColor" stroke-width="1.6"/></svg>',
+          sew: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="18.5" cy="5.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3 12c3 0 3 4 6 4s3-4 6-4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 2"/></svg>'
+        };
+        var nav = [['std', t('m9_std')]].concat(mk.pattern ? [['pat', t('m9_pat')]] : [], mk.guide ? [['guide', t('m9_guide')]] : []);
+        var steps = [];
+        if (mk.pattern) steps.push(['pat', t('m9_s1_t'), t('m9_s1_p'), ico.pat]);
+        if (mk.guide) steps.push(['guide', t('m9_s2_t'), t('m9_s2_p'), ico.guide]);
+        steps.push([null, t('m9_s3_t'), t('m9_s3_p'), ico.sew]);
+        var gfile = mk.guide ? mk.guide.file + gl : '';
+        m9 = '<div class="model9 m9-hub">' +
+          '<nav class="m9-nav" aria-label="' + esc(t('m9_std')) + '">' + nav.map(function (n) { return '<button type="button" data-goto="' + sid(n[0]) + '">' + ico[n[0]] + '<span>' + esc(n[1]) + '</span></button>'; }).join('') + '</nav>' +
+          '<section class="m9-sec m9-std" id="' + sid('std') + '"><h3 class="m9-h">' + ico.std + esc(t('m9_std')) + '</h3>' + stdInner + '</section>' +
+          '<section class="m9-sec m9-make"><h3 class="m9-h">' + esc(t('m9_make')) + '</h3><p class="m9-lead">' + esc(t('m9_make_p')) + '</p><ol class="m9-steps">' +
+          steps.map(function (s, i) {
+            var inner = '<span class="m9-n">' + (i + 1) + '</span><span class="m9-si">' + s[3] + '</span><strong>' + esc(s[1]) + '</strong><span class="m9-sp">' + esc(s[2]) + '</span>';
+            return '<li>' + (s[0] ? '<button type="button" class="m9-step" data-goto="' + sid(s[0]) + '">' + inner + '</button>' : '<div class="m9-step">' + inner + '</div>') + '</li>';
+          }).join('') + '</ol></section>' +
+          (mk.pattern ? '<section class="m9-sec" id="' + sid('pat') + '"><section class="pgen" data-pgen="' + esc(id) + '" data-pgen-name="' + esc(S.profile ? (S.profile.nom_guerre || S.profile.first_name || '') : '') + '"></section></section>' : '') +
+          (mk.guide ? '<section class="m9-sec m9-guide" id="' + sid('guide') + '"><h3 class="m9-h">' + ico.guide + esc(t('m9_guide')) + '</h3><div class="guide-card">' +
+            '<a class="guide-cover" href="' + gfile + '.pdf" target="_blank" rel="noopener"><img src="' + gfile + '.jpg" alt="" loading="lazy" width="210" height="297"></a>' +
+            '<div class="guide-body"><p>' + esc(t('guide_p')) + '</p><p class="guide-meta">' + esc(t('guide_meta').replace('{n}', mk.guide.pages).replace('{v}', mk.guide.v)) + '</p>' +
+            '<a class="btn guide-dl" href="' + gfile + '.pdf" download>' + esc(t('guide_dl')) + ' (' + gl.toUpperCase() + ')</a>' +
+            '<p class="guide-langs"><span>' + esc(t('guide_other')) + ':</span> ' + mk.guide.langs.filter(function (x) { return x !== gl; }).map(function (x) { return '<a href="' + mk.guide.file + x + '.pdf" download hreflang="' + x + '">' + x.toUpperCase() + '</a>'; }).join(' · ') + '</p></div></div></section>' : '') +
+          '</div>';
+      }
       var dlIdx = panels.map(function (x) { return x[0]; }).indexOf('dl');
       panels.splice(dlIdx < 0 ? panels.length : dlIdx, 0, ['model9', null, m9]);
       var addImg = E ? '<div class="fig-add"><button type="button" class="btn fig-add-btn" data-act="fig-add">📷 ' + esc(t('add_img_here')) + '</button><span class="muted">' + esc(t('add_img_hint')) + '</span></div>' : '';
@@ -3639,4 +3673,9 @@ function campaignBlock() {
   });
   window.__app = { S: S, render: render }; // for debugging and tests
   start();
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-goto]'); if (!b) return;
+    var el = document.getElementById(b.getAttribute('data-goto')); if (!el) return;
+    e.preventDefault(); el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  });
 })();

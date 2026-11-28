@@ -1,0 +1,112 @@
+/* Assembly guides of the 9e guide — print stylesheet (A4). FONTS/ is replaced by the font folder. */
+@font-face { font-family: 'IM Fell French Canon SC'; src: url('FONTS/IMFeFCsc28P.ttf'); }
+@font-face { font-family: 'Alegreya'; src: url('FONTS/Alegreya-Regular.ttf'); font-weight: 400; }
+@font-face { font-family: 'Alegreya'; src: url('FONTS/Alegreya-Bold.ttf'); font-weight: 700; }
+@font-face { font-family: 'Alegreya'; src: url('FONTS/Alegreya-Italic.ttf'); font-style: italic; font-weight: 400; }
+@font-face { font-family: 'Alegreya Sans SC'; src: url('FONTS/AlegreyaSansSC-Regular.ttf'); font-weight: 400; }
+@font-face { font-family: 'Alegreya Sans SC'; src: url('FONTS/AlegreyaSansSC-Medium.ttf'); font-weight: 500; }
+@font-face { font-family: 'Alegreya Sans SC'; src: url('FONTS/AlegreyaSansSC-Bold.ttf'); font-weight: 700; }
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+:root { --navy: #1f3a78; --ink: #1d1d22; --paper: #faf8f3; --muted: #5d6170; --line: #d9d4c6; --green: #2f6b46; --ochre: #b07a1e; --linen: #ebe3cc; }
+html, body { margin: 0; padding: 0; }
+body { font-family: 'Alegreya', Georgia, serif; font-size: 10.6pt; line-height: 1.45; color: var(--ink); }
+.page { width: 210mm; height: 297mm; padding: 22mm 17mm 18mm; position: relative; overflow: hidden; background: var(--paper); page-break-after: always; break-after: page; }
+.page:last-child { page-break-after: auto; break-after: auto; }
+h1, h2, h3, h4 { font-weight: 400; margin: 0; }
+h2 { font-family: 'IM Fell French Canon SC', Georgia, serif; color: var(--navy); font-size: 21pt; line-height: 1.1; margin: 0 0 4mm; padding-bottom: 2.5mm; border-bottom: 1.2pt solid var(--navy); }
+h2:not(:first-child) { margin-top: 7mm; }
+h3 { font-family: 'Alegreya Sans SC', sans-serif; font-weight: 700; color: var(--navy); font-size: 11.5pt; letter-spacing: .02em; margin-bottom: 1.5mm; }
+h4 { font-family: 'Alegreya Sans SC', sans-serif; font-weight: 700; font-size: 10pt; color: var(--navy); margin-bottom: 1mm; }
+p { margin: 0 0 2.5mm; }
+.muted { color: var(--muted); }
+.lead { font-size: 11.5pt; }
+/* running head and foot */
+.run { position: absolute; top: 9mm; left: 17mm; right: 17mm; display: flex; align-items: center; gap: 3mm; font-family: 'Alegreya Sans SC'; font-weight: 500; font-size: 8.5pt; color: var(--navy); letter-spacing: .04em; border-bottom: .4pt solid var(--line); padding-bottom: 2mm; }
+.run img { height: 7mm; }
+.run-r { margin-left: auto; font-family: 'IM Fell French Canon SC'; font-size: 9pt; }
+.run sup { font-size: 60%; }
+.foot { position: absolute; bottom: 8mm; left: 17mm; right: 17mm; display: flex; justify-content: space-between; font-family: 'Alegreya Sans SC'; font-size: 8pt; color: var(--muted); border-top: .4pt solid var(--line); padding-top: 2mm; }
+/* cover and back cover */
+.cover { background: var(--navy); color: #fff; text-align: center; padding: 18mm 20mm; display: flex; flex-direction: column; align-items: center; }
+.cover-top { display: flex; align-items: center; gap: 3mm; font-family: 'IM Fell French Canon SC'; font-size: 12pt; letter-spacing: .03em; opacity: .95; }
+.cover-top sup { font-size: 60%; }
+.cover-horn { height: 13mm; }
+.cover-logo { width: 118mm; margin: 14mm 0 4mm; }
+.cover-depot { font-family: 'IM Fell French Canon SC'; font-size: 17pt; letter-spacing: .04em; margin: 0 0 12mm; }
+.cover-kicker { font-family: 'Alegreya Sans SC'; font-weight: 700; font-size: 12pt; letter-spacing: .2em; text-transform: uppercase; color: #cfd8f0; margin: 0 0 2mm; }
+.cover h1 { font-family: 'IM Fell French Canon SC'; font-size: 34pt; line-height: 1.05; margin: 0 0 4mm; }
+.cover-models { font-family: 'Alegreya'; font-style: italic; font-size: 14pt; color: #e7ecf8; }
+.cover-note { margin-top: auto; font-size: 10pt; color: #cfd8f0; max-width: 130mm; }
+.cover-ver { font-family: 'Alegreya Sans SC'; font-weight: 500; font-size: 9pt; letter-spacing: .08em; color: #cfd8f0; margin: 0; }
+.back { justify-content: center; }
+.back-logo { width: 120mm; }
+.back-made { font-family: 'IM Fell French Canon SC'; font-size: 24pt; margin: 10mm 0 2mm; }
+.back-sub { font-family: 'Alegreya Sans SC'; font-size: 10pt; letter-spacing: .08em; color: #cfd8f0; }
+/* contents + object */
+.grid-toc { display: grid; grid-template-columns: 44mm 1fr; gap: 8mm; }
+.toc { border-right: .6pt solid var(--line); padding-right: 5mm; }
+.toc h4 { font-size: 9pt; color: var(--muted); letter-spacing: .06em; }
+.toc ol { margin: 2mm 0 0; padding-left: 4.5mm; font-family: 'Alegreya Sans SC'; font-weight: 500; font-size: 9.5pt; color: var(--navy); }
+.toc li { margin-bottom: 2.2mm; }
+.models { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; margin: 3mm 0 5mm; }
+.model { background: #fff; border: .6pt solid var(--line); border-radius: 2mm; padding: 3mm 4mm 4mm; }
+.model .fig { height: 62mm; display: flex; justify-content: center; margin-bottom: 2mm; }
+.model .fig svg { height: 100%; width: auto; }
+.model p { font-size: 9.8pt; margin: 0; }
+.std { border-left: 2.2mm solid var(--navy); background: #eef1f8; padding: 3.5mm 5mm; border-radius: 0 2mm 2mm 0; }
+.std p { margin: 0; }
+/* the figure from the website */
+.pgen-leg .pg-skin { fill: #f1efe8; stroke: #8a8f9c; stroke-width: 1.2; }
+.pgen-leg .pg-floor { stroke: #8a8f9c; stroke-width: 1.5; }
+.pgen-leg .pg-m { stroke: var(--navy); stroke-width: 1.6; stroke-dasharray: 5 3; }
+.pgen-leg .pg-h { stroke: var(--navy); stroke-width: .8; opacity: .35; }
+.pgen-leg .pg-ar { fill: none; stroke: var(--navy); stroke-width: 1; opacity: .6; }
+.pgen-leg .pg-n { fill: var(--navy); }
+.pgen-leg .pg-nt { fill: #fff; font: 700 13px 'Alegreya Sans SC'; }
+/* sources timeline */
+.tl { list-style: none; margin: 4mm 0 0; padding: 0 0 0 4mm; border-left: 1pt solid var(--navy); }
+.tl li { position: relative; padding: 0 0 4.5mm 9mm; }
+.tl li::before { content: ''; position: absolute; left: -2.6mm; top: 1.2mm; width: 4mm; height: 4mm; border-radius: 50%; background: var(--paper); border: 1.2pt solid var(--navy); }
+.yr { display: inline-block; font-family: 'Alegreya Sans SC'; font-weight: 700; color: #fff; background: var(--navy); font-size: 9pt; letter-spacing: .04em; padding: .4mm 2.5mm; border-radius: 3mm; margin-bottom: 1.2mm; }
+.tl p { margin: 0; font-size: 10.4pt; }
+/* materials */
+table.mat { width: 100%; border-collapse: collapse; font-size: 9.6pt; background: #fff; }
+.mat th, .mat td { text-align: left; vertical-align: top; padding: 1.7mm 2.5mm; border-bottom: .5pt solid var(--line); }
+.mat thead th { font-family: 'IM Fell French Canon SC'; font-weight: 400; color: var(--navy); font-size: 10.5pt; border-bottom: 1pt solid var(--navy); }
+.mat tbody th { font-family: 'Alegreya Sans SC'; font-weight: 700; color: var(--navy); width: 30mm; }
+.tools { font-size: 9.6pt; margin-top: 3mm; }
+.pieces-fig { background: #fff; border: .6pt solid var(--line); border-radius: 2mm; padding: 3mm; }
+.pieces-fig svg { display: block; width: 100%; height: 66mm; }
+.legend { display: flex; flex-wrap: wrap; gap: 2mm 6mm; font-family: 'Alegreya Sans SC'; font-size: 8.6pt; color: var(--muted); margin: 2.5mm 0; }
+.legend i { display: inline-block; width: 5mm; height: 3.4mm; border: .6pt solid #555; vertical-align: -.5mm; margin-right: 1.5mm; border-radius: .6mm; }
+.legend .sw { display: inline-block; width: 8mm; border-top: 1.6pt dashed #2f8f5b; vertical-align: .8mm; margin-right: 1.5mm; }
+.pcs { columns: 2; column-gap: 8mm; list-style: none; margin: 0; padding: 0; font-size: 9.4pt; }
+.pcs li { break-inside: avoid; margin-bottom: 1.1mm; }
+.pcs b { display: inline-block; width: 6mm; height: 6mm; line-height: 6mm; text-align: center; border-radius: 50%; background: var(--navy); color: #fff; font-family: 'Alegreya Sans SC'; font-size: 9pt; margin-right: 2mm; }
+.pcs em { color: var(--muted); }
+/* before you start */
+.preps { display: grid; gap: 4mm; }
+.prep { display: grid; grid-template-columns: 30mm 1fr; gap: 5mm; align-items: center; background: #fff; border: .6pt solid var(--line); border-radius: 2mm; padding: 3.5mm 5mm; }
+.pfig { display: flex; justify-content: center; }
+.pleg svg { height: 40mm; width: auto; }
+.ico { width: 22mm; height: 22mm; border-radius: 50%; background: #eef1f8; color: var(--navy); display: flex; align-items: center; justify-content: center; font-size: 30pt; }
+.ico.sq { border-radius: 1mm; border: 1.2pt solid var(--ink); background: #fff; color: var(--ink); width: 19mm; height: 19mm; font-family: 'IM Fell French Canon SC'; font-size: 11pt; }
+.prep p { margin: 0; }
+.num { display: inline-flex; align-items: center; justify-content: center; width: 7mm; height: 7mm; border-radius: 50%; background: var(--navy); color: #fff; font-size: 10pt; margin-right: 2.5mm; vertical-align: 0; }
+/* steps */
+.steps { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+.step { background: #fff; border: .6pt solid var(--line); border-radius: 2mm; padding: 3.5mm 4mm 4mm; break-inside: avoid; }
+.sfig { height: 62mm; display: flex; justify-content: center; align-items: center; margin-bottom: 3mm; background: #f4f1e8; border-radius: 1.5mm; padding: 2mm; }
+.sfig svg { max-height: 100%; max-width: 100%; height: 100%; width: auto; }
+.sfig .pair { display: flex; height: 100%; gap: 2mm; }
+.step p { font-size: 9.7pt; margin: 0; }
+.tips { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin-top: 5mm; }
+.tip { border-left: 2mm solid var(--ochre); background: #f7efdf; padding: 3mm 4mm; border-radius: 0 2mm 2mm 0; }
+.tip h4 { color: #7a5412; }
+.tip p { margin: 0; font-size: 9.6pt; }
+/* wearing and credits */
+.wear { margin: 0; padding-left: 5mm; }
+.wear li { margin-bottom: 2.5mm; }
+.made { display: flex; align-items: center; gap: 4mm; margin-top: 6mm; font-family: 'IM Fell French Canon SC'; color: var(--navy); font-size: 13pt; }
+.made img { height: 24mm; }
