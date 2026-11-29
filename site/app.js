@@ -1253,15 +1253,15 @@ function campaignBlock() {
         steps.push([null, t('m9_s3_t'), t('m9_s3_p'), ico.sew]);
         var gfile = mk.guide ? mk.guide.file + gl : '';
         m9 = '<div class="model9 m9-hub">' +
-          '<nav class="m9-nav" aria-label="' + esc(t('m9_std')) + '">' + nav.map(function (n) { return '<button type="button" data-goto="' + sid(n[0]) + '">' + ico[n[0]] + '<span>' + esc(n[1]) + '</span></button>'; }).join('') + '</nav>' +
-          '<section class="m9-sec m9-std" id="' + sid('std') + '"><h3 class="m9-h">' + ico.std + esc(t('m9_std')) + '</h3>' + stdInner + '</section>' +
+          '<div class="sq-bar m9-bar"><div class="sq-switch m9-switch" role="group" aria-label="' + esc(t('t_model9')) + '">' + nav.map(function (n, i) { return '<button type="button" class="seg' + (i ? '' : ' on') + '" aria-pressed="' + (!i) + '" data-m9v="' + n[0] + '">' + ico[n[0]] + '<span>' + esc(n[1]) + '</span></button>'; }).join('') + '</div></div>' +
+          '<div class="m9-view" data-m9p="std"><section class="m9-sec m9-std" id="' + sid('std') + '"><h3 class="m9-h">' + ico.std + esc(t('m9_std')) + '</h3>' + stdInner + '</section>' +
           '<section class="m9-sec m9-make"><h3 class="m9-h">' + esc(t('m9_make')) + '</h3><p class="m9-lead">' + esc(t('m9_make_p')) + '</p><ol class="m9-steps">' +
           steps.map(function (s, i) {
             var inner = '<span class="m9-n">' + (i + 1) + '</span><span class="m9-si">' + s[3] + '</span><strong>' + esc(s[1]) + '</strong><span class="m9-sp">' + esc(s[2]) + '</span>';
-            return '<li>' + (s[0] ? '<button type="button" class="m9-step" data-goto="' + sid(s[0]) + '">' + inner + '</button>' : '<div class="m9-step">' + inner + '</div>') + '</li>';
-          }).join('') + '</ol></section>' +
-          (mk.pattern ? '<section class="m9-sec" id="' + sid('pat') + '"><section class="pgen" data-pgen="' + esc(id) + '" data-pgen-name="' + esc(S.profile ? (S.profile.nom_guerre || S.profile.first_name || '') : '') + '"></section></section>' : '') +
-          (mk.guide ? '<section class="m9-sec m9-guide" id="' + sid('guide') + '"><h3 class="m9-h">' + ico.guide + esc(t('m9_guide')) + '</h3><div class="guide-card">' +
+            return '<li>' + (s[0] ? '<button type="button" class="m9-step" data-m9v="' + s[0] + '">' + inner + '</button>' : '<div class="m9-step">' + inner + '</div>') + '</li>';
+          }).join('') + '</ol></section></div>' +
+          (mk.pattern ? '<section class="m9-sec m9-view" data-m9p="pat" hidden id="' + sid('pat') + '"><section class="pgen" data-pgen="' + esc(id) + '" data-pgen-name="' + esc(S.profile ? (S.profile.nom_guerre || S.profile.first_name || '') : '') + '"></section></section>' : '') +
+          (mk.guide ? '<section class="m9-sec m9-guide m9-view" data-m9p="guide" hidden id="' + sid('guide') + '"><h3 class="m9-h">' + ico.guide + esc(t('m9_guide')) + '</h3><div class="guide-card">' +
             '<a class="guide-cover" href="' + gfile + '.pdf" target="_blank" rel="noopener"><img src="' + gfile + '.jpg" alt="" loading="lazy" width="210" height="297"></a>' +
             '<div class="guide-body"><p>' + esc(t('guide_p')) + '</p><p class="guide-meta">' + esc(t('guide_meta').replace('{n}', mk.guide.pages).replace('{v}', mk.guide.v)) + '</p>' +
             '<a class="btn guide-dl" href="' + gfile + '.pdf" download>' + esc(t('guide_dl')) + ' (' + gl.toUpperCase() + ')</a>' +
@@ -3690,6 +3690,18 @@ function campaignBlock() {
   });
   window.__app = { S: S, render: render }; // for debugging and tests
   start();
+  // 9e model tab: one view at a time, switched like the squad page (standard / pattern / guide)
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-m9v]'); if (!b) return;
+    var hub = b.closest('.m9-hub'); if (!hub) return;
+    var v = b.getAttribute('data-m9v');
+    hub.querySelectorAll('.m9-view').forEach(function (p) { p.hidden = p.getAttribute('data-m9p') !== v; });
+    hub.querySelectorAll('.m9-switch .seg').forEach(function (x) { var on = x.getAttribute('data-m9v') === v; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+    if (!b.classList.contains('seg')) { // a step card: bring the switch back under the sticky header
+      var bar = hub.querySelector('.m9-bar'), top = document.querySelector('.tabs.sticky-tabs') || document.querySelector('.bar'), off = top ? top.getBoundingClientRect().bottom : 0;
+      if (bar) window.scrollTo({ top: bar.getBoundingClientRect().top + window.scrollY - off - 12 });
+    }
+  });
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-goto]'); if (!b) return;
     var el = document.getElementById(b.getAttribute('data-goto')); if (!el) return;
