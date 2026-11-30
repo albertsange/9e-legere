@@ -590,8 +590,8 @@
       (isAdmin() ? '<p class="home-more"><a class="tlink" href="#nova">+ ' + esc(t('new_page')) + '</a></p>' : '') + '</section>';
   }
   /* ------------------------------------------------------------------ home: the group's hub (encyclopedia, squad, depot, simulator) */
-  // period originals of the 9e (site/img/refs) and a depot photo, cropped for the hub cards
-  var HUB_IMG = { enc: ['img/hub_enc.webp', 'Otto, 1808'], sq: ['img/hub_sq.webp', 'Otto, 1808'], dp: ['img/hub_dp.webp', 'Plaque de schako'], sim: ['img/hub_sim.webp', 'Boulogne, 1805'] };
+  // the same pictures as the old home section cards (HOME_THUMB)
+  var HUB_IMG = { enc: 'img/home_uniforme.jpg', sq: 'img/home_entretien.jpg', dp: 'img/home_petit.jpg', sim: 'img/home_regles.jpg' };
   function homeView() {
     var site = S.edit && S.draft && S.draft.site ? S.draft.site : S.site;
     var h = site.home || {};
@@ -604,7 +604,7 @@
     function card(o) {
       var locked = o.members && !isMember(), im = HUB_IMG[o.ico];
       return '<li class="hub-card' + (locked ? ' hub-locked' : '') + '">' +
-        '<figure class="hub-fig"><img src="' + im[0] + '" alt="" loading="lazy"><figcaption lang="fr">' + esc(im[1]) + '</figcaption>' +
+        '<figure class="hub-fig"><img src="' + im + '" alt="" width="480" height="320" loading="lazy">' +
           (o.members ? '<span class="hub-tag">' + (locked ? '🔒 ' : '') + esc(t('hub_members')) + '</span>' : '') + '</figure>' +
         '<div class="hub-body"><h2 class="hub-title">' + (locked ? esc(o.title) : '<a class="hub-stretch" href="' + o.href + '">' + esc(o.title) + '</a>') + '</h2>' +
         '<p class="hub-desc">' + esc(o.desc) + '</p>' +
