@@ -590,13 +590,8 @@
       (isAdmin() ? '<p class="home-more"><a class="tlink" href="#nova">+ ' + esc(t('new_page')) + '</a></p>' : '') + '</section>';
   }
   /* ------------------------------------------------------------------ home: the group's hub (encyclopedia, squad, depot, simulator) */
-  var HUB_ICO = {
-    enc: '<path d="M12 6.5C10 5 7 4.5 4 5v13.5c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5zM12 6.5V20"/>',
-    sq: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="8.5" r="2.5"/><path d="M15.8 13.6c2.9.4 5.2 2.9 5.2 6"/>',
-    dp: '<path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9M7.5 5.3l9 4.5"/>',
-    sim: '<rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M10 8l5 2.5-5 2.5zM8 21h8M12 17v4"/>'
-  };
-  function hubIco(k) { return '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">' + HUB_ICO[k] + '</svg>'; }
+  // period originals of the 9e (site/img/refs) and a depot photo, cropped for the hub cards
+  var HUB_IMG = { enc: ['img/hub_enc.webp', 'Otto, 1808'], sq: ['img/hub_sq.webp', 'Otto, 1808'], dp: ['img/hub_dp.webp', 'Plaque de schako'], sim: ['img/hub_sim.webp', 'Boulogne, 1805'] };
   function homeView() {
     var site = S.edit && S.draft && S.draft.site ? S.draft.site : S.site;
     var h = site.home || {};
@@ -607,15 +602,16 @@
     var dp = site.depot || {}, nProd = (dp.items || []).length, nDep = (dp.depots || []).length;
     var mine = (S.profile && S.profile.esquadra) || '';
     function card(o) {
-      var locked = o.members && !isMember();
+      var locked = o.members && !isMember(), im = HUB_IMG[o.ico];
       return '<li class="hub-card' + (locked ? ' hub-locked' : '') + '">' +
-        '<div class="hub-top"><span class="hub-ico" aria-hidden="true">' + hubIco(o.ico) + '</span>' + (o.members ? '<span class="hub-tag">' + esc(t('hub_members')) + '</span>' : '') + '</div>' +
-        '<h2 class="hub-title">' + (locked ? esc(o.title) : '<a href="' + o.href + '">' + esc(o.title) + '</a>') + '</h2>' +
+        '<figure class="hub-fig"><img src="' + im[0] + '" alt="" loading="lazy"><figcaption lang="fr">' + esc(im[1]) + '</figcaption>' +
+          (o.members ? '<span class="hub-tag">' + (locked ? '🔒 ' : '') + esc(t('hub_members')) + '</span>' : '') + '</figure>' +
+        '<div class="hub-body"><h2 class="hub-title">' + (locked ? esc(o.title) : '<a class="hub-stretch" href="' + o.href + '">' + esc(o.title) + '</a>') + '</h2>' +
         '<p class="hub-desc">' + esc(o.desc) + '</p>' +
         (!locked && o.stat ? '<p class="hub-stat">' + esc(o.stat) + '</p>' : '') +
         (!locked && o.links && o.links.length ? '<p class="hub-links">' + o.links.map(function (l) { return '<a class="tlink" href="' + l[0] + '">' + esc(l[1]) + '</a>'; }).join('') + '</p>' : '') +
         '<p class="hub-act">' + (locked ? '<button type="button" class="btn" data-act="login">' + esc(t('hub_login')) + '</button>' +
-          '<span class="hub-note">' + esc(t('hub_locked')) + '</span>' : '<a class="btn" href="' + o.href + '">' + esc(o.open) + ' <span aria-hidden="true">→</span></a>') + '</p></li>';
+          '<span class="hub-note">' + esc(t('hub_locked')) + '</span>' : '<a class="btn" href="' + o.href + '">' + esc(o.open) + ' <span aria-hidden="true">→</span></a>') + '</p></div></li>';
     }
     var who = S.profile ? (S.profile.nom_guerre || S.profile.first_name || '') : '';
     var cards = [
@@ -630,12 +626,14 @@
         stat: nProd ? t('hub_dp_stat').replace('{n}', nProd).replace('{d}', nDep) : '' },
       { ico: 'sim', href: '#simulator', members: 1, title: plain(L((S.site.simulator || {}).title)) || t('sim_title'), desc: t('hub_sim_d'), open: t('hub_sim_go') }
     ];
+    var c1803 = REFIMG.c1803;
     return '<section class="view hub" data-view="home">' +
-      '<header class="home-hero hub-hero"><span class="mark mark-lg" aria-hidden="true"></span>' +
+      '<header class="hub-hero"><div class="hub-hero-txt"><span class="mark mark-lg" aria-hidden="true"></span>' +
       F(P('hub_eyebrow'), V('hub_eyebrow', 'hub_eyebrow'), 'div', 'eyebrow', { raw: 1, single: 1 }) +
       '<div class="piece-head">' + F(P('hub_h1'), V('hub_h1', 'hub_h1'), 'h1', '', { raw: 1, single: 1, attr: ' tabindex="-1"' }) + penBtn() + '</div>' +
       F(P('hub_lead'), V('hub_lead', 'hub_lead'), 'p', 'lead', { raw: 1 }) +
-      (who && !S.edit ? '<p class="hub-hello">' + esc(t('hub_hello').replace('{n}', who)) + '</p>' : '') + '</header>' +
+      (who && !S.edit ? '<p class="hub-hello">' + esc(t('hub_hello').replace('{n}', who)) + '</p>' : '') + '</div>' +
+      '<figure class="hub-print"><img src="img/hub_c1803.webp" alt="' + esc(plain(L(c1803[1]))) + '" width="620" height="786"><figcaption>' + esc(plain(L(c1803[1]))) + '</figcaption></figure></header>' +
       '<ul class="hub-grid">' + cards.map(card).join('') + '</ul></section>';
   }
   function flatItems(ids) { var out = []; ids.forEach(function (x) { out.push(x); out = out.concat(flatItems(S.children[x] || [])); }); return out; }
