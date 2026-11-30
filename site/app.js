@@ -331,19 +331,20 @@
       // an item and its sub-pages are separate entries, the sub-pages right after their parent
       return '<li><a href="#' + id + '" data-sec="' + id + '"><span lang="fr">' + esc(p.name || id) + '</span></a></li>' + kids.map(nav).join('');
     }
+    var mi = function (href, sec, n, label) { return '<li><a href="#' + href + '" data-sec="' + sec + '"><span class="n">' + n + '</span><span>' + esc(label) + '</span></a></li>'; };
     document.getElementById('menu-body').innerHTML =
-      '<ol class="extra top-link"><li><a href="#" data-sec="home"><span class="n">⌂</span><span>' + esc(t('home')) + '</span></a></li>' +
+      '<ol class="extra top-link">' + mi('', 'home', '⌂', t('home')) + mi('enciclopedia', 'enciclopedia', '▤', t('enc')) +
       (isMember() ? '<li class="has-kids sq-menu"><a href="#esquadra" data-sec="esquadra-top"><span class="n">⚑</span><span>' + esc(t('sq_my')) + '</span></a><ol class="sub">' +
         [['esquadra', 'members'], ['esquadra-assistencia', 'sq_attend'], ['esquadra-esdeveniments', 'sq_events']].map(function (x) {
           return '<li><a href="#' + x[0] + '" data-sec="' + x[0] + '"><span>' + esc(t(x[1])) + '</span></a></li>';
-        }).join('') + '</ol></li>' : '') + '</ol>' +
-      '<p>' + esc(t('index')) + '</p><ol class="menu-items">' + S.children[''].map(nav).join('') + '</ol>' +
-      '<ol class="extra"><li><a href="#regulacions" data-sec="regulacions"><span class="n">§</span><span>' + esc(L((S.site.regs || {}).title) || t('regs_page')) + '</span></a></li>' +
-      '<li><a href="#depot" data-sec="depot"><span class="n">▦</span><span>' + esc(L((S.site.depot || {}).title) || t('depot')) + '</span></a></li>' +
-      '<li><a href="#decisions" data-sec="decisions"><span class="n">·</span><span>' + esc(L((S.site.decisions || {}).title) || t('decisions')) + '</span></a></li>' +
-      '<li><a href="#fonts" data-sec="fonts"><span class="n">·</span><span>' + esc(L((S.site.fonts || {}).title) || t('sources')) + '</span></a></li>' +
-      (isMember() ? '<li><a href="#simulator" data-sec="simulator"><span class="n">▶</span><span>' + esc(L((S.site.simulator || {}).title) || t('sim_title')) + '</span></a></li>' : '') +
-      (isAdmin() ? '<li><a href="#nova" data-sec="nova"><span class="n">+</span><span>' + esc(t('new_page')) + '</span></a></li>' : '') + '</ol>';
+        }).join('') + '</ol></li>' : '') +
+      mi('depot', 'depot', '▦', L((S.site.depot || {}).title) || t('depot')) +
+      (isMember() ? mi('simulator', 'simulator', '▶', L((S.site.simulator || {}).title) || t('sim_title')) : '') + '</ol>' +
+      '<p>' + esc(t('enc')) + ' · ' + esc(t('index')) + '</p><ol class="menu-items">' + S.children[''].map(nav).join('') + '</ol>' +
+      '<ol class="extra">' + mi('regulacions', 'regulacions', '§', L((S.site.regs || {}).title) || t('regs_page')) +
+      mi('decisions', 'decisions', '·', L((S.site.decisions || {}).title) || t('decisions')) +
+      mi('fonts', 'fonts', '·', L((S.site.fonts || {}).title) || t('sources')) +
+      (isAdmin() ? mi('nova', 'nova', '+', t('new_page')) : '') + '</ol>';
 
     var acct = document.getElementById('acct'), dark = isDark();
     if (!S.session) {
@@ -373,9 +374,9 @@
   /* ------------------------------------------------------------------ routing */
   function routeId() { return (decodeURIComponent((location.hash || '').replace(/^#/, '')) || 'home').split('~')[0]; }
   function routeAnchor() { var h = decodeURIComponent((location.hash || '').replace(/^#/, '')); return h.indexOf('~') > -1 ? h.slice(h.indexOf('~') + 1) : ''; }
-  var SPECIAL = { home: 1, decisions: 1, fonts: 1, regulacions: 1, simulator: 1, depot: 1, registre: 1, compte: 1, gestio: 1, nova: 1, contrasenya: 1 };
+  var SPECIAL = { home: 1, enciclopedia: 1, decisions: 1, fonts: 1, regulacions: 1, simulator: 1, depot: 1, registre: 1, compte: 1, gestio: 1, nova: 1, contrasenya: 1 };
 
-  function draftKeyFor(id) { if (isDepotRoute(id)) return 'depot'; var blk = { home: 1, decisions: 1, fonts: 1, simulator: 1, regulacions: 1 }; if (SPECIAL[id] && !blk[id]) return null; return S.byId[id] || blk[id] ? id : null; }
+  function draftKeyFor(id) { if (isDepotRoute(id)) return 'depot'; var blk = { home: 1, enciclopedia: 1, decisions: 1, fonts: 1, simulator: 1, regulacions: 1 }; if (SPECIAL[id] && !blk[id]) return null; return S.byId[id] || blk[id] ? id : null; }
   function makeDraft(id) {
     S.draftKey = id; S.dirty = false; S.prefilled = [];
     if (S.byId[id]) {
@@ -503,6 +504,7 @@
     renderChrome();
     var html;
     if (id === 'home') html = homeView();
+    else if (id === 'enciclopedia') html = encView();
     else if (id === 'decisions' || id === 'fonts') html = blockView(id);
     else if (id === 'regulacions') html = regsAllView();
     else if (isDepotRoute(id)) html = depotView(id);
@@ -535,7 +537,7 @@
 
   /* ------------------------------------------------------------------ views: home and text blocks */
   var HOME_THUMB = { equipement: 'img/home_uniforme.jpg', 'petit-equipement': 'img/home_petit.jpg', entretien: 'img/home_entretien.jpg', regs: 'img/home_regles.jpg' };
-  function homeView() {
+  function encView() {
     var site = S.edit && S.draft && S.draft.site ? S.draft.site : S.site;
     var h = site.home || {};
     var P = function (k) { return 'site.home.' + k + '.' + S.lang; };
@@ -567,7 +569,7 @@
     var decLink = '<p class="about-link"><a class="tlink" href="#decisions">' + esc(L((S.site.decisions || {}).title) || t('decisions')) + '</a></p>';
     var srcLink = '<p class="about-link"><a class="tlink" href="#fonts">' + esc(L((S.site.fonts || {}).title) || t('sources')) + '</a> <a class="tlink" href="#regulacions">' + esc(L((S.site.regs || {}).title) || t('regs_page')) + '</a></p>';
     var chips = '<p class="about-tabs">' + chip('proposed') + chip('pending') + '<span class="sq-chip gaps">' + esc(t('t_gaps')) + '</span></p>';
-    return '<section class="view home" data-view="home">' +
+    return '<section class="view home enc" data-view="enciclopedia"><p class="crumb"><a href="#">' + esc(t('home')) + '</a> <span aria-hidden="true">/</span> ' + esc(t('enc')) + '</p>' +
       '<header class="home-hero">' + '<span class="mark mark-lg" aria-hidden="true"></span>' +
       F(P('eyebrow'), V('eyebrow'), 'div', 'eyebrow', { raw: 1, single: 1 }) +
       '<div class="piece-head">' + F(P('h1'), V('h1'), 'h1', '', { raw: 1, single: 1, attr: ' tabindex="-1"' }) + penBtn() + '</div>' +
@@ -586,6 +588,55 @@
       (S.edit ? '<button type="button" class="btn-small" data-act="img" data-target="site.home.plate">' + esc(t('change_img')) + '</button>' : '') + '</figure>' +
       '</div></section>' +
       (isAdmin() ? '<p class="home-more"><a class="tlink" href="#nova">+ ' + esc(t('new_page')) + '</a></p>' : '') + '</section>';
+  }
+  /* ------------------------------------------------------------------ home: the group's hub (encyclopedia, squad, depot, simulator) */
+  var HUB_ICO = {
+    enc: '<path d="M12 6.5C10 5 7 4.5 4 5v13.5c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5zM12 6.5V20"/>',
+    sq: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="8.5" r="2.5"/><path d="M15.8 13.6c2.9.4 5.2 2.9 5.2 6"/>',
+    dp: '<path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9M7.5 5.3l9 4.5"/>',
+    sim: '<rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M10 8l5 2.5-5 2.5zM8 21h8M12 17v4"/>'
+  };
+  function hubIco(k) { return '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">' + HUB_ICO[k] + '</svg>'; }
+  function homeView() {
+    var site = S.edit && S.draft && S.draft.site ? S.draft.site : S.site;
+    var h = site.home || {};
+    var P = function (k) { return 'site.home.' + k + '.' + S.lang; };
+    var V = function (k, d) { var v = S.edit ? ((h[k] || {})[S.lang] || L(h[k])) : L(h[k]); return plain(v || '') ? v : esc(t(d)); };
+    var tops = S.children[''] || [], secs = tops.filter(isSection);
+    var nItems = S.pages.filter(function (p) { return !isSection(p.id); }).length;
+    var dp = site.depot || {}, nProd = (dp.items || []).length, nDep = (dp.depots || []).length;
+    var mine = (S.profile && S.profile.esquadra) || '';
+    function card(o) {
+      var locked = o.members && !isMember();
+      return '<li class="hub-card' + (locked ? ' hub-locked' : '') + '">' +
+        '<div class="hub-top"><span class="hub-ico" aria-hidden="true">' + hubIco(o.ico) + '</span>' + (o.members ? '<span class="hub-tag">' + esc(t('hub_members')) + '</span>' : '') + '</div>' +
+        '<h2 class="hub-title">' + (locked ? esc(o.title) : '<a href="' + o.href + '">' + esc(o.title) + '</a>') + '</h2>' +
+        '<p class="hub-desc">' + esc(o.desc) + '</p>' +
+        (!locked && o.stat ? '<p class="hub-stat">' + esc(o.stat) + '</p>' : '') +
+        (!locked && o.links && o.links.length ? '<p class="hub-links">' + o.links.map(function (l) { return '<a class="tlink" href="' + l[0] + '">' + esc(l[1]) + '</a>'; }).join('') + '</p>' : '') +
+        '<p class="hub-act">' + (locked ? '<button type="button" class="btn" data-act="login">' + esc(t('hub_login')) + '</button>' +
+          '<span class="hub-note">' + esc(t('hub_locked')) + '</span>' : '<a class="btn" href="' + o.href + '">' + esc(o.open) + ' <span aria-hidden="true">→</span></a>') + '</p></li>';
+    }
+    var who = S.profile ? (S.profile.nom_guerre || S.profile.first_name || '') : '';
+    var cards = [
+      { ico: 'enc', href: '#enciclopedia', title: t('enc_full'), desc: t('hub_enc_d'), open: t('hub_enc_go'),
+        stat: t('hub_enc_stat').replace('{n}', nItems).replace('{s}', secs.length),
+        links: secs.map(function (id) { var p = S.byId[id]; return ['#' + id, plain(L((p.content || {}).h2)) || p.name]; })
+          .concat([['#regulacions', plain(L((S.site.regs || {}).title)) || t('regs_page')]]) },
+      { ico: 'sq', href: '#esquadra', members: 1, title: t('sq_my'), desc: t('hub_sq_d'), open: t('hub_sq_go'),
+        stat: mine ? t('hub_sq_stat').replace('{s}', mine) : '',
+        links: [['#esquadra', t('members')], ['#esquadra-assistencia', t('sq_attend')], ['#esquadra-esdeveniments', t('sq_events')]] },
+      { ico: 'dp', href: '#depot', title: plain(L(dp.title)) || t('depot'), desc: t('hub_dp_d'), open: t('hub_dp_go'),
+        stat: nProd ? t('hub_dp_stat').replace('{n}', nProd).replace('{d}', nDep) : '' },
+      { ico: 'sim', href: '#simulator', members: 1, title: plain(L((S.site.simulator || {}).title)) || t('sim_title'), desc: t('hub_sim_d'), open: t('hub_sim_go') }
+    ];
+    return '<section class="view hub" data-view="home">' +
+      '<header class="home-hero hub-hero"><span class="mark mark-lg" aria-hidden="true"></span>' +
+      F(P('hub_eyebrow'), V('hub_eyebrow', 'hub_eyebrow'), 'div', 'eyebrow', { raw: 1, single: 1 }) +
+      '<div class="piece-head">' + F(P('hub_h1'), V('hub_h1', 'hub_h1'), 'h1', '', { raw: 1, single: 1, attr: ' tabindex="-1"' }) + penBtn() + '</div>' +
+      F(P('hub_lead'), V('hub_lead', 'hub_lead'), 'p', 'lead', { raw: 1 }) +
+      (who && !S.edit ? '<p class="hub-hello">' + esc(t('hub_hello').replace('{n}', who)) + '</p>' : '') + '</header>' +
+      '<ul class="hub-grid">' + cards.map(card).join('') + '</ul></section>';
   }
   function flatItems(ids) { var out = []; ids.forEach(function (x) { out.push(x); out = out.concat(flatItems(S.children[x] || [])); }); return out; }
   /* ------------------------------------------------------------------ edit history: last editor under the title, full list in a dialog */
@@ -647,7 +698,7 @@
   function crumbHtml(id) {
     var chain = [], par = parentOf(id);
     while (par) { chain.unshift(par); par = parentOf(par); }
-    return '<p class="crumb"><a href="#">' + esc(t('home')) + '</a>' + chain.map(function (x) {
+    return '<p class="crumb"><a href="#">' + esc(t('home')) + '</a> <span aria-hidden="true">/</span> <a href="#enciclopedia">' + esc(t('enc')) + '</a>' + chain.map(function (x) {
       return ' <span aria-hidden="true">/</span> <a href="#' + x + '">' + esc(plain(L((S.byId[x].content || {}).h2)) || S.byId[x].name) + '</a>';
     }).join('') + ' <span aria-hidden="true">/</span> <span>' + esc(isSection(id) ? (plain(L((S.byId[id].content || {}).h2)) || S.byId[id].name) : S.byId[id].name) + '</span></p>';
   }
@@ -672,7 +723,7 @@
     var b = site[key] || {};
     var title = S.edit ? (b.title || {})[S.lang] : (L(b.title) || t(key === 'fonts' ? 'sources' : 'decisions'));
     var body = S.edit ? (b.html || {})[S.lang] : L(b.html);
-    return '<section class="view" data-view="' + key + '"><p class="crumb"><a href="#">' + esc(t('home')) + '</a> <span aria-hidden="true">/</span> ' + esc(plain(L(b.title)) || t(key === 'fonts' ? 'sources' : 'decisions')) + '</p>' +
+    return '<section class="view" data-view="' + key + '"><p class="crumb"><a href="#">' + esc(t('home')) + '</a> <span aria-hidden="true">/</span> <a href="#enciclopedia">' + esc(t('enc')) + '</a> <span aria-hidden="true">/</span> ' + esc(plain(L(b.title)) || t(key === 'fonts' ? 'sources' : 'decisions')) + '</p>' +
       '<div class="piece-head">' + F('site.' + key + '.title.' + S.lang, title, 'h2', 'page-title', { raw: 1, single: 1, attr: ' tabindex="-1"' }) + penBtn() + '</div>' +
       '<div class="table-wrap block-' + key + '">' + F('site.' + key + '.html.' + S.lang, body, 'div', 'block-html', { raw: 1 }) + '</div>' +
       (S.edit && key === 'decisions' ? '<button type="button" class="add-btn" data-act="addrow">+ ' + esc(t('add_row')) + '</button>' : '') +
@@ -988,7 +1039,7 @@ function campaignBlock() {
     var b = site.regs || {}, lg = S.lang;
     var V = function (k) { return S.edit ? (b[k] || {})[lg] : L(b[k]); };
     var title = V('title') || (S.edit ? '' : t('regs_page'));
-    var out = '<section class="view regs-all" data-view="regulacions"><p class="crumb"><a href="#">' + esc(t('home')) + '</a> <span aria-hidden="true">/</span> ' + esc(plain(L(b.title)) || t('regs_page')) + '</p>' +
+    var out = '<section class="view regs-all" data-view="regulacions"><p class="crumb"><a href="#">' + esc(t('home')) + '</a> <span aria-hidden="true">/</span> <a href="#enciclopedia">' + esc(t('enc')) + '</a> <span aria-hidden="true">/</span> ' + esc(plain(L(b.title)) || t('regs_page')) + '</p>' +
       '<div class="piece-head">' + F('site.regs.title.' + lg, title, 'h2', 'page-title', { raw: 1, single: 1, attr: ' tabindex="-1"' }) + penBtn() + '</div>';
     var member = isMember();
     // 1. regulations: every text quoted on the item pages, merged by year and regulation
