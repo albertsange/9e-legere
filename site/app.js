@@ -268,9 +268,10 @@
     return sb.from('profiles').select('*').eq('id', S.session.user.id).maybeSingle().then(function (r) { S.profile = q(r); });
   }
   function loadPrivate() {
-    S.priv = {}; S.insp = []; S.findings = {};
-    if (!isMember()) return Promise.resolve();
+    S.priv = {}; S.insp = []; S.findings = {}; S.privReady = false;
+    if (!isMember()) { S.privReady = true; return Promise.resolve(); }
     return Promise.all([sb.from('page_private').select('*'), sb.from('inspections').select('*').order('sort'), sb.from('inspection_findings').select('*').order('sort')]).then(function (r) {
+      S.privReady = true;
       (q(r[0]) || []).forEach(function (row) { S.priv[row.page_id] = row.content || {}; });
       S.insp = (r[1] && !r[1].error && r[1].data) || [];
       ((r[2] && !r[2].error && r[2].data) || []).forEach(function (f) { (S.findings[f.page_id] = S.findings[f.page_id] || []).push(f); });
@@ -478,6 +479,16 @@
       fetch(src + '?v=' + (window.ASSET_V || '')).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { if (t) { DG[src] = t; put(t); } }).catch(function () {});
     });
   }
+  // the gaiter pattern generator (gaiters.js) is only fetched when a page actually contains it
+  var gaitersAsked = false;
+  function loadGaiters() {
+    if (gaitersAsked || window.GaiterPattern || !main.querySelector('[data-pgen]')) return;
+    gaitersAsked = true;
+    var sc = document.createElement('script');
+    sc.src = 'gaiters.js?v=' + encodeURIComponent(window.ASSET_V || '');
+    sc.onerror = function () { gaitersAsked = false; };
+    document.body.appendChild(sc);
+  }
   function setBarH() { var b = document.querySelector('.bar'); if (b) document.documentElement.style.setProperty('--barh', b.offsetHeight + 'px'); }
   window.addEventListener('resize', setBarH);
   function render() {
@@ -507,6 +518,7 @@
     main.innerHTML = html;
     setBarH();
     loadDiagrams();
+    loadGaiters();
     Array.prototype.forEach.call(document.querySelectorAll('#menu-body a[data-sec]'), function (a) {
       var on = a.getAttribute('data-sec') === (isDepotRoute(id) ? 'depot' : id);
       a.classList.toggle('active', on);
@@ -542,7 +554,8 @@
         '<span class="hsec-lead">' + esc(t('regs_card_lead')) + '</span></a></li>';
     }
     var tops = S.children[''], secs = tops.filter(isSection), loose = tops.filter(function (x) { return !isSection(x); });
-    var plate = h.plate || 'img/lamina_9e_1809.png';
+    var plate = h.plate || 'img/lamina_9e_1809.webp';
+    if (plate === 'img/lamina_9e_1809.png') plate = 'img/lamina_9e_1809.webp';
     function ab(n, extra) {
       return '<article class="about-card"><span class="about-n" aria-hidden="true">' + ('0' + n) + '</span>' +
         F(P('ab' + n + '_t'), V('ab' + n + '_t'), 'h3', '', { raw: 1, single: 1 }) + F(P('ab' + n + '_p'), V('ab' + n + '_p'), 'p', '', { raw: 1 }) + (extra || '') + '</article>';
@@ -926,7 +939,7 @@ function campaignBlock() {
       '<div class="piece-head">' + F('site.simulator.title.' + S.lang, title, 'h2', 'page-title', { raw: 1, single: 1, attr: ' tabindex="-1"' }) + penBtn() + '</div>' +
       '<p class="muted">' + esc(t('sim_intro')) + '</p>' +
       '<div class="sim-box" id="sim-box"><div class="sim-tools"><button type="button" class="btn-ghost sim-fs" data-act="sim-fit" aria-label="' + esc(t('sim_fit')) + '" data-tip="' + esc(t('sim_fit')) + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 10V8h2M16 10V8h-2M8 14v2h2M16 14v2h-2"/></svg></button><button type="button" class="btn-ghost sim-fs" data-act="sim-fs" aria-label="' + esc(t('sim_fs')) + '" data-tip="' + esc(t('sim_fs')) + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button></div>' +
-      '<iframe id="sim-frame" src="simulator/index.html?t=' + Date.now() + '&lang=' + encodeURIComponent(S.lang || 'ca') + '" title="' + esc(t('sim_title')) + '" allow="microphone; fullscreen" style="display:block;width:100%;height:78vh;min-height:520px;border:1px solid var(--line,#ccc);border-radius:6px;background:#fff"></iframe></div>' +
+      '<iframe id="sim-frame" src="simulator/index.html?v=' + encodeURIComponent(window.ASSET_V || '') + '&lang=' + encodeURIComponent(S.lang || 'ca') + '" title="' + esc(t('sim_title')) + '" allow="microphone; fullscreen" style="display:block;width:100%;height:78vh;min-height:520px;border:1px solid var(--line,#ccc);border-radius:6px;background:#fff"></iframe></div>' +
       '<div class="table-wrap block-simulator">' + F('site.simulator.html.' + S.lang, body, 'div', 'block-html', { raw: 1 }) + '</div>' + campaignBlock() + '</section>';
   }
 
@@ -2244,6 +2257,7 @@ function campaignBlock() {
       }
       if (act === 'logout') { e.preventDefault(); if (!leaveEditOk()) return; S.edit = false; sb.auth.signOut().catch(fail); return; }
       if (act === 'toggle-edit') {
+        if (!S.edit && !S.privReady) { toast(t('loading')); return; }
         if (S.edit && !leaveEditOk()) return;
         S.edit = !S.edit; S.draft = null; S.dirty = false; render(); return;
       }
@@ -2961,12 +2975,20 @@ function campaignBlock() {
   function start() {
     main.innerHTML = '<p class="muted loading">' + esc(t('loading')) + '</p>';
     if (!sb) { main.innerHTML = '<p class="muted">' + esc(t('load_err')) + ' (config.js)</p>'; return; }
+    // show the public site as soon as pages and profile are in; members-only data follows in the background
     sb.auth.getSession().then(function (r) {
       S.session = r.data && r.data.session || null;
-      return loadPublic();
-    }).then(loadProfile).then(loadPrivate).then(function () {
+      return Promise.all([loadPublic(), loadProfile()]);
+    }).then(function () {
       S.ready = true; route(); loadNotifs();
-    }).catch(function (e) { console.error(e); main.innerHTML = '<p class="muted">' + esc(t('load_err')) + '</p>'; });
+      if (!isMember()) return;
+      return loadPrivate().then(function () {
+        var id = routeId();
+        searchIndex = null;
+        // redraw only views that show members-only data (never the simulator, which would restart the game)
+        if (S.byId[id] || id === 'regulacions' || isDepotRoute(id)) keepScroll(render);
+      });
+    }).catch(function (e) { console.error(e); if (!S.ready) main.innerHTML = '<p class="muted">' + esc(t('load_err')) + '</p>'; else fail(e); });
 
     sb.auth.onAuthStateChange(function (event, session) {
       // run outside the auth callback (supabase-js recommends not awaiting inside it)

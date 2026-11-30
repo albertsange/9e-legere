@@ -9,7 +9,11 @@
 <script>(function(){var d=document.documentElement;try{var t=localStorage.getItem("9e-theme");if(t==="light"||t==="dark")d.dataset.theme=t;}catch(e){}var m=window.matchMedia?matchMedia("(prefers-color-scheme: dark)"):null;function f(){var t=d.dataset.theme,k=(t==="dark"||t==="light")?t==="dark":!!(m&&m.matches),l=document.getElementById("fav");if(l)l.href="img/favicon-"+(k?"dark":"light")+".png";}window.setFavicon=f;f();if(m&&m.addEventListener)m.addEventListener("change",f);})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+French+Canon+SC&family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&family=Alegreya+Sans+SC:wght@500;700&display=swap">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://ltopullwhasagnkuqaek.supabase.co" crossorigin>
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+French+Canon+SC&family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&family=Alegreya+Sans+SC:wght@500;700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+French+Canon+SC&family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&family=Alegreya+Sans+SC:wght@500;700&display=swap"></noscript>
 <script>(function(){var L=["ca","en","it","fr","de"],l=null;try{var s=localStorage.getItem("9e-lang");if(L.indexOf(s)>-1)l=s;}catch(e){}if(!l){var p=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""];for(var i=0;i<p.length&&!l;i++){var c=String(p[i]||"").toLowerCase().split("-")[0];if(L.indexOf(c)>-1)l=c;}}l=l||"en";document.documentElement.dataset.lang=l;document.documentElement.lang=l;})();</script>
 <link rel="stylesheet" href="style.css?v=__V__">
 <link rel="stylesheet" href="app.css?v=__V__">
@@ -70,6 +74,5 @@
 <script src="vendor/purify.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="app.js?v=__V__"></script>
-<script src="gaiters.js?v=__V__"></script>
 </body>
 </html>
