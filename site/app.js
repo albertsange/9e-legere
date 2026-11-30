@@ -521,6 +521,7 @@
     setBarH();
     loadDiagrams();
     loadGaiters();
+    hubCarousel();
     Array.prototype.forEach.call(document.querySelectorAll('#menu-body a[data-sec]'), function (a) {
       var on = a.getAttribute('data-sec') === (isDepotRoute(id) ? 'depot' : id);
       a.classList.toggle('active', on);
@@ -590,8 +591,28 @@
       (isAdmin() ? '<p class="home-more"><a class="tlink" href="#nova">+ ' + esc(t('new_page')) + '</a></p>' : '') + '</section>';
   }
   /* ------------------------------------------------------------------ home: the group's hub (encyclopedia, squad, depot, simulator) */
-  // the same pictures as the old home section cards (HOME_THUMB)
+  // home hub: hero carousel of the group's own photos, then intro, originals strip, modules, quote
   var HUB_IMG = { enc: 'img/home_uniforme.jpg', sq: 'img/home_entretien.jpg', dp: 'img/home_petit.jpg', sim: 'img/home_regles.jpg' };
+  var HUB_SLIDES = ['img/hero/h1.webp', 'img/hero/h2.webp', 'img/hero/h3.webp', 'img/hero/h4.webp', 'img/hero/h5.webp', 'img/hero/h6.webp'];
+  var HUB_STRIP = [['img/refs/9e-otto-1808.jpg', 'Otto, 1808'], ['img/lamina_9e_1809.webp', 'Otto, 1808'], ['img/refs/9e-voltigeur-boulogne-1805.jpg', 'Boulogne, 1805']];
+  var hubTimer = null;
+  function hubCarousel() {
+    clearInterval(hubTimer);
+    var box = document.querySelector('.hx-slides'); if (!box) return;
+    var sl = box.querySelectorAll('.hx-slide'), dots = document.querySelectorAll('.hx-dots button'), i = 0;
+    function go(n) {
+      i = (n + sl.length) % sl.length;
+      Array.prototype.forEach.call(sl, function (el, k) { el.classList.toggle('on', k === i); });
+      Array.prototype.forEach.call(dots, function (el, k) { el.setAttribute('aria-current', k === i ? 'true' : 'false'); });
+    }
+    Array.prototype.forEach.call(dots, function (d, k) { d.onclick = function () { go(k); start(); }; });
+    function start() {
+      clearInterval(hubTimer);
+      if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      hubTimer = setInterval(function () { if (!document.body.contains(box)) { clearInterval(hubTimer); return; } if (!document.hidden) go(i + 1); }, 6500);
+    }
+    start();
+  }
   function homeView() {
     var site = S.edit && S.draft && S.draft.site ? S.draft.site : S.site;
     var h = site.home || {};
@@ -601,40 +622,40 @@
     var nItems = S.pages.filter(function (p) { return !isSection(p.id); }).length;
     var dp = site.depot || {}, nProd = (dp.items || []).length, nDep = (dp.depots || []).length;
     var mine = (S.profile && S.profile.esquadra) || '';
-    function card(o) {
-      var locked = o.members && !isMember(), im = HUB_IMG[o.ico];
-      return '<li class="hub-card' + (locked ? ' hub-locked' : '') + '">' +
-        '<figure class="hub-fig"><img src="' + im + '" alt="" width="480" height="320" loading="lazy">' +
-          (o.members ? '<span class="hub-tag">' + (locked ? '🔒 ' : '') + esc(t('hub_members')) + '</span>' : '') + '</figure>' +
-        '<div class="hub-body"><h2 class="hub-title">' + (locked ? esc(o.title) : '<a class="hub-stretch" href="' + o.href + '">' + esc(o.title) + '</a>') + '</h2>' +
-        '<p class="hub-desc">' + esc(o.desc) + '</p>' +
-        (!locked && o.stat ? '<p class="hub-stat">' + esc(o.stat) + '</p>' : '') +
-        (!locked && o.links && o.links.length ? '<p class="hub-links">' + o.links.map(function (l) { return '<a class="tlink" href="' + l[0] + '">' + esc(l[1]) + '</a>'; }).join('') + '</p>' : '') +
-        '<p class="hub-act">' + (locked ? '<button type="button" class="btn" data-act="login">' + esc(t('hub_login')) + '</button>' +
-          '<span class="hub-note">' + esc(t('hub_locked')) + '</span>' : '<a class="btn" href="' + o.href + '">' + esc(o.open) + ' <span aria-hidden="true">→</span></a>') + '</p></div></li>';
-    }
     var who = S.profile ? (S.profile.nom_guerre || S.profile.first_name || '') : '';
-    var cards = [
-      { ico: 'enc', href: '#enciclopedia', title: t('enc_full'), desc: t('hub_enc_d'), open: t('hub_enc_go'),
-        stat: t('hub_enc_stat').replace('{n}', nItems).replace('{s}', secs.length),
-        links: secs.map(function (id) { var p = S.byId[id]; return ['#' + id, plain(L((p.content || {}).h2)) || p.name]; })
-          .concat([['#regulacions', plain(L((S.site.regs || {}).title)) || t('regs_page')]]) },
-      { ico: 'sq', href: '#esquadra', members: 1, title: t('sq_my'), desc: t('hub_sq_d'), open: t('hub_sq_go'),
-        stat: mine ? t('hub_sq_stat').replace('{s}', mine) : '',
-        links: [['#esquadra', t('members')], ['#esquadra-assistencia', t('sq_attend')], ['#esquadra-esdeveniments', t('sq_events')]] },
-      { ico: 'dp', href: '#depot', title: plain(L(dp.title)) || t('depot'), desc: t('hub_dp_d'), open: t('hub_dp_go'),
-        stat: nProd ? t('hub_dp_stat').replace('{n}', nProd).replace('{d}', nDep) : '' },
-      { ico: 'sim', href: '#simulator', members: 1, title: plain(L((S.site.simulator || {}).title)) || t('sim_title'), desc: t('hub_sim_d'), open: t('hub_sim_go') }
+    var mods = [
+      { k: 'enc', href: '#enciclopedia', title: t('enc_full'), desc: t('hub_enc_d'), open: t('hub_enc_go'), stat: t('hub_enc_stat').replace('{n}', nItems).replace('{s}', secs.length) },
+      { k: 'sq', href: '#esquadra', members: 1, title: t('sq_my'), desc: t('hub_sq_d'), open: t('hub_sq_go'), stat: mine ? t('hub_sq_stat').replace('{s}', mine) : '' },
+      { k: 'dp', href: '#depot', title: plain(L(dp.title)) || t('depot'), desc: t('hub_dp_d'), open: t('hub_dp_go'), stat: nProd ? t('hub_dp_stat').replace('{n}', nProd).replace('{d}', nDep) : '' },
+      { k: 'sim', href: '#simulator', members: 1, title: plain(L((S.site.simulator || {}).title)) || t('sim_title'), desc: t('hub_sim_d'), open: t('hub_sim_go') }
     ];
-    var c1803 = REFIMG.c1803;
+    function mod(o) {
+      var locked = o.members && !isMember();
+      var pic = '<span class="hm-pic"><img src="' + HUB_IMG[o.k] + '" alt="" width="480" height="320" loading="lazy"></span>';
+      return '<li class="hm' + (locked ? ' hm-locked' : '') + '">' +
+        (locked ? '<button type="button" class="hm-link" data-act="login">' : '<a class="hm-link" href="' + o.href + '">') + pic +
+        '<span class="hm-title">' + esc(o.title) + '</span>' + (locked ? '</button>' : '</a>') +
+        '<p class="hm-desc">' + esc(o.desc) + '</p>' +
+        (locked ? '<p class="hm-stat">🔒 ' + esc(t('hub_locked')) + '</p><p class="hm-act"><button type="button" class="btn" data-act="login">' + esc(t('hub_login')) + '</button></p>'
+          : (o.stat ? '<p class="hm-stat">' + esc(o.stat) + '</p>' : '') + '<p class="hm-act"><a class="tlink" href="' + o.href + '">' + esc(o.open) + ' →</a></p>') + '</li>';
+    }
     return '<section class="view hub" data-view="home">' +
-      '<header class="hub-hero"><div class="hub-hero-txt"><span class="mark mark-lg" aria-hidden="true"></span>' +
-      F(P('hub_eyebrow'), V('hub_eyebrow', 'hub_eyebrow'), 'div', 'eyebrow', { raw: 1, single: 1 }) +
+      '<header class="hx"><div class="hx-slides" aria-hidden="true">' + HUB_SLIDES.map(function (src, k) {
+        return '<div class="hx-slide' + (k ? '' : ' on') + '" style="background-image:url(' + src + ')"></div>'; }).join('') + '</div>' +
+      '<div class="hx-in"><span class="hx-badge"><span class="mark" aria-hidden="true"></span></span>' +
       '<div class="piece-head">' + F(P('hub_h1'), V('hub_h1', 'hub_h1'), 'h1', '', { raw: 1, single: 1, attr: ' tabindex="-1"' }) + penBtn() + '</div>' +
-      F(P('hub_lead'), V('hub_lead', 'hub_lead'), 'p', 'lead', { raw: 1 }) +
-      (who && !S.edit ? '<p class="hub-hello">' + esc(t('hub_hello').replace('{n}', who)) + '</p>' : '') + '</div>' +
-      '<figure class="hub-print"><img src="img/hub_c1803.webp" alt="' + esc(plain(L(c1803[1]))) + '" width="620" height="786"><figcaption>' + esc(plain(L(c1803[1]))) + '</figcaption></figure></header>' +
-      '<ul class="hub-grid">' + cards.map(card).join('') + '</ul></section>';
+      F(P('hub_eyebrow'), V('hub_eyebrow', 'hub_eyebrow'), 'p', 'hx-tag', { raw: 1, single: 1 }) +
+      '<nav class="hx-nav" aria-label="' + esc(t('home')) + '">' + mods.map(function (o) {
+        return (o.members && !isMember()) ? '' : '<a href="' + o.href + '">' + esc(o.title) + '</a>'; }).join('') + '</nav>' +
+      (who && !S.edit ? '<p class="hx-hello">' + esc(t('hub_hello').replace('{n}', who)) + '</p>' : '') + '</div>' +
+      '<div class="hx-dots">' + HUB_SLIDES.map(function (x, k) { return '<button type="button" aria-label="' + (k + 1) + '" aria-current="' + (k ? 'false' : 'true') + '"></button>'; }).join('') + '</div></header>' +
+      '<div class="hb-intro"><span class="mark" aria-hidden="true"></span>' +
+      F(P('hub_intro'), V('hub_intro', 'hub_intro'), 'p', 'hb-big', { raw: 1 }) +
+      F(P('hub_intro2'), V('hub_intro2', 'hub_intro2'), 'p', 'hb-small', { raw: 1 }) + '</div>' +
+      '<div class="hb-strip">' + HUB_STRIP.map(function (x) { return '<figure><img src="' + x[0] + '" alt="" loading="lazy"><figcaption lang="fr">' + esc(x[1]) + '</figcaption></figure>'; }).join('') + '</div>' +
+      '<div class="hb-mods"><h2>' + esc(t('hub_mods_h')) + '</h2><p class="hb-small">' + esc(t('hub_lead')) + '</p><ul>' + mods.map(mod).join('') + '</ul></div>' +
+      '<blockquote class="hb-quote"><p lang="fr">« L’Incomparable »</p><footer>' + esc(t('hub_quote_by')) + '</footer></blockquote>' +
+      '<footer class="hb-foot"><span class="mark" aria-hidden="true"></span><span class="hb-foot-n">9<sup>e</sup> Léger</span><span class="hb-foot-s">Demie Brigade Légère · 1976</span></footer></section>';
   }
   function flatItems(ids) { var out = []; ids.forEach(function (x) { out.push(x); out = out.concat(flatItems(S.children[x] || [])); }); return out; }
   /* ------------------------------------------------------------------ edit history: last editor under the title, full list in a dialog */
