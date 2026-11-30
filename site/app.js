@@ -594,7 +594,6 @@
   // home hub: hero carousel of the group's own photos, then intro, originals strip, modules, quote
   var HUB_IMG = { enc: 'img/home_uniforme.jpg', sq: 'img/home_entretien.jpg', dp: 'img/home_petit.jpg', sim: 'img/home_regles.jpg' };
   var HUB_SLIDES = ['img/hero/h1.webp', 'img/hero/h2.webp', 'img/hero/h3.webp', 'img/hero/h4.webp', 'img/hero/h5.webp', 'img/hero/h6.webp'];
-  var HUB_STRIP = [['img/refs/9e-otto-1808.jpg', 'Otto, 1808'], ['img/lamina_9e_1809.webp', 'Otto, 1808'], ['img/refs/9e-voltigeur-boulogne-1805.jpg', 'Boulogne, 1805']];
   var hubTimer = null;
   function hubCarousel() {
     clearInterval(hubTimer);
@@ -649,10 +648,6 @@
         return (o.members && !isMember()) ? '' : '<a href="' + o.href + '">' + esc(o.title) + '</a>'; }).join('') + '</nav>' +
       (who && !S.edit ? '<p class="hx-hello">' + esc(t('hub_hello').replace('{n}', who)) + '</p>' : '') + '</div>' +
       '<div class="hx-dots">' + HUB_SLIDES.map(function (x, k) { return '<button type="button" aria-label="' + (k + 1) + '" aria-current="' + (k ? 'false' : 'true') + '"></button>'; }).join('') + '</div></header>' +
-      '<div class="hb-intro"><span class="mark" aria-hidden="true"></span>' +
-      F(P('hub_intro'), V('hub_intro', 'hub_intro'), 'p', 'hb-big', { raw: 1 }) +
-      F(P('hub_intro2'), V('hub_intro2', 'hub_intro2'), 'p', 'hb-small', { raw: 1 }) + '</div>' +
-      '<div class="hb-strip">' + HUB_STRIP.map(function (x) { return '<figure><img src="' + x[0] + '" alt="" loading="lazy"><figcaption lang="fr">' + esc(x[1]) + '</figcaption></figure>'; }).join('') + '</div>' +
       '<div class="hb-mods"><h2>' + esc(t('hub_mods_h')) + '</h2><p class="hb-small">' + esc(t('hub_lead')) + '</p><ul>' + mods.map(mod).join('') + '</ul></div>' +
       '<blockquote class="hb-quote"><p lang="fr">« L’Incomparable »</p><footer>' + esc(t('hub_quote_by')) + '</footer></blockquote>' +
       '<footer class="hb-foot"><span class="mark" aria-hidden="true"></span><span class="hb-foot-n">9<sup>e</sup> Léger</span><span class="hb-foot-s">Demie Brigade Légère · 1976</span></footer></section>';

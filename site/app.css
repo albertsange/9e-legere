@@ -864,7 +864,7 @@ button.m9-step:hover,button.m9-step:focus-visible{border-color:var(--bleu);trans
 .ref-fig figcaption{font-size:.85rem;color:var(--muted);margin-top:.4rem;line-height:1.35}
 /* home hub, modelled on a single-page landing: hero carousel, intro, strip, modules, quote, footer */
 body:has(.hub){overflow-x:clip}
-.hub .bleed,.hx,.hb-strip,.hb-quote{width:100vw;margin-left:calc(50% - 50vw)}
+.hx,.hb-quote{width:100vw;margin-left:calc(50% - 50vw)}
 .hx{position:relative;min-height:min(80vh,680px);display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;text-align:center;background:#1b2233}
 .layout:has(.hub){margin-top:0}
 .hx-slides{position:absolute;inset:0}
@@ -885,15 +885,7 @@ body:has(.hub){overflow-x:clip}
 .hx-dots button{width:.65rem;height:.65rem;padding:0;border-radius:50%;border:1px solid #fff;background:transparent;cursor:pointer;opacity:.8}
 .hx-dots button[aria-current="true"]{background:#fff;opacity:1}
 body.editing .hx [data-path]{background:rgba(0,0,0,.35)}
-.hb-intro{max-width:44rem;margin:0 auto;padding:4.5rem 1.2rem 4rem;text-align:center}
-.hb-intro .mark{width:3rem;height:3rem;margin-bottom:1.2rem}
-.hb-big{font-size:1.35rem;line-height:1.6;margin:0 0 1.2rem;color:var(--ink)}
 .hb-small{font-family:var(--label);font-size:1rem;color:var(--muted);margin:0 auto;max-width:36rem}
-.hb-strip{display:grid;grid-template-columns:repeat(3,1fr)}
-.hb-strip figure{position:relative;margin:0;aspect-ratio:1;overflow:hidden;background:#efe6d2}
-.hb-strip img{width:100%;height:100%;object-fit:cover;object-position:center 20%;transition:transform .8s}
-.hb-strip figure:hover img{transform:scale(1.04)}
-.hb-strip figcaption{position:absolute;left:0;right:0;bottom:1rem;text-align:center;font-family:var(--label);font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7)}
 .hb-mods{max-width:66rem;margin:0 auto;padding:4.5rem 1.2rem 4.5rem;text-align:center}
 .hb-mods h2{margin-bottom:.6rem}
 .hb-mods ul{list-style:none;margin:3rem 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2rem 1.6rem}
@@ -917,4 +909,4 @@ body.editing .hx [data-path]{background:rgba(0,0,0,.35)}
 .hb-foot-n{font-family:var(--display);font-size:1.9rem;color:var(--bleu);line-height:1}
 .hb-foot-s{font-family:var(--label);font-size:.85rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 @media (max-width:900px){.hb-mods ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:560px){.hb-mods ul{grid-template-columns:1fr}.hx-badge{width:7rem;height:7rem}.hx-badge .mark{width:4rem;height:4rem}.hb-strip{grid-template-columns:1fr 1fr 1fr}.hb-strip figcaption{font-size:.62rem;letter-spacing:.05em}.hb-big{font-size:1.18rem}}
+@media (max-width:560px){.hb-mods ul{grid-template-columns:1fr}.hx-badge{width:7rem;height:7rem}.hx-badge .mark{width:4rem;height:4rem}}
