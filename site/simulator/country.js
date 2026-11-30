@@ -1,0 +1,272 @@
+// 9e Simulator · web3d prototype: the map items the level-10 prototype did not draw, and the country round the map.
+// - Water: rivers (a faceted ribbon on sand banks, with reeds), fords (flat stepping stones), the bridge, ponds.
+// - The drill square (plaza) and fields (arable furrows, marsh) painted on the ground; benchmarks and letters.
+// - Dry-stone walls along the web's wall lines.
+// - Tents (A.tent) as troop tents, entrance towards the corridor.
+// - Level 1, "Camp du 9e Léger" (owner 2026-11-23, scripts/levels/camp_layout.gd): an earth square bounded by
+//   troop tents with the officer's tent at the back, the camp's kitchen, sutler, laundry, arms and logistics, and
+//   more company streets of tents outside the map. Visual only: the web obstacles are unchanged.
+// - Out of the map: a patchwork of fields and copses on the hills (owner: a wider country).
+// Every prop is built from a few vertex-coloured boxes, cylinders and cones and merged into one mesh per level.
+(() => {
+  'use strict';
+  const K = window.V3D_KIT; if (!K) return;
+  const { T3, piece, merge, box, cyl, MAT, hgt, seeded } = K;
+  const TAU = Math.PI * 2;
+
+  // ---------- geometry helpers ----------
+  const _up = new T3.Vector3(0, 1, 0), _d = new T3.Vector3(), _qq = new T3.Quaternion();
+  function rod(r, hex, a, b, seg = 5) {                                     // a cylinder from point a to point b (local [x, y, z])
+    _d.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const len = _d.length() || 1e-3;
+    const g = cyl(r, r, len, seg); _qq.setFromUnitVectors(_up, _d.normalize()); g.applyQuaternion(_qq);
+    g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+    return piece(g, hex);
+  }
+  function prism(L, W, H) {                                                 // a ridge tent / gable: ridge along x
+    const a = [-L / 2, 0, -W / 2], b = [L / 2, 0, -W / 2], c = [L / 2, H, 0], d = [-L / 2, H, 0], e = [-L / 2, 0, W / 2], f = [L / 2, 0, W / 2];
+    const t = (p, q, r) => [...p, ...q, ...r], g = new T3.BufferGeometry();
+    g.setAttribute('position', new T3.Float32BufferAttribute([...t(a, d, c), ...t(a, c, b), ...t(e, f, c), ...t(e, c, d), ...t(a, e, d), ...t(b, c, f)], 3));
+    g.computeVertexNormals(); return g;
+  }
+  function tri(p0, p1, p2) { const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute([...p0, ...p1, ...p2], 3)); g.computeVertexNormals(); return g; }
+  // Places local parts (local +x = the prop's front/door) at web point (x, y), the front facing web angle `door`.
+  function at(parts, out, x, y, door = 0, dy = 0) {
+    const g0 = hgt(x, y) + dy;
+    for (const g of parts) { g.rotateY(-door); g.translate(x, g0, y); out.push(g); }
+  }
+
+  // ---------- props (local +x = front) ----------
+  const CANVAS = '#ece4cd', CANVAS2 = '#dcd2b8', WOOD = '#8a5e38', WOOD2 = '#6b4a2b', STONE = '#a7a196', IRON = '#3b3b40';
+  const P = {
+    troopTent(L = 3.34, W = 2.5, H = 1.75) {
+      return [piece(prism(L, W, H), CANVAS), piece(box(L + 0.12, 0.06, 0.06), CANVAS2, 0, H + 0.01, 0),
+        piece(tri([L / 2 + 0.01, 0, 0.5], [L / 2 + 0.01, 0, -0.5], [L / 2 + 0.01, 1.25, 0]), '#4a3c2c'),            // the opening
+        rod(0.03, WOOD2, [L / 2 + 0.05, 0, 0], [L / 2 + 0.05, H + 0.25, 0]), rod(0.03, WOOD2, [-L / 2 - 0.05, 0, 0], [-L / 2 - 0.05, H + 0.25, 0])];
+    },
+    officerTent() {                                                          // a marquee: walls, hipped roof, red valance
+      const roof = new T3.ConeGeometry(1, 1.5, 4, 1); roof.rotateY(Math.PI / 4); roof.scale(5.0 / 2 / 0.7071, 1, 3.9 / 2 / 0.7071);
+      return [piece(box(4.7, 1.6, 3.6), '#f3ecda', 0, 0.8, 0), piece(roof, CANVAS, 0, 1.6 + 0.75, 0),
+        piece(box(4.85, 0.22, 3.75), '#b0392e', 0, 1.52, 0), piece(box(0.06, 1.45, 1.1), '#5a4632', 2.36, 0.73, 0),
+        rod(0.04, WOOD2, [0, 2.9, 0], [0, 3.6, 0]), piece(box(0.02, 0.32, 0.5), '#1f3a78', 0, 3.42, 0.27)];
+    },
+    bellTent() { return [piece(new T3.ConeGeometry(1.7, 2.7, 10), CANVAS, 0, 1.35, 0), piece(tri([1.55, 0, 0.45], [1.55, 0, -0.45], [1.2, 1.3, 0]), '#4a3c2c'), rod(0.035, WOOD2, [0, 2.5, 0], [0, 3.0, 0])]; },
+    armsStack() {                                                            // three muskets leaning together, bayonets up
+      const out = [];
+      for (let k = 0; k < 3; k++) { const a = k * TAU / 3, bx = Math.cos(a) * 0.42, bz = Math.sin(a) * 0.42;
+        out.push(rod(0.028, WOOD2, [bx, 0, bz], [bx * 0.12, 1.45, bz * 0.12]), rod(0.012, '#c9ccd2', [bx * 0.12, 1.45, bz * 0.12], [-bx * 0.1, 1.85, -bz * 0.1])); }
+      return out;
+    },
+    campfire() {
+      const out = [];
+      for (let k = 0; k < 8; k++) { const a = k * TAU / 8; out.push(piece(new T3.IcosahedronGeometry(0.15, 0), '#8f8a80', Math.cos(a) * 0.55, 0.08, Math.sin(a) * 0.55)); }
+      out.push(rod(0.07, '#5b3b22', [-0.4, 0.1, -0.15], [0.4, 0.18, 0.15]), rod(0.07, '#5b3b22', [-0.3, 0.12, 0.35], [0.3, 0.2, -0.35]), piece(cyl(0.38, 0.42, 0.05, 8), '#3d3530', 0, 0.03, 0));
+      return out;
+    },
+    flame() { return [piece(new T3.ConeGeometry(0.28, 0.75, 6), '#ff8a2a', 0, 0.45, 0), piece(new T3.ConeGeometry(0.16, 0.5, 6), '#ffd25a', 0.05, 0.42, 0.04)]; },
+    cauldron() { return [rod(0.035, WOOD2, [0, 0, -0.75], [0, 1.25, -0.75]), rod(0.035, WOOD2, [0, 0, 0.75], [0, 1.25, 0.75]), rod(0.025, IRON, [0, 1.2, -0.8], [0, 1.2, 0.8]),
+      rod(0.01, IRON, [0, 1.2, 0], [0, 0.7, 0]), (() => { const g = new T3.IcosahedronGeometry(0.3, 1); g.scale(1, 0.8, 1); return piece(g, '#2b2b2e', 0, 0.55, 0); })()]; },
+    table(w = 1.8, d = 0.8) {
+      const out = [piece(box(w, 0.07, d), '#9a7650', 0, 0.76, 0)];
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) out.push(rod(0.035, WOOD2, [sx * (w / 2 - 0.1), 0, sz * (d / 2 - 0.1)], [sx * (w / 2 - 0.1), 0.74, sz * (d / 2 - 0.1)]));
+      return out;
+    },
+    benches(w = 1.8) { const out = []; for (const sz of [-0.75, 0.75]) { out.push(piece(box(w, 0.06, 0.3), '#8d6b47', 0, 0.45, sz)); for (const sx of [-1, 1]) out.push(piece(box(0.06, 0.43, 0.25), WOOD2, sx * (w / 2 - 0.15), 0.21, sz)); } return out; },
+    barrel(x = 0, z = 0, y = 0) { return [piece(cyl(0.3, 0.3, 0.86, 9), WOOD, x, y + 0.43, z), piece(cyl(0.315, 0.315, 0.06, 9), IRON, x, y + 0.2, z), piece(cyl(0.315, 0.315, 0.06, 9), IRON, x, y + 0.66, z), piece(cyl(0.27, 0.27, 0.02, 9), '#6e4b2d', x, y + 0.87, z)]; },
+    barrels() { return [...P.barrel(0, 0), ...P.barrel(0.66, 0.1), ...P.barrel(0.3, 0.6), ...P.barrel(0.33, 0.3, 0.86)]; },
+    crates() { return [piece(box(0.7, 0.6, 0.7), '#b08a58', 0, 0.3, 0), piece(box(0.7, 0.6, 0.7), '#a27e4f', 0.78, 0.3, 0.05, 0, 0.2, 0), piece(box(0.6, 0.5, 0.6), '#b8955f', 0.35, 0.86, 0.05, 0, 0.5, 0)]; },
+    hay() { const out = []; for (const [x, y, z] of [[0, 0.24, 0], [0, 0.24, 0.6], [0, 0.72, 0.3], [1.15, 0.24, 0.3]]) out.push(piece(box(1.1, 0.46, 0.56), '#d6bd6b', x, y, z)); return out; },
+    sack() { const g = new T3.IcosahedronGeometry(0.32, 0); g.scale(1, 1.25, 0.9); return [piece(g, '#cbb995', 0, 0.36, 0), piece(g.clone(), '#c2ae86', 0.5, 0.32, 0.2)]; },
+    woodpile() { const out = []; for (let r = 0; r < 3; r++) for (let k = 0; k < 4 - r; k++) out.push(rod(0.11, k % 2 ? '#8b6040' : '#7a5232', [-0.7, 0.12 + r * 0.2, -0.33 + k * 0.22 + r * 0.11], [0.7, 0.12 + r * 0.2, -0.33 + k * 0.22 + r * 0.11], 6)); return out; },
+    block() { return [piece(cyl(0.26, 0.3, 0.45, 8), '#8a6440', 0, 0.22, 0), rod(0.02, WOOD2, [0, 0.45, 0], [0.18, 0.95, 0.1]), piece(box(0.06, 0.16, 0.2), '#7d8088', 0.12, 0.62, 0.06, 0, 0, 0.4)]; },
+    stall() {                                                                // the sutler's stall: counter, poles, striped awning
+      const out = [piece(box(2.4, 0.95, 0.7), '#9a7349', 0, 0.48, 0), piece(box(2.5, 0.06, 0.8), '#b48a5a', 0, 0.98, 0)];
+      for (const sx of [-1.15, 1.15]) for (const sz of [-0.3, 0.9]) out.push(rod(0.04, WOOD2, [sx, 0, sz], [sx, sz > 0 ? 2.0 : 2.3, sz]));
+      for (let k = 0; k < 6; k++) out.push(piece(box(0.42, 0.04, 1.45), k % 2 ? '#f2ece0' : '#b0392e', -1.05 + k * 0.42, 2.17, 0.3, Math.atan2(0.3, 1.2), 0, 0));
+      out.push(...P.barrel(-0.6, -0.75), piece(box(0.4, 0.3, 0.3), '#c9b37e', 0.5, 1.15, 0));
+      return out;
+    },
+    laundry() {
+      const out = [rod(0.04, WOOD2, [-2, 0, 0], [-2, 1.9, 0]), rod(0.04, WOOD2, [2, 0, 0], [2, 1.9, 0]), rod(0.008, '#d8d2c2', [-2, 1.85, 0], [2, 1.8, 0], 3)];
+      [['#f4f1e8', -1.4, 0.7], ['#c8d4e4', -0.6, 0.5], ['#f4f1e8', 0.2, 0.8], ['#e7d9bd', 1.1, 0.6]].forEach(([c, x, h]) => out.push(piece(box(0.55, h, 0.02), c, x, 1.82 - h / 2, 0)));
+      return out;
+    },
+    tub() { return [piece(cyl(0.5, 0.42, 0.36, 10), '#8a6440', 0, 0.18, 0), piece(cyl(0.44, 0.44, 0.02, 10), '#9dbdc8', 0, 0.33, 0)]; },
+    cart() {                                                                 // a two-wheeled cart, shafts forward (+x)
+      const out = [piece(box(2.5, 0.12, 1.4), '#8d6a45', 0, 0.85, 0)];
+      for (const sz of [-0.68, 0.68]) out.push(piece(box(2.5, 0.4, 0.06), '#7a5a3a', 0, 1.1, sz));
+      out.push(piece(box(0.06, 0.4, 1.4), '#7a5a3a', -1.22, 1.1, 0));
+      for (const sz of [-0.8, 0.8]) { out.push(piece(cyl(0.55, 0.55, 0.08, 12), '#5d4430', -0.2, 0.55, sz, Math.PI / 2, 0, 0), piece(cyl(0.12, 0.12, 0.12, 6), IRON, -0.2, 0.55, sz, Math.PI / 2, 0, 0));
+        out.push(rod(0.04, WOOD2, [1.2, 0.85, sz * 0.6], [3.0, 0.5, sz * 0.55])); }
+      out.push(...P.barrel(-0.5, 0.2, 0.91), piece(box(0.6, 0.45, 0.6), '#b08a58', 0.5, 1.15, -0.2));
+      return out;
+    }
+  };
+
+  // ---------- level 1: the camp (port of camp_layout.gd) ----------
+  const TROOP_HALF = 1.67, STREET = 3.4;
+  const isCamp = (items) => items.some(it => it._k === 'label' && it._a[0] === 'Camp du 9e Léger');
+  function campProps() {
+    const props = [], add = (k, x, y, door = 0) => props.push([k, x, y, door]);
+    for (const y of [7.65, 11.2, 14.75, 18.3]) { add('troopTent', 4.0 - TROOP_HALF, y, 0); add('troopTent', 15.0 + TROOP_HALF, y, Math.PI); }
+    add('officerTent', 9.5, 6.0 - 4.73 / 2, Math.PI / 2);
+    add('troopTent', 5.0, 6.0 - TROOP_HALF, Math.PI / 2); add('troopTent', 14.0, 6.0 - TROOP_HALF, Math.PI / 2);
+    add('troopTent', 6.2, 31.4, 0); add('troopTent', 6.2, 34.9, 0);
+    add('bellTent', 19.4, 23.0, Math.PI / 2); add('armsStack', 17.6, 25.2, 0.3); add('armsStack', 21.4, 24.9, -0.6);
+    add('campfire', 5.0, 39.6); add('flame', 5.0, 39.6); add('cauldron', 5.0, 39.6); add('table', 7.6, 38.4, 2.9); add('barrel', 7.0, 41.6, 1.0);
+    add('woodpile', 2.0, 40.6, 0.3); add('block', 2.9, 38.0, 0.5); add('stall', 11.4, 39.4, Math.PI / 2); add('table', 14.2, 39.2, 1.8); add('benches', 14.2, 39.2, 1.8);
+    add('barrels', 15.6, 41.8, -0.5); add('laundry', 9.6, 42.6, 0.1); add('tub', 11.2, 42.4);
+    add('cart', 42.2, 30.0, Math.PI / 2); add('barrels', 42.6, 33.6, 0.2); add('crates', 42.4, 36.1, 0.4); add('hay', 42.6, 38.6, 0.5); add('sack', 41.6, 40.4);
+    for (const sx of [-22, -10, 2, 14, 26, 38]) {                            // company streets outside the map, north
+      for (let k = 1; k < 7; k++) { const y = -7 - 4 * k; add('troopTent', sx - STREET / 2 - TROOP_HALF, y, 0); add('troopTent', sx + STREET / 2 + TROOP_HALF, y, Math.PI); }
+      add('campfire', sx, -7.5); add('flame', sx, -7.5); add('armsStack', sx + 3.6, -4.6, 0.4);
+    }
+    for (const sy of [6, 18, 30, 42]) {                                       // and west
+      for (let k = 1; k < 7; k++) { const x = -7 - 4 * k; add('troopTent', x, sy - STREET / 2 - TROOP_HALF, Math.PI / 2); add('troopTent', x, sy + STREET / 2 + TROOP_HALF, -Math.PI / 2); }
+      add('campfire', -7.5, sy); add('flame', -7.5, sy);
+    }
+    return props;
+  }
+  const CAMP_GROUND = [[4, 6, 11, 14, 1, 1.1], [7.9, 19, 3.9, 12, 1, 0.7], [0.5, 36.6, 16, 6.6, 0.55, 1.5], [16.8, 21.4, 5.4, 4.4, 0.5, 1.2], [40.8, 28.4, 3, 13.4, 0.5, 1]];
+  for (const sx of [-22, -10, 2, 14, 26, 38]) CAMP_GROUND.push([sx - STREET / 2, -35, STREET, 31, 0.75, 0.8]);
+  for (const sy of [6, 18, 30, 42]) CAMP_GROUND.push([-35, sy - STREET / 2, 31, STREET, 0.75, 0.8]);
+  const CAMP_OUT = [[-36, -36, 86, 32], [-36, -4, 32, 56]];                  // no country trees there
+
+  // ---------- painting on the ground texture ----------
+  const poly = (g, pts, close = true) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); if (close) g.closePath(); };
+  function softRect(g, x, y, w, h, colour, a, edge) {                        // earth with a soft edge into the grass
+    const n = 6; for (let i = 0; i < n; i++) { const e = edge * (1 - i / n); g.fillStyle = colour.replace('A', (a / n * 1.4).toFixed(3)); g.fillRect(x - e + edge * 0.3, y - e + edge * 0.3, w + 2 * e - edge * 0.6, h + 2 * e - edge * 0.6); }
+  }
+  function offsetLine(line, d) { return line.map((p, i) => { const q = line[Math.min(line.length - 1, i + 1)], r = line[Math.max(0, i - 1)], dx = q[0] - r[0], dy = q[1] - r[1], l = Math.hypot(dx, dy) || 1; return [p[0] - dy / l * d, p[1] + dx / l * d]; }); }
+  function band(g, line, w) { const L = offsetLine(line, -w / 2), R = offsetLine(line, w / 2); poly(g, L.concat(R.reverse())); }
+  K.paint = function (g, L, items, pass) {
+    const R = seeded(311);
+    if (pass === 'over') {
+      for (const it of items) if (it._k === 'benchmark' || it._k === 'mark') {
+        const [x, y, t] = it._a, s = it._k === 'mark' ? 2.4 : 1.6;
+        g.save(); g.font = '600 ' + s + 'px "Alegreya Sans SC", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillStyle = 'rgba(40,52,24,.55)'; g.fillText(it._k === 'benchmark' ? '△ ' + t : t, x, y); g.restore();
+      }
+      return;
+    }
+    // the country round the map: a patchwork of fields in the margin (the texture's 40 m)
+    const COLS = ['#93b85a', '#a7bd62', '#b9b56a', '#8fae55', '#c2ae6e', '#9db45c', '#a9a35f'];
+    const cell = 22;
+    g.save(); g.beginPath(); g.rect(-60, -60, L.w + 120, L.h + 120); g.rect(L.w, 0, -L.w, L.h); g.clip('evenodd');   // only outside the map
+    for (let y = -40; y < L.h + 40; y += cell) for (let x = -40; x < L.w + 40; x += cell) {
+      const cx = x + cell / 2, cy = y + cell / 2; if (cx > -2 && cx < L.w + 2 && cy > -2 && cy < L.h + 2) { R(); R(); continue; }
+      const c = COLS[Math.floor(R() * COLS.length)], j = () => (R() - 0.5) * 6, q = [[x + j(), y + j()], [x + cell + j(), y + j()], [x + cell + j(), y + cell + j()], [x + j(), y + cell + j()]];
+      g.save(); poly(g, q); g.globalAlpha = 0.55; g.fillStyle = c; g.fill(); g.clip(); g.globalAlpha = 0.12; g.strokeStyle = '#6b6a3a'; g.lineWidth = 0.18;
+      const a = R() * Math.PI; for (let k = -cell; k < cell * 2; k += 1.2) { g.beginPath(); g.moveTo(x + k * Math.cos(a) - cell * Math.sin(a), y + k * Math.sin(a) + cell * Math.cos(a)); g.lineTo(x + k * Math.cos(a) + cell * 2 * Math.sin(a), y + k * Math.sin(a) - cell * 2 * Math.cos(a)); g.stroke(); }
+      g.restore();
+      g.globalAlpha = 0.35; g.strokeStyle = '#5f7f3c'; g.lineWidth = 0.35; poly(g, q); g.stroke(); g.globalAlpha = 1;
+    }
+    g.restore();
+    // fields of the map
+    for (const it of items) if (it._k === 'field') {
+      const [pts, o = {}] = it._a;
+      if (o.kind === 'arable') { g.save(); poly(g, pts); g.fillStyle = 'rgba(176,160,96,.38)'; g.fill(); g.clip(); g.strokeStyle = 'rgba(120,96,56,.3)'; g.lineWidth = 0.25;
+        for (let k = -200; k < 400; k += 1.8) { g.beginPath(); g.moveTo(k, -50); g.lineTo(k + 0.15 * 400, 350); g.stroke(); } g.restore(); }
+      else if (o.kind === 'marsh') { g.save(); poly(g, pts); g.fillStyle = 'rgba(70,110,80,.3)'; g.fill(); g.restore(); }
+    }
+    for (const it of items) if (it._k === 'boundary') { const [pts, o = {}] = it._a; g.strokeStyle = 'rgba(80,110,50,.35)'; g.lineWidth = 0.3; poly(g, pts, !!o.close); g.stroke(); }
+    // the drill square: trodden earth, octagonal as on the web map
+    for (const it of items) if (it._k === 'plaza') {
+      const [x, y, w, h, o = {}] = it._a, c = o.chamfer ?? 2.5, x0 = x - w / 2, x1 = x + w / 2, y0 = y - h / 2, y1 = y + h / 2;
+      const pts = [[x0 + c, y0], [x1 - c, y0], [x1, y0 + c], [x1, y1 - c], [x1 - c, y1], [x0 + c, y1], [x0, y1 - c], [x0, y0 + c]];
+      g.save(); poly(g, pts); g.fillStyle = 'rgba(190,165,112,.25)'; g.lineWidth = 1.6; g.strokeStyle = 'rgba(190,165,112,.25)'; g.stroke(); g.fillStyle = '#cdb689'; g.fill(); g.clip();
+      for (let i = 0; i < w * h / 3; i++) { g.fillStyle = R() < 0.5 ? 'rgba(150,125,80,.18)' : 'rgba(235,220,180,.2)'; g.fillRect(x0 + R() * w, y0 + R() * h, 0.5 + R(), 0.3 + R() * 0.5); }
+      g.restore();
+    }
+    // level 1: the camp's trampled earth
+    if (isCamp(items)) for (const [x, y, w, h, a, e] of CAMP_GROUND) softRect(g, x, y, w, h, 'rgba(176,150,104,A)', a, e);
+    // water: sand banks and a dark bed under the ribbon
+    for (const it of items) if (it._k === 'river' && it.line) {
+      const line = it.line.map(p => Array.isArray(p) ? p : [p.x, p.y]);
+      g.fillStyle = '#d8c798'; band(g, line, it.width + 1.8); g.fill(); g.fillStyle = '#5f8e99'; band(g, line, it.width); g.fill();
+    }
+    for (const it of items) if (it._k === 'pond') { const s = MapKit.smooth(it._a[0].concat([it._a[0][0]]), 6); g.fillStyle = '#d8c798'; g.lineWidth = 1.6; g.strokeStyle = '#d8c798'; poly(g, s); g.stroke(); g.fillStyle = '#5f8e99'; g.fill(); }
+  };
+
+  // ---------- 3D ----------
+  const WATER = new T3.MeshPhongMaterial({ color: '#79b0c2', specular: '#fff3d8', shininess: 70, flatShading: true, transparent: true, opacity: 0.92, side: T3.DoubleSide });
+  const GLOW = new T3.MeshBasicMaterial({ vertexColors: true });
+  function ribbon(line, w, lift) {                                          // a faceted strip following the ground
+    const pts = [];
+    for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.6)); for (let k = 0; k < n; k++) pts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
+    pts.push(line[line.length - 1]);
+    const across = [-0.5, -0.17, 0.17, 0.5], V = [], wob = seeded(5);
+    const rows = pts.map((p, i) => { const q = pts[Math.min(pts.length - 1, i + 1)], r = pts[Math.max(0, i - 1)], dx = q[0] - r[0], dy = q[1] - r[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+      return across.map(k => { const x = p[0] + nx * w * k, y = p[1] + ny * w * k; return [x, Math.max(hgt(x, y), hgt(p[0], p[1])) + lift * (Math.abs(k) > 0.4 ? 0.6 : 1) + (wob() - 0.5) * 0.04, y]; }); });
+    for (let i = 1; i < rows.length; i++) for (let j = 1; j < across.length; j++) { const a = rows[i - 1][j - 1], b = rows[i - 1][j], c = rows[i][j - 1], d = rows[i][j]; V.push(...a, ...c, ...b, ...b, ...c, ...d); }
+    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(V, 3)); g.computeVertexNormals(); return g;
+  }
+  K.build = function (L, items, root) {
+    const R = seeded(97), parts = [], glow = [];
+    const crossings = items.filter(it => it._k === 'bridge' || it._k === 'ford').map(it => [it._a[0], it._a[1], it._k === 'bridge' ? (it._a[3] || {}).width / 2 + 2 || 4 : 3]);
+    const clearBank = (x, y) => !crossings.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r + 1.5);
+    // water
+    for (const it of items) if (it._k === 'river' && it.line) {
+      const line = it.line.map(p => Array.isArray(p) ? p : [p.x, p.y]);
+      const m = new T3.Mesh(ribbon(line, it.width + 0.3, 0.22), WATER); m.receiveShadow = true; root.add(m);
+      for (const side of [-1, 1]) for (const p of offsetLine(line, side * (it.width / 2 + 0.5))) if (R() < 0.55) {   // reeds on the banks
+        const x = p[0] + (R() - 0.5), y = p[1] + (R() - 0.5); if (!clearBank(x, y)) continue; for (let k = 0; k < 3; k++) parts.push(...(() => { const g = new T3.ConeGeometry(0.05, 0.7 + R() * 0.5, 3); return [piece(g, R() < 0.5 ? '#6f8a45' : '#86a052', x + (R() - 0.5) * 0.4, hgt(x, y) + 0.35, y + (R() - 0.5) * 0.4)]; })());
+      }
+    }
+    for (const it of items) if (it._k === 'pond') {
+      const s = MapKit.smooth(it._a[0].concat([it._a[0][0]]), 6), sh = new T3.Shape(s.map(p => new T3.Vector2(p[0], p[1])));
+      const g = new T3.ShapeGeometry(sh); g.rotateX(Math.PI / 2); const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) pos.setY(i, hgt(pos.getX(i), pos.getZ(i)) + 0.08);
+      g.computeVertexNormals(); const m = new T3.Mesh(g, WATER); m.receiveShadow = true; root.add(m);
+    }
+    for (const it of items) if (it._k === 'ford') {
+      const [x, y, ang, o = {}] = it._a, n = o.n || 6, st = o.step || 0.85, Rf = seeded(o.seed || 3);
+      for (let k = 0; k < n; k++) { const px = x + Math.cos(ang) * (k - (n - 1) / 2) * st + (Rf() - 0.5) * 0.25, py = y + Math.sin(ang) * (k - (n - 1) / 2) * st + (Rf() - 0.5) * 0.25;
+        const g = new T3.IcosahedronGeometry(1, 0); g.scale(0.32 + Rf() * 0.15, 0.12, 0.24 + Rf() * 0.1); g.rotateY(Rf() * TAU); parts.push(piece(g, Rf() < 0.5 ? '#c9bfa6' : '#b4ab94', px, hgt(px, py) + 0.14, py)); }
+    }
+    for (const it of items) if (it._k === 'bridge') {                       // a timber bridge on stone abutments
+      const [x, y, ang, o = {}] = it._a, span = o.span || 10, w = o.width || 3.5, out = [];
+      const ends = [-1, 1].map(k => hgt(x + Math.cos(ang) * k * span / 2, y + Math.sin(ang) * k * span / 2)), y0 = Math.max(...ends) - hgt(x, y) + 0.35;
+      out.push(piece(box(span + 1, 0.22, w), '#8b6540', 0, y0, 0));
+      for (let k = -span / 2; k <= span / 2 + 0.01; k += 0.5) out.push(piece(box(0.06, 0.02, w), '#6f5034', k, y0 + 0.12, 0));
+      for (const sz of [-1, 1]) { out.push(piece(box(span + 1, 0.1, 0.12), '#7a5734', 0, y0 + 0.95, sz * (w / 2 - 0.06)));
+        for (let k = -span / 2; k <= span / 2 + 0.01; k += span / 5) out.push(piece(box(0.12, 0.85, 0.12), '#6b4a2b', k, y0 + 0.52, sz * (w / 2 - 0.06))); }
+      for (const sx of [-1, 1]) out.push(piece(box(1.4, y0 + 0.8, w + 0.6), STONE, sx * (span / 2 + 0.2), (y0 - 0.8) / 2 + 0.1, 0));
+      for (const k of [-span / 4, span / 4]) for (const sz of [-1, 1]) out.push(piece(cyl(0.12, 0.14, y0 + 0.8, 6), '#5d4430', k, (y0 - 0.8) / 2, sz * (w / 2 - 0.4)));
+      at(out, parts, x, y, ang);
+    }
+    // walls: dry stone along the web lines (level 1 keeps only its two short south walls, the rest are its tents)
+    const camp = isCamp(items);
+    for (const it of items) if (it._k === 'wall') {
+      const pts = it._a[0];
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i]; if (camp && !(a[1] === 20 && b[1] === 20)) continue;
+        const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(d / 0.7)), ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, hh = 0.85 + R() * 0.2;
+          at([piece(box(d / n + 0.05, hh, 0.5 + R() * 0.08), R() < 0.5 ? '#aaa395' : '#9b9488', 0, hh / 2 - 0.05, 0), piece(box(d / n * 0.9, 0.14, 0.58), '#8f897e', 0, hh, 0, 0, (R() - 0.5) * 0.2, (R() - 0.5) * 0.1)], parts, x, y, ang); }
+      }
+    }
+    // tents of the web map: troop tents, entrance towards the corridor (away from the web's apse)
+    for (const it of items) if (it._k === 'tent') { const [x, y, o = {}] = it._a, w = o.w || 2.5; at(P.troopTent(1.82 * w, w, 1.75), parts, x, y, (o.rot || 0) + Math.PI); }
+    // level 1: the camp
+    if (camp) for (const [k, x, y, door] of campProps()) at(P[k](), k === 'flame' ? glow : parts, x, y, door);
+    if (parts.length) { const m = new T3.Mesh(merge(parts), MAT); m.castShadow = m.receiveShadow = true; root.add(m); }
+    if (glow.length) root.add(new T3.Mesh(merge(glow), GLOW));
+  };
+
+  // ---------- copses and woods out in the country ----------
+  K.farTrees = function (L, items) {
+    const R = seeded(53), out = [], camp = isCamp(items);
+    const roads = items.filter(it => it._k === 'road').map(it => MapKit.smooth(it._a[0]));
+    const nearRoad = (x, y) => roads.some(line => { for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i], dx = b[0] - a[0], dy = b[1] - a[1], k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); if (Math.hypot(x - a[0] - dx * k, y - a[1] - dy * k) < 6) return true; }
+      const p = line[0], q = line[line.length - 1]; for (const [e, f] of [[p, line[1]], [q, line[line.length - 2]]]) { if (!f) continue; const dx = e[0] - f[0], dy = e[1] - f[1], l = Math.hypot(dx, dy) || 1; for (let s = 0; s < 120; s += 3) if (Math.hypot(x - e[0] - dx / l * s, y - e[1] - dy / l * s) < 6) return true; }
+      return false; });
+    const free = (x, y) => (x < -6 || y < -6 || x > L.w + 6 || y > L.h + 6) && !nearRoad(x, y) && !(camp && CAMP_OUT.some(([rx, ry, rw, rh]) => x > rx - 3 && x < rx + rw + 3 && y > ry - 3 && y < ry + rh + 3));
+    for (let n = 0; n < 34; n++) {                                           // copses: a few trees each
+      const side = R(), d = 10 + R() * 70; let x, y;
+      if (side < 0.25) { x = -d; y = R() * (L.h + 80) - 40; } else if (side < 0.5) { x = L.w + d; y = R() * (L.h + 80) - 40; } else if (side < 0.75) { y = -d; x = R() * (L.w + 80) - 40; } else { y = L.h + d; x = R() * (L.w + 80) - 40; }
+      const k = 3 + Math.floor(R() * 9), con = R() < 0.3;
+      for (let i = 0; i < k; i++) { const tx = x + (R() - 0.5) * 14, ty = y + (R() - 0.5) * 10; if (free(tx, ty)) out.push({ x: tx, y: ty, r: 1 + R() * 0.5, k: con && R() < 0.7 ? 'con' : 'broad' }); }
+    }
+    return out;
+  };
+})();

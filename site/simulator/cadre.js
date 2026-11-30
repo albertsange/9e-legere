@@ -1,0 +1,158 @@
+// 9e Simulator · web3d prototype: the company's cadre (owner 2026-11-26, docs/PORT_AUDIT.md §24, overrides the web)
+// Captain Le Jay on the right of the front rank and the right guide sergeant (with the fanion) behind him on the
+// right of the rear rank, in every level; from tutorial 5 on (and in the campaign) sergent-major Louis acting as the
+// lieutenant, the file-closer behind the centre. Where the level has the web's own captain (level 10) that captain
+// is the web's, and the cadre has none. They are kept apart from co.members, so the web's drill, order, energy and
+// fighting rules are unchanged: they walk to their places, do not fire, tire or fall. Places from the École du
+// peloton sheets the owner gave (100e de ligne): a port of DrillSim.build_cadre .. update_cadre.
+(() => {
+  'use strict';
+  const GUIDE_WALK = 1.4, LIEUTENANT_FROM = 5, LIEUTENANT_BACK = 1.3, GUIDE_JUMP = 6;
+  const C = { list: [], fire: false, front: false, mark: null, h: 0, ahead: null, cpMark: null };
+  const V = (x, y) => ({ x, y });
+  const dot = (a, b) => a.x * b.x + a.y * b.y;
+  const fileMen = f => co.members.filter(m => m.file === f);
+  const centre = men => { let x = 0, y = 0; for (const m of men) { x += m.x; y += m.y; } const n = Math.max(1, men.length); return V(x / n, y / n); };
+  const nFiles = () => co.members.reduce((n, m) => Math.max(n, m.file + 1), 1);
+  const levelN = () => typeof curLevel === 'string' ? 100 : (LEVELS[curLevel] ? LEVELS[curLevel].n : 0);
+
+  function build() {
+    C.fire = false; C.front = false; C.mark = null; C.ahead = null; C.cpMark = null;
+    C.h = co.members.length ? co.members[0].h : 0;
+    C.list = [];
+    if (!level) return;
+    for (const role of ['cp', 'gd', 't']) {
+      if (role === 't' && levelN() < LIEUTENANT_FROM) continue;
+      if (role === 'cp' && level.captain) continue;
+      const c = { role, x: 0, y: 0, h: C.h };
+      const p = place(c); if (p) { c.x = p.x; c.y = p.y; }
+      C.list.push(c);
+    }
+  }
+  const facing = () => co.state === 'auto' || !co.members.length ? C.h : co.members[0].h;
+  function place(c) {
+    if (!co.members.length) return null;
+    if (co.open) return skirmishPlace(c);
+    return c.role === 'cp' ? captainPlace() : c.role === 'gd' ? guidePlace() : lieutenantPlace(c);
+  }
+  // Skirmish order (owner 2026-11-26; not in the sheets): two paces behind the chain's rearmost rank; the guide behind
+  // the right file, the lieutenant behind the centre, the captain two paces behind the lieutenant.
+  function skirmishPlace(c) {
+    const h = facing(), fwd = V(Math.cos(h), Math.sin(h)), right = V(-Math.sin(h), Math.cos(h));
+    let back = Infinity; for (const m of co.members) back = Math.min(back, dot(m, fwd));
+    const f0 = fileMen(0), lat = c.role === 'gd' && f0.length ? dot(centre(f0), right) : dot(centre(co.members), right);
+    const k = c.role === 'cp' ? 2 : 1, b = back - k * LIEUTENANT_BACK;
+    return V(fwd.x * b + right.x * lat, fwd.y * b + right.y * lat);
+  }
+  // The company's right as the men stand, and whether they stand in a column (by the flank, Par file, Contremarche).
+  function rightSide() {
+    const f0 = fileMen(0), h = co.state === 'auto' || !f0.length ? facing() : f0[0].h;
+    const fwd = V(Math.cos(h), Math.sin(h)); let side = V(-Math.sin(h), Math.cos(h));
+    const f1 = fileMen(1);
+    if (f0.length && f1.length) { const a = centre(f0), b = centre(f1), d = V(a.x - b.x, a.y - b.y), l = Math.hypot(d.x, d.y); if (l > 1e-6) side = V(d.x / l, d.y / l); }
+    return { side, fwd, column: Math.abs(dot(side, fwd)) > 0.7 };
+  }
+  function guidePlace() {
+    if (C.mark) return C.mark;
+    const { side, fwd, column } = rightSide(), f0 = fileMen(0); if (!f0.length) return null;
+    const front = f0.reduce((a, m) => m.rank < a.rank ? m : a, f0[0]);
+    if (column || C.front) return V(front.x + side.x * FRONT, front.y + side.y * FRONT);
+    const rear = f0.reduce((a, m) => dot(m, fwd) < dot(a, fwd) ? m : a, f0[0]);
+    let p = V(rear.x, rear.y);
+    if (f0.length === 1) p = V(p.x - fwd.x * RANK_GAP, p.y - fwd.y * RANK_GAP);
+    p = V(p.x + side.x * FRONT, p.y + side.y * FRONT);
+    if (C.fire) p = V(p.x - fwd.x * LIEUTENANT_BACK, p.y - fwd.y * LIEUTENANT_BACK);
+    return p;
+  }
+  function captainPlace() {
+    if (C.cpMark) return C.cpMark.p;
+    const { side, fwd, column } = rightSide(), ranks = co.members.reduce((n, m) => Math.max(n, m.rank + 1), 1);
+    if (C.fire) { const back = (ranks - 1) * RANK_GAP * 0.5 + 2 * LIEUTENANT_BACK, h = facing(), c = centre(co.members); return V(c.x - Math.cos(h) * back, c.y - Math.sin(h) * back); }
+    if (C.ahead) { const f = C.ahead, r = V(-f.y, f.x); let u = -Infinity; for (const m of co.members) u = Math.max(u, dot(m, f)); const l = dot(centre(co.members), r), a = u + LIEUTENANT_BACK; return V(f.x * a + r.x * l, f.y * a + r.y * l); }
+    if (column) {
+      const rightLeads = dot(side, fwd) > 0, lead = fileMen(rightLeads ? 0 : nFiles() - 1); if (!lead.length) return null;
+      const head = lead.reduce((a, m) => m.rank < a.rank ? m : a, lead[0]), hf = V(Math.cos(head.h), Math.sin(head.h));
+      let o = rightLeads ? V(hf.y, -hf.x) : V(-hf.y, hf.x);
+      const back = lead.find(m => m.rank > head.rank);
+      if (back) { const d = V(head.x - back.x, head.y - back.y), l = Math.hypot(d.x, d.y); if (l > 1e-6) o = V(d.x / l, d.y / l); }
+      let p = V(head.x + o.x * FRONT, head.y + o.y * FRONT);
+      if (!rightLeads) p = V(p.x + hf.x * FRONT, p.y + hf.y * FRONT);
+      return p;
+    }
+    const f0 = fileMen(0); if (!f0.length) return null;
+    const front = f0.reduce((a, m) => dot(m, fwd) > dot(a, fwd) ? m : a, f0[0]);
+    return V(front.x + side.x * FRONT, front.y + side.y * FRONT);
+  }
+  function lieutenantPlace(c) {
+    const { column } = rightSide(), ranks = co.members.reduce((n, m) => Math.max(n, m.rank + 1), 1), back = (ranks - 1) * RANK_GAP * 0.5 + LIEUTENANT_BACK;
+    if (column) {
+      let mid = fileMen(Math.floor(nFiles() / 2)); if (!mid.length) mid = co.members;
+      const cm = centre(mid), perp = V(-Math.sin(mid[0].h), Math.cos(mid[0].h));
+      let sg = Math.sign((c.x - cm.x) * perp.x + (c.y - cm.y) * perp.y); if (!sg) sg = 1;
+      return V(cm.x + perp.x * sg * back, cm.y + perp.y * sg * back);
+    }
+    const h = facing(), cc = centre(co.members);
+    return V(cc.x - Math.cos(h) * back, cc.y - Math.sin(h) * back);
+  }
+  function update(dt) {
+    if (!co || !co.members) return;
+    if (co.arm === 'apprete' || co.arm === 'joue') C.fire = true; else if (co.arm !== 'charge') C.fire = false;
+    if (C.mark && co.state !== 'auto') C.mark = null;
+    if (C.cpMark && co.state !== 'auto') C.cpMark = null;
+    if (co.state === 'parat') { C.front = false; C.ahead = null; }
+    if (co.state !== 'auto' && co.members.length) C.h = co.members[0].h;
+    for (const c of C.list) {
+      const p = place(c); if (!p) continue;
+      const dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy), step = Math.max(GUIDE_WALK, curSpeed() * 1.4) * dt;
+      if (d > GUIDE_JUMP || d <= Math.abs(step) || !(d > 1e-9)) { c.x = p.x; c.y = p.y; } else { c.x += dx / d * step; c.y += dy / d * step; }
+      c.h = facing();
+      if (c.role === 'cp' && C.cpMark) c.h = C.cpMark.h;
+      if (c.role === 'gd' && co.arm === 'charge' && !C.fire) c.h -= Math.PI / 2;   // he faces along the company while it loads (EdP 21)
+    }
+  }
+
+  // ---- hooks into the web functions (the simulation itself is untouched) ----
+  const _reset = reset;
+  reset = function () { const r = _reset.apply(this, arguments); build(); return r; };
+  const _updateCo = updateCo;
+  updateCo = function (dt) { const r = _updateCo.apply(this, arguments); update(dt); return r; };
+  // Sur la droite par file en bataille: the guide marks the right of the new front, the captain beside him (EdP 44a)
+  const _sld = surLaDroite;
+  surLaDroite = function (dir) {
+    const was = co.state; let pre = null;
+    if (co.members.length) {
+      const h = co.members[0].h, fx = Math.cos(h), fy = Math.sin(h), hs = h + dir * Math.PI / 2, sx = Math.cos(hs), sy = Math.sin(hs);
+      const U = m => m.x * fx + m.y * fy, Vv = m => m.x * sx + m.y * sy, W = (u, v) => V(u * fx + v * sx, u * fy + v * sy);
+      const vs = co.members.map(Vv), vmid = (Math.max(...vs) + Math.min(...vs)) / 2, mov = co.members.filter(m => Vv(m) < vmid).sort((p, q) => U(q) - U(p));
+      if (mov.length) { const ut0 = U(mov[0]) + 3 * STEP, g0 = W(ut0 - FRONT, Vv(mov[0]) + 4 * STEP), c0 = W(ut0 - 2 * FRONT, Vv(mov[0]) + 4 * STEP); pre = { lead: mov[0], g0, c0 }; }
+    }
+    const r = _sld.apply(this, arguments);
+    if (pre && was !== 'auto' && co.state === 'auto' && pre.lead.file === 0) { C.mark = pre.g0; C.cpMark = { p: pre.c0, h: Math.atan2(pre.g0.y - pre.c0.y, pre.g0.x - pre.c0.x) }; }
+    return r;
+  };
+  // Par peloton en ligne: the guide keeps the right of the front rank, the captain leads the new front (EdP 45a)
+  const _ppl = parPelotonEnLigne;
+  parPelotonEnLigne = function () {
+    const r = _ppl.apply(this, arguments);
+    if (co.conv && co.conv.kind === 'ligne') {
+      const it = co.conv.items.find(i => i.locked), g = co.conv.g, l = Math.hypot(g.fx, g.fy) || 1;
+      C.front = !!it && it.m.file === 0; C.ahead = V(g.fx / l, g.fy / l);
+    }
+    return r;
+  };
+
+  // For the view: each cadre member with his uniform, musket carriage and props.
+  window.V3D_CADRE = {
+    list() {
+      const out = [];
+      for (const c of C.list) out.push({ ref: c, x: c.x, y: c.y, h: c.h, uni: c.role === 'cp' ? 'of' : 'sg', role: c.role,
+        pose: c.role === 'cp' ? null : 'sergeant', sabre: c.role === 'cp', fanion: c.role === 'gd' });
+      if (level && level.captain && co.members.length) {          // level 10: the web's captain, drawn with the same figure
+        const k = level.captain, cc = centre(co.members);
+        out.push({ ref: k, x: k.x, y: k.y, h: Math.atan2(cc.y - k.y, cc.x - k.x), uni: 'of', role: 'cp', sabre: true, webCaptain: true, near: k.near });
+      }
+      return out;
+    },
+    state: C
+  };
+})();
