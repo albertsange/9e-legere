@@ -897,4 +897,4 @@ button.m9-step:hover,button.m9-step:focus-visible{border-color:var(--bleu);trans
 .hub-locked .hub-fig{border-right-color:var(--line)}
 .hub-locked:hover{transform:none}
 @media (max-width:1000px){.hub-grid{grid-template-columns:1fr}.hub-card{grid-template-columns:minmax(140px,34%) minmax(0,1fr)}}
-@media (max-width:760px){.hub-hero{grid-template-columns:1fr;gap:1.6rem}.hub-print{max-width:220px}.hub-card{grid-template-columns:1fr;min-height:0}.hub-fig{height:200px;border-right:0;border-bottom:3px solid var(--bleu)}.hub-body{padding:1rem}}
+@media (max-width:760px){.hub-hero{grid-template-columns:1fr;gap:1.6rem}.hub-print{max-width:220px}.hub-card{grid-template-columns:1fr;min-height:0}.hub-fig{height:240px;border-right:0;border-bottom:3px solid var(--bleu)}.hub-body{padding:1rem}.hub-fig img{object-position:center 30%}}
