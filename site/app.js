@@ -531,7 +531,7 @@
     fillEditMeta();
     cmMount(id);
     if (id === 'gestio' && isAdmin()) loadMembers();
-    if (SQ_ROUTES[id] && isAdmin()) loadSquad();
+    if (SQ_ROUTES[id] && isMember()) loadSquad();
     if (id === 'depot') dpFilter();
     document.title = (S.byId[id] ? (S.byId[id].name + ' · ') : '') + '9e Légère';
   }
@@ -2308,7 +2308,7 @@ function campaignBlock() {
       if (act === 'register') { e.preventDefault(); openRegister(); return; }
       if (act === 'rg-back') { var rf = document.getElementById('f-register'); if (rf) regCollect(rf); S.rg.step = Math.max(0, S.rg.step - 1); drawReg(); return; }
       if (act === 'close-dlg') { S.rg = null; closeLogin(); return; }
-      if (act === 'sim-fit') { var sb = document.getElementById('sim-box'); if (sb) { var on = sb.classList.toggle('fit'); document.body.classList.toggle('sim-fit', on); } return; }
+      if (act === 'sim-fit') { var sbx = document.getElementById('sim-box'); if (sbx) { var on = sbx.classList.toggle('fit'); document.body.classList.toggle('sim-fit', on); } return; }
       if (act === 'sim-fs') { var fr = document.getElementById('sim-frame'); if (fr && fr.requestFullscreen) fr.requestFullscreen().catch(function () {}); return; }
       if (act === 'theme') {
         e.preventDefault();
@@ -2508,7 +2508,7 @@ function campaignBlock() {
       if (act === 'forgot') {
         var f = document.getElementById('f-login'), em = f.email.value.trim();
         if (!em) { msg(f, t('need_email'), true); return; }
-        sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname + '#contrasenya' }).then(function () { msg(f, t('forgot_sent')); }).catch(function (er) { msg(f, er.message, true); });
+        sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname + '#contrasenya' }).then(function (r) { if (r && r.error) throw r.error; msg(f, t('forgot_sent')); }).catch(function (er) { msg(f, er.message, true); });
         return;
       }
     }
