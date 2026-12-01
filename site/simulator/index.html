@@ -1289,7 +1289,7 @@ const TUNE = {
               minHomes: 3, minFraccio: 0.3,   // homes enemics dins la franja necessaris: el màxim entre «minHomes» i aquesta fracció de la unitat objectiu
               apunta: 2.5,                    // s que triga a apuntar quan té prou homes dins la franja
               pausa: 0,                       // s d'espera entre ordre i ordre (parar, alinear, carregar, apuntar, disparar); 0 = sense espera
-              recMin: 1.25, recVar: 0.5,      // recàrrega (més lenta que la nostra) = carrega × (recMin + aleatori × recVar)
+              recMin: 1.25, recVar: 0.5,      // the web's AI reload (carrega × (recMin + random × recVar)); unused in the 3D game: DRILL.reload (drill.js)
               nAu: 0.7, nFr: 1.0,             // punteria relativa dels austríacs i dels francesos
               supMax: 0.9,                    // la supressió només redueix la punteria fins a aquest valor
               supFrac: 0.6,                   // fracció de supDescarrega que afegeix una descàrrega d'IA
@@ -2732,13 +2732,14 @@ function updateBayonet() {                      // càrrega a la baioneta: amb l
 }
 function enemyVolley(e, S, all) {
   const T = TUNE.mosquet, c0 = unitCentre(), live = clearShooters(all, e.h, Math.min(T.abast, Math.hypot(c0.x - e.cx, c0.y - e.cy)));
-  e.reload = T.enRecarrega; e.aimT = 0;
+  e.aimT = 0;
+  e.reload = DRILL.reload(e);                                                   // drill.js: as fast as ours (the web: T.enRecarrega)
   if (!live.length) return;
   for (const v of live) { const d = Math.random() * T.escalf * (Math.random() < T.tardaP ? T.tardaK : 1); FX.push({ k: 'shot', x: v.x + Math.cos(e.h) * 1.25, y: v.y + Math.sin(e.h) * 1.25, a: e.h, t: -d }); SFX.shot(d); }
   SFX.rumble(0.08, T.escalf + 1.2);
   const r = hitMen(S, co.members, live.length / 20 * T.enPunteria * (1 - (e.supp || 0))), n = r.dead.length;
   for (const m of r.dead) killOwn(m);
-  e.reload = T.enRecarrega; e.aimT = 0; lastKey = '';
+  e.aimT = 0; lastKey = '';
   setTimeout(() => reac(n ? 'decebut' : 'aprova', '<b>Louis:</b> ' + (n ? 'Ens disparen! Hem perdut <b>' + n + '</b> ' + (n === 1 ? 'home' : 'homes') + '.' : 'Ens han disparat, però han errat!'), 4600), 700);
   if (level && level.minMen && totalMen() < level.minMen && !co.lost) {
     co.lost = true; setTimeout(() => deathRetry('La unitat ha quedat destrossada: torna-ho a provar'), TUNE.mort.destrossadaMs);
@@ -2758,12 +2759,9 @@ function updateEnemies(dt) {                     // els regiments enemics es gir
     if (!e.alert && (e.volleys > 0 || (!e.stealth && seen && Math.hypot(c.x - e.cx, c.y - e.cy) <= T.enAlerta))) {
       e.alert = true; reac('louis', '<b>Louis:</b> Ens han vist! El <b>' + e.name + '</b> gira cap a nosaltres.', 4500);
     }
-    if (e.alert && e.jager && (seen || e.about)) {                          // owner 2026-11-25 (3D port): demi-tour and wheel on the wing
-      const h0 = e.h; aiAboutOrWheel(e, Math.atan2(c.y - e.cy, c.x - e.cx), T.enGir, dt);
+    if (e.alert && (seen || e.about)) {                                     // owner 2026-12-01 (drill.js, every regiment): demi-tour or a conversion on the wing, never about the centre
+      const h0 = e.h; DRILL.turnTo(e, Math.atan2(c.y - e.cy, c.x - e.cx), dt, T.enGir);
       if (e.about || Math.abs(e.h - h0) > 1e-5) e.calmT = 0;
-    } else if (e.alert && seen) {                                                   // gira sobre el seu centre per encarar-nos
-      const d = wrapA(Math.atan2(c.y - e.cy, c.x - e.cx) - e.h), st = Math.max(-T.enGir * dt, Math.min(T.enGir * dt, d));
-      if (Math.abs(st) > 1e-5) { e.calmT = 0; const cs = Math.cos(st), sn = Math.sin(st); for (const v of live) { const x = v.x - e.cx, y = v.y - e.cy; v.x = e.cx + x * cs - y * sn; v.y = e.cy + x * sn + y * cs; } e.h += st; }
     }
     if (e.stealth && !e.alert) { e.aimT = 0; continue; }                      // una patrulla que no ha donat l'alerta no dispara
     const S = makeStrip(live, e.h, e.h, T.enOberta);
@@ -2796,9 +2794,9 @@ function clearShooters(men, a, d) {             // al bosc o darrere una casa, n
 // wing, at most rate rad/s. Returns true once the unit faces want.
 function aiAboutOrWheel(u, want, rate, dt) {
   if (u.about) {
-    const a = u.about; a.t += dt; const k = Math.min(1, a.t / TURN_T);
+    const a = u.about; a.t += dt; const k = Math.min(1, a.t / DRILL.ABOUT_T);          // as long as our demi-tour (drill.js)
     for (const v of u.men) v.h = a.h0 + Math.PI * k;
-    if (k >= 1) { u.about = null; u.h = wrapA(a.h0 + Math.PI); for (const v of u.men) { delete v.h; v.rank = 1 - (v.rank | 0); } }
+    if (k >= 1) { u.about = null; u.h = wrapA(a.h0 + Math.PI); for (const v of u.men) delete v.h; DRILL.relayout(u); }
     return false;
   }
   const df = wrapA(want - u.h);
@@ -2836,7 +2834,7 @@ function aiGroups(side) {                       // contra qui lluita una unitat:
 }
 function aiVolley(u, g, side) {
   const T = TUNE.mosquet, all = u.men.filter(v => v.alive), live = clearShooters(all, u.h, Math.min(T.abast, Math.hypot(g.cx - u.cx, g.cy - u.cy)));
-  u.reload = T.carrega * (TUNE.ia.recMin + Math.random() * TUNE.ia.recVar); u.aimT = 0;
+  u.reload = DRILL.reload(u); u.aimT = 0;                                       // drill.js: as fast as ours (the web: carrega × 1.25–1.75)
   if (!live.length) return;
   for (const v of live) { const d = Math.random() * T.escalf * (Math.random() < T.tardaP ? T.tardaK : 1); FX.push({ k: 'shot', x: v.x + Math.cos(u.h) * 1.25, y: v.y + Math.sin(u.h) * 1.25, a: u.h, t: -d }); SFX.shot(d); }
   SFX.rumble(0.08, T.escalf + 1.2);
@@ -2879,17 +2877,12 @@ function aiClose(u, live, dt) {                  // «Serrez les files»: quan c
   u.men.forEach((v, i) => { if (!v.alive) return; const dx = tg[i].x - v.x, dy = tg[i].y - v.y, d = Math.hypot(dx, dy), s = 2.2 * dt; if (d > 0.05) { moving = true; const f = Math.min(1, s / d); v.x += dx * f; v.y += dy * f; } });
   if (!moving) u.closing = false;
 }
-const aiSp = dt => STEP * PACES[(level && level.aiPace) || 'accelerat'].cad / 60 * dt;          // pas de la infanteria d'IA (per defecte accéléré; el nivell 5, ordinaire)
+const aiSp = dt => DRILL.speed('advance') * dt;          // drill.js: every regiment advances at the pas ordinaire (the web: accéléré, level.aiPace)
 function aiMergeStep(u, dt) {                  // reserva que va cap al regiment que ha caigut i s'hi ajunta (un sol regiment)
   const t = u.mergeTo, live = u.men.filter(v => v.alive);
   if (!live.length) { u.mergeTo = null; return; }
   if (!t || t.routed || enAlive(t) === 0) { u.mergeTo = null; u.stay = false; return; }              // el regiment ja no existeix: la reserva lluita pel seu compte
-  const dx = t.cx - u.cx, dy = t.cy - u.cy, d = Math.hypot(dx, dy), diff = wrapA(Math.atan2(dy, dx) - u.h);
-  if (d > 3.5) {
-    if (Math.abs(diff) > 0.02) aiRot(u, Math.max(-TUNE.ia.retirada.gir * dt, Math.min(TUNE.ia.retirada.gir * dt, diff)));
-    if (Math.abs(diff) < 0.5) { const sp = STEP * PACES.carrega.cad / 60 * dt; aiMove(u, Math.cos(u.h) * sp, Math.sin(u.h) * sp); }
-    return;
-  }
+  if (DRILL.march(u, t.cx, t.cy, 'reinforce', dt, 3.5) > 3.5 || u.about) return;   // drill.js: conversion or demi-tour, then the pas accéléré
   const n1 = enAlive(t);
   for (const v of live) { t.men.push(v); }
   u.men = []; u.routed = true; u.mergeTo = null;
@@ -2902,29 +2895,21 @@ function aiUnitTick(u, side, dt) {
   if (u.reload > 0) u.reload -= dt;
   if (u.gap > 0) u.gap -= dt;
   if (!u.colRef && !u.reforming && !u.jager && !u.gun && u.state !== 'retreat') aiClose(u, live, dt);
-  if (u.state === 'retreat') {                                              // demi-tour i es retira al pas accéléré
+  if (u.about) { aiAboutOrWheel(u, u.h, 0, dt); return; }                 // drill.js: a demi-tour, once begun, is finished before anything else
+  if (u.state === 'retreat') {                                              // drill.js (owner 2026-12-01): demi-tour à droite in place, then back in order at the retreat pace (the web: a fast spin about the centre)
     u.ph = 'move';
-    const diff = wrapA(u.awayH - u.h), st = Math.max(-A.retirada.gir * dt, Math.min(A.retirada.gir * dt, diff));
-    if (Math.abs(st) > 1e-5) aiRot(u, st);
-    if (Math.abs(diff) < A.retirada.tol) { const sp = aiSp(dt); aiMove(u, Math.cos(u.h) * sp, Math.sin(u.h) * sp); }
+    DRILL.march(u, u.cx + Math.cos(u.awayH) * 100, u.cy + Math.sin(u.awayH) * 100, 'retreat', dt);
     return;
   }
   if (u.colRef && !u.reforming && u.colRef.y !== undefined) {                 // columna d'entrada: avança recta pel carrer fins al lloc on es desplega (no es desvia ni busca enemics)
-    const dx = u.colRef.x + 3 - u.cx, dy = u.colRef.y - u.cy, diff = wrapA(Math.atan2(dy, dx) - u.h);
-    if (Math.abs(diff) > 0.02) aiRot(u, Math.max(-A.retirada.gir * dt, Math.min(A.retirada.gir * dt, diff)));
-    const sp = aiSp(dt); aiMove(u, Math.cos(u.h) * sp, Math.sin(u.h) * sp);
+    DRILL.march(u, u.colRef.x + 3, u.colRef.y, 'column', dt);
     return;
   }
   const fo = u.focus && enAlive(u.focus) > 0 && !u.focus.routed ? u.focus : null;                       // focus: lluita només contra aquesta unitat mentre sigui viva (batalla dins del poble)
   const gs = aiGroups(side).filter(g => (!u.onlyPlayer || g.own) && (!u.onlyAllies || g.ally) && (!fo || g.en === fo || g.ally === fo));
   if (!gs.length) {
     if (u.plaza) {                                                           // ha vençut: va a la plaça del poble i s'hi queda format (no persegueix el jugador)
-      const dx = u.plaza.x - u.cx, dy = u.plaza.y - u.cy, d = Math.hypot(dx, dy);
-      if (d > 1.5) {
-        const diff = wrapA(Math.atan2(dy, dx) - u.h), st = Math.max(-A.retirada.gir * dt, Math.min(A.retirada.gir * dt, diff));
-        if (Math.abs(st) > 1e-5) aiRot(u, st);
-        if (Math.abs(diff) < A.retirada.tol) { const sp = aiSp(dt); aiMove(u, Math.cos(u.h) * sp, Math.sin(u.h) * sp); }
-      } else { const diff = wrapA(Math.PI - u.h); if (Math.abs(diff) > 0.02) aiRot(u, Math.max(-A.retirada.gir * dt, Math.min(A.retirada.gir * dt, diff))); }
+      if (DRILL.march(u, u.plaza.x, u.plaza.y, 'advance', dt, 1.5) <= 1.5) DRILL.turnTo(u, Math.PI, dt);   // drill.js
     }
     return;
   }       // onlyPlayer: la unitat només persegueix el jugador (els jägers del nivell 2)
@@ -2949,7 +2934,7 @@ function aiUnitTick(u, side, dt) {
   if (ph !== 'move' && (!best || d > hold + 2 || Math.abs(diff) > 0.25)) { ph = u.ph = 'move'; u.aimT = 0; u.gap = GAP; }   // l'objectiu s'ha mogut: torna a maniobrar
   if (ph === 'move') {                                                       // maniobra: gira sobre un extrem (o contramarxa si ha de fer mitja volta) i avança, i s'hi va desordenant
     if (u.gap > 0) return;
-    if (Math.abs(diff) > 2.0) { aiRot(u, Math.max(-2.2 * dt, Math.min(2.2 * dt, diff))); return; }   // contremarche: mitja volta sobre ell mateix
+    if (Math.abs(diff) > Math.PI / 2) { DRILL.turnTo(u, want, dt); return; }   // drill.js: demi-tour à droite, each man where he stands (the web: a spin about the centre)
     const rate = Math.min(d > hold ? A.girMarxa : T.enGir * A.girParat, aiWheelRate(u)) * dt, st = Math.max(-rate, Math.min(rate, diff));
     const av = d > hold && !u.stay && !(u.ign > 0) ? aiAvoid(u) : null;
     if (u.ign > 0) u.ign -= dt;
@@ -2981,7 +2966,7 @@ function aiUnitTick(u, side, dt) {
   }
   u.aimD = d;
   if (ph === 'aim') {
-    if (best && d <= A.abast && Math.abs(diff) > 0.03) aiRot(u, Math.max(-0.7 * dt, Math.min(0.7 * dt, diff)));   // corregeix la punteria cap a l'objectiu
+    if (best && d <= A.abast && Math.abs(diff) > 0.03) { const r = Math.min(0.7, aiWheelRate(u)) * dt; aiWheel(u, Math.max(-r, Math.min(r, diff))); }   // corregeix la punteria cap a l'objectiu (drill.js: on the wing)
     if (soft) { u.aimT = (u.aimT || 0) + dt; if (u.aimT >= A.apunta && (ok || u.aimT >= A.apunta + 1)) { u.ph = 'fire'; u.gap = GAP; } } else u.aimT = Math.max(0, (u.aimT || 0) - dt * 0.5);
     return;
   }
@@ -4927,7 +4912,7 @@ let autoStepT = 0;
 const VOICE = { on: false, rec: null, running: false, tested: false, seg: {}, interim: '', state: '', failT: 0, lastFail: null,
   learn: { phr: {}, ex: {} }, shared: { phr: {}, ex: {} }, opt: { mode: 'cont', vol: true, log: false, tele: true, engine: '' }, log: [], recentExec: null, ptt: false, db: false, loading: false };
 // Connexió amb Supabase (la mateixa de la web: si el joc s'obre dins la web, agafa window.APP_CONFIG) i fonts del motor local Vosk
-const GAME_VERSION = '1.9.4';
+const GAME_VERSION = '1.9.5';
 const CFG = Object.assign({
   SUPABASE_URL: 'https://ltopullwhasagnkuqaek.supabase.co',
   SUPABASE_ANON_KEY: 'sb_publishable_DhHFUh-UrbBrI0l476Vcnw_tSn-Gmkr',
@@ -6273,7 +6258,7 @@ function buildLevel8() {
         st.t += dt;
         if (st.t > 2.2 && !st.an) {                                                                                           // demi-tour i es retiren al pas accéléré; al final, demi-tour per tornar a fer-nos front
           const men = e.men.filter(v => v.alive).map(v => ({ v, x0: v.x }));
-          st.an = { t: 0, men, X0: e.cx, XE: 96, v: STEP * PACES.accelerat.cad / 60, turn: 1.0 };
+          st.an = { t: 0, men, X0: e.cx, XE: 96, v: DRILL.speed('retreat'), turn: DRILL.ABOUT_T };   // drill.js: demi-tour, the retreat pace
           reac('louis', '<b>Louis:</b> Covards! Ja fugen!', 3500);
         }
         const an = st.an;
@@ -6581,7 +6566,7 @@ function buildCampaign1() {
     }
     st.contested = contested; if (!contested) { st.army += dt;
       for (const u of ALLY) if (u.script && !u.go && st.army >= u.t0) u.go = true;
-      const spd = STEP * PACES.accelerat.cad / 60;                                  // el mateix pas accéléré que els austríacs
+      const spd = DRILL.speed('column');                                           // drill.js: a column on the road (pas de route)
       for (const u of ALLY) if (u.script && !u.arrived && u.go) {
         if (u.fl < 1) { u.rest = false; u.fl = Math.min(1, u.fl + dt / TURN_T); for (const v of u.men) v.h = Math.PI / 2 * Math.max(0, Math.min(1, u.fl)); continue; }   // Portez armes, then par le flanc droit
         if (u.front < 0) { u.s += spd * dt; const end = u.cum[u.cum.length - 1] + 4.5 * FRONT; if (u.s >= end) { u.s = end; layMarch(u); startFront(u); } else layMarch(u); }   // owner: the middle of the column on its slot
@@ -6973,17 +6958,17 @@ function buildCampaign3() {
               }
             } else {
               if (u.cstate === 'run') {
-                const ang = Math.atan2(dy, dx); const vI = STEP * PACES.carrega.cad / 60; moveCav(u, Math.cos(ang) * vI, Math.sin(ang) * vI, dt); for (const m of alive) m.h = ang;
+                DRILL.march(u, c.x, c.y, u.charged ? 'charge' : 'advance', dt);   // drill.js: turns on the wing, then the pas ordinaire (de charge only for the bayonet charge)
                 let touch = false; for (const m of alive) for (const o of co.members) if (Math.hypot(o.x - m.x, o.y - m.y) < 1.6) { touch = true; break; }
                 let dmin = 1e9; for (const m of alive) for (const o of co.members) dmin = Math.min(dmin, Math.hypot(o.x - m.x, o.y - m.y));
                 if (dmin < 22 && !touch && !u.charged) { u.cstate = 'volley'; u.vt = 0; u.nv = 0; }                // s'aturen a uns 22 m i disparen
                 else if (touch) { u.cstate = 'melee'; u.mt = 0; u.tk = 0; }
                 else if (n <= u.n0 / 2) { u.cstate = 'rout'; u.ct = 0; reac('aprova', '<b>Louis:</b> Fugen! Els hem aturat amb les descàrregues!', 4500); }
               } else if (u.cstate === 'volley') {
-                u.vt += dt; const ang = Math.atan2(dy, dx); for (const m of alive) m.h = ang; u.h = ang; u.aimD = dist;
+                u.vt += dt; const ang = Math.atan2(dy, dx); DRILL.turnTo(u, ang, dt); u.aimD = dist;   // drill.js: faces us by a conversion, not at once
                 if (u.nv) { u.reloadMax = u.rl; u.reload = Math.max(0, u.rl - u.vt); }
                 if (u.vt >= (u.nv ? u.rl : 1.2)) {                                                         // apunten, disparen i recarreguen amb les normes d'IA (recàrrega nostra × 1,25–1,75)
-                  u.vt = 0; u.nv++; u.rl = TUNE.mosquet.carrega * (TUNE.ia.recMin + Math.random() * TUNE.ia.recVar);
+                  u.vt = 0; u.nv++; u.rl = DRILL.reload(u);
                   for (const m of alive) { FX.push({ k: 'shot', x: m.x + Math.cos(ang) * 1.25, y: m.y + Math.sin(ang) * 1.25, a: ang, t: -Math.random() * 0.3 }); SFX.shot(Math.random() * 0.3); }
                   SFX.rumble(0.08, 1.5);
                   let k = 0; for (const m of alive) if (Math.random() < 0.14) { let near = null, nd = 1e9; for (const o of co.members) { const dd = Math.hypot(o.x - m.x, o.y - m.y); if (dd < nd) { nd = dd; near = o; } } if (near) { killOwn(near); k++; } }
@@ -7179,7 +7164,7 @@ function buildCampaign5() {
       resetStep: () => 4, done: () => false }
   ];
   return {
-    w: W, h: H, pad: 36, files: 20, split: true, allyGuns: true, aiPace: 'ordinari', sqIdle: () => TUT.step < 4, freeStab: true, localStab: true, start: { x: 14, y: 55 }, obstacles: [], scene: MapKit.scene(sc), zone: null, musket: true, skirm: true, driftScale: 0.5, goalHeading: 0, minMen: 12, cover, mudK,
+    w: W, h: H, pad: 36, files: 20, split: true, allyGuns: true, sqIdle: () => TUT.step < 4, freeStab: true, localStab: true, start: { x: 14, y: 55 }, obstacles: [], scene: MapKit.scene(sc), zone: null, musket: true, skirm: true, driftScale: 0.5, goalHeading: 0, minMen: 12, cover, mudK,
     guns: [30].map((y, i) => ({ x: SX + 5, y, h: Math.PI, name: 'Canó anglès ' + (i + 1), crew: 5, adv: true, half: true, range: 95, vis: 62, cone: 1.0, can: 25, rt: 14, rot: 0.3 })),
     enemies: [                                                                                             // 7 regiments: 3 de línia, 1 guarnició dins de l'estacada i 3 reserves (els francesos en tenen 6)
       U('33rd Regiment of Foot', 'b33', SX + 5, 30, 20), U('14th Regiment of Foot', 'b14', SX + 5, 55, 20), U('Regiment hongarès', 'hun', SX + 5, 80, 20),
@@ -7787,11 +7772,12 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="cadre.js?v=1.9.4"></script>
-<script src="web3d.js?v=1.9.4"></script>
-<script src="country.js?v=1.9.4"></script>
-<script src="ui.js?v=1.9.4"></script>
-<script src="cinema.js?v=1.9.4"></script>
-<script src="config.js?v=1.9.4"></script>
+<script src="drill.js"></script>
+<script src="cadre.js?v=1.9.5"></script>
+<script src="web3d.js?v=1.9.5"></script>
+<script src="country.js?v=1.9.5"></script>
+<script src="ui.js?v=1.9.5"></script>
+<script src="cinema.js?v=1.9.5"></script>
+<script src="config.js?v=1.9.5"></script>
 </body>
 </html>
