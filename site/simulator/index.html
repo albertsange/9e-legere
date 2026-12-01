@@ -4912,7 +4912,7 @@ let autoStepT = 0;
 const VOICE = { on: false, rec: null, running: false, tested: false, seg: {}, interim: '', state: '', failT: 0, lastFail: null,
   learn: { phr: {}, ex: {} }, shared: { phr: {}, ex: {} }, opt: { mode: 'cont', vol: true, log: false, tele: true, engine: '' }, log: [], recentExec: null, ptt: false, db: false, loading: false };
 // Connexió amb Supabase (la mateixa de la web: si el joc s'obre dins la web, agafa window.APP_CONFIG) i fonts del motor local Vosk
-const GAME_VERSION = '1.9.5';
+const GAME_VERSION = '1.9.6';
 const CFG = Object.assign({
   SUPABASE_URL: 'https://ltopullwhasagnkuqaek.supabase.co',
   SUPABASE_ANON_KEY: 'sb_publishable_DhHFUh-UrbBrI0l476Vcnw_tSn-Gmkr',
@@ -7772,12 +7772,12 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js"></script>
-<script src="cadre.js?v=1.9.5"></script>
-<script src="web3d.js?v=1.9.5"></script>
-<script src="country.js?v=1.9.5"></script>
-<script src="ui.js?v=1.9.5"></script>
-<script src="cinema.js?v=1.9.5"></script>
-<script src="config.js?v=1.9.5"></script>
+<script src="drill.js?v=1.9.6"></script>
+<script src="cadre.js?v=1.9.6"></script>
+<script src="web3d.js?v=1.9.6"></script>
+<script src="country.js?v=1.9.6"></script>
+<script src="ui.js?v=1.9.6"></script>
+<script src="cinema.js?v=1.9.6"></script>
+<script src="config.js?v=1.9.6"></script>
 </body>
 </html>

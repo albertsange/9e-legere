@@ -743,11 +743,21 @@
     g.fillStyle = '#f2eedf'; g.font = '700 64px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('9', 64, 52);
     const t = new T3.CanvasTexture(c); t.colorSpace = T3.SRGBColorSpace; return t;
   })();
-  const FANIONS = [0, 1].map(() => {
+  function makeFanion(tex) {
     const g = new T3.PlaneGeometry(0.62, 0.44, 8, 4); g.translate(0.31, -0.22, 0);
-    const m = new T3.Mesh(g, new T3.MeshLambertMaterial({ map: FAN_TEX, side: T3.DoubleSide }));
+    const m = new T3.Mesh(g, new T3.MeshLambertMaterial({ map: tex, side: T3.DoubleSide }));
     m.userData.base = Float32Array.from(g.attributes.position.array); m.castShadow = true; m.visible = false; scene.add(m); return m;
-  });
+  }
+  const FANIONS = [0, 1].map(() => makeFanion(FAN_TEX));
+  // Every other regiment's right guide carries a fanion too (drill.js, EdP 02): its own colours, from the web's flag
+  // picture (FLAGS); the 9e's other companies carry the green 9.
+  const FLAG_TEX = {}, UNIT_FANIONS = new Map();
+  function flagTex(flag) {
+    if (!flag || flag === '9e' || typeof FLAGS === 'undefined' || !FLAGS[flag]) return FAN_TEX;
+    if (!FLAG_TEX[flag]) { const img = new Image(), t = new T3.Texture(img); t.colorSpace = T3.SRGBColorSpace; img.onload = () => { t.needsUpdate = true; }; img.src = FLAGS[flag]; FLAG_TEX[flag] = t; }
+    return FLAG_TEX[flag];
+  }
+  function unitFanion(u) { let f = UNIT_FANIONS.get(u); if (!f) { f = makeFanion(flagTex(u.flag)); UNIT_FANIONS.set(u, f); } return f; }
   function placeFanion(f, c, a) {
     const base = _base.compose(_v.set(c.x, hgt(c.x, c.y), c.y), _q.setFromAxisAngle(UPY, -c.h), _s);
     _m4.compose(a.pv, a.pq, _s); _m5.multiplyMatrices(base, _m4);                   // the musket's frame: the cloth at its muzzle
@@ -1367,10 +1377,24 @@
     GUNS3.count = gi; GUNS3.instanceMatrix.needsUpdate = true; if (GUNS3.instanceColor) GUNS3.instanceColor.needsUpdate = true;
     let fi = 0;
     if (window.V3D_CADRE) for (const c of V3D_CADRE.list()) {
-      put(c.uni, c.ref, c.x, c.y, c.h, c.pose ? POSE[c.pose] : null, 0, 1, c.sabre ? { sabre: true } : c.role === 'gd' ? { ins: [['sg', 'c2'], ['sg']] } : c.role === 't' ? { ins: [['sgm', 's3'], ['sgm']] } : null, cadence(co));
+      put(c.uni, c.ref, c.x, c.y, c.h, c.pose ? POSE[c.pose] : null, 0, 1, c.sabre ? { sabre: true } : c.role === 'gd' || c.role === 'gi' ? { ins: [['sg', 'c2'], ['sg']] } : c.role === 't' ? { ins: [['sgm', 's3'], ['sgm']] } : null, cadence(co));
       if (c.fanion && fi < FANIONS.length) { const a = MEM.get(c.ref); if (a) placeFanion(FANIONS[fi++], c, a); }
     }
     for (let i = fi; i < FANIONS.length; i++) FANIONS[i].visible = false;
+    // the cadre of every other regiment (drill.js): captain and lieutenant with the sabre, the two guides with the
+    // musket upright, the right guide with the regiment's fanion; in the regiment's own uniform
+    const shownF = new Set();
+    if (window.DRILL) for (const u of DRILL.drilled(crewGun)) {
+      if (fc && Math.hypot(u.cx - fc.x, u.cy - fc.y) > fogR) continue;
+      const st = DRILL.cadreOf(u, FRAME_DT); if (!st) continue;
+      const k = ENEMY.includes(u) ? enemyUni(u) : allyUni(u), g = cadence(u);
+      for (const r in st) {
+        const c = st[r], off = r === 'cp' || r === 't';
+        put(k, c, c.x, c.y, c.h, off ? null : POSE.sergeant, 0, 1, off ? { sabre: true } : null, g);
+        if (r === 'gd') { const a = MEM.get(c), f = unitFanion(u); if (a) { placeFanion(f, c, a); shownF.add(f); } }
+      }
+    }
+    for (const f of UNIT_FANIONS.values()) if (!shownF.has(f)) f.visible = false;
     let bi = 0;
     for (const c of CORPSES) {
       put(c.own ? 'fr' : 'au', c, c.x, c.y, c.a, POSE.portez, Math.min(1, 0.05 + c.t / 0.9));
