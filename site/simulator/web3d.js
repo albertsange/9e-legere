@@ -26,19 +26,100 @@
   R3.toneMapping = T3.ACESFilmicToneMapping; R3.toneMappingExposure = 1.05;
   const scene = new T3.Scene();
   const HAZE = new T3.Color('#f4dcc2');                                                     // warm late-afternoon haze
-  {
-    const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
-    gr.addColorStop(0, '#efc9a6'); gr.addColorStop(0.55, '#f6dcc0'); gr.addColorStop(1, '#fbeedd'); g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
-    const t = new T3.CanvasTexture(c); t.colorSpace = T3.SRGBColorSpace; scene.background = t;
+  const skyCv = document.createElement('canvas'); skyCv.width = 4; skyCv.height = 256;
+  const skyTex = new T3.CanvasTexture(skyCv); skyTex.colorSpace = T3.SRGBColorSpace; scene.background = skyTex;
+  function paintSky(stops) {
+    const g = skyCv.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, stops[0]); gr.addColorStop(0.55, stops[1]); gr.addColorStop(1, stops[2]); g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+    skyTex.needsUpdate = true;
   }
   scene.fog = new T3.Fog(HAZE, 150, 400);
   const FOV0 = 32, cam3 = new T3.PerspectiveCamera(FOV0, 1, 0.5, 2000);
-  scene.add(new T3.HemisphereLight('#fff0dc', '#7f8f4e', 1.55));
+  const hemi = new T3.HemisphereLight('#fff0dc', '#7f8f4e', 1.55);
+  scene.add(hemi);
   const sun = new T3.DirectionalLight('#ffd7a6', 3.4);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
   sun.shadow.radius = 5; sun.shadow.blurSamples = 12;
   scene.add(sun, sun.target);
   const SUN_DIR = new T3.Vector3(-0.85, 0.46, 0.42).normalize();                            // low sun from the west-south-west: long shadows
+
+  // ---------- 2b. Graphics options (Menú → Gràfics, owner 2026-12-01): view only, kept in this browser ----------
+  // light: 'gold' (a warmer, lower-feeling sun and haze) or 'neutral' (the earlier light); outline: dark silhouette
+  // lines from one full-screen pass over the depth buffer (no extra geometry); shadows: 'soft' (VSM 2048), 'simple'
+  // (PCF 1024) or 'off'; res: 'high' (up to 2 pixels per point) or 'normal' (1); grass (tufts and wild flowers),
+  // stones, birds, wind (trees, bushes, grass and flowers sway) and water (moving glints): on or off. The dialog also
+  // offers four presets (config.js): Baixa, Mitjana, Alta and HD.
+  const GFX_KEY = 'web3d.gfx', GFX_DEF = { outline: true, light: 'gold', shadows: 'soft', res: 'high', grass: true, stones: true, birds: true, wind: true, water: true };
+  let clutter = null;                                                       // { grass, stones }: groups of the current map (section 8)
+  const ANIM = { uTime: { value: 0 }, uWind: { value: 1 }, uWater: { value: 1 } };   // shared by the wind and water shaders
+  const gfx = Object.assign({}, GFX_DEF, (() => { try { return JSON.parse(localStorage.getItem(GFX_KEY)) || {}; } catch (e) { return {}; } })());
+  if (gfx.detail === 'low') gfx.grass = gfx.stones = false; delete gfx.detail;                 // the earlier single Detall option
+  const LIGHTS = {
+    neutral: { sky: '#fff0dc', ground: '#7f8f4e', hemi: 1.55, sun: '#ffd7a6', power: 3.4, exp: 1.05, haze: '#f4dcc2', stops: ['#efc9a6', '#f6dcc0', '#fbeedd'] },
+    gold: { sky: '#ffe3bd', ground: '#6d7c3b', hemi: 1.3, sun: '#ffbd70', power: 3.9, exp: 1.08, haze: '#f0cd9e', stops: ['#e6b07c', '#f2cd9e', '#f8e4c4'] }
+  };
+  function applyGfx() {
+    const L = LIGHTS[gfx.light] || LIGHTS.gold;
+    hemi.color.set(L.sky); hemi.groundColor.set(L.ground); hemi.intensity = L.hemi;
+    sun.color.set(L.sun); sun.intensity = L.power; R3.toneMappingExposure = L.exp;
+    HAZE.set(L.haze); scene.fog.color.copy(HAZE); paintSky(L.stops);
+    const sh = gfx.shadows, type = sh === 'simple' ? T3.PCFShadowMap : T3.VSMShadowMap, size = sh === 'simple' ? 1024 : 2048;
+    if (R3.shadowMap.enabled !== (sh !== 'off') || R3.shadowMap.type !== type || sun.shadow.mapSize.x !== size) {
+      R3.shadowMap.enabled = sun.castShadow = sh !== 'off'; R3.shadowMap.type = type; sun.shadow.mapSize.set(size, size);
+      if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+      scene.traverse(o => { const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.needsUpdate = true; }); });   // the shadow code is compiled into each material
+    }
+    R3.setPixelRatio(gfx.res === 'normal' ? 1 : Math.min(2, window.devicePixelRatio || 1));
+    if (clutter) { clutter.grass.visible = gfx.grass; clutter.stones.visible = gfx.stones; }
+    ANIM.uWind.value = gfx.wind ? 1 : 0; ANIM.uWater.value = gfx.water ? 1 : 0;
+  }
+  function setGfx(k, v) {
+    if (!(k in GFX_DEF)) return; gfx[k] = v; applyGfx();
+    try { localStorage.setItem(GFX_KEY, JSON.stringify(gfx)); } catch (e) { /* private window */ }
+  }
+
+  // The outline pass: the scene is drawn into a target with its depth, then one full-screen triangle darkens the
+  // pixels where the depth breaks (both sides of each silhouette, so the line is about two pixels wide). Lines fade with
+  // the distance so the far woods do not turn into scribbles. Tone mapping and the sRGB output happen here.
+  let RT = null;
+  const POST = new T3.ShaderMaterial({
+    uniforms: { tCol: { value: null }, tDep: { value: null }, px: { value: new T3.Vector2() }, cn: { value: 0.5 }, cf: { value: 2000 }, f0: { value: 100 }, f1: { value: 300 }, gold: { value: 1 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `
+      uniform sampler2D tCol, tDep; uniform vec2 px; uniform float cn, cf, f0, f1, gold; varying vec2 vUv;
+      float lz(vec2 p) { float d = texture2D(tDep, p).x; return cn * cf / (cf - d * (cf - cn)); }
+      void main() {
+        vec3 c = texture2D(tCol, vUv).rgb;
+        float d = texture2D(tDep, vUv).x, z = lz(vUv);
+        float zl = lz(vUv - vec2(px.x, 0.0)), zr = lz(vUv + vec2(px.x, 0.0)), zd = lz(vUv - vec2(0.0, px.y)), zu = lz(vUv + vec2(0.0, px.y));
+        float e = max(abs(zl + zr - 2.0 * z), abs(zd + zu - 2.0 * z)) / z;                    // a plane leaves (almost) nothing here
+        float a = smoothstep(0.004, 0.014, e) * (1.0 - smoothstep(f0, f1, z));
+        c = mix(c, c * 0.12, 0.9 * a);
+        c *= mix(1.0, 0.88 + 0.12 * smoothstep(0.78, 0.3, length((vUv - 0.5) * vec2(1.25, 1.0))), gold);   // a light warm vignette
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    depthTest: false, depthWrite: false
+  });
+  const postScene = new T3.Scene(), postCam = new T3.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  { const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); g.setAttribute('uv', new T3.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
+    const q = new T3.Mesh(g, POST); q.frustumCulled = false; postScene.add(q); }
+  function render() {
+    if (!gfx.outline) { R3.render(scene, cam3); return; }
+    const w = glc.width, h = glc.height;
+    if (!RT || RT.width !== w || RT.height !== h) {
+      if (RT) { RT.depthTexture.dispose(); RT.dispose(); }
+      RT = new T3.WebGLRenderTarget(w, h, { type: T3.HalfFloatType, samples: 4, depthTexture: new T3.DepthTexture(w, h) });
+    }
+    R3.setRenderTarget(RT); R3.render(scene, cam3); R3.setRenderTarget(null);
+    const u = POST.uniforms, k = Math.max(1, R3.getPixelRatio());   // one point wide whatever the resolution
+    u.tCol.value = RT.texture; u.tDep.value = RT.depthTexture; u.px.value.set(k / w, k / h);
+    u.cn.value = cam3.near; u.cf.value = cam3.far; u.f0.value = scene.fog.near * 0.6; u.f1.value = scene.fog.far * 0.7; u.gold.value = gfx.light === 'gold' ? 1 : 0;
+    R3.render(postScene, postCam);
+  }
+  applyGfx();
+  window.V3D_GFX = { get: k => gfx[k], set: setGfx, all: () => Object.assign({}, gfx), setAll(o) { for (const k of Object.keys(o)) if (k in GFX_DEF) gfx[k] = o[k]; setGfx('outline', gfx.outline); } };                    // for Menú → Gràfics (ui.js)
 
   // Camera tilt (owner decision for the 3D port, docs/PORT_AUDIT.md §10): ↑ towards top-down, ↓ towards third person.
   const TILT_MIN = 18 * Math.PI / 180, TILT_MAX = 89.5 * Math.PI / 180;
@@ -67,6 +148,28 @@
   const cyl = (r0, r1, h, s = 7) => new T3.CylinderGeometry(r0, r1, h, s);
   const MAT = new T3.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const MAT_TINT = new T3.MeshLambertMaterial({ vertexColors: true, flatShading: true });   // used with instanceColor
+  // Wind (owner 2026-12-01, view only): a copy of a material whose vertices sway with their height above the piece's
+  // foot (local y + base), in world space so a whole wood moves as one gust. The shadows stay still.
+  function windy(mat, k, base = 0) {
+    const m = mat.clone();
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uTime = ANIM.uTime; sh.uniforms.uWind = ANIM.uWind;
+      sh.vertexShader = 'uniform float uTime, uWind;\n' + sh.vertexShader.replace('#include <project_vertex>', `
+        vec4 wp = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          wp = instanceMatrix * wp;
+        #endif
+        wp = modelMatrix * wp;
+        float wh = max(0.0, transformed.y + ${base.toFixed(3)}) * ${k.toFixed(4)} * uWind, wph = uTime * 1.5 + wp.x * 0.13 + wp.z * 0.09;
+        wp.x += wh * (sin(wph) + 0.35 * sin(wph * 2.7 + 1.3) + 0.3);
+        wp.z += wh * 0.45 * (sin(wph * 0.8 + 2.0) + 0.2);
+        vec4 mvPosition = viewMatrix * wp;
+        gl_Position = projectionMatrix * mvPosition;`);
+    };
+    m.customProgramCacheKey = () => 'wind' + k + '/' + base + '/' + m.depthWrite;
+    return m;
+  }
+  const W_CROWN = windy(MAT_TINT, 0.06, 1.2), W_CONE = windy(MAT_TINT, 0.05), W_BUSH = windy(MAT_TINT, 0.05, 1), WINDY = new Set([W_CROWN, W_CONE, W_BUSH]);
   function inst(geo, max, mat = MAT, shadow = true) {
     const m = new T3.InstancedMesh(geo, mat, max);
     m.instanceMatrix.setUsage(T3.DynamicDrawUsage); m.castShadow = shadow; m.receiveShadow = true; m.count = 0; m.frustumCulled = false;
@@ -125,6 +228,13 @@
     for (let k = 0; k < COAT.length - 1; k++) { const [y0, , d0, o0 = 0] = COAT[k], [y1, , d1, o1 = 0] = COAT[k + 1];
       if (y <= y1 || k === COAT.length - 2) { const t = Math.max(0, Math.min(1, (y - y0) / (y1 - y0))); return (o0 + (o1 - o0) * t) + side * (d0 + (d1 - d0) * t) / 2; } }
   }
+  function coatX(y, z) {                                                                       // x of the coat's front surface at height y, across at z (the octagon's slanted faces)
+    let r = [...COAT[COAT.length - 1], 0];
+    for (let k = 0; k < COAT.length - 1; k++) { const A = COAT[k], B = COAT[k + 1];
+      if (y <= B[0] || k === COAT.length - 2) { const t = Math.max(0, Math.min(1, (y - A[0]) / (B[0] - A[0]))); r = [0, 1, 2, 3].map(i => (A[i] || 0) + ((B[i] || 0) - (A[i] || 0)) * t); break; } }
+    const [, w, d, o] = r, zf = w / 2 * Math.tan(Math.PI / 8), az = Math.abs(z);
+    return o + (az <= zf ? d / 2 : d / 2 - (az - zf) / (w / 2 - zf) * (d / 2) * (1 - Math.tan(Math.PI / 8)));
+  }
   function bodyGeo(U) {
     const P = [], C = U.coat, W = U.belt;
     // Coat: torso (waist 0.95 to shoulders 1.47; 0.42 wide at the waist, 0.45 at the chest, 0.26-0.28 deep), the
@@ -133,20 +243,72 @@
     // Front details lie on the coat's faces (coatFront); each belt is drawn in two halves to follow the chest.
     const fx = (y) => coatFront(y) + 0.003, bx = (y) => coatFront(y, -1) - 0.003, tilt = (y0, y1, f) => Math.atan2(f(y1) - f(y0), y1 - y0);
     if (U.vest) P.push(piece(flat(0.3, 0.3, 'x', 0.4), U.vest, fx(1.12), 1.12, 0, 0, 0, -tilt(0.97, 1.27, fx)));   // waistcoat in the opening of the coat
-    if (U.lapel) P.push(piece(flat(0.16, 0.36, 'x'), U.lapel, fx(1.27), 1.27, 0, 0, 0, -tilt(1.09, 1.45, fx)));     // lapels
-    for (const s of [-1, 1]) for (const h of [-1, 1]) {                                        // crossbelts, in front and behind
+    if (U.lapel) P.push(piece(flat(0.16, 0.36, 'x'), U.lapel, fx(1.27) + 0.002, 1.27, 0, 0, 0, -tilt(1.09, 1.45, fx)));     // lapels
+    if (!U.noBelts) for (const s of [-1, 1]) for (const h of [-1, 1]) {                       // crossbelts, in front and behind (oneBelt: only the one from that shoulder)
+      if (U.oneBelt && s !== U.oneBelt) continue;
       const y = 1.27 + h * 0.15, dz = s * h * 0.15 * Math.tan(0.6);
       P.push(piece(flat(0.06, 0.37, 'x'), W, fx(y) + 0.002, y, dz, s * 0.6, 0, -tilt(y - 0.15, y + 0.15, fx)));
       P.push(piece(flat(0.06, 0.37, '-x'), W, bx(y) - 0.002, y, dz, s * 0.6, 0, tilt(y - 0.15, y + 0.15, bx)));
     }
-    if (U.tails) for (const s of [-1, 1]) {                                                    // coat tails with their turnbacks, down to 0.6 m
+    if (U.tails && !U.longTails) for (const s of [-1, 1]) {                                     // coat tails with their turnbacks, down to 0.6 m
       P.push(piece(box(0.03, 0.38, 0.13), C, -0.135, 0.78, s * 0.075, 0, 0, -0.1));
       P.push(piece(flat(0.11, 0.3, '-x', 0.25), U.turn, -0.156, 0.76, s * 0.075, 0, 0, -0.1));
     }
+    if (U.longTails) for (const s of [-1, 1]) {                                                // the officer's tails, down to 0.5 m: piped turnbacks, a horn at the foot
+      const pc = U.pipe;
+      P.push(piece(box(0.03, 0.48, 0.13), C, -0.14, 0.73, s * 0.075, 0, 0, -0.1));
+      P.push(piece(flat(0.115, 0.42, '-x', 0.3), pc, -0.16, 0.73, s * 0.075, 0, 0, -0.1));
+      P.push(piece(flat(0.095, 0.4, '-x', 0.22), C, -0.163, 0.735, s * 0.075, 0, 0, -0.1));
+      P.push(piece(flat(0.04, 0.035, '-x'), pc, -0.142, 0.55, s * 0.075, 0, 0, -0.1));
+      P.push(piece(flat(0.012, 0.2, '-x'), pc, -0.12, 0.98, s * 0.13, -s * 0.25));             // pocket flaps, piped
+      for (const y of [0.92, 1.0]) P.push(piece(flat(0.022, 0.022, '-x'), pc, bx(y) - 0.004, y, s * 0.07));
+    }
+    if (U.pipe && U.noBelts) {                                                                 // officer's coat front (owner 2026-12-01): two rows of buttons, the piping outside them,
+      const fp = (y0, z0, y1, z1) => { const y = (y0 + y1) / 2, h = Math.hypot(y1 - y0, z1 - z0) + 0.012;   // notched under the collar and running down to the hips
+        P.push(piece(flat(0.013, h, 'x'), U.pipe, coatX(y, (z0 + z1) / 2) + 0.007, y, (z0 + z1) / 2, -Math.atan2(z1 - z0, y1 - y0), 0, -tilt(y0 - 0.02, y1 + 0.02, fx))); };
+      for (const s of [-1, 1]) {
+        const L = [[0.9, 0.185], [1.44, 0.15], [1.485, 0.135], [1.45, 0.11], [1.49, 0.085], [1.47, 0.062]];
+        for (let i = 0; i < L.length - 1; i++) fp(L[i][0], s * L[i][1], L[i + 1][0], s * L[i + 1][1]);
+        for (let i = 0; i < 5; i++) { const y = 1.15 + i * 0.065;
+          P.push(piece(flat(0.022, 0.022, 'x'), U.pipe, coatX(y, 0.115) + 0.006, y, s * 0.115, 0, 0, -tilt(y - 0.05, y + 0.05, fx))); }
+      }
+    }
+    if (U.waistbelt) {                                                                         // white belt under the coat, its plate in front
+      P.push(piece(flat(0.29, 0.045, 'x'), U.waistbelt, fx(0.995) + 0.005, 0.995, 0, 0, 0, -tilt(0.97, 1.02, fx)));
+      P.push(piece(flat(0.06, 0.042, 'x'), U.plate || '#c9ccd2', fx(0.995) + 0.008, 0.995, 0, 0, 0, -tilt(0.97, 1.02, fx)));
+    }
+    if (U.gorget) P.push(piece(flat(0.1, 0.045, 'x', 1.6), U.gorget, fx(1.48) + 0.012, 1.48, 0, 0, 0, -0.25));   // gorget at the throat
     P.push(piece(prism(8, 0.095, 0.1, 0.08, 1, 1, 'top'), U.collar, 0, 1.54, 0));             // standing collar
     // Head: an octagonal block 0.21 wide, two eyes, a nose, hair at the back.
     P.push(piece(loft(8, [[1.555, 0.15, 0.16], [1.6, 0.19, 0.2, 0.005], [1.66, 0.21, 0.21, 0.005], [1.75, 0.205, 0.2], [1.775, 0.19, 0.19]]), U.skin));
     P.push(piece(box(0.06, 0.1, 0.19), U.hair || '#5a3b22', -0.075, 1.69, 0));
+    if (U.hairSides) for (const s of [-1, 1]) P.push(piece(box(0.09, 0.07, 0.02), U.hair, -0.035, 1.67, s * 0.105));
+    if (U.curls) for (const s of [-1, 1]) P.push(piece(prism(6, 0.025, 0.025, 0.07, 1, 1, 'both'), U.hair, -0.01, 1.655, s * 0.112, Math.PI / 2, 0, 0));   // powdered side curls
+    if (U.tache) P.push(piece(flat(0.075, 0.018, 'x', 1.3), U.tache, 0.109, 1.628, 0));          // moustache
+    if (U.btnRow) for (let i = 0; i < 7; i++) { const y = 1.0 + i * 0.07;                         // the closed coat's single row of buttons
+      P.push(piece(flat(0.022, 0.022, 'x'), U.btnRow, fx(y) + 0.006, y, 0, 0, 0, -tilt(y - 0.05, y + 0.05, fx))); }
+    if (U.straps) for (const s of [-1, 1]) P.push(piece(box(0.07, 0.018, 0.14), U.straps, 0, 1.505, s * 0.175));   // shoulder straps
+    if (U.chestCord) {                                                                         // the jäger's green cords, from the left shoulder across the chest, with a tassel
+      for (const [y, z, h, a] of [[1.38, -0.1, 0.25, -0.95], [1.32, -0.085, 0.33, -0.7]])
+        P.push(piece(flat(0.014, h, 'x'), U.chestCord, coatX(y, z) + 0.008, y, z, a, 0, -tilt(y - 0.1, y + 0.1, fx)));
+      P.push(piece(prism(6, 0, 0.026, 0.08, 1, 1, 'none'), U.chestCord, coatX(1.18, 0.03) + 0.02, 1.17, 0.03));
+    }
+    if (U.lace) for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const y = 1.17 + i * 0.065;   // the British white lace loops across the front
+      P.push(piece(flat(0.075, 0.016, 'x'), U.lace, coatX(y, 0.075) + 0.007, y, s * 0.075, 0, 0, -tilt(y - 0.05, y + 0.05, fx))); }
+    if (U.backRoll) {                                                                          // the gunner's rolled blanket across the back, right shoulder to left hip
+      P.push(piece(prism(6, 0.075, 0.075, 0.62), U.backRoll, bx(1.2) - 0.07, 1.2, 0, 0.95, 0, 0));
+      P.push(piece(flat(0.03, 0.2, '-x'), W, bx(1.2) - 0.15, 1.2, 0, 0.95 - Math.PI / 2));
+    }
+    if (!U.pack && U.pouch) P.push(piece(box(0.1, 0.17, 0.26), U.pouch, -0.15, 0.94, 0.17));   // cartridge pouch at the back, right
+    if (U.hipPouch) {                                                                          // the gunner's white pouch on the right hip, its brass badge
+      P.push(piece(box(0.2, 0.17, 0.07), U.hipPouch, -0.08, 0.86, 0.235));
+      P.push(piece(flat(0.06, 0.06, 'z'), '#c9a23a', -0.08, 0.87, 0.272));
+    }
+    if (U.haversack) {                                                                         // haversack on the left hip, canteen beside it
+      P.push(piece(box(0.07, 0.24, 0.22), U.haversack, -0.04, 0.84, -0.22));
+      if (U.canteen) P.push(piece(prism(8, 0.085, 0.085, 0.045, 1, 1, 'both'), U.canteen, -0.13, 0.95, -0.23, Math.PI / 2, 0, 0));
+    }
+    if (U.horn) P.push(piece(tbox(0.045, 0.17, 0.045, 0.5, 0.5), U.horn, 0.15, 0.9, -0.13, -Math.PI / 2 + 0.25, 0, 0));   // powder horn across the left front hip, tip inward
     for (const s of [-1, 1]) P.push(piece(flat(0.03, 0.024, 'x'), '#2a1d16', 0.106, 1.69, s * 0.046));
     P.push(piece(tbox(0.035, 0.055, 0.035, 0.4, 1), U.skin, 0.11, 1.655, 0));
     if (U.hat === 'shako') {
@@ -157,12 +319,31 @@
       P.push(piece(flat(0.055, 0.055, 'x'), '#1f3a78', 0.143, 1.965, 0, Math.PI / 4, 0, -0.11)); // cockade
       P.push(piece(flat(0.026, 0.026, 'x'), '#c2262d', 0.145, 1.965, 0, Math.PI / 4, 0, -0.11));
       const cord = U.cord || '#f2efe6';
-      for (const s of [-1, 1]) {                                                               // cords looped across the front, tassels at the sides
+      if (U.cord !== null) for (const s of [-1, 1]) {                                                               // cords looped across the front, tassels at the sides
         P.push(piece(flat(0.17, 0.016, 'x'), cord, 0.135, 1.79, s * 0.075, -s * 0.35, 0, -0.11));
         P.push(piece(prism(6, 0, 0.027, 0.07, 1, 1, 'none'), cord, 0.02, 1.76, s * 0.15));
       }
-      P.push(piece(prism(6, 0.05, 0.02, 0.22, 1, 1, 'none'), U.plume, 0.08, 2.12, 0));          // plume, green with a red tip
-      P.push(piece(prism(6, 0, 0.05, 0.065, 1, 1, 'none'), U.plume2, 0.08, 2.262, 0));
+      if (U.pompom) P.push(piece(ico(0.045, 0), U.pompom, 0.1, 2.045, 0));                     // the line company's pompom
+      else {
+        P.push(piece(prism(6, 0.05, 0.02, 0.22, 1, 1, 'none'), U.plume, 0.08, 2.12, 0));        // plume, green with a red tip
+        P.push(piece(prism(6, 0, 0.05, 0.065, 1, 1, 'none'), U.plume2, 0.08, 2.262, 0));
+      }
+    } else if (U.hat === 'stove') {                                                             // British stovepipe shako: brass plate, tuft at the front
+      P.push(piece(prism(8, 0.13, 0.126, 0.21, 1, 1, 'top'), U.hatc, 0, 1.86, 0));
+      P.push(piece(box(0.11, 0.014, 0.22), U.hatc, 0.15, 1.745, 0, 0, 0, -0.15));                // peak
+      P.push(piece(flat(0.085, 0.11, 'x', 0.8), U.plate || '#c9a23a', 0.132, 1.83, 0));          // plate
+      if (U.sidePlume) P.push(piece(prism(6, 0.035, 0.02, 0.26, 1, 1, 'top'), U.sidePlume, 0.02, 2.08, -0.13));   // tall plume on the left
+      else P.push(piece(prism(6, 0.035, 0.03, 0.14, 1, 1, 'top'), U.plume, 0.11, 2.03, 0));     // tuft
+      if (U.cord) for (const s of [-1, 1]) P.push(piece(flat(0.16, 0.016, 'x'), U.cord, 0.137, 1.8, s * 0.07, -s * 0.4));   // cords across the front
+    } else if (U.hat === 'raupen') {                                                            // Austrian leather helmet: brass front plate, crest over the top from front to back
+      P.push(piece(loft(8, [[1.715, 0.225, 0.235], [1.775, 0.237, 0.247], [1.835, 0.218, 0.228], [1.872, 0.15, 0.16]], 'top'), U.hatc));
+      P.push(piece(box(0.1, 0.014, 0.2), U.hatc, 0.145, 1.725, 0, 0, 0, -0.2));                   // peak
+      P.push(piece(flat(0.12, 0.11, 'x', 1.3), U.plate || '#c9a23a', 0.13, 1.79, 0, 0, 0, -0.18));     // front plate
+      for (const [x, y, a, l] of [[0.095, 1.895, -0.85, 0.1], [0.022, 1.935, -0.25, 0.11], [-0.068, 1.93, 0.3, 0.11], [-0.13, 1.885, 0.95, 0.08]]) {
+        P.push(piece(box(l, 0.085, 0.07), U.plume, x, y, 0, 0, 0, a));
+      }
+      if (U.plume2) P.push(piece(box(0.05, 0.08, 0.074), U.plume2, 0.12, 1.875, 0, 0, 0, -1.1));   // black tip of the crest at the front
+      if (U.sidePlume) P.push(piece(prism(6, 0.045, 0.022, 0.26, 1, 1, 'none'), U.sidePlume, -0.01, 1.99, -0.12, -0.12, 0, 0));   // the jäger's plume on the left
     } else if (U.hat === 'helmet') {                                                            // Austrian leather helmet with a crest
       P.push(piece(prism(8, 0.15, 0.132, 0.2, 1, 1, 'top'), U.hatc, 0, 1.83, 0));
       P.push(piece(box(0.32, 0.09, 0.07), U.plume, -0.01, 1.975, 0));
@@ -170,6 +351,12 @@
     } else if (U.hat === 'bicorne') {                                                           // officer
       P.push(piece(tbox(0.19, 0.17, 0.48, 0.3, 0.75), U.hatc, 0, 1.84, 0));                      // worn across, its top narrower
       P.push(piece(flat(0.06, 0.06, 'x'), '#c2262d', 0.075, 1.86, -0.13, Math.PI / 4, 0, -0.43));    // cockade
+    }
+    if (U.offEpaul) {                                                                          // left: small silver epaulette, short fringe; right: strap with a red edge, no fringe
+      P.push(piece(prism(6, 0.07, 0.085, 0.05, 1, 0.9, 'none'), U.offEpaul, 0, 1.495, -0.235));
+      P.push(piece(box(0.13, 0.022, 0.15), U.offEpaul, 0, 1.53, -0.235));
+      P.push(piece(box(0.1, 0.02, 0.17), U.collar, 0, 1.52, 0.2));
+      P.push(piece(box(0.08, 0.026, 0.16), U.offEpaul, 0, 1.522, 0.2));
     }
     if (U.epaul) for (const s of [-1, 1]) {                                                    // epaulettes over the top of the arms: fringe and crescent
       P.push(piece(prism(6, 0.075, 0.1, 0.07, 1, 0.9, 'none'), U.epaul, 0, 1.48, s * 0.235));
@@ -182,22 +369,35 @@
           P.push(piece(flat(w, h, '-x'), U.patch, -0.289, y, z));
         for (const s of [-1, 1]) P.push(piece(flat(0.09, 0.09, s > 0 ? 'z' : '-z'), U.patch, -0.22, 1.22 + s * 0.05, s * 0.201));
       }
-      P.push(piece(prism(6, 0.09, 0.09, 0.44), U.roll, -0.2, 1.5, 0, Math.PI / 2, 0, 0));      // rolled greatcoat
-      for (const s of [-1, 1]) P.push(piece(flat(0.03, 0.36, '-x'), W, -0.29, 1.26, s * 0.11));   // straps down the pack
-      P.push(piece(box(0.1, 0.17, 0.28), '#1d1a17', -0.15, 0.94, 0.17));                        // cartridge box on the right
+      if (U.roll) P.push(piece(prism(6, 0.09, 0.09, 0.44), U.roll, -0.2, 1.5, 0, Math.PI / 2, 0, 0));   // rolled greatcoat
+      for (const s of [-1, 1]) P.push(piece(flat(0.03, 0.36, '-x'), U.packStrap || W, -0.29, 1.26, s * 0.11));   // straps down the pack
+      P.push(piece(box(0.1, 0.17, 0.28), U.pouch || '#1d1a17', -0.15, 0.94, 0.17));            // cartridge box on the right
     }
     if (U.briquet) {                                                                           // short sabre on the left hip, tip back
       const a = -0.3, hx = -0.08 - 0.27 * Math.sin(a), hy = 0.66 + 0.27 * Math.cos(a);
       P.push(piece(box(0.022, 0.46, 0.04), '#16161a', -0.08, 0.66, -0.25, 0, 0, a));
       P.push(piece(box(0.035, 0.1, 0.035), '#c9a23a', hx, hy, -0.25, 0, 0, a));
-      P.push(piece(prism(6, 0, 0.03, 0.08, 1, 1, 'none'), U.knot || '#2f8a3a', hx + 0.02, hy - 0.09, -0.268));
-      P.push(piece(box(0.03, 0.03, 0.03), '#c2262d', hx + 0.02, hy - 0.045, -0.268));
+      if (U.knot !== null) {
+        P.push(piece(prism(6, 0, 0.03, 0.08, 1, 1, 'none'), U.knot || '#2f8a3a', hx + 0.02, hy - 0.09, -0.268));
+        P.push(piece(box(0.03, 0.03, 0.03), '#c2262d', hx + 0.02, hy - 0.045, -0.268));
+      }
+    }
+    if (U.scabbard) {                                                                          // the officer's empty scabbard on the left hip, tip back (he holds the sabre)
+      const a = -0.22;
+      P.push(piece(box(0.024, 0.78, 0.042), U.scabbard, -0.06, 0.52, -0.25, 0, 0, a));
+      P.push(piece(box(0.03, 0.07, 0.048), '#c9a23a', -0.06 - 0.36 * Math.sin(a), 0.52 + 0.36 * Math.cos(a), -0.25, 0, 0, a));
+      P.push(piece(box(0.03, 0.08, 0.048), '#c9a23a', -0.06 + 0.36 * Math.sin(a), 0.52 - 0.36 * Math.cos(a), -0.25, 0, 0, a));
     }
     if (U.sash) P.push(piece(loft(8, [[0.905, 0.425, 0.265], [0.975, 0.425, 0.265]]), U.sash));
     return merge(P);
   }
   function legGeo(U) {                                                                          // the thigh, from the hip (origin) to the knee at -0.44
-    return merge([piece(loft(6, [[0, 0.22, 0.21], [-0.2, 0.2, 0.19, 0.005], [-0.36, 0.165, 0.16], [-0.47, 0.15, 0.15]]), U.trou)]);
+    const P = [piece(loft(6, [[0, 0.22, 0.21], [-0.2, 0.2, 0.19, 0.005], [-0.36, 0.165, 0.16], [-0.47, 0.15, 0.15]]), U.trou)];
+    if (U.knotCol) {                                                                           // Hungarian knot on the front of the thigh, yellow and black
+      P.push(piece(flat(0.08, 0.1, 'x', 1.5), U.knotCol[1], 0.107, -0.12, 0, 0, 0, -0.08));
+      P.push(piece(flat(0.055, 0.075, 'x', 1.6), U.knotCol[0], 0.11, -0.115, 0, 0, 0, -0.08));
+    }
+    return merge(P);
   }
   const KNEE = 0.44;
   function shinGeo(U) {                                                                         // the shin and foot, from the knee (origin); the sole at -0.42
@@ -205,7 +405,8 @@
       piece(loft(6, [[0.01, 0.17, 0.17], [-0.12, 0.175, 0.17, -0.005], [-0.3, 0.15, 0.14], [-0.385, 0.14, 0.13]]), U.gait),
       piece(tbox(0.32, 0.08, 0.13, 0.8, 0.9), U.shoe || '#1c1c1f', 0.06, -0.38, 0)
     ];
-    if (U.tassel) { P.push(piece(box(0.04, 0.04, 0.04), '#c2262d', 0.088, -0.0, 0)); P.push(piece(prism(6, 0, 0.027, 0.07, 1, 1, 'none'), U.tassel, 0.09, -0.06, 0)); }
+    if (U.tassel) { if (U.pom !== null) P.push(piece(box(0.04, 0.04, 0.04), U.pom || '#c2262d', 0.088, -0.0, 0)); P.push(piece(prism(6, 0, 0.027, 0.07, 1, 1, 'none'), U.tassel, 0.09, -0.06, 0)); }
+    if (U.bootTop) P.push(piece(prism(6, 0.092, 0.092, 0.022, 1, 1, 'none'), U.bootTop, 0, 0.0, 0));
     return merge(P);
   }
   const ARM_L = 0.64;                                                                           // shoulder to the middle of the hand
@@ -214,7 +415,7 @@
       piece(loft(6, [[0.02, 0.14, 0.14], [-0.14, 0.145, 0.13], [-0.3, 0.115, 0.11], [-0.38, 0.12, 0.11], [-0.49, 0.105, 0.1]]), U.coat),
       piece(prism(6, 0.064, 0.064, 0.09, 1, 1, 'none'), U.cuff || U.collar, 0, -0.525, 0),
       piece(prism(6, 0.065, 0.065, 0.012, 1, 1, 'none'), U.pipe || '#e9e6dc', 0, -0.486, 0),
-      piece(box(0.085, 0.1, 0.05), U.skin, 0, -ARM_L + 0.01, 0)
+      piece(box(0.085, 0.1, 0.05), U.hand || U.skin, 0, -ARM_L + 0.01, 0)
     ]);
   }
   const musketGeo = merge([                                                                     // along +Y, butt at the origin (90 % size, bayonet fixed)
@@ -230,15 +431,95 @@
   const UNIFORM = {
     fr: { ...CH, coat: '#1f2f6b', trou: '#1f2f6b' },
     al: { ...CH, coat: '#3557a6', trou: '#3557a6' },
-    au: { coat: '#efeee6', vest: '#efeee6', tails: true, turn: '#8fb6d8', belt: '#d9d3c0', collar: '#8fb6d8', cuff: '#8fb6d8', pipe: '#efeee6', skin: '#efc19c',
-      hat: 'helmet', hatc: '#1b1a18', plume: '#e8c64a', plume2: '#d6b23a', epaul: null, pack: '#7a4a2a', patch: '#ece8de', roll: '#6f6a60', trou: '#e9e7de', gait: '#1c1c1f' },
+    // Austrian fusilier, after the Godot port's ~/generations/9e_austrian-turnaround-pack_1795531365.png: crested
+    // leather helmet with a brass plate, white coat closed by one row of buttons, light blue facings, moustache.
+    au: { coat: '#efeee6', vest: null, tails: true, turn: '#8fb6d8', belt: '#e4e0d2', collar: '#8fb6d8', cuff: '#8fb6d8', pipe: '#efeee6', skin: '#efc19c',
+      hat: 'raupen', hatc: '#1b1a18', plume: '#e3bf3a', plume2: '#1b1a18', plate: '#c9a23a', epaul: null, straps: '#8fb6d8', btnRow: '#d4d6da',
+      hair: '#d4d1c8', hairSides: true, curls: true, tache: '#3a2a1e', pack: '#7a4a2a', patch: '#ece8de', roll: '#8d8f96', trou: '#e9e7de', gait: '#1c1c1f',
+      briquet: true, knot: null },
+    // Austrian jäger, after ~/generations/9e_jager-turnaround-pack_1795622505.png: pike grey with green facings, brass
+    // buttons, brown helmet with a green crest and plume, green cords, one brown belt, calfskin pack, brown boots.
+    // French line fusilier, after the Godot port's fusilier_real (docs/PORT_AUDIT.md §18): shako with a brass lozenge and
+    // a green pompom, blue coat with white lapels, red collar and cuffs, white waistcoat and breeches, black gaiters.
+    ln: { ...CH, coat: '#1f2f6b', lapel: '#efeee6', turn: '#c2262d', trou: '#e9e6da', cord: null, pompom: '#2f8a3a', epaul: null, straps: '#1f2f6b',
+      tassel: null, knot: '#efeee6' },
+    // Austrian artillery gunner (owner's plate, 2026-12-01): the Austrian body and helmet, wolf brown coat with red
+    // facings, red crest, white breeches, boots, a rolled blanket across the back and no knapsack; no musket.
+    ga: { coat: '#8a6a55', vest: null, tails: true, turn: '#c2262d', belt: '#ece9de', collar: '#c2262d', cuff: '#c2262d', pipe: '#8a6a55', skin: '#efc19c',
+      hat: 'raupen', hatc: '#1b1a18', plume: '#c8302a', plume2: null, plate: '#c9a23a', epaul: null, straps: '#8a6a55', btnRow: '#c9a23a',
+      hair: '#d4d1c8', hairSides: true, curls: true, pack: null, backRoll: '#8b7d6a', pouch: '#1d1a17', trou: '#ece9de', gait: '#141416', shoe: '#141416',
+      briquet: true, knot: null },
+    // Hungarian infantry (owner's plate, 2026-12-01; the web's Prinz Karl regiments): the Austrian body and helmet, white
+    // coat with red facings, light blue Hungarian trousers with yellow and black knots, short boots, moustache.
+    hu: { coat: '#efeee6', vest: null, tails: true, turn: '#c2262d', belt: '#e4e0d2', collar: '#c2262d', cuff: '#c2262d', pipe: '#efeee6', skin: '#efc19c',
+      hat: 'raupen', hatc: '#1b1a18', plume: '#e3bf3a', plume2: '#1b1a18', plate: '#c9a23a', epaul: null, straps: '#efeee6', btnRow: '#d4d6da',
+      hair: '#d4d1c8', hairSides: true, curls: true, tache: '#3a2a1e', pack: '#8a5a38', patch: null, roll: '#55575c', trou: '#7fb0d8', gait: '#7fb0d8',
+      shoe: '#141416', knotCol: ['#d8b43a', '#1b1a18'], briquet: true, knot: null },
+    // British foot (owner's plate, 2026-12-01): red coat with white lace, stovepipe shako with a green tuft, grey
+    // trousers, black knapsack with the greatcoat, haversack and canteen; the 33rd faced red, the 14th buff.
+    b33: { coat: '#c0302a', vest: null, tails: true, turn: '#efeee6', belt: '#efeee6', collar: '#c0302a', cuff: '#c0302a', pipe: '#efeee6', skin: '#efc19c',
+      hat: 'stove', hatc: '#17171b', plume: '#2f6b3a', plate: '#c9a23a', epaul: '#efeee6', cresc: '#efeee6', lace: '#f4f1e6', hair: '#6b4a2b',
+      pack: '#1c1c1f', patch: null, roll: '#7d8a9c', packStrap: '#efeee6', pouch: '#1d1a17', haversack: '#e9e4d4', canteen: '#3a5a8a',
+      trou: '#8d8f8c', gait: '#8d8f8c', shoe: '#141416' },
+    // Austrian light horse (chevau-léger, owner's plates 2026-12-01): green coat with red collar and cuffs, the crested
+    // helmet, one white belt, white breeches, black riding boots, moustache.
+    cv: { coat: '#2f6b44', vest: null, tails: false, turn: '#2f6b44', belt: '#efeee6', oneBelt: -1, collar: '#c2262d', cuff: '#c2262d', pipe: '#2f6b44', skin: '#efc19c',
+      hat: 'raupen', hatc: '#1b1a18', plume: '#e3bf3a', plume2: '#1b1a18', plate: '#c9a23a', epaul: null, straps: '#2f6b44', btnRow: '#c9a23a',
+      hair: '#d4d1c8', hairSides: true, curls: true, tache: '#3a2a1e', pack: null, trou: '#ece9de', gait: '#141416', shoe: '#141416', waistbelt: '#efeee6' },
+    // British artillery gunner (owner's plate, 2026-12-01): dark blue coat with red collar and cuffs and yellow lace,
+    // one white belt with a white pouch, white breeches, black gaiters, shako with gold cords and a white plume.
+    ba: { coat: '#1d2a55', vest: null, tails: true, turn: '#c0302a', belt: '#efeee6', oneBelt: -1, collar: '#c0302a', cuff: '#c0302a', pipe: '#d9b24a', skin: '#efc19c',
+      hat: 'stove', hatc: '#17171b', sidePlume: '#f2efe6', cord: '#d9b24a', plate: '#c9a23a', epaul: null, straps: '#c0302a', lace: '#d9b24a', hair: '#6b4a2b',
+      pack: null, hipPouch: '#efeee6', trou: '#ece9de', gait: '#141416', shoe: '#141416' },
+    jg: { coat: '#8f979f', vest: null, tails: true, turn: '#2f6b3a', belt: '#4a3122', oneBelt: -1, collar: '#2f6b3a', cuff: '#2f6b3a', pipe: '#8f979f', skin: '#efc19c',
+      hat: 'raupen', hatc: '#3a2a22', plume: '#2c5a2e', plume2: null, plate: '#c9a23a', sidePlume: '#2c5a2e', epaul: null, straps: '#2f6b3a', btnRow: '#c9a23a',
+      chestCord: '#2f6b3a', horn: '#cdb68c', hair: '#d4d1c8', hairSides: true, curls: true, tache: '#3a2a1e',
+      pack: '#7a4a2a', patch: '#ece8de', roll: null, packStrap: '#4a3122', pouch: '#4a3122', trou: '#8f979f', gait: '#4a3326', shoe: '#3a2a20',
+      briquet: true, knot: null },
     sg: { ...CH, coat: '#1f2f6b', trou: '#1f2f6b', hatband: '#c9ccd2', epaul: '#c9ccd2', cresc: '#c9ccd2', cord: '#d7dbe2' },
-    of: { coat: '#1b2a60', lapel: '#1b2a60', tails: true, turn: '#f1efe8', belt: '#1b2a60', collar: '#c2262d', cuff: '#c2262d', skin: '#efc19c', hat: 'bicorne', hatc: '#141416', epaul: '#d9b24a', trou: '#ece9de', gait: '#141416', sash: '#d9b24a' }
+    // Captain Le Jay (and level 10's captain), after ~/generations/9e_lejay-lowpoly-primitives_1796132843.jpg, made from
+    // the Godot port's Le Jay (9e_lejay-turnaround2): very dark navy, silver lace, gorget, white gloves, riding boots.
+    of: { coat: '#20284a', trou: '#20284a', vest: '#f1efe8', noBelts: true, waistbelt: '#f4f1e6', plate: '#c9ccd2', tails: true, longTails: true, pipe: '#c9ccd2',
+      collar: '#c2262d', cuff: '#c2262d', skin: '#e9b896', hair: '#d8d5cc', hairSides: true, hand: '#f4f3ee', gorget: '#d2a73c',
+      hat: 'shako', hatc: '#17171b', hatband: '#c9ccd2', cord: '#d7dbe2', plume: '#2f8a3a', plume2: '#d0262d', offEpaul: '#c9ccd2',
+      gait: '#141416', shoe: '#141416', bootTop: '#c9ccd2', tassel: '#c9ccd2', pom: null, scabbard: '#141416' }
   };
+  UNIFORM.b14 = { ...UNIFORM.b33, collar: '#d8c49a', cuff: '#d8c49a' };                     // the 14th: buff collar and cuffs
   const MAXMEN = 300;
   const MEN = {};
   for (const k of Object.keys(UNIFORM)) MEN[k] = { body: inst(bodyGeo(UNIFORM[k]), MAXMEN), leg: inst(legGeo(UNIFORM[k]), MAXMEN * 2), shin: inst(shinGeo(UNIFORM[k]), MAXMEN * 2), arm: inst(armGeo(UNIFORM[k]), MAXMEN * 2) };
-  const MUSKETS = inst(musketGeo, MAXMEN * 4), SABRES = inst(sabreGeo, 8);
+  const MUSKETS = inst(musketGeo, MAXMEN * 4), SABRES = inst(sabreGeo, 120);
+
+  // The field gun (the Austrian 6-pounder of the Godot port's references ~/generations/9e_austrian-6pdr-*): ochre
+  // carriage with black ironwork, bronze barrel, two wheels of twelve spokes with iron tyres, a single trail with the
+  // ammunition chest on it. +X is the muzzle's way, the axle at the origin, as the web draws it (barrel -0.6 to 1.8 m).
+  const gunGeo = (() => {
+    const O = '#c79c3c', I = '#2a2624', B = '#9a6842', P = [];
+    for (const s of [-1, 1]) {                                                                // wheels
+      const z = s * 0.72;
+      for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2;
+        P.push(piece(box(0.07, 0.3, 0.07), O, Math.cos(a) * 0.57, 0.66 + Math.sin(a) * 0.57, z, 0, 0, a));
+        P.push(piece(box(0.035, 0.3, 0.075), I, Math.cos(a) * 0.625, 0.66 + Math.sin(a) * 0.625, z, 0, 0, a)); }
+      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2;
+        P.push(piece(box(0.035, 0.5, 0.035), O, Math.cos(a) * 0.29, 0.66 + Math.sin(a) * 0.29, z, 0, 0, a + Math.PI / 2)); }
+      P.push(piece(prism(8, 0.085, 0.085, 0.16), I, 0, 0.66, z, Math.PI / 2, 0, 0));
+    }
+    P.push(piece(box(0.12, 0.12, 1.5), I, 0, 0.66, 0));                                         // axle
+    for (const s of [-1, 1]) P.push(piece(box(0.95, 0.34, 0.09), O, 0.0, 0.84, s * 0.17, 0, 0, 0.06));   // the cheeks under the barrel
+    P.push(piece(box(2.55, 0.24, 0.3), O, -1.15, 0.45, 0, 0, 0, 0.27));                         // the trail, down to the ground
+    for (const x of [-0.45, -1.55, -2.15]) P.push(piece(box(0.05, 0.27, 0.32), I, x, 0.45 + (x + 1.15) * 0.277, 0, 0, 0, 0.27));   // iron bands
+    P.push(piece(box(0.5, 0.32, 0.46), O, -1.0, 0.75, 0, 0, 0, 0.27));                        // ammunition chest on the trail
+    P.push(piece(box(0.52, 0.04, 0.48), '#a8822f', -1.04, 0.92, 0, 0, 0, 0.27));
+    P.push(piece(prism(8, 0.09, 0.135, 2.0), B, 0.6, 1.0, 0, 0, 0, -Math.PI / 2));             // barrel, breech to muzzle
+    P.push(piece(prism(8, 0.11, 0.11, 0.08), B, 1.56, 1.0, 0, 0, 0, -Math.PI / 2));            // muzzle swell
+    P.push(piece(prism(8, 0.065, 0.065, 0.02), '#1a1512', 1.605, 1.0, 0, 0, 0, -Math.PI / 2)); // bore
+    P.push(piece(ico(0.07, 0), B, -0.45, 1.0, 0));                                             // cascabel
+    for (const s of [-1, 1]) P.push(piece(box(0.05, 0.08, 0.04), B, 0.45, 1.13, s * 0.06));   // dolphins
+    return merge(P);
+  })();
+  const GUNS3 = inst(gunGeo, 16, MAT_TINT);
+  const GUN_CREW_SPOTS = [[-2.3, -0.9], [-2.4, 0.9], [-0.2, -1.4]];                             // the web's three crew for a gun with no crew unit
+  const GUN_REFS = new WeakMap();
   const BLOBS = inst(merge([piece(new T3.CircleGeometry(0.32, 10).rotateX(-Math.PI / 2), '#000000')]), MAXMEN * 3, new T3.MeshBasicMaterial({ color: '#2c3a18', transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), false);
   BLOBS.renderOrder = 2;                                                                        // soft contact shade under each man
 
@@ -386,6 +667,70 @@
     MUSKETS.setMatrixAt(idx.m.n++, _m5.multiplyMatrices(base, _m4));
   }
 
+  // ---------- 4b. The Austrian light horse (owner's plates, 2026-12-01): the horse and its rider ----------
+  // Horse: +X forward, the hooves at y = 0, the withers at 1.5 m, about 2.3 m long. The body, head, mane, tail and the
+  // red shabraque with its yellow border are one piece; each leg is two pieces (forearm or gaskin, and the cannon with
+  // the hoof) that swing in a trot (diagonal pairs) with the web's own speed. Two coats: chestnut and grey.
+  function horseBodyGeo(c, mane) {
+    const P = [];
+    P.push(piece(loft(8, [[-0.78, 0.4, 0.46], [-0.6, 0.52, 0.6], [-0.1, 0.56, 0.64], [0.4, 0.52, 0.66], [0.72, 0.42, 0.56]], 'both').rotateZ(-Math.PI / 2), c, 0, 1.17, 0));
+    P.push(piece(tbox(0.36, 0.78, 0.3, 0.75, 0.7), c, 0.88, 1.52, 0, 0, 0, -0.62));             // neck
+    P.push(piece(tbox(0.24, 0.56, 0.22, 0.62, 0.7), c, 1.33, 1.72, 0, 0, 0, -2.25));             // head, the muzzle down and forward
+    for (const s of [-1, 1]) {
+      P.push(piece(prism(4, 0, 0.04, 0.13), c, 1.12, 2.06, s * 0.07));                         // ears
+      P.push(piece(flat(0.03, 0.03, s > 0 ? 'z' : '-z'), '#141210', 1.36, 1.86, s * 0.112));   // eyes
+    }
+    P.push(piece(box(0.1, 0.72, 0.08), mane, 0.74, 1.66, 0, 0, 0, -0.62));                     // mane
+    P.push(piece(tbox(0.16, 0.8, 0.14, 1.6, 1.6), mane, -0.88, 0.98, 0, 0, 0, Math.PI - 0.3));  // tail
+    P.push(piece(box(0.22, 0.04, 0.04), '#1a1512', 1.42, 1.62, 0, 0, 0, -0.6));                // bridle
+    // The saddle: shabraque on each side (red, yellow border), black sheepskin on the seat, rolled cloak at the back.
+    for (const s of [-1, 1]) {
+      P.push(piece(box(0.82, 0.5, 0.02), '#d8b43a', -0.12, 1.2, s * 0.37));
+      P.push(piece(box(0.74, 0.43, 0.02), '#c2262d', -0.12, 1.215, s * 0.38));
+    }
+    P.push(piece(box(0.6, 0.07, 0.56), '#1b1a18', 0.02, 1.47, 0));
+    P.push(piece(prism(6, 0.075, 0.075, 0.5), '#d9d6cc', -0.38, 1.5, 0, Math.PI / 2, 0, 0));
+    return merge(P);
+  }
+  const hUpper = (c) => merge([piece(loft(6, [[0, 0.16, 0.2], [-0.25, 0.12, 0.15], [-0.48, 0.09, 0.1]]), c)]);
+  const hLower = (c) => merge([piece(loft(6, [[0, 0.09, 0.1], [-0.42, 0.07, 0.08]]), c), piece(box(0.11, 0.08, 0.1), '#1c1a18', 0.01, -0.46, 0)]);
+  const HORSES = [['#8a5530', '#5a3a22'], ['#9a9c9e', '#5e6062']].map(([c, mn]) => ({ body: inst(horseBodyGeo(c, mn), 60), up: inst(hUpper(c), 240), lo: inst(hLower(c), 240) }));
+  const HLEGS = [[0.52, 1.05, 0.16, 0], [0.52, 1.05, -0.16, Math.PI], [-0.55, 1.08, 0.16, Math.PI], [-0.55, 1.08, -0.16, 0]];   // x, y, z of the joint, trot phase
+  const HCOUNT = HORSES.map(() => ({ b: 0, l: 0 }));
+  const _rb = new T3.Matrix4();
+  function putCav(set, idx, m, x, y, h, a, fall) {
+    const k = (MEM.get(m) || a).seed < 0.5 ? 0 : 1, H = HORSES[k], C = HCOUNT[k];
+    if (C.b >= 60) return;
+    const p = a.ph * 0.45, mv = a.amp * (1 - fall), A = 0.55 * mv, gy = hgt(x, y);
+    _q.setFromAxisAngle(UPY, -h); if (fall > 0) _q.multiply(_q2.setFromEuler(_e.set(fall * 1.45, 0, 0)));
+    const bob = 0.06 * mv * Math.abs(Math.sin(p));
+    _base.compose(_v.set(x, gy + bob - fall * 0.35, y), _q, _s);
+    H.body.setMatrixAt(C.b++, _base);
+    for (const [lx, ly, lz, ph] of HLEGS) {
+      const sn = Math.sin(p + ph), c = Math.cos(p + ph), fold = c > 0 ? 1.1 * mv * c * c : 0.05 * mv, front = lx > 0;
+      _m4.compose(_v.set(lx, ly - bob, lz), _q2.setFromEuler(_e.set(0, 0, A * sn * (front ? 1 : 0.8))), _s);
+      _m5.multiplyMatrices(_base, _m4); H.up.setMatrixAt(C.l, _m5);
+      _m6.makeRotationZ(front ? -fold : fold * 0.8).setPosition(0, -0.5, 0);
+      H.lo.setMatrixAt(C.l++, _m7.multiplyMatrices(_m5, _m6));
+    }
+    if (fall < 1 && idx.blob && idx.blob.n < MAXMEN * 3) BLOBS.setMatrixAt(idx.blob.n++, _m4.compose(_v.set(x, gy + 0.03, y), _q.identity(), _s.set(2.4, 1, 1.5)));
+    _s.set(1, 1, 1);
+    // The rider: seated, his hips over the saddle, thighs forward and apart round the horse, shins down.
+    _rb.multiplyMatrices(_base, _m4.makeTranslation(-0.02, 0.7, 0));
+    set.body.setMatrixAt(idx.b++, _rb);
+    for (const s of [-1, 1]) {
+      _q2.setFromEuler(_e.set(-s * 0.75, 0, 1.25));
+      _m4.compose(_v.set(0, 0.86, s * 0.14), _q2, _s);
+      _m5.multiplyMatrices(_rb, _m4); set.leg.setMatrixAt(idx.l, _m5);
+      _v2.set(0, -KNEE, 0).applyQuaternion(_q2).add(_v);                                      // the knee, in the rider's frame
+      _m4.compose(_v2, _q2.setFromEuler(_e.set(-s * 0.12, 0, -0.12)), _s);                      // the shin hangs down the horse's side
+      set.shin.setMatrixAt(idx.l++, _m7.multiplyMatrices(_rb, _m4));
+    }
+    _hand.set(0.42, 1.08, -0.1); armTo(set, idx, _rb, 0, _hand);                                // reins in the left hand
+    _hand.set(0.3, 1.12, 0.24); armTo(set, idx, _rb, 1, _hand);                                 // sabre in the right, sloped up
+    if (idx.sab.n < 120) { _m4.compose(_v.set(0.3, 1.1, 0.24), _q2.setFromEuler(_e.set(0, 0, -0.35)), _s); SABRES.setMatrixAt(idx.sab.n++, _m5.multiplyMatrices(_rb, _m4)); }
+  }
+
   // ---------- 5. Corpses (the men lying down) and blood ----------
   const bloodGeo = new T3.CircleGeometry(1, 12); bloodGeo.rotateX(-Math.PI / 2);
   const BLOOD = inst(bloodGeo, 400, new T3.MeshLambertMaterial({ color: '#6a0a0d', transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), false);
@@ -436,6 +781,44 @@
   const MAXPUFF = 900, PUFF_SEED = new WeakMap(), WIND = [0.55, 0.22], _pc = new T3.Color();   // wind for the eye only (m/s)
   const PUFFS = inst(merge([piece(ico(1, 0), '#ffffff')]), MAXPUFF, new T3.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, opacity: 0.82, depthWrite: false }), false);
   PUFFS.setColorAt(0, _pc.setScalar(1)); PUFFS.renderOrder = 6;
+
+  // ---------- 7b. Birds (owner 2026-12-01, view only): a few flocks wheeling over the map, flapping and gliding ----------
+  const BIRD = '#3a342e', FLOCKS = 3, PER = 9, NB = FLOCKS * PER;
+  function flatTris(tris, hex) {                                          // one-sided triangles, given both ways round
+    const P = [], c = col(hex), C = [];
+    for (const t of tris) for (const v of [t[0], t[1], t[2], t[0], t[2], t[1]]) { P.push(...v); C.push(c.r, c.g, c.b); }
+    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T3.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
+    return g;
+  }
+  // a slim body, a pointed head, a fanned tail; each wing a swept-back triangle (span about 0.75 m)
+  const birdBody = inst(merge([piece(new T3.OctahedronGeometry(0.1, 0).scale(1.6, 0.45, 0.5), BIRD), piece(new T3.ConeGeometry(0.035, 0.1, 4), BIRD, 0.19, 0.01, 0, 0, 0, -Math.PI / 2),
+    flatTris([[[-0.12, 0, 0], [-0.3, 0, 0.08], [-0.3, 0, -0.08]]], BIRD)]), NB, MAT, false);
+  const wingL = inst(flatTris([[[0.06, 0, 0.02], [-0.1, 0, 0.02], [-0.16, 0, 0.38]]], BIRD), NB, MAT, false), wingR = inst(flatTris([[[0.06, 0, -0.02], [-0.16, 0, -0.38], [-0.1, 0, -0.02]]], BIRD), NB, MAT, false);
+  let flocks = null, flocksFor = null;
+  const _bm = new T3.Matrix4(), _wm = new T3.Matrix4(), _bq = new T3.Quaternion(), _be = new T3.Euler(), _bv = new T3.Vector3(), _bs = new T3.Vector3(1, 1, 1);
+  function animBirds(t) {
+    if (!gfx.birds || !world) { birdBody.count = wingL.count = wingR.count = 0; return; }
+    if (flocksFor !== world.L) {
+      const Rb = seeded(331); flocksFor = world.L;
+      flocks = Array.from({ length: FLOCKS }, () => ({ cx: MAPW * (0.15 + 0.7 * Rb()), cz: MAPH * (0.15 + 0.7 * Rb()), r: 25 + Rb() * 35, h: 8 + Rb() * 6, w: (Rb() < 0.5 ? -1 : 1) * (0.16 + Rb() * 0.08), a: Rb() * 6.28,
+        men: Array.from({ length: PER }, (_, i) => ({ b: -0.9 * Math.ceil(i / 2) + Rb() * 0.5, s: (i % 2 ? 1 : -1) * 0.8 * Math.ceil(i / 2) + Rb() * 0.5, u: (Rb() - 0.5) * 1.2, f: Rb() * 6.28 })) }));
+    }
+    let n = 0;
+    for (const F of flocks) {
+      const th = F.a + F.w * t, dx = -Math.sin(th) * Math.sign(F.w), dz = Math.cos(th) * Math.sign(F.w), cx = F.cx + F.r * Math.cos(th), cz = F.cz + F.r * Math.sin(th);
+      const yaw = Math.atan2(-dz, dx), bank = 0.35 * Math.sign(F.w), cy = hgt(F.cx, F.cz) + F.h;
+      for (const B of F.men) {
+        const x = cx + dx * B.b - dz * B.s, z = cz + dz * B.b + dx * B.s, y = cy + B.u + 0.3 * Math.sin(t * 0.9 + B.f);
+        const glide = Math.sin(t * 0.35 + B.f) > 0.4, flap = glide ? 0.12 : 0.65 * Math.sin(t * 11 + B.f);
+        _bm.compose(_bv.set(x, y, z), _bq.setFromEuler(_be.set(bank, yaw, 0, 'YXZ')), _bs);
+        birdBody.setMatrixAt(n, _bm);
+        wingL.setMatrixAt(n, _wm.makeRotationX(-flap).premultiply(_bm)); wingR.setMatrixAt(n, _wm.makeRotationX(flap).premultiply(_bm));
+        n++;
+      }
+    }
+    birdBody.count = wingL.count = wingR.count = n;
+    for (const m of [birdBody, wingL, wingR]) m.instanceMatrix.needsUpdate = true;
+  }
   const capGlow = new T3.Sprite(new T3.SpriteMaterial({ map: TEX_FLASH, transparent: true, depthWrite: false, blending: T3.AdditiveBlending, opacity: 0.55 }));
   capG.add(capGlow); capGlow.scale.set(2.6, 2.6, 1);
 
@@ -452,7 +835,7 @@
     return h;
   }
   // Kit for country.js (the props and the country round the map, built at load time; filled in by that file).
-  const KIT = window.V3D_KIT = { T3, piece, merge, box, cyl, col, MAT, hgt: (x, z) => hgt(x, z), seeded: (s) => seeded(s), paint: null, build: null, farTrees: null };
+  const KIT = window.V3D_KIT = { ANIM, T3, piece, merge, box, cyl, col, MAT, hgt: (x, z) => hgt(x, z), seeded: (s) => seeded(s), paint: null, build: null, farTrees: null };
   function rectOf(poly) {                                                     // an oriented rectangle round a polygon, along its first edge
     const a = Math.atan2(poly[1][1] - poly[0][1], poly[1][0] - poly[0][0]), c = Math.cos(a), s = Math.sin(a);
     let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
@@ -461,6 +844,68 @@
     return { x: uc * c - vc * s, y: uc * s + vc * c, w: u1 - u0, h: v1 - v0, rot: a };
   }
   function buildCountry(L, items, root) { if (KIT.build) KIT.build(L, items, root); }
+
+  // Small things on the grass (owner 2026-12-01): tufts in clumps, stones and patches of wild flowers. They go only
+  // where the painted ground is grass (read from the ground texture, so never on roads, water, fields, the square or
+  // the earth round the houses), cast no shadow and are drawn as instances: a few draw calls for the whole map.
+  // Menú → Configuració → Gràfics → Detall: Baix hides them.
+  function bladeGeo() {
+    const P = [], C = [], base = col('#5f8f36'), tip = col('#b4d46a');
+    for (let k = 0; k < 4; k++) {
+      const a = k * 1.571 + 0.4, ca = Math.cos(a), sa = Math.sin(a), h = 0.18 + 0.05 * (k % 3), lean = 0.09;
+      const v = [[0.03 * ca - 0.06 * sa, 0, 0.03 * sa + 0.06 * ca], [0.03 * ca + 0.06 * sa, 0, 0.03 * sa - 0.06 * ca], [(0.03 + lean) * ca, h, (0.03 + lean) * sa]];
+      for (const tri of [[0, 1, 2], [1, 0, 2]]) for (const i of tri) { P.push(...v[i]); const c = i === 2 ? tip : base; C.push(c.r, c.g, c.b); }
+    }
+    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T3.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
+    return g;
+  }
+  // The tufts and flowers write no depth, so the outline pass leaves them alone (their blades are thinner than its
+  // line); they are drawn after the solid things, against whose depth they are still tested.
+  const CL_TINT = windy(Object.assign(MAT_TINT.clone(), { depthWrite: false }), 0.18), CL_MAT = windy(Object.assign(MAT.clone(), { depthWrite: false }), 0.18);
+  function buildClutter(L, gcv, root) {
+    clutter = { grass: new T3.Group(), stones: new T3.Group() }; clutter.grass.visible = gfx.grass; clutter.stones.visible = gfx.stones; root.add(clutter.grass, clutter.stones);
+    const SC = 2, sw = Math.round(gcv.width / GPX * SC), sh = Math.round(gcv.height / GPX * SC), sm = document.createElement('canvas');
+    sm.width = sw; sm.height = sh; const sg = sm.getContext('2d'); sg.drawImage(gcv, 0, 0, sw, sh);
+    const px = sg.getImageData(0, 0, sw, sh).data;
+    const grass = (x, y) => { const i = (Math.floor((y + PAD) * SC) * sw + Math.floor((x + PAD) * SC)) * 4; if (x < -PAD || y < -PAD || i < 0 || i >= px.length) return false;
+      const r = px[i], g = px[i + 1], b = px[i + 2]; return g > r + 22 && g > b + 55 && g > 95 && g < 215; };
+    const R = seeded(211), X0 = -PAD, Y0 = -PAD, W = L.w + 2 * PAD, H = L.h + 2 * PAD, area = W * H, M4 = new T3.Matrix4(), Q = new T3.Quaternion(), E = new T3.Euler(), S = new T3.Vector3(), V = new T3.Vector3(), C = new T3.Color();
+    const make = (geo, mat, n, grp = clutter.grass) => { const m = new T3.InstancedMesh(geo, mat, Math.max(1, n)); m.count = 0; m.renderOrder = mat.depthWrite ? 0 : 1; m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; grp.add(m); return m; };
+    const put = (m, x, y, sx, sy, sz, ry, rx = 0, dy = 0) => { M4.compose(V.set(x, hgt(x, y) + dy, y), Q.setFromEuler(E.set(rx, ry, 0)), S.set(sx, sy, sz)); m.setMatrixAt(m.count++, M4); };
+    // tufts: clumps of 2 to 6
+    const NT = Math.min(20000, Math.round(area / 3)), tufts = make(bladeGeo(), CL_TINT, NT);
+    for (let tries = 0; tufts.count < NT - 6 && tries < NT * 6; tries++) {
+      const cx = X0 + R() * W, cy = Y0 + R() * H; if (!grass(cx, cy)) continue;
+      for (let k = 3 + Math.floor(R() * 6); k > 0; k--) {
+        const x = cx + (R() - 0.5) * 1.2, y = cy + (R() - 0.5) * 1.2; if (!grass(x, y)) continue;
+        const s = 0.8 + R() * 0.7; put(tufts, x, y, s, s * (0.8 + R() * 0.5), s, R() * 6.28);
+        tufts.setColorAt(tufts.count - 1, C.setRGB(0.88 + R() * 0.22, 0.9 + R() * 0.15, 0.75 + R() * 0.2));
+      }
+    }
+    // stones: alone or in twos and threes, half sunk
+    const NS = Math.round(area / 140), stones = make(merge([piece(ico(1, 0), '#ffffff')]), MAT_TINT, NS * 3, clutter.stones);
+    for (let n = 0, tries = 0; n < NS && tries < NS * 20; tries++) {
+      const cx = X0 + R() * W, cy = Y0 + R() * H; if (!grass(cx, cy)) continue; n++;
+      for (let k = 1 + Math.floor(R() * R() * 3); k > 0; k--) {
+        const x = cx + (R() - 0.5) * 0.9, y = cy + (R() - 0.5) * 0.9, s = 0.12 + R() * R() * 0.35;
+        put(stones, x, y, s * (1 + R() * 0.5), s * (0.5 + R() * 0.3), s, R() * 6.28, (R() - 0.5) * 0.4, -0.03);
+        const g = 0.55 + R() * 0.2; stones.setColorAt(stones.count - 1, C.setRGB(g, g * 0.97, g * 0.9));
+      }
+    }
+    // wild flowers: patches of one kind (daisies, buttercups, poppies, cornflowers, mallows)
+    const FL = ['#f4f1e6', '#f2c94c', '#d8442f', '#5f83d6', '#c27ad0'], NP = Math.round(area / 90);
+    const stems = make(merge([piece(box(0.025, 0.3, 0.025), '#5b8a35', 0, 0.15, 0), piece(box(0.12, 0.012, 0.05), '#5b8a35', 0.04, 0.1, 0, 0, 0, 0.5)]), CL_MAT, NP * 10);
+    const heads = make(merge([piece(new T3.OctahedronGeometry(0.06, 0), '#ffffff', 0, 0.31, 0)]), CL_TINT, NP * 10);
+    for (let n = 0, tries = 0; n < NP && tries < NP * 20; tries++) {
+      const cx = X0 + R() * W, cy = Y0 + R() * H; if (!grass(cx, cy)) continue; n++;
+      C.set(FL[Math.floor(R() * FL.length)]);
+      for (let k = 4 + Math.floor(R() * 7); k > 0; k--) {
+        const x = cx + (R() - 0.5) * 1.6, y = cy + (R() - 0.5) * 1.6; if (!grass(x, y)) continue;
+        const s = 0.8 + R() * 0.5, ry = R() * 6.28; put(stems, x, y, s, s, s, ry); put(heads, x, y, s, s, s, ry); heads.setColorAt(heads.count - 1, C);
+      }
+    }
+    for (const m of [tufts, stones, heads]) if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  }
   function seeded(s) { return () => (s = (s * 16807) % 2147483647) / 2147483647; }
   function flatItems(sc) { const out = []; const walk = (it) => { if (!it) return; if (Array.isArray(it)) { it.forEach(walk); return; } out.push(it); if (it.items) it.items.forEach(walk); }; walk(sc.items || []); return out; }
 
@@ -515,7 +960,7 @@
   }
 
   function buildWorld(L) {
-    if (world) { scene.remove(world.root); world.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== MAT && o.material !== MAT_TINT) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
+    if (world) { scene.remove(world.root); world.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== MAT && o.material !== MAT_TINT && o.material !== CL_TINT && o.material !== CL_MAT && !WINDY.has(o.material)) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
     const root = new T3.Group(), items = flatItems(L.scene), R = seeded(13);
     // ground
     MAPW = L.w; MAPH = L.h;
@@ -559,7 +1004,7 @@
     const trunkG = merge([piece(cyl(0.13, 0.2, 2.0, 6), '#7a5638', 0, 1.0, 0)]);
     const crownG = merge([piece(new T3.IcosahedronGeometry(1, 1), '#ffffff', 0, 0, 0)]);
     const coneG = merge([piece(new T3.ConeGeometry(1, 2.6, 8), '#ffffff', 0, 1.3, 0)]);
-    const trunks = new T3.InstancedMesh(trunkG, MAT, trees.length), crowns = new T3.InstancedMesh(crownG, MAT_TINT, Math.max(1, broad.length)), cones = new T3.InstancedMesh(coneG, MAT_TINT, Math.max(1, con.length));
+    const trunks = new T3.InstancedMesh(trunkG, MAT, trees.length), crowns = new T3.InstancedMesh(crownG, W_CROWN, Math.max(1, broad.length)), cones = new T3.InstancedMesh(coneG, W_CONE, Math.max(1, con.length));
     for (const m of [trunks, crowns, cones]) { m.castShadow = true; m.receiveShadow = true; root.add(m); }
     const GREENS = ['#74ad4e', '#84b957', '#66a249', '#93c060', '#79ad4f', '#9bc263'], CON_G = ['#5c9a4b', '#4f8e45', '#68a553'];
     trees.forEach((t, i) => {
@@ -608,7 +1053,7 @@
       }
     }
     if (bushes.length) {
-      const bm = new T3.InstancedMesh(merge([piece(new T3.IcosahedronGeometry(1, 0), '#ffffff')]), MAT_TINT, bushes.length);
+      const bm = new T3.InstancedMesh(merge([piece(new T3.IcosahedronGeometry(1, 0), '#ffffff')]), W_BUSH, bushes.length);
       bushes.forEach(([x, y], i) => { const r = 0.75 + R() * 0.3; bm.setMatrixAt(i, _m4.compose(_v.set(x, hgt(x, y) + 0.6, y), _q.setFromEuler(_e.set(R(), R() * 6, R())), _s.set(r, r * 0.95, r))); bm.setColorAt(i, col(['#5a9645', '#4f8a3f', '#66a24d'][Math.floor(R() * 3)])); });
       _s.set(1, 1, 1); bm.castShadow = bm.receiveShadow = true; root.add(bm);
     }
@@ -633,12 +1078,38 @@
     }
 
     // houses: whitewashed walls, red tiled gable roof, chimney, door and windows
+    // their details (owner 2026-12-01): stone quoins, courses of tiles, window bars, a door frame and step, a chimney
+    // pot and, at some, a woodpile against a gable. Their own random numbers, so the walls and roofs keep their colours.
+    const RH = seeded(91), FRAME = '#e9dfca', QUOIN = '#cfc4ab';
+    function houseDetail(parts, Lx, Lz, top, rh, hw, slope, sl, rc, barn) {
+      const dark = '#' + new T3.Color(rc).multiplyScalar(0.8).getHexString();
+      for (const sz of [-1, 1]) {                                                                         // courses of tiles along each slope
+        const cz = sz * (Lz / 4 + 0.08), cy = top + rh / 2 + 0.02, uy = Math.sin(slope), uz = -sz * Math.cos(slope), ny = Math.cos(slope), nz = sz * Math.sin(slope);
+        for (const f of [-0.62, -0.31, 0, 0.31, 0.62]) { const o = f * sl / 2;
+          parts.push(piece(box(Lx + 0.58, 0.07, 0.12), dark, 0, cy + uy * o + ny * 0.1, cz + uz * o + nz * 0.1, sz * slope, 0, 0)); }
+      }
+      if (!barn) for (const cx of [-1, 1]) for (const cz of [-1, 1]) for (let y = 0.95, k = 0; y < top - 0.2; y += 0.6, k++) {   // quoins
+        const w = k % 2 ? 0.62 : 0.38, d = k % 2 ? 0.38 : 0.62;
+        parts.push(piece(box(w, 0.3, d), QUOIN, cx * (Lx / 2 - w / 2 + 0.04), y, cz * (Lz / 2 - d / 2 + 0.04)));
+      }
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {                                               // window bars
+        const wx = sx * Lx * 0.3, wz = sz * (Lz / 2 + 0.06);
+        parts.push(piece(box(0.06, 0.8, 0.04), FRAME, wx, hw * 0.62, wz), piece(box(0.75, 0.06, 0.04), FRAME, wx, hw * 0.62 + 0.06, wz));
+      }
+      for (const sx of [-1, 1]) parts.push(piece(box(0.04, 0.8, 0.06), FRAME, sx * (Lx / 2 + 0.05), hw * 0.62, 0), piece(box(0.04, 0.06, 0.8), FRAME, sx * (Lx / 2 + 0.05), hw * 0.62 + 0.06, 0));
+      parts.push(piece(box(1.3, 2.15, 0.06), FRAME, 0, 1.06, Lz / 2 + 0.005),                             // door frame, its two panels, the step
+        piece(box(0.04, 1.7, 0.04), '#47301c', 0, 1.0, Lz / 2 + 0.07), piece(box(0.85, 0.05, 0.04), '#47301c', 0, 1.2, Lz / 2 + 0.07),
+        piece(box(1.6, 0.22, 0.7), '#b3a892', 0, 0.42, Lz / 2 + 0.35));
+      parts.push(piece(cyl(0.13, 0.15, 0.4), '#9a5a3a', Lx * 0.28, top + rh * 0.7 + 1.0, -Lz * 0.12));     // chimney pot
+      if (RH() < 0.6) { const ex = (RH() < 0.5 ? -1 : 1) * (Lx / 2 + 0.3);                                    // a woodpile against a gable
+        for (let r = 0; r < 3; r++) for (let i = 0; i < 5 - r; i++) parts.push(piece(cyl(0.12, 0.12, 0.9, 6), i % 2 ? '#8a6239' : '#9b7144', ex, 0.47 + r * 0.21, (i - (4 - r) / 2) * 0.25 - Lz * 0.15, Math.PI / 2, 0, 0)); }
+    }
     const ROOFS = ['#b4523a', '#a6472f', '#c0613f', '#8f4b34'], WALLS = ['#f1e6cc', '#ecdcbc', '#f4ecd8'];
     for (const it of items) if (it._k === 'building') {
       const o = it._a[0].poly ? rectOf(it._a[0].poly) : it._a[0], kind = it._a[0].kind || 'house';   // owner: the church (Philippeville) is drawn as a farmhouse
       if (kind === 'tent') continue;
       const w = o.w || 8, d = o.h || 5, along = w >= d, Lx = along ? w : d, Lz = along ? d : w, ruin = kind === 'ruin', hw = ruin ? 1.1 : 2.6 + R() * 0.5, rh = Lz * 0.45;
-      const roof = new T3.BufferGeometry(), hx = Lx / 2 + 0.25, hz = Lz / 2 + 0.3;
+      const roof = new T3.BufferGeometry(), hx = Lx / 2, hz = Lz / 2;   // flush with the walls: the slope is the slabs', so they cover it (no wall-coloured band at the eaves)
       const V = [[-hx, 0, -hz], [hx, 0, -hz], [hx, rh, 0], [-hx, rh, 0], [-hx, 0, hz], [hx, 0, hz]];
       const tri = (a, b, c) => [...V[a], ...V[b], ...V[c]];
       roof.setAttribute('position', new T3.Float32BufferAttribute([...tri(0, 3, 2), ...tri(0, 2, 1), ...tri(4, 5, 2), ...tri(4, 2, 3), ...tri(0, 4, 3), ...tri(1, 2, 5)], 3));
@@ -665,11 +1136,13 @@
         parts.push(piece(box(0.9, 0.08, 0.14), '#e9dfca', wx, hw * 0.62 - 0.46, wz + sz * 0.04));                         // sill
       }
       parts.push(piece(box(0.06, 0.8, 0.8), '#3d5566', Lx / 2 + 0.02, hw * 0.62, 0), piece(box(0.06, 0.8, 0.8), '#3d5566', -Lx / 2 - 0.02, hw * 0.62, 0));
+      houseDetail(parts, Lx, Lz, top, rh, hw, slope, sl, rc, barn);
       }
       const hm = new T3.Mesh(merge(parts), MAT);
       hm.position.set(o.x, hgt(o.x, o.y) - 0.35, o.y); hm.rotation.y = -(o.rot || 0) - (along ? 0 : Math.PI / 2);
       hm.castShadow = hm.receiveShadow = true; root.add(hm);
     }
+    buildClutter(L, gTex.image, root);
     buildCountry(L, items, root);
     scene.add(root);
     world = { root, ov, ovCtx: ov.getContext('2d'), ovTex, L, trees, trunkCells, ghost, ghosted: new Set() };
@@ -832,7 +1305,7 @@
   showScreen = function (name) { glc.style.display = name === 'game' || (name === 'title' && window.V3D_CINE && V3D_CINE.on) ? 'block' : 'none'; return _showScreen.apply(this, arguments); };
 
   // ---------- 10. Each frame ----------
-  function armOf(m) { return co.sk ? (m.rl ? 'charge' : 'apprete') : co.reloading && m.rl ? 'charge' : co.arm; }
+  function armOf(m, u = co) { return u.sk ? (m.rl ? 'charge' : 'apprete') : u.reloading && m.rl ? 'charge' : u.arm; }
   let lastT = performance.now(), lastSim = 0;
   function frame() {
     const now = performance.now(), simT = STAT.t, dSim = simT - lastSim;            // simulation time when it runs, real time when paused
@@ -852,15 +1325,46 @@
     const arms = armMode();
     if (TAPS.size && co.state !== 'auto') for (const [m, p] of TAPS) if (p.t < 0) TAPS.delete(m);   // a new order: no more taps pending
     for (const k in INS) INS[k].count = 0;
-    const ours = (u) => { for (const m of u.members) { const tp = u === co && TAPS.size ? tapOf(m) : 0, ins = ROLL.get(m); put('fr', m, m.x, m.y, m.h + (m.hd || 0), arms ? POSE[armOf(m)] || POSE.portez : null, 0, m.ld ?? 1, tp || ins ? { tap: tp, ins } : null, cadence(u)); } };
+    const ours = (u) => { for (const m of u.members) { const tp = u === co && TAPS.size ? tapOf(m) : 0, ins = ROLL.get(m); put('fr', m, m.x, m.y, m.h + (m.hd || 0), arms ? POSE[armOf(m, u)] || POSE.portez : null, 0, m.ld ?? 1, tp || ins ? { tap: tp, ins } : null, cadence(u)); } };
     ours(co); if (typeof SQ !== 'undefined' && SQ && SQ.G && SQ.G.members) ours(SQ.G);
+    if (window.V3D_EXTRA) { for (const u of V3D_EXTRA) if (u !== co && u.members && !(typeof SQ !== 'undefined' && SQ && u === SQ.G)) ours(u); V3D_EXTRA.clear(); }   // other units the level draws as ours (drawCo inside withCo), e.g. the guard squad of campaign 1 level 4
     const aiPose = (u) => u.script ? (u.rest ? POSE.repose : POSE.portez) : u.ai ? (u.ph === 'aim' || u.ph === 'fire' ? POSE.joue : u.ph === 'load' && u.reload > 0 ? POSE.charge : POSE.portez) : (u.shoots && u.alert && u.reload > 0 ? POSE.charge : u.aimT > 0 ? POSE.joue : POSE.portez);
     const aiLd = (u) => u.reloadMax ? Math.max(0, Math.min(1, 1 - u.reload / u.reloadMax)) : 0.5;
-    for (const a of ALLY) for (const m of a.men) if (m.alive) put('al', m, m.x, m.y, m.h ?? a.h, aiPose(a), 0, aiLd(a), null, cadence(a));
+    // French line units (the demi-brigades, campaign 1 level 1's army at the ford) wear the line fusilier's figure;
+    // the 9e's own other companies keep the chasseur's
+    const allyUni = (a) => (a.flag && a.flag[0] === 'f') || a.name === 'Exèrcit francès' ? 'ln' : 'al';
+    for (const a of ALLY) for (const m of a.men) if (m.alive) put(allyUni(a), m, m.x, m.y, m.h ?? a.h, aiPose(a), 0, aiLd(a), null, cadence(a));
+    const fogR = level.fogR, fc = fogR && co.members.length ? unitCentre() : null;   // in fog the web draws only the enemies near the unit (drawEnemies)
+    const crewGun = new Map(); for (const g of GUNS) if (g.crewUnit) crewGun.set(g.crewUnit, g);
+    const gunnerUni = (g) => /angl/i.test(g.name || '') ? 'ba' : 'ga';                          // owner 2026-12-01: Austrian and British gunners
+    const enemyUni = (e) => crewGun.has(e) ? gunnerUni(crewGun.get(e)) : e.jager ? 'jg' : e.flag === 'b33' || e.flag === 'b14' ? e.flag : e.flag === 'hun' ? 'hu' : 'au';
     for (const e of ENEMY) for (const m of e.men) {
       if (m.gone || (!m.alive && !m.fl)) continue;
-      put('au', m, m.x, m.y, m.fl ? Math.atan2(m.fl.vy, m.fl.vx) : (m.h ?? e.h), m.fl ? POSE.portez : aiPose(e), 0, aiLd(e), null, m.fl ? null : cadence(e));
+      if (fc && Math.hypot(m.x - fc.x, m.y - fc.y) > fogR) continue;
+      if (e.cav) {
+        const I = idx.cv; if (I.b >= MAXMEN) continue;
+        let px = m.x, py = m.y; if (!m.fl) [px, py] = stepRound(m, px, py);
+        putCav(MEN.cv, I, m, px, py, m.fl ? Math.atan2(m.fl.vy, m.fl.vx) : e.cstate === 'circle' ? (m.h ?? e.h) : e.h, anim(m, px, py), 0);   // as the web draws them: the unit's heading, their own round the square
+        continue;
+      }
+      const crew = crewGun.has(e);
+      put(enemyUni(e), m, m.x, m.y, m.fl ? Math.atan2(m.fl.vy, m.fl.vx) : (m.h ?? e.h), crew ? null : m.fl ? POSE.portez : aiPose(e), 0, aiLd(e), null, m.fl ? null : cadence(e));
     }
+    for (const k in HORSES) { const H = HORSES[k], C = HCOUNT[k]; H.body.count = C.b; H.up.count = H.lo.count = C.l; H.body.instanceMatrix.needsUpdate = H.up.instanceMatrix.needsUpdate = H.lo.instanceMatrix.needsUpdate = true; C.b = C.l = 0; }
+    let gi = 0;                                                                                 // the guns, and the crew the web draws with a gun that has no crew unit
+    for (const g of GUNS) {
+      if (gi >= 16) break;
+      const gy = hgt(g.x, g.y);
+      _q.setFromAxisAngle(UPY, -g.h); if (g.down) _q.multiply(_q2.setFromEuler(_e.set(0.35, 0, 0.12)));
+      GUNS3.setMatrixAt(gi, _m4.compose(_v.set(g.x, gy - (g.down ? 0.25 : 0), g.y), _q, _s));
+      GUNS3.setColorAt(gi++, _pc.set(g.down ? '#4a4440' : '#ffffff'));
+      if (!g.crewUnit && !g.down) {
+        let R = GUN_REFS.get(g); if (!R) { R = GUN_CREW_SPOTS.map(() => ({})); GUN_REFS.set(g, R); }
+        const c = Math.cos(g.h), sn = Math.sin(g.h);
+        GUN_CREW_SPOTS.forEach(([a, l], i) => put(gunnerUni(g), R[i], g.x + c * a - sn * l, g.y + sn * a + c * l, g.h, null, 0, 1, null));
+      }
+    }
+    GUNS3.count = gi; GUNS3.instanceMatrix.needsUpdate = true; if (GUNS3.instanceColor) GUNS3.instanceColor.needsUpdate = true;
     let fi = 0;
     if (window.V3D_CADRE) for (const c of V3D_CADRE.list()) {
       put(c.uni, c.ref, c.x, c.y, c.h, c.pose ? POSE[c.pose] : null, 0, 1, c.sabre ? { sabre: true } : c.role === 'gd' ? { ins: [['sg', 'c2'], ['sg']] } : c.role === 't' ? { ins: [['sgm', 's3'], ['sgm']] } : null, cadence(co));
@@ -925,7 +1429,8 @@
     } finally { ctx = sCtx; M = sM; }
     world.ovTex.needsUpdate = true;
 
-    R3.render(scene, cam3);
+    ANIM.uTime.value = now / 1000; animBirds(now / 1000);
+    render();
 
     // screen marks: speech bubbles, alignment pick, reload clocks above the heads, the captain's name
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -950,7 +1455,7 @@
   }
   draw = frame;
 
-  window.V3D_VIEW = { taps: TAPS, fig: { bodyGeo, legGeo, shinGeo, armGeo, KNEE, musketGeo, UNIFORM, MAT }, get ghosted() { return world ? world.ghosted.size : 0; }, get tilt() { return tilt; }, set tilt(v) { tilt = Math.max(TILT_MIN, Math.min(TILT_MAX, v)); } };   // for checks from the console
+  window.V3D_VIEW = { get flocks() { return flocks; }, birds: birdBody, cam3, taps: TAPS, fig: { bodyGeo, legGeo, shinGeo, armGeo, KNEE, musketGeo, UNIFORM, MAT }, get ghosted() { return world ? world.ghosted.size : 0; }, get tilt() { return tilt; }, set tilt(v) { tilt = Math.max(TILT_MIN, Math.min(TILT_MAX, v)); } };   // for checks from the console
   // Prototype entry: «#nivell10» in the address opens level 10 straight away.
   if (/nivell10/.test(location.hash)) setTimeout(() => { try { startLevel(9); } catch (e) { console.error(e); } }, 1200);
 })();

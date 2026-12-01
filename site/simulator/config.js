@@ -1,0 +1,196 @@
+// 9e Simulator · web3d prototype: the Configuració dialog (owner 2026-12-01). Every setting of the game in one dialog
+// with a tab for each aspect: Àudio (all sounds, the music and its volume, the effects' volume, the drum, the troops'
+// movement), Gràfics (the theme and the 3D view's options: outline, light, shadows, resolution), Veu (the web's voice options) and Idioma. It opens from the side menu (Menú →
+// Configuració) and from the title screen. The web's own settings panel (built by buildMapControls into #sideSet) is
+// moved into the dialog whole, so its handlers and its sync code (syncVoiceOpts reads «.pop .vopts») keep working;
+// only the music switch, the two volume sliders and the theme row are new.
+(() => {
+  'use strict';
+  const pop = document.querySelector('#sideSet .pop');
+  if (!pop) return;
+  const TABS = [['audio', 'Àudio'], ['gfx', 'Gràfics'], ['veu', 'Veu'], ['idioma', 'Idioma']];
+  const TAB_KEY = 'web3d.cfgTab';
+
+  const css = `
+  #cfg3{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center}
+  #cfg3.open{display:flex}
+  #cfg3 .bk{position:absolute;inset:0;background:rgba(20,30,60,.38)}
+  #cfg3 .dlg{position:relative;width:min(460px,calc(100vw - 32px));height:min(480px,calc(100vh - 32px));display:flex;flex-direction:column;box-sizing:border-box;
+    background:var(--sheet);color:var(--ink);border:1px solid var(--line);border-top:4px solid var(--bleu);border-radius:6px;box-shadow:0 18px 48px -12px rgba(20,30,60,.55);
+    font-family:var(--label);padding:16px 20px 14px}
+  #cfg3 .hd{display:flex;align-items:center;justify-content:space-between}
+  #cfg3 h3{font-family:var(--display);font-weight:400;font-size:1.7rem;color:var(--bleu);margin:0}
+  #cfg3 .x{border:0;background:transparent;font-size:20px;color:var(--muted);cursor:pointer;padding:2px 8px}
+  #cfg3 .tabs{display:flex;gap:2px;margin:10px 0 0;border-bottom:1px solid var(--line);overflow-x:auto}
+  #cfg3 .tabs button{border:1px solid transparent;border-bottom:0;background:transparent;color:var(--muted);font:600 14px var(--label);letter-spacing:.04em;
+    padding:7px 14px 8px;cursor:pointer;border-radius:5px 5px 0 0;margin-bottom:-1px;white-space:nowrap}
+  #cfg3 .tabs button:hover{color:var(--bleu)}
+  #cfg3 .tabs button[aria-selected="true"]{color:var(--bleu);background:var(--sheet);border-color:var(--line);border-bottom:1px solid var(--sheet)}
+  #cfg3 .pop{display:flex!important;flex-direction:column;gap:10px;position:static;border:0;box-shadow:none;background:transparent;max-height:none;overflow-y:auto;
+    padding:14px 2px 2px;flex:1;min-height:0;font-size:15px;color:var(--ink)}
+  #cfg3 .pop>[data-tab]{display:none}
+  #cfg3[data-tab="audio"] .pop>[data-tab="audio"],#cfg3[data-tab="gfx"] .pop>[data-tab="gfx"],
+  #cfg3[data-tab="veu"] .pop>[data-tab="veu"],#cfg3[data-tab="idioma"] .pop>[data-tab="idioma"]{display:flex}
+  #cfg3 .pop>.gver{display:block;margin-top:auto;border-top:1px dashed var(--line);padding-top:8px;font-size:12px;color:var(--muted)}
+  #cfg3 .pop label{display:flex;gap:10px;align-items:center;cursor:pointer;white-space:normal}
+  #cfg3 .pop input{accent-color:var(--bleu)}
+  #cfg3 .pop .vopts{border-top:0;margin-top:0;padding-top:0;flex-direction:column;gap:8px}
+  #cfg3 .pop .vopts .ph{display:none}
+  #cfg3 .pop .vopts small{max-width:none}
+  #cfg3 .pop .vopts .vb button{padding:3px 10px;font-size:13px;background:var(--sheet);color:var(--bleu);border:1px solid var(--bleu);border-radius:3px;cursor:pointer}
+  #cfg3 .pop .vopts .vb button:hover{background:var(--quote-bg)!important}
+  #cfg3 .pop .glang{margin-top:0;gap:6px}
+  #cfg3 .pop .glang .gmute{display:none}
+  #cfg3 .sec3{font-weight:700;color:var(--chasseur);text-transform:uppercase;letter-spacing:.08em;font-size:12px;border-bottom:1px solid var(--line);padding-bottom:3px;margin-top:4px}
+  #cfg3 .vol3{display:flex;align-items:center;gap:12px;padding-left:28px}
+  #cfg3 .vol3 span{flex:none;width:118px}
+  #cfg3 .vol3 input{flex:1;min-width:0}
+  #cfg3 .vol3 output{flex:none;width:42px;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+  #cfg3 .dim{opacity:.45}
+  #cfg3 .row3{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  #cfg3 .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  #cfg3 .seg button{border:0;background:var(--sheet);color:var(--bleu);font:600 14px var(--label);padding:6px 14px;cursor:pointer}
+  #cfg3 .seg button+button{border-left:1px solid var(--line)}
+  #cfg3 .seg button.on{background:var(--bleu);color:var(--on-bleu)}
+  #side .sec,#sideSet{display:none!important}
+  `;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+
+  // ---- the dialog ----
+  const root = document.createElement('div'); root.id = 'cfg3';
+  root.innerHTML = '<div class="bk"></div><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="cfg3h">' +
+    '<div class="hd"><h3 id="cfg3h">Configuració</h3><button type="button" class="x" title="Tancar" aria-label="Tancar">✕</button></div>' +
+    '<div class="tabs" role="tablist">' + TABS.map(([k, l]) => '<button type="button" role="tab" data-t="' + k + '">' + l + '</button>').join('') + '</div></div>';
+  document.body.appendChild(root);
+  const dlg = root.querySelector('.dlg');
+  dlg.appendChild(pop);
+
+  // the web's panel, sorted into the tabs
+  const [cbOn, cbDrum, cbMove] = [...pop.children].filter(n => n.tagName === 'LABEL');
+  for (const n of [cbOn, cbDrum, cbMove]) if (n) n.dataset.tab = 'audio';
+  const vopts = pop.querySelector('.vopts'); if (vopts) vopts.dataset.tab = 'veu';
+  const glang = pop.querySelector('.glang'); if (glang) glang.dataset.tab = 'idioma';
+
+  const mk = (html, tab, cls) => { const d = document.createElement('div'); d.innerHTML = html; const n = d.firstElementChild; n.dataset.tab = tab; if (cls) n.classList.add(cls); return n; };
+  const sec = (t, tab) => mk('<div class="sec3">' + t + '</div>', tab);
+  const slider = (label, tip) => mk('<label class="vol3" title="' + tip + '"><span>' + label + '</span><input type="range" min="0" max="100" step="5"><output></output></label>', 'audio');
+
+  // Àudio: all sounds · the music · the effects
+  const cbMusic = mk('<label title="La música del menú i la del tutorial"><input type="checkbox"><span>Música</span></label>', 'audio');
+  const volMusic = slider('Volum', 'Volum de la música');
+  const volSfx = slider('Volum', 'Volum dels efectes: trets, passos, tambor, ordres');
+  const at = cbOn ? cbOn.nextSibling : pop.firstChild;
+  for (const n of [sec('Música', 'audio'), cbMusic, volMusic, sec('Efectes', 'audio'), volSfx]) pop.insertBefore(n, at);
+  if (cbDrum) pop.insertBefore(cbDrum, at); if (cbMove) pop.insertBefore(cbMove, at);
+  if (cbOn) cbOn.querySelector('span').textContent = 'So (tots els sons)';
+
+  // Gràfics: the theme
+  const gfx = mk('<div class="row3" id="gfx3"><span>Tema</span><span class="seg"><button type="button" data-theme="dark">Fosc</button><button type="button" data-theme="light">Clar</button></span></div>', 'gfx');
+  pop.insertBefore(gfx, vopts || at);
+  for (const b of gfx.querySelectorAll('button')) b.onclick = () => window.UI3 && UI3.setTheme(b.dataset.theme);
+  if (window.UI3) UI3.setTheme(UI3.getTheme());
+
+  // Gràfics: the 3D view's own options (web3d.js, V3D_GFX). A quality preset at the top sets them all at once (the
+  // light is a matter of taste, not of speed, so the presets leave it); below, each one on its own, in three groups.
+  const G = window.V3D_GFX;
+  const YN = [[true, 'Sí'], [false, 'No']];
+  const PRESETS = [
+    ['Baixa', { res: 'normal', shadows: 'off', outline: false, grass: false, stones: false, birds: false, wind: false, water: false }],
+    ['Mitjana', { res: 'normal', shadows: 'simple', outline: true, grass: false, stones: true, birds: true, wind: false, water: true }],
+    ['Alta', { res: 'normal', shadows: 'soft', outline: true, grass: true, stones: true, birds: true, wind: true, water: true }],
+    ['HD', { res: 'high', shadows: 'soft', outline: true, grass: true, stones: true, birds: true, wind: true, water: true }]];
+  const GROUPS = [
+    ['Imatge', [['res', 'Resolució', 'Alta dibuixa el doble de punts en una pantalla Retina; Normal és molt més lleugera', [['high', 'Alta'], ['normal', 'Normal']]],
+      ['shadows', 'Ombres', 'Ombres suaus, simples (més lleugeres) o cap', [['soft', 'Suaus'], ['simple', 'Simples'], ['off', 'No']]],
+      ['outline', 'Contorn', 'Línia fosca al voltant dels homes, els arbres i les cases', YN],
+      ['light', 'Llum', 'Llum de tarda daurada o la llum d\'abans', [['gold', 'Daurada'], ['neutral', 'Neutra']]]]],
+    ['Escenari', [['grass', 'Herba i flors', 'Mates d\'herba i flors pel camp', YN], ['stones', 'Pedres', 'Pedres pel camp', YN], ['birds', 'Ocells', 'Estols d\'ocells que volen per sobre del mapa', YN]]],
+    ['Animació', [['wind', 'Vent', 'Els arbres, els matolls, l\'herba i les flors es mouen amb el vent', YN], ['water', 'Aigua', 'Reflexos que es mouen pel riu i els estanys', YN]]]];
+  if (G) {
+    let at3 = gfx.nextSibling;
+    const add = n => { pop.insertBefore(n, at3); return n; };
+    const seg = (opts, cls) => '<span class="seg' + (cls ? ' ' + cls : '') + '">' + opts.map(([v, l], i) => '<button type="button" data-i="' + i + '">' + l + '</button>').join('') + '</span>';
+    const marks = [];
+    add(sec('Qualitat', 'gfx'));
+    const pre = add(mk('<div class="row3" title="Tria-ho tot d\'un cop; després pots canviar cada opció"><span class="pq" style="color:var(--muted);font-style:italic"></span>' + seg(PRESETS.map(([l], i) => [i, l])) + '</div>', 'gfx'));
+    const markPre = () => {
+      const now = G.all(), hit = PRESETS.findIndex(([, o]) => Object.keys(o).every(k => now[k] === o[k]));
+      for (const b of pre.querySelectorAll('button')) b.classList.toggle('on', +b.dataset.i === hit);
+      pre.querySelector('.pq').textContent = hit < 0 ? 'Personalitzada' : '';            // none of the four: the options were changed one by one
+    };
+    const markAll = () => { for (const m of marks) m(); markPre(); };
+    for (const b of pre.querySelectorAll('button')) b.onclick = () => { G.setAll(PRESETS[+b.dataset.i][1]); markAll(); };
+    for (const [title, rows] of GROUPS) {
+      add(sec(title, 'gfx'));
+      for (const [k, t, tip, opts] of rows) {
+        const row = add(mk('<div class="row3" title="' + tip + '"><span>' + t + '</span>' + seg(opts) + '</div>', 'gfx'));
+        marks.push(() => { for (const b of row.querySelectorAll('button')) b.classList.toggle('on', G.get(k) === opts[+b.dataset.i][0]); });
+        for (const b of row.querySelectorAll('button')) b.onclick = () => { G.set(k, opts[+b.dataset.i][0]); markAll(); };
+      }
+    }
+    markAll();
+  }
+
+  if (glang) pop.insertBefore(mk('<div class="sec3">Idioma del joc</div>', 'idioma'), glang);
+
+  // ---- the audio controls ----
+  const pct = v => Math.round(v * 100);
+  function setRange(row, v) { row.querySelector('input').value = pct(v); row.querySelector('output').textContent = pct(v) + '%'; }
+  function refresh() {
+    const S = SFX.S, on = !!S.on;
+    cbMusic.querySelector('input').checked = S.music !== false;
+    setRange(volMusic, S.musicVol); setRange(volSfx, S.sfxVol);
+    cbMusic.classList.toggle('dim', !on); volMusic.classList.toggle('dim', !on || S.music === false);
+    for (const n of [volSfx, cbDrum, cbMove]) if (n) n.classList.toggle('dim', !on);
+  }
+  cbMusic.querySelector('input').onchange = e => { SFX.S.music = e.target.checked; SFX.save(); MUSIC.sync(); refresh(); };
+  volMusic.querySelector('input').oninput = e => { MUSIC.setVol(e.target.value / 100); refresh(); };
+  volSfx.querySelector('input').oninput = e => { SFX.setVol(e.target.value / 100); refresh(); };
+  volSfx.querySelector('input').onchange = () => { if (SFX.S.on) SFX.click(); };          // a click to hear the new level
+  if (cbOn) cbOn.querySelector('input').addEventListener('change', refresh);
+  const _su = soundUi;                                       // the mute buttons (title screen) change SFX.S.on as well
+  soundUi = function () { const r = _su.apply(this, arguments); refresh(); return r; };
+
+  // ---- tabs, open and close ----
+  function setTab(t) {
+    if (!TABS.some(([k]) => k === t)) t = 'audio';
+    root.dataset.tab = t;
+    for (const b of root.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', b.dataset.t === t ? 'true' : 'false');
+    try { localStorage.setItem(TAB_KEY, t); } catch (e) { /* private window */ }
+  }
+  for (const b of root.querySelectorAll('.tabs button')) b.onclick = () => setTab(b.dataset.t);
+  let last = 'audio'; try { last = localStorage.getItem(TAB_KEY) || 'audio'; } catch (e) { /* private window */ }
+  setTab(last);
+  const isOpen = () => root.classList.contains('open');
+  function open(tab) { if (tab) setTab(tab); refresh(); if (typeof syncVoiceOpts === 'function') syncVoiceOpts(); root.classList.add('open'); root.querySelector('.tabs [aria-selected="true"]').focus(); }
+  function close() { root.classList.remove('open'); }
+  root.querySelector('.bk').onclick = close;
+  root.querySelector('.x').onclick = close;
+  window.addEventListener('keydown', e => {
+    if (!isOpen()) return;
+    if (e.key === 'Escape') close();
+    else if (e.target && /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName) && (e.key === ' ' || e.key === 'Enter')) return;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      if (e.target && e.target.type === 'range') return;
+      const i = TABS.findIndex(([k]) => k === root.dataset.tab), n = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length][0];
+      setTab(n); root.querySelector('.tabs [aria-selected="true"]').focus();
+    } else return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
+  window.CFG3 = { open, close, isOpen };
+
+  // ---- where it opens: the side menu and the title screen ----
+  const pn = document.querySelector('#side .pn');
+  if (pn) {
+    const b = document.createElement('button'); b.className = 'sb'; b.id = 'sideCfg3'; b.innerHTML = '<span>⚙</span>Configuració';
+    b.onclick = () => open();
+    pn.insertBefore(b, pn.querySelector('.sec') || null);
+  }
+  const card = document.getElementById('titleCard') || document.getElementById('screenTitle');
+  if (card) {
+    const b = document.createElement('button'); b.className = 'btn-main alt'; b.id = 'btnCfg3';
+    b.innerHTML = 'Configuració<small>So, música, gràfics, veu i idioma</small>';
+    b.onclick = () => open();
+    card.insertBefore(b, document.getElementById('verTitle'));
+  }
+})();

@@ -189,6 +189,26 @@
 
   // ---------- 3D ----------
   const WATER = new T3.MeshPhongMaterial({ color: '#79b0c2', specular: '#fff3d8', shininess: 70, flatShading: true, transparent: true, opacity: 0.92, side: T3.DoubleSide });
+  // Moving water (owner 2026-12-01, view only): the surface is cut into small triangles whose shade and normal rock to
+  // and fro, so faceted glints drift over rivers and ponds. Off (uWater 0) it is the still water of before.
+  if (K.ANIM) WATER.onBeforeCompile = sh => {
+    sh.uniforms.uTime = K.ANIM.uTime; sh.uniforms.uWater = K.ANIM.uWater;
+    sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = `uniform float uTime, uWater; varying vec3 vWP;
+      vec2 wCell() {                                    // triangles of a grid turned 30 degrees, about 1.6 m a side
+        vec2 p = mat2(0.866, -0.5, 0.5, 0.866) * vWP.xz / 1.6, c = floor(p), f = fract(p);
+        return c + step(f.x, f.y) * vec2(0.5, 0.37);
+      }
+      float wWave(vec2 c, float k) { return sin(c.x * 2.1 + c.y * 1.3 + uTime * 1.1 + k) + sin(-c.x * 1.4 + c.y * 2.3 + uTime * 0.7 + 2.0 + k); }
+      ` + sh.fragmentShader
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+        vec2 wc = wCell();
+        normal = normalize(normal + mat3(viewMatrix) * vec3(wWave(wc, 0.0), 0.0, wWave(wc, 1.7)) * 0.08 * uWater);`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float wv = wWave(wCell(), 0.0);
+        diffuseColor.rgb *= 1.0 + 0.035 * uWater * wv;                                        // facets a shade lighter or darker
+        diffuseColor.rgb += uWater * smoothstep(1.86, 1.98, wv) * vec3(0.16, 0.15, 0.12);   // and now and then a glint`);
+  };
   const GLOW = new T3.MeshBasicMaterial({ vertexColors: true });
   function ribbon(line, w, lift) {                                          // a faceted strip following the ground
     const pts = [];

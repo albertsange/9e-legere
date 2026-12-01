@@ -1,6 +1,6 @@
 // 9e Simulator · web3d prototype: the order interface of the 3D port (scripts/ui/order_panel.gd and glass.gd,
 // owner 2026-11-25, docs/OWNER_RULES.md «The glass interface»), drawn in HTML over the 3D view (owner 2026-12-01:
-// "igual que la del joc nou"), with a dark theme (the port's glass) and a light one, chosen in Menú → Gràfics.
+// "igual que la del joc nou"), with a dark theme (the port's glass) and a light one, chosen in Configuració → Gràfics.
 // Top left the unit card; top right the level and its objectives (the web's own panel); bottom left the rose, which
 // shows only what the unit's state allows, with a key for each place and the pace as its rim; bottom centre the
 // board with every other order at once (split buttons: left part à gauche, right part à droite, the middle the
@@ -14,7 +14,7 @@
   const O = id => ORDER_BY_ID[id];
   const PACE_KEYS = ['ordinari', 'accelerat', 'carrega'];
 
-  // ---- theme (Menú → Gràfics → Tema) ----
+  // ---- theme (Configuració → Gràfics → Tema) ----
   const THEME_KEY = 'web3d.theme';
   const getTheme = () => { try { return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark'; } catch (e) { return 'dark'; } };
   function setTheme(t) {
@@ -216,15 +216,6 @@
   #keys3 h4{margin:0 0 10px;font:italic 600 22px var(--ghead);color:var(--ga)}
   #keys3 dl{display:grid;grid-template-columns:auto 1fr;gap:5px 16px;margin:0}
   #keys3 dt{font:700 13px var(--glab);letter-spacing:.06em;color:var(--ga)} #keys3 dd{margin:0}
-
-  /* Menú → Gràfics */
-  #gfx3{display:none;flex-direction:column;gap:8px;padding:4px 2px 6px}
-  #gfx3.open{display:flex}
-  #gfx3 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:var(--label);color:var(--ink)}
-  #gfx3 .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
-  #gfx3 .seg button{border:0;background:var(--sheet);color:var(--bleu);font:600 14px var(--label);padding:6px 14px;cursor:pointer}
-  #gfx3 .seg button+button{border-left:1px solid var(--line)}
-  #gfx3 .seg button.on{background:var(--bleu);color:var(--on-bleu)}
 
   :root[data-theme="dark"] body.cine #screenTitle{background:linear-gradient(90deg,rgba(18,22,31,.6),rgba(18,22,31,0) 48%)!important}
 
@@ -486,19 +477,9 @@
   const ctr = el('div', 'g3', icon('centre') + '<span class="l cap3">Centrar</span><kbd>V</kbd>'); ctr.id = 'ctrBtn3'; ctr.title = 'Centrar la càmera i seguir la unitat (V)';
   ctr.onclick = () => centreCam(); g3.appendChild(ctr);
 
-  // ---- Menú → Gràfics (the port's pause menu): the theme ----
-  {
-    const pn = document.querySelector('#side .pn'), sec = pn && pn.querySelector('.sec');
-    if (pn && sec) {
-      const gb = el('button', 'sb', '<span>⚙</span>Gràfics'); gb.id = 'sideGfx3';
-      const box = el('div', '', '<div class="row"><span>Tema</span><span class="seg"><button type="button" data-theme="dark">Fosc</button><button type="button" data-theme="light">Clar</button></span></div>');
-      box.id = 'gfx3';
-      gb.onclick = () => box.classList.toggle('open');
-      for (const b of box.querySelectorAll('button')) b.onclick = () => setTheme(b.dataset.theme);
-      pn.insertBefore(gb, sec); pn.insertBefore(box, sec);
-      setTheme(getTheme());
-    }
-  }
+  // ---- the theme is chosen in Configuració → Gràfics (config.js) ----
+  window.UI3 = { getTheme, setTheme };
+  setTheme(getTheme());
 
   // ---- keys by place on the rose (OrderPanel key handling) ----
   const KEY_ORDER = { q: ['MA-07', -1], w: ['MA-01'], e: ['MA-07', 1], a: ['FD-04', -1], d: ['FD-04', 1], s: ['MA-02'], x: ['FD-05'] };
