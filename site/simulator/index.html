@@ -1202,7 +1202,7 @@ const PAN_MARGIN = 80;         // píxels que es poden sortir del mapa en arross
 // Per afegir una ordre nova n'hi ha prou amb donar-li «des» i, si cal, «en». Cada nivell pot escalar-ho amb driftScale i fatigueScale.
 const TUNE = {
   moviment: { pas: 0.65,                      // m: llargada del pas (65 cm, 2 peus)
-              front: 0.5,                     // m: separació lateral entre homes d'un mateix rengle
+              front: 0.6,                     // m: separació lateral entre homes d'un mateix rengle (web 0.5; 3D prototype: 0.6, owner 2026-12-01)
               rengle: 0.325,                  // m: distància entre rengles (1 peu)
               cadOrdinari: 76, cadAccelerat: 100, cadCarrega: 120,   // passos per minut de cada pas (MA-04/05/06); endarrere sempre a la cadència ordinària
               girUnitat: 0.7,                 // s per girar 90° tota la unitat (Demi-tour, Par le flanc, Front…)
@@ -4922,7 +4922,7 @@ let autoStepT = 0;
 const VOICE = { on: false, rec: null, running: false, tested: false, seg: {}, interim: '', state: '', failT: 0, lastFail: null,
   learn: { phr: {}, ex: {} }, shared: { phr: {}, ex: {} }, opt: { mode: 'cont', vol: true, log: false, tele: true, engine: '' }, log: [], recentExec: null, ptt: false, db: false, loading: false };
 // Connexió amb Supabase (la mateixa de la web: si el joc s'obre dins la web, agafa window.APP_CONFIG) i fonts del motor local Vosk
-const GAME_VERSION = '1.9.0';
+const GAME_VERSION = '1.9.1';
 const CFG = Object.assign({
   SUPABASE_URL: 'https://ltopullwhasagnkuqaek.supabase.co',
   SUPABASE_ANON_KEY: 'sb_publishable_DhHFUh-UrbBrI0l476Vcnw_tSn-Gmkr',

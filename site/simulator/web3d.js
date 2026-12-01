@@ -73,58 +73,148 @@
     scene.add(m); return m;
   }
 
-  // ---------- 4. The figures (toy soldiers in rounded rigid pieces: body, two legs, two arms, the musket) ----------
+  // ---------- 4. The figures (low poly from primitives: body, two legs, two arms, the musket) ----------
+  // Shapes and sizes measured on the reference sheet ~/generations/9e_chasseur-lowpoly-primitives-final_1796115516.png
+  // (front, side and back views; README "The figures"). The joints are unchanged: hips at 0.86 m, shoulders at
+  // 1.42 m and ±0.2 m, so the web's postures and the drill keep their places.
   // Local axes: +X forward, +Y up, +Z right. Feet at y = 0. Files are 0.65 m apart in the web: the body stays narrow.
   const ico = (r, d = 1) => new T3.IcosahedronGeometry(r, d);
-  function ell(rx, ry, rz, hex, x, y, z, seg = 8) { const g = cyl(1, 1, 1, seg); g.scale(rx, ry, rz); return piece(g, hex, x, y, z); }
+  function prism(n, rt, rb, h, sx = 1, sz = 1, caps = 'both') {                               // n-sided prism; an octagon shows a flat face forward
+    let g = new T3.CylinderGeometry(rt, rb, h, n).toNonIndexed();                               // caps that are always hidden are left out
+    if (caps !== 'both') {
+      const keep = g.groups.filter(G => G.materialIndex === 0 || (caps === 'top' && G.materialIndex === 1) || (caps === 'bottom' && G.materialIndex === 2 && rt > 0) || (caps === 'bottom' && G.materialIndex === 1 && rt === 0));
+      const out = new T3.BufferGeometry();
+      for (const k of ['position', 'normal']) {
+        const A = g.attributes[k], parts = keep.map(G => A.array.slice(G.start * 3, (G.start + G.count) * 3)), arr = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
+        let o = 0; for (const p of parts) { arr.set(p, o); o += p.length; } out.setAttribute(k, new T3.BufferAttribute(arr, 3));
+      }
+      g = out;
+    }
+    if (n === 8) g.rotateY(Math.PI / 8);
+    g.scale(sx, 1, sz); return g;
+  }
+  function tbox(dx, h, dz, kx = 1, kz = 1) {                                                   // a box whose top face is scaled by kx (depth), kz (width)
+    const g = box(dx, h, dz), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { p.setX(i, p.getX(i) * kx); p.setZ(i, p.getZ(i) * kz); }
+    return g;
+  }
+  const FACE = { x: Math.PI / 2, '-x': -Math.PI / 2, z: 0, '-z': Math.PI };
+  function flat(w, h, face, kt = 1) {                                                          // a one-sided patch (two triangles) facing +X, -X, +Z or -Z; kt narrows its top
+    const g = new T3.PlaneGeometry(w, h), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setX(i, p.getX(i) * kt);
+    g.rotateY(FACE[face]); return g;
+  }
+  // A lofted tube through rings [y, width (z), depth (x), forward offset]: n sides, a flat face forward; the hexagon
+  // has its corners at the sides. Caps: 'top', 'bottom', 'both' or 'none'.
+  function loft(n, rings, caps = 'none') {
+    const V = [], ring = (r) => { const [y, w, d, dx = 0] = r, k = 1 / Math.cos(Math.PI / n), rx = d / 2 * k, rz = n === 6 ? w / 2 : w / 2 * k, out = [];
+      for (let i = 0; i < n; i++) { const t = (i + 0.5) * 2 * Math.PI / n; out.push([dx + Math.cos(t) * rx, y, Math.sin(t) * rz]); } return out; };
+    const R = rings.map(ring), tri = (a, b, c) => V.push(...a, ...b, ...c);
+    for (let k = 0; k < R.length - 1; k++) {
+      const lo = R[k][0][1] < R[k + 1][0][1] ? R[k] : R[k + 1], hi = lo === R[k] ? R[k + 1] : R[k];
+      for (let i = 0; i < n; i++) { const j = (i + 1) % n; tri(lo[i], hi[i], hi[j]); tri(lo[i], hi[j], lo[j]); }
+    }
+    const top = R.reduce((a, r) => r[0][1] > a[0][1] ? r : a), bot = R.reduce((a, r) => r[0][1] < a[0][1] ? r : a), mid = (r) => [r.reduce((a, v) => a + v[0], 0) / n, r[0][1], 0];
+    if (caps === 'top' || caps === 'both') { const c = mid(top); for (let i = 0; i < n; i++) tri(c, top[(i + 1) % n], top[i]); }
+    if (caps === 'bottom' || caps === 'both') { const c = mid(bot); for (let i = 0; i < n; i++) tri(c, bot[i], bot[(i + 1) % n]); }
+    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(V, 3)); g.computeVertexNormals(); return g;
+  }
+  // The coat's outline, measured on the sheet: [height, width, depth, forward offset].
+  const COAT = [[0.83, 0.42, 0.26], [0.97, 0.41, 0.25], [1.12, 0.43, 0.27, 0.005], [1.3, 0.46, 0.29, 0.01], [1.43, 0.46, 0.27], [1.5, 0.4, 0.22, -0.005], [1.545, 0.22, 0.17]];
+  function coatFront(y, side = 1) {                                                             // x of the coat's front (side 1) or back (-1) face at height y
+    for (let k = 0; k < COAT.length - 1; k++) { const [y0, , d0, o0 = 0] = COAT[k], [y1, , d1, o1 = 0] = COAT[k + 1];
+      if (y <= y1 || k === COAT.length - 2) { const t = Math.max(0, Math.min(1, (y - y0) / (y1 - y0))); return (o0 + (o1 - o0) * t) + side * (d0 + (d1 - d0) * t) / 2; } }
+  }
   function bodyGeo(U) {
-    const P = [];
-    P.push(ell(0.15, 0.58, 0.17, U.coat, 0, 1.15, 0));                                         // coat
-    P.push(piece(cyl(0.12, 0.17, 0.26, 8), U.coat, -0.02, 0.78, 0));                           // skirts of the coat
-    P.push(piece(box(0.06, 0.24, 0.2), U.coat, -0.13, 0.72, 0));                               // tails
-    if (U.lapel) P.push(piece(box(0.03, 0.42, 0.13), U.lapel, 0.145, 1.2, 0));                 // lapels
-    for (const s of [-1, 1]) P.push(piece(box(0.03, 0.62, 0.055), U.belt, 0.16, 1.14, 0, s * 0.52, 0, 0));   // crossbelts
-    P.push(piece(cyl(0.1, 0.12, 0.08, 8), U.collar, 0.01, 1.47, 0));                           // collar
-    P.push(piece(ico(0.135, 1), U.skin, 0.02, 1.62, 0));                                        // head, a little big (toy proportions)
-    P.push(piece(box(0.02, 0.025, 0.1), '#3a2a20', 0.15, 1.645, 0));                            // eyes
+    const P = [], C = U.coat, W = U.belt;
+    // Coat: torso (waist 0.95 to shoulders 1.47; 0.42 wide at the waist, 0.45 at the chest, 0.26-0.28 deep), the
+    // sloping shoulders, the hips over the legs.
+    P.push(piece(loft(8, COAT, 'top'), C));
+    // Front details lie on the coat's faces (coatFront); each belt is drawn in two halves to follow the chest.
+    const fx = (y) => coatFront(y) + 0.003, bx = (y) => coatFront(y, -1) - 0.003, tilt = (y0, y1, f) => Math.atan2(f(y1) - f(y0), y1 - y0);
+    if (U.vest) P.push(piece(flat(0.3, 0.3, 'x', 0.4), U.vest, fx(1.12), 1.12, 0, 0, 0, -tilt(0.97, 1.27, fx)));   // waistcoat in the opening of the coat
+    if (U.lapel) P.push(piece(flat(0.16, 0.36, 'x'), U.lapel, fx(1.27), 1.27, 0, 0, 0, -tilt(1.09, 1.45, fx)));     // lapels
+    for (const s of [-1, 1]) for (const h of [-1, 1]) {                                        // crossbelts, in front and behind
+      const y = 1.27 + h * 0.15, dz = s * h * 0.15 * Math.tan(0.6);
+      P.push(piece(flat(0.06, 0.37, 'x'), W, fx(y) + 0.002, y, dz, s * 0.6, 0, -tilt(y - 0.15, y + 0.15, fx)));
+      P.push(piece(flat(0.06, 0.37, '-x'), W, bx(y) - 0.002, y, dz, s * 0.6, 0, tilt(y - 0.15, y + 0.15, bx)));
+    }
+    if (U.tails) for (const s of [-1, 1]) {                                                    // coat tails with their turnbacks, down to 0.6 m
+      P.push(piece(box(0.03, 0.38, 0.13), C, -0.135, 0.78, s * 0.075, 0, 0, -0.1));
+      P.push(piece(flat(0.11, 0.3, '-x', 0.25), U.turn, -0.156, 0.76, s * 0.075, 0, 0, -0.1));
+    }
+    P.push(piece(prism(8, 0.095, 0.1, 0.08, 1, 1, 'top'), U.collar, 0, 1.54, 0));             // standing collar
+    // Head: an octagonal block 0.21 wide, two eyes, a nose, hair at the back.
+    P.push(piece(loft(8, [[1.555, 0.15, 0.16], [1.6, 0.19, 0.2, 0.005], [1.66, 0.21, 0.21, 0.005], [1.75, 0.205, 0.2], [1.775, 0.19, 0.19]]), U.skin));
+    P.push(piece(box(0.06, 0.1, 0.19), U.hair || '#5a3b22', -0.075, 1.69, 0));
+    for (const s of [-1, 1]) P.push(piece(flat(0.03, 0.024, 'x'), '#2a1d16', 0.106, 1.69, s * 0.046));
+    P.push(piece(tbox(0.035, 0.055, 0.035, 0.4, 1), U.skin, 0.11, 1.655, 0));
     if (U.hat === 'shako') {
-      P.push(piece(cyl(0.15, 0.125, 0.3, 10), U.hatc, 0, 1.86, 0));                             // bell-topped shako
-      P.push(piece(cyl(0.152, 0.152, 0.035, 10), U.hatband || '#2a2a2e', 0, 2.0, 0));
-      P.push(piece(box(0.12, 0.02, 0.22), U.hatc, 0.13, 1.73, 0));                              // peak
-      P.push(piece(cyl(0.032, 0.04, 0.22, 6), U.plume, 0.03, 2.12, 0));
-      P.push(piece(ico(0.055, 0), U.plume2, 0.03, 2.25, 0));
-      P.push(piece(box(0.02, 0.06, 0.07), '#c9a23a', 0.15, 1.86, 0));                           // plate
+      P.push(piece(prism(8, 0.157, 0.124, 0.28, 1, 1, 'top'), U.hatc, 0, 1.87, 0));              // bell-topped shako, 0.23 at the band, 0.29 at the top
+      if (U.hatband) P.push(piece(prism(8, 0.16, 0.16, 0.03, 1, 1, 'none'), U.hatband, 0, 1.995, 0));
+      P.push(piece(box(0.12, 0.016, 0.24), U.hatc, 0.15, 1.745, 0, 0, 0, -0.15));                // peak
+      P.push(piece(flat(0.07, 0.07, 'x'), '#c9a23a', 0.131, 1.84, 0, Math.PI / 4, 0, -0.11));   // brass lozenge
+      P.push(piece(flat(0.055, 0.055, 'x'), '#1f3a78', 0.143, 1.965, 0, Math.PI / 4, 0, -0.11)); // cockade
+      P.push(piece(flat(0.026, 0.026, 'x'), '#c2262d', 0.145, 1.965, 0, Math.PI / 4, 0, -0.11));
+      const cord = U.cord || '#f2efe6';
+      for (const s of [-1, 1]) {                                                               // cords looped across the front, tassels at the sides
+        P.push(piece(flat(0.17, 0.016, 'x'), cord, 0.135, 1.79, s * 0.075, -s * 0.35, 0, -0.11));
+        P.push(piece(prism(6, 0, 0.027, 0.07, 1, 1, 'none'), cord, 0.02, 1.76, s * 0.15));
+      }
+      P.push(piece(prism(6, 0.05, 0.02, 0.22, 1, 1, 'none'), U.plume, 0.08, 2.12, 0));          // plume, green with a red tip
+      P.push(piece(prism(6, 0, 0.05, 0.065, 1, 1, 'none'), U.plume2, 0.08, 2.262, 0));
     } else if (U.hat === 'helmet') {                                                            // Austrian leather helmet with a crest
-      P.push(piece(cyl(0.15, 0.14, 0.2, 10), U.hatc, 0, 1.82, 0));
-      P.push(piece(box(0.3, 0.08, 0.06), U.plume, -0.01, 1.96, 0));
-      P.push(piece(box(0.02, 0.12, 0.16), U.plume2, 0.15, 1.82, 0));
+      P.push(piece(prism(8, 0.15, 0.132, 0.2, 1, 1, 'top'), U.hatc, 0, 1.83, 0));
+      P.push(piece(box(0.32, 0.09, 0.07), U.plume, -0.01, 1.975, 0));
+      P.push(piece(flat(0.11, 0.09, 'x'), U.plume2, 0.14, 1.82, 0));                            // front plate
     } else if (U.hat === 'bicorne') {                                                           // officer
-      P.push(piece(box(0.18, 0.16, 0.42), U.hatc, 0, 1.82, 0));
-      P.push(piece(ico(0.05, 0), '#c2262d', 0.02, 1.92, -0.12));
+      P.push(piece(tbox(0.19, 0.17, 0.48, 0.3, 0.75), U.hatc, 0, 1.84, 0));                      // worn across, its top narrower
+      P.push(piece(flat(0.06, 0.06, 'x'), '#c2262d', 0.075, 1.86, -0.13, Math.PI / 4, 0, -0.43));    // cockade
     }
-    for (const s of [-1, 1]) P.push(piece(ico(0.085, 0), U.epaul, 0.0, 1.43, s * 0.19));       // epaulettes
+    if (U.epaul) for (const s of [-1, 1]) {                                                    // epaulettes over the top of the arms: fringe and crescent
+      P.push(piece(prism(6, 0.075, 0.1, 0.07, 1, 0.9, 'none'), U.epaul, 0, 1.48, s * 0.235));
+      P.push(piece(box(0.15, 0.022, 0.15), U.cresc || U.epaul, 0, 1.525, s * 0.235));
+    }
     if (U.pack) {
-      P.push(piece(box(0.13, 0.34, 0.28), U.pack, -0.21, 1.2, 0));                              // knapsack
-      P.push(piece(cyl(0.065, 0.065, 0.32, 6), U.roll, -0.2, 1.42, 0, Math.PI / 2, 0, 0));      // rolled coat
-      P.push(piece(box(0.13, 0.13, 0.05), '#1d1a17', -0.03, 0.95, 0.18));                       // cartridge box
+      P.push(piece(box(0.15, 0.36, 0.4), U.pack, -0.212, 1.26, 0));                             // knapsack, 1.08 to 1.44 m
+      if (U.patch) {                                                                           // calfskin
+        for (const [y, z, h, w] of [[1.36, 0.06, 0.1, 0.15], [1.17, -0.09, 0.13, 0.1], [1.24, 0.13, 0.07, 0.08], [1.13, 0.08, 0.05, 0.07], [1.38, -0.13, 0.05, 0.06]])
+          P.push(piece(flat(w, h, '-x'), U.patch, -0.289, y, z));
+        for (const s of [-1, 1]) P.push(piece(flat(0.09, 0.09, s > 0 ? 'z' : '-z'), U.patch, -0.22, 1.22 + s * 0.05, s * 0.201));
+      }
+      P.push(piece(prism(6, 0.09, 0.09, 0.44), U.roll, -0.2, 1.5, 0, Math.PI / 2, 0, 0));      // rolled greatcoat
+      for (const s of [-1, 1]) P.push(piece(flat(0.03, 0.36, '-x'), W, -0.29, 1.26, s * 0.11));   // straps down the pack
+      P.push(piece(box(0.1, 0.17, 0.28), '#1d1a17', -0.15, 0.94, 0.17));                        // cartridge box on the right
     }
-    if (U.sash) P.push(piece(cyl(0.155, 0.16, 0.07, 8), U.sash, 0, 0.92, 0));
-    if (U.lace) for (const s of [-1, 1]) P.push(piece(box(0.02, 0.05, 0.1), U.lace, 0.0, 0.98, s * 0.21));
+    if (U.briquet) {                                                                           // short sabre on the left hip, tip back
+      const a = -0.3, hx = -0.08 - 0.27 * Math.sin(a), hy = 0.66 + 0.27 * Math.cos(a);
+      P.push(piece(box(0.022, 0.46, 0.04), '#16161a', -0.08, 0.66, -0.25, 0, 0, a));
+      P.push(piece(box(0.035, 0.1, 0.035), '#c9a23a', hx, hy, -0.25, 0, 0, a));
+      P.push(piece(prism(6, 0, 0.03, 0.08, 1, 1, 'none'), U.knot || '#2f8a3a', hx + 0.02, hy - 0.09, -0.268));
+      P.push(piece(box(0.03, 0.03, 0.03), '#c2262d', hx + 0.02, hy - 0.045, -0.268));
+    }
+    if (U.sash) P.push(piece(loft(8, [[0.905, 0.425, 0.265], [0.975, 0.425, 0.265]]), U.sash));
     return merge(P);
   }
-  function legGeo(U) {                                                                          // hangs from the hip (origin)
-    return merge([
-      piece(cyl(0.075, 0.065, 0.48, 6), U.trou, 0, -0.24, 0),
-      piece(cyl(0.07, 0.075, 0.34, 6), U.gait, 0, -0.64, 0),
-      piece(box(0.24, 0.08, 0.13), U.shoe || '#1c1c1f', 0.04, -0.82, 0)
-    ]);
+  function legGeo(U) {                                                                          // the thigh, from the hip (origin) to the knee at -0.44
+    return merge([piece(loft(6, [[0, 0.22, 0.21], [-0.2, 0.2, 0.19, 0.005], [-0.36, 0.165, 0.16], [-0.47, 0.15, 0.15]]), U.trou)]);
   }
-  const ARM_L = 0.56;
-  function armGeo(U) {                                                                          // hangs from the shoulder (origin) along -Y
+  const KNEE = 0.44;
+  function shinGeo(U) {                                                                         // the shin and foot, from the knee (origin); the sole at -0.42
+    const P = [
+      piece(loft(6, [[0.01, 0.17, 0.17], [-0.12, 0.175, 0.17, -0.005], [-0.3, 0.15, 0.14], [-0.385, 0.14, 0.13]]), U.gait),
+      piece(tbox(0.32, 0.08, 0.13, 0.8, 0.9), U.shoe || '#1c1c1f', 0.06, -0.38, 0)
+    ];
+    if (U.tassel) { P.push(piece(box(0.04, 0.04, 0.04), '#c2262d', 0.088, -0.0, 0)); P.push(piece(prism(6, 0, 0.027, 0.07, 1, 1, 'none'), U.tassel, 0.09, -0.06, 0)); }
+    return merge(P);
+  }
+  const ARM_L = 0.64;                                                                           // shoulder to the middle of the hand
+  function armGeo(U) {                                                                          // hangs from the shoulder (origin) along -Y: 0.15 wide at the top, 0.11 at the wrist
     return merge([
-      piece(cyl(0.058, 0.05, ARM_L - 0.06, 6), U.coat, 0, -(ARM_L - 0.06) / 2, 0),
-      piece(cyl(0.06, 0.06, 0.06, 6), U.cuff || U.collar, 0, -ARM_L + 0.07, 0),
-      piece(ico(0.05, 0), U.skin, 0, -ARM_L + 0.01, 0)
+      piece(loft(6, [[0.02, 0.14, 0.14], [-0.14, 0.145, 0.13], [-0.3, 0.115, 0.11], [-0.38, 0.12, 0.11], [-0.49, 0.105, 0.1]]), U.coat),
+      piece(prism(6, 0.064, 0.064, 0.09, 1, 1, 'none'), U.cuff || U.collar, 0, -0.525, 0),
+      piece(prism(6, 0.065, 0.065, 0.012, 1, 1, 'none'), U.pipe || '#e9e6dc', 0, -0.486, 0),
+      piece(box(0.085, 0.1, 0.05), U.skin, 0, -ARM_L + 0.01, 0)
     ]);
   }
   const musketGeo = merge([                                                                     // along +Y, butt at the origin (90 % size, bayonet fixed)
@@ -134,16 +224,20 @@
     piece(box(0.011, 0.33, 0.011), '#dfe4ea', 0, 1.67, 0.016)
   ]);
   const sabreGeo = merge([piece(box(0.02, 0.8, 0.035), '#d9dde3', 0, 0.48, 0), piece(box(0.05, 0.03, 0.12), '#c9a23a', 0, 0.06, 0), piece(cyl(0.018, 0.018, 0.12, 5), '#3a2a20', 0, 0, 0)]);
+  const CH = { lapel: null, vest: '#f1efe8', tails: true, turn: '#f1efe8', belt: '#f4f1e6', collar: '#c2262d', cuff: '#c2262d', cresc: '#c2262d', skin: '#efc19c',
+    hat: 'shako', hatc: '#17171b', plume: '#2f8a3a', plume2: '#d0262d', epaul: '#2f8a3a', pack: '#7a4a2a', patch: '#ece8de', roll: '#8d8f96', gait: '#1c1c1f',
+    tassel: '#2f8a3a', briquet: true };                                                          // the chasseur of the reference sheet
   const UNIFORM = {
-    fr: { coat: '#1f2f6b', lapel: '#1f2f6b', belt: '#f4f1e6', collar: '#c2262d', cuff: '#c2262d', skin: '#efc19c', hat: 'shako', hatc: '#17171b', plume: '#2f8a3a', plume2: '#d0262d', epaul: '#2f8a3a', pack: '#8a5a33', roll: '#8d8f96', trou: '#1f2f6b', gait: '#1c1c1f' },
-    al: { coat: '#3557a6', lapel: '#3557a6', belt: '#f4f1e6', collar: '#c2262d', cuff: '#c2262d', skin: '#efc19c', hat: 'shako', hatc: '#17171b', plume: '#2f8a3a', plume2: '#d0262d', epaul: '#2f8a3a', pack: '#8a5a33', roll: '#8d8f96', trou: '#3557a6', gait: '#1c1c1f' },
-    au: { coat: '#efeee6', belt: '#d9d3c0', collar: '#b0262c', cuff: '#b0262c', skin: '#efc19c', hat: 'helmet', hatc: '#1b1a18', plume: '#e8c64a', plume2: '#d6b23a', epaul: '#efeee6', pack: '#5c4a35', roll: '#6f6a60', trou: '#e9e7de', gait: '#1c1c1f' },
-    sg: { coat: '#1f2f6b', lapel: '#1f2f6b', belt: '#f4f1e6', collar: '#c2262d', cuff: '#c2262d', skin: '#efc19c', hat: 'shako', hatc: '#17171b', hatband: '#c9ccd2', plume: '#2f8a3a', plume2: '#d0262d', epaul: '#c9ccd2', pack: '#8a5a33', roll: '#8d8f96', trou: '#1f2f6b', gait: '#1c1c1f', lace: '#d7dbe2' },
-    of: { coat: '#1b2a60', lapel: '#1b2a60', belt: '#1b2a60', collar: '#c2262d', cuff: '#c2262d', skin: '#efc19c', hat: 'bicorne', hatc: '#141416', epaul: '#d9b24a', trou: '#ece9de', gait: '#141416', sash: '#d9b24a' }
+    fr: { ...CH, coat: '#1f2f6b', trou: '#1f2f6b' },
+    al: { ...CH, coat: '#3557a6', trou: '#3557a6' },
+    au: { coat: '#efeee6', vest: '#efeee6', tails: true, turn: '#8fb6d8', belt: '#d9d3c0', collar: '#8fb6d8', cuff: '#8fb6d8', pipe: '#efeee6', skin: '#efc19c',
+      hat: 'helmet', hatc: '#1b1a18', plume: '#e8c64a', plume2: '#d6b23a', epaul: null, pack: '#7a4a2a', patch: '#ece8de', roll: '#6f6a60', trou: '#e9e7de', gait: '#1c1c1f' },
+    sg: { ...CH, coat: '#1f2f6b', trou: '#1f2f6b', hatband: '#c9ccd2', epaul: '#c9ccd2', cresc: '#c9ccd2', cord: '#d7dbe2' },
+    of: { coat: '#1b2a60', lapel: '#1b2a60', tails: true, turn: '#f1efe8', belt: '#1b2a60', collar: '#c2262d', cuff: '#c2262d', skin: '#efc19c', hat: 'bicorne', hatc: '#141416', epaul: '#d9b24a', trou: '#ece9de', gait: '#141416', sash: '#d9b24a' }
   };
   const MAXMEN = 300;
   const MEN = {};
-  for (const k of Object.keys(UNIFORM)) MEN[k] = { body: inst(bodyGeo(UNIFORM[k]), MAXMEN), leg: inst(legGeo(UNIFORM[k]), MAXMEN * 2), arm: inst(armGeo(UNIFORM[k]), MAXMEN * 2) };
+  for (const k of Object.keys(UNIFORM)) MEN[k] = { body: inst(bodyGeo(UNIFORM[k]), MAXMEN), leg: inst(legGeo(UNIFORM[k]), MAXMEN * 2), shin: inst(shinGeo(UNIFORM[k]), MAXMEN * 2), arm: inst(armGeo(UNIFORM[k]), MAXMEN * 2) };
   const MUSKETS = inst(musketGeo, MAXMEN * 4), SABRES = inst(sabreGeo, 8);
   const BLOBS = inst(merge([piece(new T3.CircleGeometry(0.32, 10).rotateX(-Math.PI / 2), '#000000')]), MAXMEN * 3, new T3.MeshBasicMaterial({ color: '#2c3a18', transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), false);
   BLOBS.renderOrder = 2;                                                                        // soft contact shade under each man
@@ -166,13 +260,25 @@
   const _base = new T3.Matrix4(), _m4 = new T3.Matrix4(), _m5 = new T3.Matrix4(), _q = new T3.Quaternion(), _q2 = new T3.Quaternion(), _v = new T3.Vector3(), _v2 = new T3.Vector3(), _s = new T3.Vector3(1, 1, 1), _e = new T3.Euler();
   const UPY = new T3.Vector3(0, 1, 0), DOWN = new T3.Vector3(0, -1, 0);
   let FRAME_DT = 1 / 60, SIM_T = 0;
-  function anim(m, x, y) {
+  // The step: every man of a unit treads in the same cadence (one shared phase per unit, advanced by the unit's mean
+  // speed over the web's step, TUNE.moviment.pas), left foot first; a man standing still lets his legs come to rest.
+  const STEP_M = typeof STEP === 'number' ? STEP : 0.65, CADENCE = new WeakMap(), LIVE = new Set();
+  function cadence(u) { let g = CADENCE.get(u); if (!g) { g = { ph: 0, acc: 0, n: 0, idle: 0 }; CADENCE.set(u, g); } LIVE.add(g); return g; }
+  function stepCadences() {
+    for (const g of LIVE) {
+      if (g.n) { g.ph += FRAME_DT * (g.acc / g.n) / STEP_M * Math.PI; g.idle = 0; }
+      else if ((g.idle += FRAME_DT) > 0.5) g.ph = 0;
+      g.acc = g.n = 0;
+    }
+  }
+  function anim(m, x, y, g) {
     let a = MEM.get(m);
-    if (!a) { a = { x, y, ph: Math.random() * 6, amp: 0, pose: null, pv: new T3.Vector3(), pq: new T3.Quaternion(), seed: Math.random() }; MEM.set(m, a); }
+    if (!a) { a = { x, y, ph: 0, amp: 0, pose: null, pv: new T3.Vector3(), pq: new T3.Quaternion(), seed: Math.random() }; MEM.set(m, a); }
     const d = Math.hypot(x - a.x, y - a.y); a.x = x; a.y = y;
-    const sp = d / Math.max(1e-3, FRAME_DT);
-    if (d < 1.5) a.ph += d / 0.74 * Math.PI;                                                      // one leg swing per web step (0.74 m)
-    a.amp += ((sp > 0.25 ? Math.min(1, sp / 1.2) : 0) - a.amp) * Math.min(1, FRAME_DT * 8);
+    const sp = d < 1.5 ? d / Math.max(1e-3, FRAME_DT) : 0;
+    if (g) { if (sp > 0.2) { g.acc += sp; g.n++; } a.ph = g.ph; }
+    else a.ph += d < 1.5 ? d / STEP_M * Math.PI : 0;
+    a.amp += ((sp > 0.2 ? Math.min(1, sp / 0.7) : 0) - a.amp) * Math.min(1, FRAME_DT * 8);
     return a;
   }
   // The loading, simplified (owner 2026-11-30): the right hand goes to the cartridge box, to the mouth, primes the pan,
@@ -186,13 +292,13 @@
     if (k < 0.86) { const r = (k - 0.36) / 0.5, b = Math.abs(Math.sin(r * Math.PI * 3)); return musketAt(1.35 + 0.35 * b, out).add(_v2.set(0, 0.0, 0.04)); }
     return musketAt(0.9, out);
   }
-  const SHOULDER = [new T3.Vector3(0, 1.42, -0.2), new T3.Vector3(0, 1.42, 0.2)];
+  const SHOULDER = [new T3.Vector3(0, 1.42, -0.23), new T3.Vector3(0, 1.42, 0.23)];
   const _hand = new T3.Vector3(), _dir = new T3.Vector3(), _mq = new T3.Quaternion(), _tapAt = new T3.Vector3(0.5, 1.4, 0.1);   // the shoulder of the man ahead
   function armTo(set, idx, base, side, target) {                                                // one rigid arm from the shoulder towards the hand's target
     const S = SHOULDER[side];
     _dir.subVectors(target, S); const len = _dir.length() || 1; _dir.divideScalar(len);
     _q2.setFromUnitVectors(DOWN, _dir);
-    _m4.compose(S, _q2, _s.set(1, Math.max(0.7, Math.min(1.12, len / ARM_L)), 1)); _s.set(1, 1, 1);
+    _m4.compose(S, _q2, _s.set(1, Math.max(0.6, Math.min(1.12, len / ARM_L)), 1)); _s.set(1, 1, 1);
     set.arm.setMatrixAt(idx.a++, _m5.multiplyMatrices(base, _m4));
     if (_ins) for (const k of _ins[side]) { const I = INS[k]; if (I.count < I.max) I.setMatrixAt(I.count++, _m5); }
   }
@@ -201,8 +307,8 @@
   let _ins = null;
   const INS = {};
   {
-    const lace = (n, hex, edge) => { const P = []; for (let i = 0; i < n; i++) { const y = -ARM_L + 0.13 + i * 0.04; P.push(piece(cyl(0.061, 0.058, 0.024, 7), hex, 0, y, 0)); if (edge) P.push(piece(cyl(0.0605, 0.0595, 0.006, 7), edge, 0, y + 0.015, 0)); } return merge(P); };
-    const chev = (n, hex, edge) => { const P = []; for (let i = 0; i < n; i++) { const y = -0.17 - i * 0.042; for (const sx of [-1, 1]) { P.push(piece(box(0.1, 0.026, 0.014), hex, sx * 0.034, y, -0.066, 0, 0, sx * 0.6)); if (edge) P.push(piece(box(0.1, 0.007, 0.015), edge, sx * 0.034, y - 0.016, -0.066, 0, 0, sx * 0.6)); } } return merge(P); };
+    const lace = (n, hex, edge) => { const P = []; for (let i = 0; i < n; i++) { const y = -0.46 + i * 0.04; P.push(piece(cyl(0.066, 0.064, 0.024, 6), hex, 0, y, 0)); if (edge) P.push(piece(cyl(0.0655, 0.0645, 0.006, 6), edge, 0, y + 0.015, 0)); } return merge(P); };
+    const chev = (n, hex, edge) => { const P = []; for (let i = 0; i < n; i++) { const y = -0.17 - i * 0.042; for (const sx of [-1, 1]) { P.push(piece(box(0.1, 0.026, 0.014), hex, sx * 0.034, y, -0.077, 0, 0, sx * 0.6)); if (edge) P.push(piece(box(0.1, 0.007, 0.015), edge, sx * 0.034, y - 0.016, -0.077, 0, 0, sx * 0.6)); } } return merge(P); };
     const defs = { cpl: lace(2, '#f4f1e8', '#b3261e'), sg: lace(1, '#d9dde2', '#b3261e'), sgm: lace(2, '#d9dde2', '#b3261e'),
       c1: chev(1, '#b3261e'), c2: chev(2, '#b3261e'), c3: chev(3, '#b3261e'), s3: chev(3, '#d9dde2', '#b3261e') };
     for (const [k, g] of Object.entries(defs)) { const m = inst(g, MAXMEN * 2); m.max = MAXMEN * 2; m.castShadow = false; INS[k] = m; }
@@ -225,22 +331,31 @@
   const _resetRoll = reset;
   reset = function () { const r = _resetRoll.apply(this, arguments); try { rollCall(); } catch (e) { console.error(e); } return r; };
   // Writes one man (body, legs, arms, musket) into the instanced meshes. fall: 0 standing .. 1 lying on his back.
+  const _m6 = new T3.Matrix4(), _m7 = new T3.Matrix4();
   function putMan(set, idx, x, y, h, a, pose, fall = 0, ld = 1, extra) {
     _ins = extra && extra.ins || null;
-    const sw = Math.sin(a.ph) * 0.55 * a.amp * (1 - fall), bob = Math.abs(Math.cos(a.ph)) * 0.05 * a.amp;
+    // Walk: each thigh swings 0.42 rad about the hip; the knee bends while its leg swings forward and the foot clears
+    // the ground; the hips drop as the legs open (the standing leg stays straight); the body leans a little forward and
+    // the hanging arms swing against the legs.
+    const p = a.ph, mv = a.amp * (1 - fall), A = 0.42 * mv, lean = 0.05 * mv;
+    const legPh = (s) => s < 0 ? p : p + Math.PI;
+    const drop = 0.86 * (1 - Math.cos(A * Math.abs(Math.sin(p))));
     const gy = hgt(x, y);
     _q.setFromAxisAngle(UPY, -h);
     if (fall > 0) { const e = fall < 1 ? 1 - Math.pow(1 - fall, 3) : 1; _q2.setFromEuler(_e.set(0, 0, e * Math.PI / 2)); _q.multiply(_q2); }
-    const base = _base.compose(_v.set(x, gy + (fall > 0 ? 0.14 * fall : bob), y), _q, _s);
-    if (fall > 0) base.multiply(_m5.makeTranslation(0.0, 0, 0));
+    else if (lean) _q.multiply(_q2.setFromEuler(_e.set(0, 0, -lean)));
+    const base = _base.compose(_v.set(x, gy + (fall > 0 ? 0.14 * fall : -drop), y), _q, _s);
     set.body.setMatrixAt(idx.b++, base);
     for (const s of [-1, 1]) {
-      _m4.compose(_v.set(0, 0.86, s * 0.1), _q2.setFromEuler(_e.set(0, 0, s * sw)), _s);
-      set.leg.setMatrixAt(idx.l++, _m5.multiplyMatrices(base, _m4));
+      const c = Math.cos(legPh(s)), knee = c > 0 ? 1.05 * mv * c * c : 0.06 * mv;
+      _m4.compose(_v.set(0, 0.86, s * 0.115), _q2.setFromEuler(_e.set(0, 0, A * Math.sin(legPh(s)) + lean)), _s);
+      _m5.multiplyMatrices(base, _m4); set.leg.setMatrixAt(idx.l, _m5);
+      _m6.makeRotationZ(-knee).setPosition(0, -KNEE, 0);
+      set.shin.setMatrixAt(idx.l++, _m7.multiplyMatrices(_m5, _m6));
     }
     if (fall < 1 && idx.blob && idx.blob.n < MAXMEN * 3) BLOBS.setMatrixAt(idx.blob.n++, _m4.compose(_v.set(x, gy + 0.03, y), _q.identity(), _s.set(1 - fall, 1, 1 - fall)));
     _s.set(1, 1, 1);
-    const hang = (side, out) => out.set(0.02 - (side ? 1 : -1) * sw * 0.25, 0.87, side ? 0.24 : -0.24);
+    const hang = (side, out) => { const al = (side ? 1 : -1) * 0.36 * mv * Math.sin(p); return out.set(0.03 + Math.sin(al) * 0.62, 1.42 - Math.cos(al) * 0.62, side ? 0.27 : -0.27); };
     if (extra && extra.sabre) {                                                                // officer: sabre upright in the right hand
       hang(0, _hand); armTo(set, idx, base, 0, _hand);
       _hand.set(0.2, 1.0, 0.22); armTo(set, idx, base, 1, _hand);
@@ -732,22 +847,23 @@
     // the men: our company, the AI units (allies of the 9e and the Austrians), the cadre, the dead
     const idx = {}, shared = { m: { n: 0 }, blob: { n: 0 }, sab: { n: 0 } };
     for (const k of Object.keys(MEN)) idx[k] = Object.assign({ b: 0, l: 0, a: 0 }, shared);
-    const put = (k, m, x, y, h, pose, fall, ld, extra) => { const I = idx[k]; if (I.b >= MAXMEN) return; if (!fall) [x, y] = stepRound(m, x, y); putMan(MEN[k], I, x, y, h, anim(m, x, y), pose, fall || 0, ld ?? 1, extra); };
+    const put = (k, m, x, y, h, pose, fall, ld, extra, g) => { const I = idx[k]; if (I.b >= MAXMEN) return; if (!fall) [x, y] = stepRound(m, x, y); putMan(MEN[k], I, x, y, h, anim(m, x, y, g), pose, fall || 0, ld ?? 1, extra); };
+    stepCadences();
     const arms = armMode();
     if (TAPS.size && co.state !== 'auto') for (const [m, p] of TAPS) if (p.t < 0) TAPS.delete(m);   // a new order: no more taps pending
     for (const k in INS) INS[k].count = 0;
-    const ours = (u) => { for (const m of u.members) { const tp = u === co && TAPS.size ? tapOf(m) : 0, ins = ROLL.get(m); put('fr', m, m.x, m.y, m.h + (m.hd || 0), arms ? POSE[armOf(m)] || POSE.portez : null, 0, m.ld ?? 1, tp || ins ? { tap: tp, ins } : null); } };
+    const ours = (u) => { for (const m of u.members) { const tp = u === co && TAPS.size ? tapOf(m) : 0, ins = ROLL.get(m); put('fr', m, m.x, m.y, m.h + (m.hd || 0), arms ? POSE[armOf(m)] || POSE.portez : null, 0, m.ld ?? 1, tp || ins ? { tap: tp, ins } : null, cadence(u)); } };
     ours(co); if (typeof SQ !== 'undefined' && SQ && SQ.G && SQ.G.members) ours(SQ.G);
     const aiPose = (u) => u.script ? (u.rest ? POSE.repose : POSE.portez) : u.ai ? (u.ph === 'aim' || u.ph === 'fire' ? POSE.joue : u.ph === 'load' && u.reload > 0 ? POSE.charge : POSE.portez) : (u.shoots && u.alert && u.reload > 0 ? POSE.charge : u.aimT > 0 ? POSE.joue : POSE.portez);
     const aiLd = (u) => u.reloadMax ? Math.max(0, Math.min(1, 1 - u.reload / u.reloadMax)) : 0.5;
-    for (const a of ALLY) for (const m of a.men) if (m.alive) put('al', m, m.x, m.y, m.h ?? a.h, aiPose(a), 0, aiLd(a));
+    for (const a of ALLY) for (const m of a.men) if (m.alive) put('al', m, m.x, m.y, m.h ?? a.h, aiPose(a), 0, aiLd(a), null, cadence(a));
     for (const e of ENEMY) for (const m of e.men) {
       if (m.gone || (!m.alive && !m.fl)) continue;
-      put('au', m, m.x, m.y, m.fl ? Math.atan2(m.fl.vy, m.fl.vx) : (m.h ?? e.h), m.fl ? POSE.portez : aiPose(e), 0, aiLd(e));
+      put('au', m, m.x, m.y, m.fl ? Math.atan2(m.fl.vy, m.fl.vx) : (m.h ?? e.h), m.fl ? POSE.portez : aiPose(e), 0, aiLd(e), null, m.fl ? null : cadence(e));
     }
     let fi = 0;
     if (window.V3D_CADRE) for (const c of V3D_CADRE.list()) {
-      put(c.uni, c.ref, c.x, c.y, c.h, c.pose ? POSE[c.pose] : null, 0, 1, c.sabre ? { sabre: true } : c.role === 'gd' ? { ins: [['sg', 'c2'], ['sg']] } : c.role === 't' ? { ins: [['sgm', 's3'], ['sgm']] } : null);
+      put(c.uni, c.ref, c.x, c.y, c.h, c.pose ? POSE[c.pose] : null, 0, 1, c.sabre ? { sabre: true } : c.role === 'gd' ? { ins: [['sg', 'c2'], ['sg']] } : c.role === 't' ? { ins: [['sgm', 's3'], ['sgm']] } : null, cadence(co));
       if (c.fanion && fi < FANIONS.length) { const a = MEM.get(c.ref); if (a) placeFanion(FANIONS[fi++], c, a); }
     }
     for (let i = fi; i < FANIONS.length; i++) FANIONS[i].visible = false;
@@ -757,7 +873,7 @@
       if (bi < 400 && c.t > 0.6) { const g = Math.min(1, 0.2 + 0.8 * Math.sqrt((c.t - 0.6) / 1.8)), r = Math.max(...c.rad) * g * 1.3; BLOOD.setMatrixAt(bi++, _m4.compose(_v.set(c.x + c.ox, hgt(c.x + c.ox, c.y + c.oy) + 0.06, c.y + c.oy), _q.identity(), _s.set(r, 1, r * 0.8))); }
     }
     _s.set(1, 1, 1);
-    for (const k of Object.keys(MEN)) { const S = MEN[k]; S.body.count = idx[k].b; S.leg.count = idx[k].l; S.arm.count = idx[k].a; S.body.instanceMatrix.needsUpdate = S.leg.instanceMatrix.needsUpdate = S.arm.instanceMatrix.needsUpdate = true; }
+    for (const k of Object.keys(MEN)) { const S = MEN[k]; S.body.count = idx[k].b; S.leg.count = S.shin.count = idx[k].l; S.arm.count = idx[k].a; S.body.instanceMatrix.needsUpdate = S.leg.instanceMatrix.needsUpdate = S.shin.instanceMatrix.needsUpdate = S.arm.instanceMatrix.needsUpdate = true; }
     MUSKETS.count = shared.m.n; MUSKETS.instanceMatrix.needsUpdate = true;
     for (const k in INS) INS[k].instanceMatrix.needsUpdate = true;
     SABRES.count = shared.sab.n; SABRES.instanceMatrix.needsUpdate = true;
@@ -834,7 +950,7 @@
   }
   draw = frame;
 
-  window.V3D_VIEW = { taps: TAPS, get ghosted() { return world ? world.ghosted.size : 0; }, get tilt() { return tilt; }, set tilt(v) { tilt = Math.max(TILT_MIN, Math.min(TILT_MAX, v)); } };   // for checks from the console
+  window.V3D_VIEW = { taps: TAPS, fig: { bodyGeo, legGeo, shinGeo, armGeo, KNEE, musketGeo, UNIFORM, MAT }, get ghosted() { return world ? world.ghosted.size : 0; }, get tilt() { return tilt; }, set tilt(v) { tilt = Math.max(TILT_MIN, Math.min(TILT_MAX, v)); } };   // for checks from the console
   // Prototype entry: «#nivell10» in the address opens level 10 straight away.
   if (/nivell10/.test(location.hash)) setTimeout(() => { try { startLevel(9); } catch (e) { console.error(e); } }, 1200);
 })();

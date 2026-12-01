@@ -90,6 +90,20 @@
   #board3 .bt3.feu{color:var(--ecarlate)!important}
   #rose3 button:disabled,#board3 button:disabled{opacity:.36!important}
   #rose3 .chip3{width:62px;height:48px;margin:-24px 0 0 -31px}
+
+  /* the web game's own "#controls button" rule (index.html) outranks the classes above; these restate the glass
+     interface's type, padding, radius and display so the labels stay inside their buttons */
+  #controls .chip3,#controls .bt3,#controls .seg3,#controls .ctr3,#controls .pace3,#controls #ctrBtn3,#controls #sndBtn3{justify-content:center;letter-spacing:0}
+  #controls .chip3{font:600 10px/1.05 var(--label);padding:2px;gap:2px;border-radius:12px;display:flex;white-space:normal;text-align:center}
+  #controls .bt3{font:600 10.5px/1.05 var(--label);letter-spacing:.02em;padding:0 5px;gap:4px;border-radius:7px;display:flex;white-space:normal;text-align:center}
+  #controls .bt3.feu{font-size:13px}
+  #controls .seg3{font:600 9px var(--label);padding:9px 2px 0;gap:0;border-radius:0}
+  #controls .ctr3{font:700 12px/1.05 var(--label);letter-spacing:.06em;padding:2px;gap:2px;border-radius:50%;display:flex;white-space:normal;text-align:center}
+  #controls .ctr3.halte{font-size:14px}
+  #controls .pace3{font:600 10px var(--label);padding:0;border-radius:13px;display:none}
+  #controls #rose3:hover .pace3.on,#controls .pace3.cur.on{display:flex}
+  #controls #ctrBtn3{font:600 11px var(--label);letter-spacing:.06em;padding:0 12px;gap:6px;border-radius:15px}
+  #controls #sndBtn3{padding:0;border-radius:50%;display:flex}
     `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
