@@ -1989,6 +1989,7 @@ function updateCo(dt) {
   updateChaos();
   updateFixeReminder(dt);
   if (formationName() === 'línia') co.lineH = co.members[0].h;           // darrera orientació en línia: «Front!» hi torna
+  driftApply(dt);
   // Gir del cap (alineament, CD-03)
   for (const m of co.members) {
     const d = (m.ht || 0) - (m.hd || 0), st = TUNE.moviment.girCap * dt;
@@ -2817,9 +2818,8 @@ function aiReformTick(u, dt) {                   // true mentre es desplega (ale
     u.reforming = 0.001; const c = Math.cos(u.h), sn = Math.sin(u.h); let i = 0;
     for (const m of u.men) { const rk = Math.floor(i / 10), f = i % 10, a = -rk * RANK_GAP, l = (5 - 0.5 - f) * FRONT; m.x0 = m.x; m.y0 = m.y; m.x1 = u.cx + c * a - sn * l; m.y1 = u.cy + sn * a + c * l; i++; }
   }
-  u.reforming += dt / 3.5; const p = Math.min(1, u.reforming), e = p * p * (3 - 2 * p);
-  for (const m of u.men) { m.x = m.x0 + (m.x1 - m.x0) * e; m.y = m.y0 + (m.y1 - m.y0) * e; }
-  if (p >= 1) { u.colRef = null; u.reforming = 0; u.nf = 10; let i = 0; for (const m of u.men) m.rank = Math.floor(i++ / 10); u.reload = Math.max(u.reload, 1.5); }
+  u.reforming += dt;                                                         // owner 2026-12-01: each man walks to his place in the line (the web: all slide together in 3.5 s)
+  if (aiWalkMen(u, u.men.map(m => ({ x: m.x1, y: m.y1 })), DRILL.speed('reinforce'), dt) || u.reforming > 20) { u.colRef = null; u.reforming = 0; u.nf = 10; let i = 0; for (const m of u.men) m.rank = Math.floor(i++ / 10); u.reload = Math.max(u.reload, 1.5); }
   return true;
 }
 function aiGroups(side) {                       // contra qui lluita una unitat: els austríacs, contra el jugador i els aliats; els francesos, contra els austríacs
@@ -2861,21 +2861,46 @@ function aiLayout(u) {                          // lloc de cada home en una lín
 }
 function aiDis(u, d) {                          // desordre visual d'una unitat d'IA (0..1): cada home s'escampa una mica del seu lloc
   d = Math.max(0, Math.min(1, d)); const dd = d - (u.disA || 0); if (!dd) return;
-  for (const v of u.men) { if (v.jx === undefined) { v.jx = (Math.random() - 0.5); v.jy = (Math.random() - 0.5); } v.x += v.jx * dd; v.y += v.jy * dd; }
+  for (const v of u.men) { if (v.jx === undefined) { v.jx = (Math.random() - 0.5) * 0.5; v.jy = (Math.random() - 0.5) * 0.5; } v.x += v.jx * dd; v.y += v.jy * dd; }   // owner 2026-12-01: half the web's spread (±0.15 m)…
   u.dis = d; u.disA = d;
+  keepApart(u.men.filter(v => v.alive));                                    // …and nobody inside another
+}
+// Owner 2026-12-01 (3D game): the men of a regiment going to new places in it (closing the files, dressing, deploying
+// from column) walk there one by one facing the way, at the given pace, then face the regiment's front; never through
+// each other. tg[i]: the place of u.men[i]. True once all are there.
+const AI_WAIT = 1.5;                             // s a man waits for the way to clear before he steps by anyway
+function aiWalkMen(u, tg, sp, dt) {
+  let all = true; const live = [];
+  for (const v of u.men) if (v.alive) live.push(v);
+  u.men.forEach((v, i) => { if (!v.alive || !tg[i]) return; if (v.h === undefined) v.h = u.h;
+    const x0 = v.x, y0 = v.y, there = walkRound(v, tg[i].x, tg[i].y, sp * dt, TURN_TURN, dt, u.h, live);
+    // he waits while the next step would take him into a man (who may still be turning), at most WAIT s
+    const into = live.some(w => w !== v && Math.hypot(v.x - w.x, v.y - w.y) < WALK.gap + 0.03 && Math.hypot(v.x - w.x, v.y - w.y) < Math.hypot(x0 - w.x, y0 - w.y));
+    if (into && (v.wt = (v.wt || 0) + dt) < AI_WAIT) { v.x = x0; v.y = y0; all = false; return; }
+    if (!into) v.wt = 0;
+    if (there) delete v.h; else all = false; });
+  keepApart(live);
+  return all;
 }
 function aiClose(u, live, dt) {                  // «Serrez les files»: quan cauen homes, els del 2n rengle avancen i ocupen el davant (si no, es quedarien sense 1r rengle que els empari)
   const n = live.length;
   if (u.nAl !== n) {
     u.nAl = n; if (!u.nf0) u.nf0 = u.nf || Math.round(u.men.length / 2);
-    u.nf = Math.max(1, Math.min(u.nf0, Math.ceil(n / 2))); let k = 0;
-    for (const v of u.men) if (v.alive) v.rank = k++ < u.nf ? 0 : 1;
+    u.nf = Math.max(1, Math.min(u.nf0, Math.ceil(n / 2)));
+    // Owner 2026-12-01 (3D game): each man takes the nearest free place of the closed-up line, so the files close with
+    // the least walking and nobody crosses another (the web: every man shifted one place along the line).
+    const dead = u.men.filter(v => !v.alive); u.men = live.slice().concat(dead);
+    const tg = aiLayout(u), pairs = [];
+    live.forEach((v, i) => tg.forEach((t, j) => { if (j < live.length) pairs.push([Math.hypot(t.x - v.x, t.y - v.y), i, j]); }));
+    pairs.sort((a, b) => a[0] - b[0]);
+    const slot = new Array(live.length), used = new Set();
+    for (const [, i, j] of pairs) if (!used.has(i) && slot[j] === undefined) { slot[j] = live[i]; used.add(i); }
+    u.men = slot.concat(dead);
+    slot.forEach((v, j) => { v.rank = j < u.nf ? 0 : 1; });
     u.closing = true;
   }
   if (!u.closing) return;
-  const tg = aiLayout(u); let moving = false;
-  u.men.forEach((v, i) => { if (!v.alive) return; const dx = tg[i].x - v.x, dy = tg[i].y - v.y, d = Math.hypot(dx, dy), s = 2.2 * dt; if (d > 0.05) { moving = true; const f = Math.min(1, s / d); v.x += dx * f; v.y += dy * f; } });
-  if (!moving) u.closing = false;
+  if (aiWalkMen(u, aiLayout(u), DRILL.speed('reinforce'), dt)) u.closing = false;   // owner 2026-12-01: they walk to the files at the pas accéléré (the web: a 2.2 m/s slide)
 }
 const aiSp = dt => DRILL.speed('advance') * dt;          // drill.js: every regiment advances at the pas ordinaire (the web: accéléré, level.aiPace)
 function aiMergeStep(u, dt) {                  // reserva que va cap al regiment que ha caigut i s'hi ajunta (un sol regiment)
@@ -2894,8 +2919,8 @@ function aiUnitTick(u, side, dt) {
   u.supp = Math.max(0, (u.supp || 0) - T.supDecau * dt);
   if (u.reload > 0) u.reload -= dt;
   if (u.gap > 0) u.gap -= dt;
-  if (!u.colRef && !u.reforming && !u.jager && !u.gun && u.state !== 'retreat') aiClose(u, live, dt);
   if (u.about) { aiAboutOrWheel(u, u.h, 0, dt); return; }                 // drill.js: a demi-tour, once begun, is finished before anything else
+  if (!u.colRef && !u.reforming && !u.jager && !u.gun && u.state !== 'retreat') aiClose(u, live, dt);
   if (u.state === 'retreat') {                                              // drill.js (owner 2026-12-01): demi-tour à droite in place, then back in order at the retreat pace (the web: a fast spin about the centre)
     u.ph = 'move';
     DRILL.march(u, u.cx + Math.cos(u.awayH) * 100, u.cy + Math.sin(u.awayH) * 100, 'retreat', dt);
@@ -2941,11 +2966,12 @@ function aiUnitTick(u, side, dt) {
     if (av) {                                                                // casa o arbre al davant: gira per esquivar-lo
       u.stk = (u.stk || 0) + dt; if (u.stk > A.evita.encallat) { u.ign = A.evita.ignora; u.stk = 0; }
       aiWheel(u, av.turn * Math.min(A.evita.girar, aiWheelRate(u)) * dt);
-      if (!av.stop) { const sp = aiSp(dt) * A.evita.vel; aiMove(u, Math.cos(u.h) * sp, Math.sin(u.h) * sp); aiDis(u, Math.min(0.6, (u.dis || 0) + sp * 0.025)); }
+      if (!av.stop && !u.closing) { const sp = aiSp(dt) * A.evita.vel; aiMove(u, Math.cos(u.h) * sp, Math.sin(u.h) * sp); aiDis(u, Math.min(0.6, (u.dis || 0) + sp * 0.025)); }
     } else {
       u.stk = Math.max(0, (u.stk || 0) - dt);
       if (Math.abs(st) > 1e-5) aiWheel(u, st);
-      if (d > hold && !u.stay && Math.abs(diff) < A.tolMarxa) { const sp = aiSp(dt); aiMove(u, Math.cos(u.h) * sp, Math.sin(u.h) * sp); aiDis(u, Math.min(0.6, (u.dis || 0) + sp * 0.025)); }
+      // owner 2026-12-01: a regiment closes its files before it marches on (!u.closing)
+      if (d > hold && !u.stay && !u.closing && Math.abs(diff) < A.tolMarxa) { const sp = aiSp(dt); aiMove(u, Math.cos(u.h) * sp, Math.sin(u.h) * sp); aiDis(u, Math.min(0.6, (u.dis || 0) + sp * 0.025)); }
     }
     if (best && d <= hold && Math.abs(diff) < 0.08 && !av) { u.ph = 'stop'; u.gap = GAP; }   // ja és al lloc: s'atura i espera abans de la següent ordre
     return;
@@ -2953,9 +2979,8 @@ function aiUnitTick(u, side, dt) {
   if (u.gap > 0) return;
   if (ph === 'stop') { if ((u.dis || 0) > 0.02) { u.ph = 'align'; u.alT = 0; u.alS = u.men.map(v => ({ x: v.x, y: v.y })); } else { u.ph = 'load'; u.gap = GAP; } return; }
   if (ph === 'align') {                                                      // alineament: cada home torna al seu lloc de la línia
-    u.alT += dt; const k = Math.min(1, u.alT / 1.4), e = k * k * (3 - 2 * k), tg = aiLayout(u);
-    u.men.forEach((v, i) => { const s0 = u.alS[i]; if (v.alive && s0) { v.x = s0.x + (tg[i].x - s0.x) * e; v.y = s0.y + (tg[i].y - s0.y) * e; } });
-    if (k >= 1) { u.dis = 0; u.disA = 0; u.ph = 'load'; u.gap = GAP; }
+    u.alT += dt;                                                             // owner 2026-12-01: each man dresses to his place at the pas ordinaire (the web: all slide in 1.4 s)
+    if (aiWalkMen(u, aiLayout(u), DRILL.speed('advance'), dt) || u.alT > 6) { u.dis = 0; u.disA = 0; u.ph = 'load'; u.gap = GAP; }
     return;
   }
   if (ph === 'load') { if (u.reload > 0) return; u.ph = 'aim'; u.gap = GAP; u.aimT = 0; return; }   // carrega (el rellotge es veu damunt la unitat) i espera abans d'apuntar
@@ -3280,8 +3305,14 @@ function driftStep() {
     const n = TUNE.desordre.pas * driftK() * marchDes() * (wr && inWood(m.x, m.y) ? OWNER.bosc.desordre : 1), R = TUNE.desordre.retorn;
     const ax = (Math.random() - 0.5) * n - R * m.dx;
     const ay = (Math.random() - 0.5) * n - R * m.dy;
-    m.x += ax; m.y += ay; m.dx += ax; m.dy += ay;
+    m.qx = (m.qx || 0) + ax; m.qy = (m.qy || 0) + ay;            // owner 2026-12-01: applied over the next frames (driftApply), not as a hop
   }
+}
+// The drift of each step is walked over about a third of a second, and two men never end up inside each other.
+function driftApply(dt) {
+  const k = Math.min(1, dt * 8); let any = false;
+  for (const m of co.members) if (m.qx || m.qy) { const ax = m.qx * k, ay = m.qy * k; m.x += ax; m.y += ay; m.dx += ax; m.dy += ay; m.qx -= ax; m.qy -= ay; if (Math.abs(m.qx) + Math.abs(m.qy) < 1e-5) m.qx = m.qy = 0; any = true; }
+  if (any) keepApart(co.members);
 }
 function disorderRms() {
   let s = 0;
@@ -3331,6 +3362,36 @@ function breakSquare() {
   co.sq = null;
   const ord = co.members.slice().sort((p, q) => (Math.atan2(p.y - c.y, p.x - c.x) - Math.atan2(q.y - c.y, q.x - c.x)));
   startAuto([{ list: ord.map((m, i) => { const rk = i % 2, fl = Math.floor(i / 2), a = -rk * RANK_GAP + RANK_GAP / 2, l = (nf / 2 - 0.5 - fl) * FRONT; const o = rel && rel.get(m), aa = o ? o.a : a, ll = o ? o.l : l; return { m, tasks: [{ path: [{ x: c.x + fw.x * aa + lt.x * ll, y: c.y + fw.y * aa + lt.y * ll }], i: 0 }, { rot: h }] }; }) }], true, SQ_RUN * 0.85, false);
+}
+// Owner 2026-12-01 (3D game): how a man walks to a place. Farther than `side` he faces the way he walks, and he only
+// steps off once he faces it (ahead: the share of his pace he makes while still turning); within `side` he may dress
+// sideways or back, as the manual's alignments. `gap`: two men never come closer than this.
+const WALK = { side: 0.7, gap: 0.27, ahead: e => { const c = Math.cos(e); return c <= 0.6 ? 0 : Math.pow((c - 0.6) / 0.4, 2); } };   // ahead: no step until within 53° of the way
+function walkTo(m, tx, ty, budget, rate, dt, finalH) {            // one frame of a man walking to (tx, ty); true when there and facing finalH
+  const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy);
+  const face = h => { const e = wrapA(h - m.h); m.h += Math.sign(e) * Math.min(Math.abs(e), rate * dt); };
+  if (d <= budget) { m.x = tx; m.y = ty; if (finalH !== undefined) face(finalH); return finalH === undefined || Math.abs(wrapA(finalH - m.h)) < 1e-3; }
+  if (d > WALK.side) { const w = Math.atan2(dy, dx); face(w); budget *= WALK.ahead(wrapA(w - m.h)); }
+  else if (finalH !== undefined) face(finalH);
+  m.x += dx / d * budget; m.y += dy / d * budget; return false;
+}
+// walkTo, but a man with farther to go steps round any man in his way, by the free side (DRILL.clearWay), or waits.
+function walkRound(m, tx, ty, budget, rate, dt, finalH, others) {
+  const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy);
+  if (d <= WALK.side) return walkTo(m, tx, ty, budget, rate, dt, finalH);
+  const a0 = Math.atan2(dy, dx), sd = m.dev || 1; let a = null;
+  for (const o of [0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5]) { const k = a0 + o * sd; if (DRILL.clearWay(m, k, others, Math.min(0.7, d), 0.25)) { a = k; if (o) m.dev = Math.sign(o * sd); break; } }
+  if (a === null) { if (finalH !== undefined) { const e = wrapA(finalH - m.h); m.h += Math.sign(e) * Math.min(Math.abs(e), rate * dt); } return false; }   // waits facing the front
+  const e = wrapA(a - m.h); m.h += Math.sign(e) * Math.min(Math.abs(e), rate * dt);
+  const s = Math.min(d, budget * WALK.ahead(wrapA(a - m.h))); m.x += Math.cos(a) * s; m.y += Math.sin(a) * s;
+  return false;
+}
+function keepApart(men, gap, maxStep) {                                     // the men never stand inside each other: a pair too close steps apart, gently (at most 1.2 cm a frame each)
+  const g = gap || WALK.gap;
+  for (let i = 0; i < men.length; i++) for (let j = i + 1; j < men.length; j++) {
+    const a = men[i], b = men[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+    if (d < g && d > 1e-6) { const k = Math.min((g - d) / 2, maxStep || 0.012) / d; a.x -= dx * k; a.y -= dy * k; b.x += dx * k; b.y += dy * k; if (a.dx !== undefined) { a.dx -= dx * k; a.dy -= dy * k; b.dx += dx * k; b.dy += dy * k; } }
+  }
 }
 function startAuto(phases, relabelEnd, speed, keepDrift) {
   co.state = 'auto';
@@ -3382,13 +3443,21 @@ function updateAuto(dt) {
         }
         const p = t.path[t.i];
         const dx = p.x - e.m.x, dy = p.y - e.m.y, dist = Math.hypot(dx, dy);
+        // Owner 2026-12-01 (3D game): nobody slides. A man keeps his heading only for a dressing step (WALK.side);
+        // a longer way he walks facing it (turning first), and afterwards faces again the way he faced.
+        if (t.keep && t.i === 0 && t.long === undefined) {
+          let L = Math.hypot(t.path[0].x - e.m.x, t.path[0].y - e.m.y); for (let k = 1; k < t.path.length; k++) L += Math.hypot(t.path[k].x - t.path[k - 1].x, t.path[k].y - t.path[k - 1].y);
+          const along = Math.abs(Math.cos(Math.atan2(dy, dx) - e.m.h));
+          t.long = L > WALK.side && along < 0.9; if (t.long) { t.keep = false; t.restore = e.m.h; }
+        }
         if (dist > 0.02 && !t.keep) {
           const dh = wrapA(Math.atan2(dy, dx) - e.m.h), mx = ROT_RATE * 3 * dt;
           e.m.h += Math.abs(dh) <= mx ? dh : Math.sign(dh) * mx;
+          if (dist > WALK.side) budget *= WALK.ahead(wrapA(Math.atan2(dy, dx) - e.m.h));          // turns before stepping off
         }
         if (dist <= budget) {
           e.m.x = p.x; e.m.y = p.y; budget -= dist; t.i++;
-          if (t.i >= t.path.length) e.q.shift();
+          if (t.i >= t.path.length) { e.q.shift(); if (t.restore !== undefined && !(e.q[0] && e.q[0].rot !== undefined)) e.q.unshift({ rot: t.restore }); }
         } else {
           e.m.x += dx / dist * budget; e.m.y += dy / dist * budget; budget = 0; break;
         }
@@ -3396,6 +3465,7 @@ function updateAuto(dt) {
       if (e.q.length) done = false;
     }
   }
+  if (!ph.wheel) keepApart(co.members, 0, a.speed * dt * 0.6);           // as quick as they walk or run
   if (done) nextPhase();
 }
 
@@ -3518,96 +3588,60 @@ function surLaDroite(dir) {
 //   2) «Par file à gauche – marche!» dues vegades seguides: la columna (sense el wingman) fa una mitja volta i torna caminant pel costat.
 //   3) «Peloton – halte!» quan el primer home arriba a un home de distància del wingman, que s'ha quedat quiet.
 //   4) «Front!» (tots miren on mira el wingman), «À droite – alignement!» (sobre el wingman) i «Fixe!» (el wingman va al seu lloc, a l'altre extrem).
-const CM_U = 1.0;               // m: amplada de la mitja volta (carril interior)
+// Contremarche (CD-06), owner 2026-12-01 (3D game, after EdP 64; departs from the web, where every man slid along his
+// own path at his own speed so that all arrived together, one man stayed as a marker and the rest slid into line):
+//  1. «Peloton par le flanc droit – à droite!»: everyone turns right where he stands (a quarter turn, TURN_T).
+//  2. «Par file à gauche – marche!»: the column marches on at the pas ordinaire; each file turns about to the left at
+//     the same point (the head's place), the front-rank man on the inside shortening his step, and comes back along
+//     the front of the company, CM_U × 2 ahead of the old front rank. Everyone walks the same path at the same pace,
+//     facing where he walks: nobody slides, steps backwards or passes through the ranks.
+//  3. When the head reaches the old left end: «Peloton – halte!», then «Front!»: a quarter turn to the left. The company
+//     faces the rear with its front rank in front and its right on the right (file 0 is still the right file).
+const CM_U = 1.0;               // m: radius of the front-rank man's half circle
 function contremarche() {
   if (co.state !== 'parat' || !co.atencio || busy() || formationName() !== 'línia' || co.hdT !== 0) return;
   say('Contremarche!');
-  const g = lineAxes(), h0 = g.h, wing = pivotMan(-1), ks = TUNE.desordre.cop * ORDER_BY_ID['CD-06'].des * driftK();
-  const Ai = m => (m.x - m.dx) * g.rx + (m.y - m.dy) * g.ry, Bi = m => (m.x - m.dx) * g.fx + (m.y - m.dy) * g.fy;    // coordenades ideals (a = dreta, b = endavant)
-  const aw = Ai(wing), bw = Bi(wing);
-  const nF = co.members.filter(m => !m.rank).length;      // homes per filera (10 a la unitat gran, 5 a mitja unitat)
-  const files = { 0: [], 1: [] };
-  for (const m of co.members) if (m !== wing) files[m.rank ? 1 : 0].push(m);
-  const byA = (x, y) => Ai(x) - Ai(y);
-  const aMax = Math.max(...co.members.map(Ai)), aT = aMax + 1.0, w = (a, b) => ({ x: a * g.rx + b * g.fx, y: a * g.ry + b * g.fy });
-  const items = [];
-  for (const rk of [0, 1]) {
-    const all = co.members.filter(m => (m.rank ? 1 : 0) === rk).sort(byA);        // de l'esquerra a la dreta
-    all.forEach((m, k) => {
-      if (m === wing) return;
-      const j = (nF - 1) - k;                                              // 0 = cap de la columna (extrem dret)
-      const bm = Bi(m), bRet = bw + CM_U + (rk ? RANK_GAP : 0), aStop = aw + FRONT * (1 + j);
-      const aTm = aT + (rk ? 2 * RANK_GAP : 0), pts = [{ x: m.x, y: m.y }, w(aTm, bm), w(aTm, bRet), w(aStop, bRet)];
-      let L = 0; const seg = [];
-      for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); seg.push(d); L += d; }
-      items.push({ m, pts, seg, L, j, rk, hs: [h0 + Math.PI / 2, h0, h0 - Math.PI / 2], fin: w(aStop, bw + (rk ? RANK_GAP : 0)), noise: [(Math.random() - 0.5) * ks, (Math.random() - 0.5) * ks] });
-    });
-  }
-  const head = items.filter(i => i.rk === 0).reduce((a, b) => a.L < b.L ? a : b);
-  const aEnd = aw + FRONT * nF;
-  co.conv = { kind: 'cm', px: wing.x, py: wing.y, R: 1, theta: 0, total: 1, cad: ORD_CADENCE, stepT: 0, pace: 'ordinari', t: 0, st: 0, items, wing, h0, T: head.L / ORD_SPEED,
-              wpath: [{ x: wing.x, y: wing.y }, w(aw, bw - 0.7), w(aEnd, bw - 0.7), w(aEnd, bw)], wl: 0, ws: 0 };
+  const g = lineAxes(), h0 = g.h, ks = TUNE.desordre.cop * ORDER_BY_ID['CD-06'].des * driftK();
+  const Ai = m => (m.x - m.dx) * g.rx + (m.y - m.dy) * g.ry, Bi = m => (m.x - m.dx) * g.fx + (m.y - m.dy) * g.fy;    // ideal coordinates (a = right, b = forward)
+  const as = co.members.map(Ai), aR = Math.max(...as), aL = Math.min(...as);
+  const b0 = co.members.filter(m => !m.rank).reduce((t, m) => t + Bi(m), 0) / Math.max(1, co.members.filter(m => !m.rank).length);   // the front rank's line
+  const rc = CM_U + RANK_GAP / 2, turnL = Math.PI * rc, run = turnL + (aR - aL);                  // the centre line's half circle, and the head's whole walk
+  const items = co.members.map(m => ({ m, s0: Ai(m) - aR, rho: CM_U + (b0 - Bi(m)), noise: [(Math.random() - 0.5) * ks, (Math.random() - 0.5) * ks] }));
+  co.conv = { kind: 'cm', px: 0, py: 0, R: 1, theta: 0, total: 1, cad: ORD_CADENCE, stepT: 0, pace: 'ordinari', t: 0, st: 0, items, h0, g, aR, b0, rc, turnL, run, s: 0 };
   co.state = 'conv'; co.haltReq = false; co.stepT = 0; lastKey = '';
 }
 function cmRot(m, to, rate, dt) { const d = wrapA(to - m.h); m.h += Math.sign(d) * Math.min(Math.abs(d), rate * dt); return Math.abs(wrapA(to - m.h)) < 1e-3; }
+// Where a man is when the centre line of his file has walked s (s < 0: still on the straight before the turn).
+function cmPlace(c, it, s) {
+  const g = c.g, hE = c.h0 + Math.PI / 2, W = (a, b) => ({ x: a * g.rx + b * g.fx, y: a * g.ry + b * g.fy });
+  const cy = c.b0 + CM_U;                                                                     // centre of the half circle
+  if (s <= 0) return { ...W(c.aR + s, cy - it.rho), h: hE };
+  if (s < c.turnL) { const f = s / c.rc; return { ...W(c.aR + it.rho * Math.sin(f), cy - it.rho * Math.cos(f)), h: hE - f }; }
+  return { ...W(c.aR - (s - c.turnL), cy + it.rho), h: hE - Math.PI };
+}
 function updateCm(c, dt) {
   c.t += dt;
-  const A = co.members, h0 = c.h0;
+  const A = co.members, h0 = c.h0, QUARTER = (Math.PI / 2) / TURN_T;
   if (c.st === 0) {                                                  // «Peloton par le flanc droit – à droite!»
     if (c.t < 0.01) say('Peloton par le flanc droit – à droite!');
-    let ok = true;
-    for (const m of A) ok = cmRot(m, m === c.wing ? h0 + Math.PI : h0 + Math.PI / 2, m === c.wing ? 3.2 : 2.4, dt) && ok;
-    if (ok && c.t > 0.9) { c.st = 1; c.t = 0; say('Par file à gauche, marche!'); }
-  } else if (c.st === 1) {                                           // la columna fa la mitja volta i torna caminant
-    const f = Math.min(1, c.t / c.T);
-    for (const it of c.items) {
-      let s = it.L * f, i = 0; while (i < it.seg.length - 1 && s > it.seg[i]) { s -= it.seg[i]; i++; }
-      const u = it.seg[i] > 0 ? Math.min(1, s / it.seg[i]) : 1, a = it.pts[i], b = it.pts[i + 1];
-      it.m.x = a.x + (b.x - a.x) * u; it.m.y = a.y + (b.y - a.y) * u; cmRot(it.m, it.hs[i], 7, dt);
-    }
-    if (f >= 1) { c.st = 2; c.t = 0; say('Peloton, halte!'); SFX.stomp(); }
+    let ok = true; for (const m of A) ok = cmRot(m, h0 + Math.PI / 2, QUARTER, dt) && ok;
+    if (ok && c.t > TURN_T + 0.3) { c.st = 1; c.t = 0; say('Par file à gauche – marche!'); }
+  } else if (c.st === 1) {                                           // every file follows the head round the same half circle
+    c.s = Math.min(c.run, c.s + ORD_SPEED * dt);
+    for (const it of c.items) { const p = cmPlace(c, it, c.s + it.s0); it.m.x = p.x + it.m.dx; it.m.y = p.y + it.m.dy; it.m.h = p.h; }
+    const hd = cmPlace(c, c.items[0], c.s); c.px = hd.x; c.py = hd.y;
+    if (c.s >= c.run) { c.st = 2; c.t = 0; say('Peloton – halte!'); SFX.stomp(); }
   } else if (c.st === 2) {
-    for (const it of c.items) cmRot(it.m, it.hs[2], 7, dt);
     if (c.t > 0.7) { c.st = 3; c.t = 0; say('Front!'); }
-  } else if (c.st === 3) {                                           // «Front!»: tots miren on mira el wingman
-    let ok = true; for (const m of A) ok = cmRot(m, h0 + Math.PI, 5, dt) && ok;
-    if (ok && c.t > 0.5) { c.st = 4; c.t = 0; say('À droite, alignement!'); for (const it of c.items) { it.p0 = { x: it.m.x, y: it.m.y }; } }
-  } else if (c.st === 4) {                                           // alineament sobre el wingman
-    const f = Math.min(1, c.t / 1.6);
-    for (const it of c.items) { it.m.x = it.p0.x + (it.fin.x - it.p0.x) * f; it.m.y = it.p0.y + (it.fin.y - it.p0.y) * f; }
-    if (f >= 1) { c.st = 5; c.t = 0; say('Fixe!'); }
-  } else {                                                           // «Fixe!»: el wingman va al seu lloc, a l'altre extrem
-    // Owner 2026-11-25 (3D port, departs from the web, where he slides along his path facing the rear): he faces
-    // each leg of his path as he walks it, turning at the corners, and once on his place faces about with a demi-tour.
-    const done = () => c.wt >= 0 ? Math.min(1, c.wt / TURN_T) >= 1 : false;
-    if (c.wt >= 0) { c.wt += dt; c.wing.h = h0 + Math.PI * Math.min(1, c.wt / TURN_T); }
-    const P = c.wpath; let s = c.ws, i = 0, tot = 0, segs = [];
-    for (let k = 1; k < P.length; k++) { const d = Math.hypot(P[k].x - P[k - 1].x, P[k].y - P[k - 1].y); segs.push(d); tot += d; }
-    if (!(c.wt >= 0)) {
-      if (OWNER.webCm) c.ws += ORD_SPEED * 1.6 * dt;
-      else {
-        while (i < segs.length - 1 && s > segs[i]) { s -= segs[i]; i++; }
-        if (s >= segs[i] && i < segs.length - 1) { s -= segs[i]; i++; }
-        const leg = Math.atan2(P[i + 1].y - P[i].y, P[i + 1].x - P[i].x);
-        cmRot(c.wing, leg, 6, dt);
-        const al = Math.max(0, Math.min(1, Math.cos(wrapA(leg - c.wing.h))));            // he steps on as he comes round to the leg
-        c.ws += ORD_SPEED * 1.6 * dt * Math.max(0.05, al * al * al);
-      }
-      s = c.ws; i = 0;
-      while (i < segs.length - 1 && s > segs[i]) { s -= segs[i]; i++; }
-      const u = Math.min(1, s / segs[i]), a = P[i], b = P[i + 1];
-      c.wing.x = a.x + (b.x - a.x) * u; c.wing.y = a.y + (b.y - a.y) * u; c.px = c.wing.x; c.py = c.wing.y;
-      if (c.ws >= tot && !OWNER.webCm) { c.wing.h = h0; c.wt = 0; SFX.stomp(); }
-    }
-    if ((OWNER.webCm && c.ws >= tot) || done()) {
-      for (const it of c.items) { it.m.dx = it.noise[0]; it.m.dy = it.noise[1]; it.m.file = 9 - it.j; }
-      c.wing.file = 0; c.wing.dx = 0; c.wing.dy = 0;
+  } else {                                                           // «Front!»: a quarter turn to the left
+    let ok = true; for (const m of A) ok = cmRot(m, h0 + Math.PI, QUARTER, dt) && ok;
+    if (ok && c.t > TURN_T) {
+      for (const it of c.items) { it.m.dx += it.noise[0]; it.m.dy += it.noise[1]; }        // the manoeuvre's disorder: where they stand is now a little off their ideal place (nobody moves)
       for (const m of A) m.h = h0 + Math.PI;
       co.conv = null; co.state = 'parat'; co.atencio = true; co.pace = 'ordinari'; co.mode = 'direct'; co.stepT = 0; co.hdT = 0; lastKey = '';
     }
   }
 }
-
 
 // ---------- Conversions (WH-01..04) ----------
 // Una conversió és un gir rígid de tota la línia al voltant d'un punt (el pivot).
@@ -3670,11 +3704,9 @@ function updateTurn(c, dt) {
     }
     if (it.done) continue;
     all = false;
-    const dx = it.tx - m.x, dy = it.ty - m.y, d = Math.hypot(dx, dy), st = c.run * dt;
-    const dh = wrapA(it.th - m.h), sh = Math.sign(dh) * Math.min(Math.abs(dh), TURN_TURN * dt);
-    m.h += sh;
-    if (d <= st) { m.x = it.tx; m.y = it.ty; m.h = it.th; it.done = true; } else { m.x += dx / d * st; m.y += dy / d * st; }
+    if (walkTo(m, it.tx, it.ty, c.run * dt, TURN_TURN, dt, it.th)) { m.h = it.th; it.done = true; }   // owner 2026-12-01: he runs facing the way, then faces the new front
   }
+  keepApart(co.members);
   c.theta = c.total * Math.min(1, c.t / TURN_PIVOT_T);
   if (all) {
     for (const it of c.items) { it.m.h = it.th; it.m.dx = it.ddx; it.m.dy = it.ddy; }
@@ -3687,7 +3719,7 @@ function wheelDrift(c) {          // més desordre com més lluny del pivot (cad
   for (const m of co.members) {
     const k = Math.hypot(m.x - c.px, m.y - c.py) / c.R;
     const ax = (Math.random() - 0.5) * k * ks * F - R * m.dx, ay = (Math.random() - 0.5) * k * ks * F - R * m.dy;
-    m.x += ax; m.y += ay; m.dx += ax; m.dy += ay;
+    m.qx = (m.qx || 0) + ax; m.qy = (m.qy || 0) + ay;            // owner 2026-12-01: walked over the next frames (driftApply)
   }
 }
 function parPelotonEnLigne() {
@@ -3696,15 +3728,16 @@ function parPelotonEnLigne() {
   const g = lineAxes(), U = m => m.x * g.fx + m.y * g.fy, V = m => m.x * g.rx + m.y * g.ry;
   const rows = [];
   for (let f = 0; f < FILES; f++) {
-    const mem = co.members.filter(m => m.file === f).sort((a, b) => V(b) - V(a));   // el de la dreta primer
+    const mem = co.members.filter(m => m.file === f).sort((a, b) => (a.rank ? 1 : 0) - (b.rank ? 1 : 0) || V(b) - V(a));   // owner 2026-12-01: the front-rank man first (the front rank stays in front, EdP 45a)
     if (!mem.length) continue;
     rows.push({ mem, u: mem.reduce((s, m) => s + U(m), 0) / mem.length });
   }
   rows.sort((a, b) => b.u - a.u);
   const lead = rows[0].mem[0], A0 = { x: lead.x, y: lead.y }, V0 = V(lead), U0 = U(lead);
   const items = [];
-  rows.forEach((r, k) => r.mem.forEach((m, j) => items.push({ m, k, du: j === 0 ? 0 : -RANK_GAP, dv: -k * FRONT, rank: j === 0 ? 0 : 1, locked: m === lead })));
-  co.conv = { kind: 'ligne', dir: 0, A0, g, items, t: 0, v: curSpeed(), cad: curCadence(), stepT: 0 };
+  const hm = rows[0].mem, sg = hm.length > 1 ? Math.sign(V(hm[0]) - V(hm[1])) || -1 : -1;     // owner 2026-12-01: the line grows on the front rank's side (EdP 45a)
+  rows.forEach((r, k) => r.mem.forEach((m, j) => items.push({ m, k, fileNo: sg < 0 ? k : rows.length - 1 - k, du: j === 0 ? 0 : -RANK_GAP, dv: sg * k * FRONT, rank: j === 0 ? 0 : 1, locked: m === lead })));
+  co.conv = { kind: 'ligne', dir: 0, A0, g, h0: g.h, items, t: 0, v: curSpeed(), cad: curCadence(), stepT: 0 };
   co.state = 'conv'; co.haltReq = false; co.stepT = 0; lastKey = '';
 }
 function convHalte() {
@@ -3737,11 +3770,11 @@ function updateConv(dt) {
       if (it.locked) { m.x = tx; m.y = ty; continue; }
       all = false;
       if (c.t < it.k * LIGNE_DELAY) { m.x += g.fx * c.v * dt; m.y += g.fy * c.v * dt; continue; }
-      const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy), st = cap * dt;
-      if (d <= st) { m.x = tx; m.y = ty; it.locked = true; } else { m.x += dx / d * st; m.y += dy / d * st; }
+      if (walkTo(m, tx, ty, cap * dt, TURN_TURN, dt, c.h0)) { m.h = c.h0; it.locked = true; }   // owner 2026-12-01: facing the way, then the front
     }
+    keepApart(co.members);
     if (all) {
-      for (const it of c.items) { it.m.dx = 0; it.m.dy = 0; it.m.rank = it.rank; it.m.file = it.k; }
+      for (const it of c.items) { it.m.dx = 0; it.m.dy = 0; it.m.rank = it.rank; it.m.file = it.fileNo; }
       endConv(); co.pace = co.pace;
     }
   } else if (c.kind === 'cm') {
@@ -4912,7 +4945,7 @@ let autoStepT = 0;
 const VOICE = { on: false, rec: null, running: false, tested: false, seg: {}, interim: '', state: '', failT: 0, lastFail: null,
   learn: { phr: {}, ex: {} }, shared: { phr: {}, ex: {} }, opt: { mode: 'cont', vol: true, log: false, tele: true, engine: '' }, log: [], recentExec: null, ptt: false, db: false, loading: false };
 // Connexió amb Supabase (la mateixa de la web: si el joc s'obre dins la web, agafa window.APP_CONFIG) i fonts del motor local Vosk
-const GAME_VERSION = '1.9.6';
+const GAME_VERSION = '1.9.7';
 const CFG = Object.assign({
   SUPABASE_URL: 'https://ltopullwhasagnkuqaek.supabase.co',
   SUPABASE_ANON_KEY: 'sb_publishable_DhHFUh-UrbBrI0l476Vcnw_tSn-Gmkr',
@@ -6570,9 +6603,10 @@ function buildCampaign1() {
       for (const u of ALLY) if (u.script && !u.arrived && u.go) {
         if (u.fl < 1) { u.rest = false; u.fl = Math.min(1, u.fl + dt / TURN_T); for (const v of u.men) v.h = Math.PI / 2 * Math.max(0, Math.min(1, u.fl)); continue; }   // Portez armes, then par le flanc droit
         if (u.front < 0) { u.s += spd * dt; const end = u.cum[u.cum.length - 1] + 4.5 * FRONT; if (u.s >= end) { u.s = end; layMarch(u); startFront(u); } else layMarch(u); }   // owner: the middle of the column on its slot
-        else { u.front = Math.min(1, u.front + dt / 4); const k = u.front * u.front * (3 - 2 * u.front);
-          for (const v of u.men) { v.x = v.fx + (v.tx - v.fx) * k; v.y = v.fy + (v.ty - v.fy) * k; v.h = v.fh + wrapA(0 - v.fh) * k; }
-          u.h = 0; u.cx = u.slot[0]; u.cy = u.slot[1]; if (u.front >= 1) u.arrived = true; }
+        else { u.front += dt; let all = true;                                     // owner 2026-12-01: each man walks to his place facing the way, then faces the front (the web: all slid in 4 s)
+          for (const v of u.men) if (!walkRound(v, v.tx, v.ty, DRILL.speed('column') * dt, TURN_TURN, dt, 0, u.men)) all = false;
+          keepApart(u.men);
+          if (all || u.front > 20) { for (const v of u.men) v.h = 0; u.h = 0; u.cx = u.slot[0]; u.cy = u.slot[1]; u.arrived = true; } }
       } }
     const el = detBar();
     if (st.army >= ARMY_T && ALLY.every(u => !u.script || u.arrived)) { st.fin = 0; el.style.display = 'none'; for (const u of ENEMY) if (u.ai && !u.routed) { u.state = 'retreat'; u.awayH = 0; } reac('aprova', '<b>Capità Le Jay:</b> Fantàstic! Les tropes es retiren, per fi l\'exèrcit de la República podrà començar el combat!', 6500); return; }
@@ -7772,12 +7806,12 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.9.6"></script>
-<script src="cadre.js?v=1.9.6"></script>
-<script src="web3d.js?v=1.9.6"></script>
-<script src="country.js?v=1.9.6"></script>
-<script src="ui.js?v=1.9.6"></script>
-<script src="cinema.js?v=1.9.6"></script>
-<script src="config.js?v=1.9.6"></script>
+<script src="drill.js?v=1.9.7"></script>
+<script src="cadre.js?v=1.9.7"></script>
+<script src="web3d.js?v=1.9.7"></script>
+<script src="country.js?v=1.9.7"></script>
+<script src="ui.js?v=1.9.7"></script>
+<script src="cinema.js?v=1.9.7"></script>
+<script src="config.js?v=1.9.7"></script>
 </body>
 </html>

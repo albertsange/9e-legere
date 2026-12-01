@@ -8,7 +8,8 @@
 // peloton sheets the owner gave (100e de ligne): a port of DrillSim.build_cadre .. update_cadre.
 (() => {
   'use strict';
-  const GUIDE_WALK = 1.4, LIEUTENANT_FROM = 5, LIEUTENANT_BACK = 1.3, GUIDE_JUMP = 6;
+  const GUIDE_WALK = 1.4, GUIDE_RUN = 1.75,   // m/s: his own walk, and at most when he must keep up with the company
+        LIEUTENANT_FROM = 5, LIEUTENANT_BACK = 1.3, GUIDE_JUMP = 6;
   const C = { list: [], fire: false, front: false, mark: null, h: 0, ahead: null, cpMark: null };
   const V = (x, y) => ({ x, y });
   const dot = (a, b) => a.x * b.x + a.y * b.y;
@@ -25,7 +26,7 @@
     for (const role of ['cp', 'gd', 't', 'gi']) {
       if ((role === 't' || role === 'gi') && levelN() < LIEUTENANT_FROM) continue;
       if (role === 'cp' && level.captain) continue;
-      const c = { role, x: 0, y: 0, h: C.h };
+      const c = { role, x: 0, y: 0, h: undefined };
       const p = place(c); if (p) { c.x = p.x; c.y = p.y; }
       C.list.push(c);
     }
@@ -107,13 +108,15 @@
     if (co.state === 'parat') { C.front = false; C.ahead = null; }
     if (co.state !== 'auto' && co.members.length) C.h = co.members[0].h;
     for (const c of C.list) {
-      const p = place(c); if (!p) continue;
-      const dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy), step = Math.max(GUIDE_WALK, curSpeed() * 1.4) * dt;
-      if (d > GUIDE_JUMP || d <= Math.abs(step) || !(d > 1e-9)) { c.x = p.x; c.y = p.y; } else { c.x += dx / d * step; c.y += dy / d * step; }
-      c.h = facing();
-      if (c.role === 'cp' && C.cpMark) c.h = C.cpMark.h;
-      else if (c.role === 'cp' && C.ahead) c.h += Math.PI;                         // ahead of the new front he faces the platoon (EdP 45a)
-      if ((c.role === 'gd' || (c.role === 'cp' && !C.cpMark && !C.ahead)) && co.arm === 'charge' && !C.fire) c.h -= Math.PI / 2;   // the captain and the guide face along the company while it loads (EdP 21)
+      if (co.state === 'gir' && c.hold) { DRILL.walkCadre(c, c.hold, c.h, co.members, facing(), GUIDE_WALK, dt); continue; }   // while the men turn where they stand, he waits
+      const p = place(c); if (!p) continue; c.hold = p;
+      let hT = facing();
+      if (c.role === 'cp' && C.cpMark) hT = C.cpMark.h;
+      else if (c.role === 'cp' && C.ahead) hT += Math.PI;                          // ahead of the new front he faces the platoon (EdP 45a)
+      if ((c.role === 'gd' || (c.role === 'cp' && !C.cpMark && !C.ahead)) && co.arm === 'charge' && !C.fire) hT -= Math.PI / 2;   // the captain and the guide face along the company while it loads (EdP 21)
+      // owner 2026-12-01: he walks facing the way and round the company, never through it (drill.js)
+      DRILL.walkCadre(c, p, hT, co.members, facing(), co.state === 'marxa' || co.state === 'conv' ? Math.min(GUIDE_RUN, Math.max(GUIDE_WALK, curSpeed() * 1.25)) : GUIDE_WALK, dt);
+      DRILL.giveWay(c, co.members);
     }
   }
 
@@ -147,6 +150,7 @@
     return r;
   };
 
+  const WEB_CP = new WeakMap();
   // For the view: each cadre member with his uniform, musket carriage and props.
   window.V3D_CADRE = {
     list() {
@@ -154,8 +158,12 @@
       for (const c of C.list) out.push({ ref: c, x: c.x, y: c.y, h: c.h, uni: c.role === 'cp' ? 'of' : 'sg', role: c.role,
         pose: c.role === 'cp' ? null : 'sergeant', sabre: c.role === 'cp', fanion: c.role === 'gd' });   // the left guide (gi) is a sergeant like the right guide
       if (level && level.captain && co.members.length) {          // level 10: the web's captain, drawn with the same figure
-        const k = level.captain, cc = centre(co.members);
-        out.push({ ref: k, x: k.x, y: k.y, h: Math.atan2(cc.y - k.y, cc.x - k.x), uni: 'of', role: 'cp', sabre: true, webCaptain: true, near: k.near });
+        const k = level.captain, cc = centre(co.members), toCo = Math.atan2(cc.y - k.y, cc.x - k.x);
+        // owner 2026-12-01: walking, he faces the way he walks; standing, the company (the web moves him; the view turns him)
+        let w = WEB_CP.get(k); if (!w) { w = { x: k.x, y: k.y, h: toCo, t: performance.now() }; WEB_CP.set(k, w); }
+        const now = performance.now(), dt = Math.min(0.1, (now - w.t) / 1000) || 0.016, dx = k.x - w.x, dy = k.y - w.y, v = Math.hypot(dx, dy) / dt;
+        const want = v > 0.3 ? Math.atan2(dy, dx) : toCo, e = wrapA(want - w.h); w.h += Math.sign(e) * Math.min(Math.abs(e), 6 * dt); w.x = k.x; w.y = k.y; w.t = now;
+        out.push({ ref: k, x: k.x, y: k.y, h: w.h, uni: 'of', role: 'cp', sabre: true, webCaptain: true, near: k.near });
       }
       return out;
     },

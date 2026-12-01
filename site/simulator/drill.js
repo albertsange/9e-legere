@@ -32,7 +32,9 @@
     },
     fileCloser: 2 * 0.65,       // m: the file-closers walk two paces behind the rear rank (EdP 31)
     cadreWalk: 1.4,             // m/s at least, as the company's cadre (cadre.js)
-    cadreJump: 6,               // m: farther than this, the cadre is put in place at once
+    cadreRun: 1.75,             // m/s at most, when he hurries after his place
+    cadreGap: 0.32,             // m: he steps aside from a man closer than this
+    cadreJump: 40,              // m: farther than this (a checkpoint, a new level), the cadre is put in place at once; nearer, he walks
     minMen: 4                   // a unit with fewer men left has no cadre drawn
   };
   const speed = purpose => STEP * PACES[RULES.pace[purpose] || 'ordinari'].cad / 60;
@@ -67,10 +69,86 @@
   function march(u, tx, ty, purpose, dt, stopAt = 0) {
     const dx = tx - u.cx, dy = ty - u.cy, d = Math.hypot(dx, dy);
     if (d <= stopAt) return d;
+    if (u.closing) return d;                                                     // it closes its files first, standing
     const want = Math.atan2(dy, dx);
     turnTo(u, want, dt);
     if (!u.about && Math.abs(wrapA(want - u.h)) < TUNE.ia.tolMarxa) { const sp = Math.min(speed(purpose) * dt, d - stopAt); aiMove(u, Math.cos(u.h) * sp, Math.sin(u.h) * sp); }
     return d;
+  }
+
+  // ---- how an officer or a sergeant walks to his place (ours in cadre.js, every other regiment's below) ----
+  // He goes round the company, never through it (EdP 23 and 25: by the flank, or through the captain's gap): the
+  // company is a box in its own frame, and he walks by its corners when the straight way would cross it. Farther than
+  // WALK.side he faces the way he walks (turning first); then he faces hT.
+  function route(c, p, men, h, pad) {
+    if (!men.length) return p;
+    const f = { x: Math.cos(h), y: Math.sin(h) }, r = { x: -f.y, y: f.x }, A = q => ({ a: q.x * f.x + q.y * f.y, l: q.x * r.x + q.y * r.y }), W = q => ({ x: f.x * q.a + r.x * q.l, y: f.y * q.a + r.y * q.l });
+    let a0 = Infinity, a1 = -Infinity, l0 = Infinity, l1 = -Infinity;
+    for (const v of men) { const q = A(v); a0 = Math.min(a0, q.a); a1 = Math.max(a1, q.a); l0 = Math.min(l0, q.l); l1 = Math.max(l1, q.l); }
+    a0 -= pad; a1 += pad; l0 -= pad; l1 += pad;
+    const inside = q => q.a > a0 && q.a < a1 && q.l > l0 && q.l < l1;
+    const hit = (P, Q) => {                                                      // does the segment cross the box (Liang–Barsky)?
+      let t0 = 0, t1 = 1; const da = Q.a - P.a, dl = Q.l - P.l;
+      for (const [p, q] of [[-da, P.a - a0], [da, a1 - P.a], [-dl, P.l - l0], [dl, l1 - P.l]]) {
+        if (Math.abs(p) < 1e-12) { if (q <= 0) return false; continue; }
+        const t = q / p; if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
+      }
+      return t1 - t0 > 1e-6;
+    };
+    const S = A(c), G = A(p);
+    if (inside(S) || inside(G) || !hit(S, G)) return p;
+    const e = 0.05, N = [S, { a: a0 - e, l: l0 - e }, { a: a0 - e, l: l1 + e }, { a: a1 + e, l: l0 - e }, { a: a1 + e, l: l1 + e }, G];
+    const dist = N.map(() => Infinity), prev = N.map(() => -1), done = N.map(() => false); dist[0] = 0;
+    for (let k = 0; k < N.length; k++) {
+      let u = -1; for (let i = 0; i < N.length; i++) if (!done[i] && (u < 0 || dist[i] < dist[u])) u = i;
+      if (u < 0 || dist[u] === Infinity) break; done[u] = true;
+      for (let v = 0; v < N.length; v++) if (!done[v] && !hit(N[u], N[v])) { const w = dist[u] + Math.hypot(N[v].a - N[u].a, N[v].l - N[u].l); if (w < dist[v]) { dist[v] = w; prev[v] = u; } }
+    }
+    let v = N.length - 1; if (prev[v] < 0) return p;
+    while (prev[v] > 0) v = prev[v];
+    return W(N[v]);
+  }
+  // Is the way ahead (look m along angle a) clear of the men? A man within `half` of the line blocks it.
+  function clearWay(c, a, men, look, half) {
+    const ux = Math.cos(a), uy = Math.sin(a);
+    for (const m of men) { const rx = m.x - c.x, ry = m.y - c.y, t = rx * ux + ry * uy; if (t > 0.02 && t < look && Math.abs(-rx * uy + ry * ux) < half) return false; }
+    return true;
+  }
+  // One frame of an officer or sergeant going to his place p and then facing hT. He always faces the way he walks
+  // (turning first, keeping pace with the company as well), steps round any man in his way, by the free side, or waits;
+  // only within ARRIVE of his place, standing, does he face hT.
+  const ARRIVE = 0.15, TURN = 6;
+  function walkCadre(c, p, hT, men, h, speed, dt) {
+    const x0 = c.x, y0 = c.y, placed = c.h === undefined;
+    walkCadreStep(c, p, hT, men, h, speed, dt);
+    // whatever moved him, he faces the way he moved: he turns to it, and does not step on while he faces more than
+    // 53° away from it (so he never walks sideways or backwards)
+    const mx = c.x - x0, my = c.y - y0, md = Math.hypot(mx, my);
+    if (!placed && md < 1 && md / Math.max(dt, 1e-3) > 0.3) {                      // (not when he is first put in place)
+      const dir = Math.atan2(my, mx), e0 = wrapA(dir - c.h); c.h += Math.sign(e0) * Math.min(Math.abs(e0), TURN * dt);
+      const k = WALK.ahead(wrapA(dir - c.h)); if (k < 1) { c.x = x0 + mx * k; c.y = y0 + my * k; }
+    }
+  }
+  function walkCadreStep(c, p, hT, men, h, speed, dt) {
+    const rem = Math.hypot(p.x - c.x, p.y - c.y), face = to => { const e = wrapA(to - c.h); c.h += Math.sign(e) * Math.min(Math.abs(e), TURN * dt); };
+    const vt = c.pt ? Math.hypot(p.x - c.pt.x, p.y - c.pt.y) / Math.max(dt, 1e-3) : 0, pt = c.pt; c.pt = { x: p.x, y: p.y };
+    if (c.h === undefined || rem > RULES.cadreJump) { c.x = p.x; c.y = p.y; c.h = hT; c.moving = false; return; }
+    if (rem <= ARRIVE) {                                                            // on his place: keeps pace with it, or stands and faces hT
+      if (vt > 0.05 && pt) face(Math.atan2(p.y - pt.y, p.x - pt.x)); else face(hT);
+      if (rem > 1e-9) { const s = Math.min(rem, Math.min(RULES.cadreRun, Math.max(speed, vt * 1.2)) * dt); c.x += (p.x - c.x) / rem * s; c.y += (p.y - c.y) / rem * s; }   // no hop onto the place
+      c.moving = vt > 0.05; return;
+    }
+    const wp = route(c, p, men, h, 0.35), a0 = Math.atan2(wp.y - c.y, wp.x - c.x), d = Math.hypot(wp.x - c.x, wp.y - c.y);
+    const look = Math.min(0.9, rem), half = 0.4, sd = c.dev || 1;
+    let a = null;
+    for (const o of [0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5]) { const k = a0 + o * sd; if (clearWay(c, k, men, look, half)) { a = k; if (o) c.dev = Math.sign(o * sd); break; } }
+    if (a === null) { c.moving = false; return; }                                // hemmed in: he waits for the way to clear
+    face(a);
+    const s = Math.min(speed * dt * WALK.ahead(wrapA(a - c.h)), d);
+    c.x += Math.cos(a) * s; c.y += Math.sin(a) * s; c.moving = s > 1e-4;
+  }
+  function giveWay(c, men) {                                                      // a man walking into him: he steps aside
+    for (const m of men) { const dx = c.x - m.x, dy = c.y - m.y, d = Math.hypot(dx, dy); if (d < RULES.cadreGap && d > 1e-6) { c.x = m.x + dx / d * RULES.cadreGap; c.y = m.y + dy / d * RULES.cadreGap; } }
   }
 
   // ---- the cadre of every other regiment (view only: it neither fires nor falls, as the company's) ----
@@ -81,7 +159,9 @@
     const live = u.men.filter(v => v.alive && !v.fl); if (live.length < RULES.minMen) return null;
     const h = u.h, f = { x: Math.cos(h), y: Math.sin(h) }, r = { x: -f.y, y: f.x };
     let fmin = Infinity, fmax = -Infinity, lmin = Infinity, lmax = -Infinity;
-    for (const v of live) { const a = (v.x - u.cx) * f.x + (v.y - u.cy) * f.y, l = (v.x - u.cx) * r.x + (v.y - u.cy) * r.y;
+    // while it closes its files the cadre takes its places on the line as it will stand, not on the men still walking
+    const pts = u.closing ? aiLayout(u).filter((_, i) => u.men[i] && u.men[i].alive) : live;
+    for (const v of pts) { const a = (v.x - u.cx) * f.x + (v.y - u.cy) * f.y, l = (v.x - u.cx) * r.x + (v.y - u.cy) * r.y;
       fmin = Math.min(fmin, a); fmax = Math.max(fmax, a); lmin = Math.min(lmin, l); lmax = Math.max(lmax, l); }
     const P = (a, l) => ({ x: u.cx + f.x * a + r.x * l, y: u.cy + f.y * a + r.y * l }), back = fmin - RULES.fileCloser, mid = (lmin + lmax) / 2;
     const fire = firing(u), load = loading(u) && !fire, left = h - Math.PI / 2;
@@ -96,12 +176,8 @@
     const p = places(u); if (!p) { CAD.delete(u); return null; }
     let st = CAD.get(u);
     if (!st) { st = {}; for (const k in p) st[k] = { role: k, x: p[k].x, y: p[k].y, h: p[k].h }; CAD.set(u, st); }
-    const step = Math.max(RULES.cadreWalk, speed('reinforce') * 1.4) * dt;
-    for (const k in p) {
-      const c = st[k], dx = p[k].x - c.x, dy = p[k].y - c.y, d = Math.hypot(dx, dy);
-      if (d > RULES.cadreJump || d <= step || !(d > 1e-9)) { c.x = p[k].x; c.y = p[k].y; } else { c.x += dx / d * step; c.y += dy / d * step; }
-      c.h = p[k].h; c.moving = d > 0.05;
-    }
+    const live = u.men.filter(v => v.alive && !v.fl), sp = Math.max(RULES.cadreWalk, speed('reinforce') * 1.4);
+    for (const k in p) { walkCadre(st[k], p[k], p[k].h, live, u.h, sp, dt); giveWay(st[k], live); }
     return st;
   }
   // The units that carry a cadre: drilled foot of both sides that still stands.
@@ -111,5 +187,5 @@
     return out;
   }
 
-  window.DRILL = { RULES, speed, reload, relayout, turnTo, march, cadreOf, drilled, ABOUT_T };
+  window.DRILL = { RULES, speed, reload, relayout, turnTo, march, cadreOf, drilled, walkCadre, giveWay, route, clearWay, ABOUT_T };
 })();
