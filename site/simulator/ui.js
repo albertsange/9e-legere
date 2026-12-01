@@ -107,6 +107,10 @@
   #rose3 .rim3 text{font:700 9px var(--glab);letter-spacing:.7px;text-transform:uppercase;fill:var(--gt)}
   #rose3 .rim3.sel text{fill:var(--gai)}
   #rose3 .rim3.off{opacity:.45;cursor:default}
+  #rose3 .rim3.hl3{display:inline}
+  #rose3 .rim3.hl3 path{stroke:var(--gred);stroke-width:3;animation:rimhl3 1.3s ease-in-out infinite}
+  #rose3 .rim3.hl3 text{fill:#fff}
+  @keyframes rimhl3{0%,100%{fill:rgba(201,71,58,.95)}50%{fill:rgba(201,71,58,.35)}}
   #rose3 svg.rimsvg{position:absolute;inset:0;width:244px;height:244px;pointer-events:none;overflow:visible}
   #rose3 svg.rimsvg .rim3{pointer-events:auto}
   .k3{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;box-sizing:border-box;border:1px solid var(--gce);background:var(--gc);color:var(--gt);
@@ -562,7 +566,7 @@
     }
     for (const b of rose.querySelectorAll('.k3:not(.ctr)')) b.classList.toggle('on', !!b.dataset.on);
     for (const sp of board.querySelectorAll('.c3.sp')) sp.classList.toggle('off', ![...sp.querySelectorAll('.pt')].some(p => !p.classList.contains('off')));
-    for (const { g, v } of RIM) g.classList.toggle('sel', co.pace === v);
+    for (const { g, v } of RIM) { g.classList.toggle('sel', co.pace === v); g.classList.toggle('hl3', co.pace !== v && HL.includes('p_' + v)); }   // the tutorial points at a pace: that rim piece shows and pulses
     if (goBtn) {
       const w = goWhy(); goBtn.classList.toggle('off', !!w || LOCK || !!pendingCmd);
       goBtn.querySelector('.l').textContent = co.sk && co.sk.mode === 'arriere' ? 'Reculez!' : 'Avancez!';
