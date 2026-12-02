@@ -42,7 +42,22 @@
     aboutAgain: 0.6,            // centre to the new front rank, so an aim square to the flank would otherwise fall behind each time: level 2)
     cadreJump: 40,              // m: farther than this (a checkpoint, a new level), the cadre is put in place at once; nearer, he walks
     colourGap: 0.7,             // m: the colour's sergeants (and the British lieutenant) beside the colour-bearer
-    minMen: 4                   // a unit with fewer men left has no cadre drawn
+    minMen: 4,                  // a unit with fewer men left has no cadre drawn
+    // The march on the road (EdP 62, owner 2 December 2026), only in the walking interludes between levels, never in a
+    // battle: the company goes by files, two men abreast, each file turning where the file ahead turned.
+    //   Pas de route – MARCHE: the files open to about three paces, the step goes from 76 to 90 a minute;
+    //   L'arme – À VOLONTÉ: each man carries his musket as he likes; Serrez vos rangs – MARCHE: the files close up
+    //   again (at most at the pas accéléré for those behind) and the step is the ordinaire; Halte. Marquez le pas is
+    //   never an order: a file that has caught up with its distance simply waits.
+    road: {
+      closedGap: 0.65,          // m between files, closed (one pace)
+      openGap: 3 * 0.65,        // m between files at the pas de route (about three paces, EdP 62)
+      closedWide: 0.55,         // m between the two men of a file, closed
+      openWide: 0.8,            // and at the pas de route
+      cadStart: 76, cadRoute: 90, rampS: 8,   // the route step starts at 76 and reaches 90 in rampS seconds
+      catchUp: 100,             // a file behind its distance closes at most at the pas accéléré
+      gapRate: 0.35             // m/s: how fast the wanted distance between files opens or closes
+    }
   };
   const speed = purpose => STEP * PACES[RULES.pace[purpose] || 'ordinari'].cad / 60;
   const ABOUT_T = 2 * TURN_T;   // s: a demi-tour takes two quarter turns, as ours
@@ -216,5 +231,47 @@
     return out;
   }
 
-  window.DRILL = { RULES, nation, speed, reload, relayout, turnTo, march, cadreOf, drilled, walkCadre, giveWay, route, clearWay, ABOUT_T };
+  // ---- the column on the road (RULES.road): col = { s: [arc length of each file], v, gap, wide, mode, t, hold } ----
+  // mode: 'halt', 'route' (pas de route) or 'closed' (Serrez vos rangs, marching at the ordinaire). The head file walks
+  // at the mode's cadence; every other file walks to its distance behind the file ahead, never backwards and never
+  // faster than the pas accéléré. The men are placed on the road at their file's arc length, facing along it, the
+  // two of a file side by side: so each file turns exactly where the one ahead turned.
+  function roadStep(col, path, dt) {
+    const R = RULES.road, n = col.s.length;
+    col.t = col.mode === 'route' && !col.hold ? (col.t || 0) + dt : 0;
+    const cad = col.mode === 'route' ? R.cadStart + (R.cadRoute - R.cadStart) * Math.min(1, col.t / R.rampS) : PACES.ordinari.cad;
+    col.v = col.mode === 'halt' || col.hold ? 0 : STEP * cad / 60;   // hold: the head marks time (never an order), the files keep opening or closing
+    const gapT = col.mode === 'route' ? R.openGap : R.closedGap, wideT = col.mode === 'route' ? R.openWide : R.closedWide;
+    if (col.mode !== 'halt') {               // the files open or close only on the march
+      col.gap += Math.sign(gapT - col.gap) * Math.min(Math.abs(gapT - col.gap), R.gapRate * dt);
+      col.wide += Math.sign(wideT - col.wide) * Math.min(Math.abs(wideT - col.wide), R.gapRate * 0.5 * dt);
+    }
+    const vMax = STEP * R.catchUp / 60;
+    col.s[0] = Math.min(path.len, col.s[0] + col.v * dt);
+    for (let i = 1; i < n; i++) {
+      const want = col.s[i - 1] - col.gap, d = want - col.s[i];
+      if (d > 0) col.s[i] += Math.min(d, (col.mode === 'halt' ? vMax : Math.max(col.v, Math.min(vMax, col.v + d))) * dt);
+    }
+  }
+  // Point and heading of the road at arc length s (path: { pts: [[x, y]...], cum: [arc length at each point], len }).
+  function roadAt(path, s) {
+    const P = path.pts, C = path.cum; s = Math.max(0, Math.min(path.len, s));
+    let i = 1; while (i < P.length - 1 && C[i] < s) i++;
+    const a = P[i - 1], b = P[i], L = C[i] - C[i - 1] || 1, k = (s - C[i - 1]) / L;
+    return { x: a[0] + (b[0] - a[0]) * k, y: a[1] + (b[1] - a[1]) * k, h: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+  }
+  function roadPath(pts) {                   // a smooth road through the points, with its arc lengths
+    const sm = typeof MapKit !== 'undefined' && MapKit.smooth ? MapKit.smooth(pts, 12) : pts, cum = [0];
+    for (let i = 1; i < sm.length; i++) cum.push(cum[i - 1] + Math.hypot(sm[i][0] - sm[i - 1][0], sm[i][1] - sm[i - 1][1]));
+    return { pts: sm, cum, len: cum[cum.length - 1] };
+  }
+  // Puts the men of each file on the road: files = [[right man, left man], ...] from the head.
+  function roadPlace(col, path, files) {
+    files.forEach((f, i) => {
+      const p = roadAt(path, col.s[i]), q = roadAt(path, col.s[i] + 0.6), h = Math.atan2(q.y - p.y, q.x - p.x) || p.h, rx = -Math.sin(h), ry = Math.cos(h);
+      f.forEach((m, j) => { if (!m) return; const o = (j === 0 ? 1 : -1) * col.wide / 2; m.x = p.x + rx * o; m.y = p.y + ry * o; m.h = h; });
+    });
+  }
+
+  window.DRILL = { RULES, nation, speed, reload, relayout, turnTo, march, cadreOf, drilled, walkCadre, giveWay, route, clearWay, ABOUT_T, roadStep, roadAt, roadPath, roadPlace };
 })();

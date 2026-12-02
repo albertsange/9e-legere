@@ -75,6 +75,13 @@
     barrels() { return [...P.barrel(0, 0), ...P.barrel(0.66, 0.1), ...P.barrel(0.3, 0.6), ...P.barrel(0.33, 0.3, 0.86)]; },
     crates() { return [piece(box(0.7, 0.6, 0.7), '#b08a58', 0, 0.3, 0), piece(box(0.7, 0.6, 0.7), '#a27e4f', 0.78, 0.3, 0.05, 0, 0.2, 0), piece(box(0.6, 0.5, 0.6), '#b8955f', 0.35, 0.86, 0.05, 0, 0.5, 0)]; },
     hay() { const out = []; for (const [x, y, z] of [[0, 0.24, 0], [0, 0.24, 0.6], [0, 0.72, 0.3], [1.15, 0.24, 0.3]]) out.push(piece(box(1.1, 0.46, 0.56), '#d6bd6b', x, y, z)); return out; },
+    calvary() {                                                              // a wayside cross on a stepped stone base, at a crossroads
+      return [piece(box(1.3, 0.3, 1.3), STONE, 0, 0.15, 0), piece(box(0.9, 0.3, 0.9), '#b3ada2', 0, 0.45, 0), piece(box(0.16, 3.0, 0.16), WOOD2, 0, 2.0, 0),
+        piece(box(0.14, 0.14, 1.25), WOOD2, 0, 2.85, 0), piece(box(0.05, 0.5, 0.3), '#d9d2c2', 0.1, 2.55, 0)];
+    },
+    signpost() {                                                             // a fingerpost: two arms, one to each road
+      return [rod(0.06, WOOD2, [0, 0, 0], [0, 2.3, 0]), piece(box(1.1, 0.24, 0.05), '#e8dfc6', 0.5, 2.05, 0), piece(box(0.05, 0.24, 1.0), '#e8dfc6', 0, 1.72, -0.45)];
+    },
     sack() { const g = new T3.IcosahedronGeometry(0.32, 0); g.scale(1, 1.25, 0.9); return [piece(g, '#cbb995', 0, 0.36, 0), piece(g.clone(), '#c2ae86', 0.5, 0.32, 0.2)]; },
     woodpile() { const out = []; for (let r = 0; r < 3; r++) for (let k = 0; k < 4 - r; k++) out.push(rod(0.11, k % 2 ? '#8b6040' : '#7a5232', [-0.7, 0.12 + r * 0.2, -0.33 + k * 0.22 + r * 0.11], [0.7, 0.12 + r * 0.2, -0.33 + k * 0.22 + r * 0.11], 6)); return out; },
     block() { return [piece(cyl(0.26, 0.3, 0.45, 8), '#8a6440', 0, 0.22, 0), rod(0.02, WOOD2, [0, 0.45, 0], [0.18, 0.95, 0.1]), piece(box(0.06, 0.16, 0.2), '#7d8088', 0.12, 0.62, 0.06, 0, 0, 0.4)]; },
@@ -235,7 +242,7 @@
     // fields of the map
     for (const it of items) if (it._k === 'field') {
       const [pts, o = {}] = it._a;
-      if (o.kind === 'arable') { g.save(); poly(g, pts); g.fillStyle = 'rgba(176,160,96,.38)'; g.fill(); g.clip(); g.strokeStyle = 'rgba(120,96,56,.3)'; g.lineWidth = 0.25;
+      if (o.kind === 'arable') { g.save(); poly(g, pts); g.fillStyle = o.crop === 'rye' ? 'rgba(196,170,92,.5)' : o.crop === 'flax' ? 'rgba(112,140,150,.42)' : o.crop === 'green' ? 'rgba(120,150,70,.4)' : 'rgba(176,160,96,.38)'; g.fill(); g.clip(); g.strokeStyle = 'rgba(120,96,56,.3)'; g.lineWidth = 0.25;
         for (let k = -200; k < 400; k += 1.8) { g.beginPath(); g.moveTo(k, -50); g.lineTo(k + 0.15 * 400, 350); g.stroke(); } g.restore(); }
     }
     paintMarsh(g, items);
@@ -298,7 +305,14 @@
     // water
     for (const it of items) if (it._k === 'river' && it.line) {
       const line = it.line.map(p => Array.isArray(p) ? p : [p.x, p.y]);
-      const m = new T3.Mesh(ribbon(line, it.width + 0.3, 0.22), WATER); m.receiveShadow = true; root.add(m);
+      const rg = ribbon(line, it.width + 0.3, 0.22);
+      for (const br of items) if (br._k === 'bridge' && (br._a[3] || {}).stone) {             // under a stone bridge the water sinks below its deck
+        const [bx, by, ang, o] = br._a, c = Math.cos(ang), sn = Math.sin(ang), pos = rg.attributes.position;
+        for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i), u = (x - bx) * c + (z - by) * sn, v = -(x - bx) * sn + (z - by) * c;
+          if (Math.abs(u) < (o.span || 10) / 2 + 0.6 && Math.abs(v) < (o.width || 3.5) / 2 + 0.25) pos.setY(i, hgt(x, z) - 0.12); }
+        rg.computeVertexNormals();
+      }
+      const m = new T3.Mesh(rg, WATER); m.receiveShadow = true; root.add(m);
       for (const side of [-1, 1]) for (const p of offsetLine(line, side * (it.width / 2 + 0.5))) if (R() < 0.55) {   // reeds on the banks
         const x = p[0] + (R() - 0.5), y = p[1] + (R() - 0.5); if (!clearBank(x, y)) continue; for (let k = 0; k < 3; k++) parts.push(...(() => { const g = new T3.ConeGeometry(0.05, 0.7 + R() * 0.5, 3); return [piece(g, R() < 0.5 ? '#6f8a45' : '#86a052', x + (R() - 0.5) * 0.4, hgt(x, y) + 0.35, y + (R() - 0.5) * 0.4)]; })());
       }
@@ -314,8 +328,25 @@
       for (let k = 0; k < n; k++) { const px = x + Math.cos(ang) * (k - (n - 1) / 2) * st + (Rf() - 0.5) * 0.25, py = y + Math.sin(ang) * (k - (n - 1) / 2) * st + (Rf() - 0.5) * 0.25;
         const g = new T3.IcosahedronGeometry(1, 0); g.scale(0.32 + Rf() * 0.15, 0.12, 0.24 + Rf() * 0.1); g.rotateY(Rf() * TAU); parts.push(piece(g, Rf() < 0.5 ? '#c9bfa6' : '#b4ab94', px, hgt(px, py) + 0.14, py)); }
     }
+    for (const it of items) if (it._k === 'bridge' && (it._a[3] || {}).stone) {   // a stone bridge (the walking interludes): a paved deck on the ground, parapets, cutwaters
+      const [x, y, ang, o] = it._a, span = o.span || 10, w = o.width || 4, c = Math.cos(ang), sn = Math.sin(ang), L = span + 3;
+      const pt = (u, v) => [x + c * u - sn * v, y + sn * u + c * v];
+      for (let u = -L / 2; u < L / 2 - 0.01; u += 1) {                         // one metre at a time, following the ground
+        const [px, py] = pt(u + 0.5, 0), g0 = hgt(px, py), out = [];
+        out.push(piece(box(1.02, 0.5, w), R() < 0.5 ? '#8e9196' : '#82858b', 0, -0.13, 0));
+        for (const sz of [-1, 1]) { out.push(piece(box(1.02, 0.62, 0.34), R() < 0.5 ? '#a3a6aa' : '#979a9f', 0, 0.35, sz * (w / 2 + 0.12)), piece(box(1.06, 0.08, 0.42), '#7c7f84', 0, 0.69, sz * (w / 2 + 0.12)));
+          out.push(piece(box(1.02, 1.1, 0.3), '#8a8d92', 0, -0.5, sz * (w / 2 + 0.2))); }
+        for (const g of out) { g.rotateY(-ang); g.translate(px, g0, py); parts.push(g); }
+      }
+      for (const sz of [-1, 1]) for (const u of [-span / 4, span / 4]) {       // the cutwaters on both faces, against the stream
+        const [px, py] = pt(u, sz * (w / 2 + 0.6)), g = new T3.CylinderGeometry(0.01, 0.6, 1.0, 3); g.rotateY(sz > 0 ? -Math.PI / 2 : Math.PI / 2);
+        const p = piece(g, '#8a8d92', 0, 0.1, 0); p.rotateY(-ang); p.translate(px, hgt(px, py) - 0.2, py); parts.push(p);
+      }
+      continue;
+    }
     for (const it of items) if (it._k === 'bridge') {                       // a timber bridge on stone abutments
       const [x, y, ang, o = {}] = it._a, span = o.span || 10, w = o.width || 3.5, out = [];
+      if (o.stone) continue;
       const ends = [-1, 1].map(k => hgt(x + Math.cos(ang) * k * span / 2, y + Math.sin(ang) * k * span / 2)), y0 = Math.max(...ends) - hgt(x, y) + 0.35;
       out.push(piece(box(span + 1, 0.22, w), '#8b6540', 0, y0, 0));
       for (let k = -span / 2; k <= span / 2 + 0.01; k += 0.5) out.push(piece(box(0.06, 0.02, w), '#6f5034', k, y0 + 0.12, 0));
@@ -340,9 +371,102 @@
     for (const it of items) if (it._k === 'tent') { const [x, y, o = {}] = it._a, w = o.w || 2.5; at(P.troopTent(1.82 * w, w, 1.75), parts, x, y, (o.rot || 0) + Math.PI); }
     // level 1: the camp
     if (camp) for (const [k, x, y, door] of campProps()) at(P[k](), k === 'flame' ? glow : parts, x, y, door);
+    // any level may list props of its own (level.props: [kind, x, y, heading]), e.g. the first interlude's camp and cart
+    for (const [k, x, y, door] of L.props || []) if (P[k]) at(P[k](), k === 'flame' ? glow : parts, x, y, door || 0);
     buildMarsh(items, root, parts);
     if (parts.length) { const m = new T3.Mesh(merge(parts), MAT); m.castShadow = m.receiveShadow = true; root.add(m); }
     if (glow.length) root.add(new T3.Mesh(merge(glow), GLOW));
+  };
+
+  // ---------- things that move (the walking interludes): mills and animals ----------
+  // level.mills: [{ k: 'wind' | 'water', x, y, h }] (h: the way the sails or the wheel face); level.animals: [{ k: 'cow' |
+  // 'sheep' | 'hen', x, y, h, r }] grazing round where they stand (r: how far they wander). Built with the level, turned
+  // by K.tick every frame; they never come near the road (the level places them in the fields).
+  const LIVE = { mills: [], beasts: [] };
+  const mesh = (parts) => { const m = new T3.Mesh(merge(parts), MAT); m.castShadow = m.receiveShadow = true; return m; };
+  function windmill() {                                                    // a post mill: trestle, the wooden body on its post, four sails
+    const G = new T3.Group(), body = [], sail = [];
+    for (const [sx, sz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) body.push(rod(0.12, WOOD2, [sx * 1.6, 0, sz * 1.6], [0, 2.4, 0], 5));
+    body.push(piece(box(1.3, 0.5, 1.3), STONE, 0, 0.25, 0), rod(0.22, WOOD2, [0, 0, 0], [0, 3.4, 0], 6));
+    body.push(piece(box(2.6, 3.2, 2.2), '#9a7448', 0, 4.9, 0), piece(prism(2.8, 2.5, 1.2), '#5e4630', 0, 6.5, 0));
+    for (let k = -2; k <= 2; k++) body.push(piece(box(2.62, 0.04, 2.22), '#87643c', 0, 3.6 + (k + 2) * 0.62, 0));   // the boarding
+    body.push(piece(box(0.06, 1.1, 0.8), '#3a2a1c', -1.32, 4.6, 0), rod(0.07, WOOD2, [-1.3, 3.4, 0], [-3.6, 0.2, 0], 5));   // the door and the ladder at the back
+    body.push(rod(0.1, WOOD2, [-1.3, 3.8, 0], [-4.4, 0.6, 0], 5));                                                         // the tail pole
+    for (let i = 0; i < 4; i++) {                                                                                         // the sails: a stock and a lattice frame
+      const a = i * Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);
+      sail.push(rod(0.08, '#6b4a2b', [0, 0, 0], [0, ca * 5.6, sa * 5.6], 4));
+      for (let k = 1; k <= 7; k++) { const r = 0.7 + k * 0.68; sail.push(rod(0.025, '#7a5734', [0, ca * r - sa * 0.05, sa * r + ca * 0.05], [0, ca * r - sa * 1.15, sa * r + ca * 1.15], 3)); }
+      const cl = box(0.03, 4.8, 1.0); cl.translate(0, 3.2, 0.62); cl.rotateX(a);
+      sail.push(piece(cl, '#e6dcc4'));
+    }
+    sail.push(piece(cyl(0.22, 0.22, 0.5, 8), WOOD2, 0, 0, 0, 0, 0, Math.PI / 2));
+    G.add(mesh(body)); const S = new T3.Group(); S.position.set(1.45, 5.6, 0); S.add(mesh(sail)); G.add(S);
+    return { G, spin: S, rate: 0.55 };
+  }
+  function watermill() {                                                   // an undershot wheel on its axle, by the mill house
+    const G = new T3.Group(), wheel = [], R = 1.9;
+    for (const sz of [-0.45, 0.45]) { const t = new T3.TorusGeometry(R, 0.08, 4, 18); t.translate(0, 0, sz); wheel.push(piece(t, WOOD2)); }
+    for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; const p = piece(box(0.5, 0.06, 1.0), '#7a5734', Math.cos(a) * (R - 0.1), Math.sin(a) * (R - 0.1), 0, 0, 0, a); wheel.push(p); }
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; wheel.push(rod(0.05, WOOD2, [0, 0, 0], [Math.cos(a) * R, Math.sin(a) * R, 0], 4)); }
+    wheel.push(piece(cyl(0.12, 0.12, 1.6, 8), IRON, 0, 0, 0, Math.PI / 2, 0, 0));
+    G.add(mesh([piece(box(0.4, 1.4, 0.4), STONE, 0, 0.5, 1.0), piece(box(0.4, 1.4, 0.4), STONE, 0, 0.5, -1.0)]));
+    const S = new T3.Group(); S.position.set(0, 1.25, 0); S.add(mesh(wheel)); G.add(S);
+    return { G, spin: S, rate: -0.9, axis: 'z' };
+  }
+  const BEAST = {
+    cow(R) {
+      const c = R() < 0.5 ? '#6b4426' : R() < 0.5 ? '#d9d2c3' : '#3c2a1e', p = R() < 0.5 ? '#efe9dc' : '#5a3a22', body = [];
+      body.push(piece(box(1.55, 0.72, 0.72), c, 0, 1.0, 0), piece(box(0.7, 0.5, 0.74), p, -0.2, 1.08, 0), piece(box(0.4, 0.2, 0.3), '#e8b8a8', -0.25, 0.58, 0));
+      for (const [lx, lz] of [[0.6, 0.24], [0.6, -0.24], [-0.6, 0.24], [-0.6, -0.24]]) body.push(piece(box(0.16, 0.7, 0.16), c, lx, 0.35, lz), piece(box(0.17, 0.1, 0.17), '#2a2420', lx, 0.05, lz));
+      body.push(rod(0.03, c, [-0.78, 1.25, 0], [-0.86, 0.55, 0], 4));
+      const head = [piece(box(0.5, 0.4, 0.36), c, 0.28, 0, 0), piece(box(0.16, 0.24, 0.3), '#d8b0a0', 0.55, -0.08, 0), rod(0.025, '#e9e2cf', [0.18, 0.18, 0.16], [0.24, 0.32, 0.3], 3), rod(0.025, '#e9e2cf', [0.18, 0.18, -0.16], [0.24, 0.32, -0.3], 3)];
+      return { body, head, neck: [0.72, 1.2, 0], speed: 0.35 };
+    },
+    sheep(R) {
+      const wool = R() < 0.85 ? '#ece6d6' : '#3b3430', body = [], g = new T3.IcosahedronGeometry(0.5, 0); g.scale(1.25, 0.8, 0.85);
+      body.push(piece(g, wool, 0, 0.66, 0));
+      for (const [lx, lz] of [[0.32, 0.17], [0.32, -0.17], [-0.32, 0.17], [-0.32, -0.17]]) body.push(piece(box(0.09, 0.45, 0.09), '#2e2a28', lx, 0.22, lz));
+      const head = [piece(box(0.3, 0.24, 0.2), '#2e2a28', 0.14, 0, 0), piece(box(0.06, 0.1, 0.16), '#2e2a28', 0.02, 0.08, 0.13), piece(box(0.06, 0.1, 0.16), '#2e2a28', 0.02, 0.08, -0.13)];
+      return { body, head, neck: [0.55, 0.78, 0], speed: 0.4 };
+    },
+    hen(R) {
+      const c = R() < 0.5 ? '#f1ece0' : R() < 0.5 ? '#a8602c' : '#3a2a22', body = [], g = new T3.IcosahedronGeometry(0.17, 0); g.scale(1.25, 1, 0.9);
+      body.push(piece(g, c, 0, 0.3, 0), piece(box(0.1, 0.14, 0.12), c, -0.2, 0.4, 0, 0, 0, 0.6));
+      for (const lz of [0.06, -0.06]) body.push(rod(0.012, '#d9a032', [0, 0.18, lz], [0, 0, lz], 3));
+      const head = [piece(box(0.12, 0.13, 0.1), c, 0.05, 0, 0), piece(box(0.07, 0.07, 0.03), '#c8282a', 0.04, 0.09, 0), piece(box(0.06, 0.03, 0.04), '#d9a032', 0.13, -0.01, 0)];
+      return { body, head, neck: [0.17, 0.42, 0], speed: 0.5 };
+    }
+  };
+  K.live = function (L, root) {
+    LIVE.mills = []; LIVE.beasts = [];
+    for (const m of L.mills || []) {
+      const o = m.k === 'water' ? watermill() : windmill();
+      o.G.position.set(m.x, hgt(m.x, m.y), m.y); o.G.rotation.y = -(m.h || 0); root.add(o.G); LIVE.mills.push(o);
+    }
+    const R = seeded(71);
+    for (const a of L.animals || []) {
+      const b = BEAST[a.k] ? BEAST[a.k](R) : null; if (!b) continue;
+      const G = new T3.Group(), Hd = new T3.Group(); G.add(mesh(b.body)); Hd.position.set(...b.neck); Hd.add(mesh(b.head)); G.add(Hd); root.add(G);
+      Object.assign(a, { x0: a.x0 ?? a.x, y0: a.y0 ?? a.y, tx: null, wait: R() * 6, gr: R() * 3 });
+      LIVE.beasts.push({ a, G, Hd, sp: b.speed, R });
+    }
+  };
+  K.tick = function (dt, t) {
+    for (const o of LIVE.mills) if (o.axis === 'z') o.spin.rotation.z += o.rate * dt; else o.spin.rotation.x += o.rate * dt;
+    for (const B of LIVE.beasts) {
+      const a = B.a, R = B.R;
+      if (a.wait > 0) { a.wait -= dt; a.gr += dt; }
+      else {
+        if (a.tx === null) { const ang = R() * TAU, d = R() * (a.r || 3); a.tx = a.x0 + Math.cos(ang) * d; a.ty = a.y0 + Math.sin(ang) * d; }
+        const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy), want = Math.atan2(dy, dx), turn = Math.atan2(Math.sin(want - a.h), Math.cos(want - a.h));
+        a.h += Math.max(-dt * 1.5, Math.min(dt * 1.5, turn));                 // it turns before it walks: no beast walks sideways
+        if (Math.abs(turn) < 0.4) { const st = Math.min(d, B.sp * dt); a.x += Math.cos(a.h) * st; a.y += Math.sin(a.h) * st; }
+        if (d < 0.05) { a.tx = null; a.wait = 3 + R() * 9; }
+      }
+      B.G.position.set(a.x, hgt(a.x, a.y), a.y); B.G.rotation.y = -a.h;
+      const graze = a.wait > 0 ? 0.5 + 0.5 * Math.sin(a.gr * (a.k === 'hen' ? 5 : 0.7)) : 0;   // grazing (pecking): the head goes down while it stands
+      B.Hd.rotation.z = -graze * (a.k === 'hen' ? 1.0 : 0.95);
+    }
   };
 
   // ---------- copses and woods out in the country ----------

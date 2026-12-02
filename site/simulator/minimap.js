@@ -57,7 +57,7 @@
     mini.addEventListener('wheel', e => {
       e.preventDefault(); e.stopPropagation();
       const dy = e.deltaY * (e.deltaMode === 1 ? 33 : 1);
-      spanUser = Math.max(25, Math.min(Math.max(MAP_W, MAP_H) * 0.75, spanUser * Math.exp(dy * 0.0012)));
+      spanUser = Math.max(25, Math.min(Math.min(240, Math.max(MAP_W, MAP_H) * 0.75), spanUser * Math.exp(dy * 0.0012)));
     }, { passive: false });
   }
 
@@ -93,8 +93,10 @@
     c.fillStyle = '#9fb46e'; c.fillRect(v.x - span * 1.5, v.y - span * 1.5, span * 3, span * 3);
     const B = window.V3D_MINI;
     if (B && B.L === level) c.drawImage(B.cv, -B.pad, -B.pad, B.cv.width / B.ppm, B.cv.height / B.ppm);
-    if (level.night) { c.fillStyle = 'rgba(8,16,44,.45)'; c.fillRect(v.x - span * 1.5, v.y - span * 1.5, span * 3, span * 3); }
-    c.lineWidth = 1.2 / k; c.strokeStyle = 'rgba(70,55,30,.55)'; c.setLineDash([5 / k, 4 / k]); c.strokeRect(0, 0, MAP_W, MAP_H);
+    const nk = level.night ? 1 : level.nightK || 0;
+    if (nk > 0.02) { c.fillStyle = 'rgba(8,16,44,' + (0.45 * nk).toFixed(3) + ')'; c.fillRect(v.x - span * 1.5, v.y - span * 1.5, span * 3, span * 3); }
+    c.lineWidth = 1.2 / k; c.strokeStyle = 'rgba(70,55,30,.55)'; c.setLineDash([5 / k, 4 / k]);
+    if (!level.open) c.strokeRect(0, 0, MAP_W, MAP_H);                         // an open map (the walks) has no drawn bounds: the country goes on
     const z = level.zone;
     if (z) { c.strokeStyle = '#c9a227'; c.lineWidth = 2 / k; c.strokeRect(z.x0, z.y0, z.x1 - z.x0, z.y1 - z.y0); c.fillStyle = 'rgba(201,162,39,.16)'; c.fillRect(z.x0, z.y0, z.x1 - z.x0, z.y1 - z.y0); }
     c.setLineDash([]);
@@ -137,6 +139,22 @@
     for (const a of ALLY) if (!a.script) unit(a.men, a.h, C_ALLY);
     if (typeof SQ !== 'undefined' && SQ && SQ.G && SQ.G.members) unit(SQ.G.members, SQ.G.members[0] && SQ.G.members[0].h, C_OURS);
     unit(co.members, co.members[0].h, C_OURS);
+    // a walk's places, stops and destination (level.miniMarks: [{ x, y, t, k: 'town' | 'place' | 'poi' | 'seen' | 'dest' }]),
+    // written upright whatever the turn of the minimap; a mark beyond the rim goes on the rim
+    for (const q of (level.miniMarks && level.miniMarks()) || []) {
+      const dx = q.x - v.x, dy = q.y - v.y, d = Math.hypot(dx, dy), out = d > span * 0.9;
+      if (out && q.k !== 'dest' && q.k !== 'poi') continue;
+      const kk = out ? span * 0.86 / d : 1, x = v.x + dx * kk, y = v.y + dy * kk;
+      c.save(); c.translate(x, y); c.rotate(-rot); c.scale(1 / k, 1 / k);
+      if (q.k === 'dest') { c.fillStyle = '#c9473a'; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 2.6 : 6.2; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill(); c.stroke(); }
+      else if (q.k === 'poi' || q.k === 'seen') { c.fillStyle = q.k === 'poi' ? '#e3b03c' : 'rgba(150,140,120,.9)'; c.strokeStyle = '#3a2a10'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(0, -5); c.lineTo(4.5, 0); c.lineTo(0, 5); c.lineTo(-4.5, 0); c.closePath(); c.fill(); c.stroke(); }
+      if (!out && q.t) {
+        c.font = (q.k === 'town' || q.k === 'dest' ? '700 11px ' : q.k === 'place' ? 'italic 600 10px ' : '600 9.5px ') + '"Alegreya", Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        const ty = q.k === 'town' || q.k === 'place' ? 0 : -11;
+        c.lineWidth = 3; c.strokeStyle = 'rgba(250,244,226,.9)'; c.strokeText(q.t, 0, ty); c.fillStyle = q.k === 'dest' ? '#8a2a20' : '#2e3318'; c.fillText(q.t, 0, ty);
+      }
+      c.restore();
+    }
     c.restore();
 
     // the units beyond the rim: an arrow on the rim pointing at them

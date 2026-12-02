@@ -37,7 +37,7 @@
   for (const n of [...title.childNodes]) card.appendChild(n);
   title.appendChild(card);
   const SUB = { btnLevels: '10 nivells: de la plaça d\'armes a la batalla', btnFree: 'Un camp buit amb la unitat: prova-ho tot',
-    btnCampaign: 'Forjant la República (1792-1797)', btnRank: 'Les millors puntuacions de cada nivell' };
+    btnCampaign: 'La història del 9e Léger (1792-1815)', btnRank: 'Les millors puntuacions de cada nivell' };
   for (const id of ['btnLevels', 'btnFree', 'btnCampaign', 'btnRank']) {          // the glass menu's order
     const b = document.getElementById(id); if (!b) continue;
     const s = document.createElement('small'); s.textContent = SUB[id]; b.appendChild(s);

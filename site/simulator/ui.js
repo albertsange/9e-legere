@@ -277,7 +277,17 @@
     go: () => P('M10 24V8M7 11L10 8L13 11M22 24V8M19 11L22 8L25 11'),
     garde: () => '<circle cx="16" cy="6" r="2.6"/>' + P('M16 9v10M12 27l4-8 4 8M11 12h10'),
     repos: () => '<circle cx="16" cy="6" r="2.6"/>' + P('M16 9v10M10 27l6-8 6 8M12 13l4-2 4 3'),
-    centre: () => '<circle cx="16" cy="16" r="6"/>' + P('M16 3v6M16 23v6M3 16h6M23 16h6')
+    centre: () => '<circle cx="16" cy="16" r="6"/>' + P('M16 3v6M16 23v6M3 16h6M23 16h6'),
+    // the walking interludes (interlude.js): the column on the road, the arms on the march, the rest, the song, Biberon
+    route: () => dot(12, 27) + dot(20, 27) + dot(12, 19) + dot(20, 19) + dot(12, 11) + dot(20, 11) + P('M26 24V6M23 9L26 6L29 9'),
+    rclose: () => dot(12, 26) + dot(20, 26) + dot(12, 21) + dot(20, 21) + dot(12, 16) + dot(20, 16) + P('M16 4v8M13 9l3 3 3-3'),
+    bras: () => P('M13 27L17 5', 'stroke-width="2.2"') + P('M8 17h12', 'stroke-width="2.6"'),
+    epaule: () => P('M10 27L24 6', 'stroke-width="2.2"') + P('M8 26l4 2', 'stroke-width="3"'),
+    volonte: () => P('M8 26L22 8', 'stroke-width="2.2"') + P('M18 27L26 9', 'stroke-width="1.4" stroke-dasharray="2 2"'),
+    rest: () => P('M6 26h20') + P('M11 26V12M21 26V12', 'stroke-width="2"') + '<circle cx="16" cy="10" r="3"/>' + P('M13 18h6'),
+    sing: () => P('M12 24V7l12-3v17') + '<circle cx="9" cy="24" r="3"/><circle cx="21" cy="21" r="3"/>',
+    ask: () => P('M5 7h22v14H14l-6 5v-5H5z') + P('M13 11a3 3 0 1 1 3 3v2') + '<circle cx="16" cy="18.6" r=".6"/>',
+    skip: () => P('M7 8l9 8-9 8M17 8l9 8-9 8')
   };
   const icon = n => BODY[n] ? '<svg class="i" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + BODY[n]() + '</svg>' : '';
 
@@ -289,6 +299,8 @@
     let fs = parseFloat(getComputedStyle(lab).fontSize);
     for (let i = 0; i < 12 && fs > 8.5 && (lab.scrollWidth > lab.clientWidth + 0.5 || lab.scrollHeight > lab.clientHeight + 1); i++) { fs -= 0.5; lab.style.fontSize = fs + 'px'; }
   }
+
+  window.UI3 = { icon, fit };                              // for the walking interludes' board (interlude.js)
 
   const controls = document.getElementById('controls');
   const g3 = el('div'); g3.id = 'g3'; controls.appendChild(g3);
@@ -482,7 +494,7 @@
   ctr.onclick = () => centreCam(); g3.appendChild(ctr);
 
   // ---- the theme is chosen in Configuració → Gràfics (config.js) ----
-  window.UI3 = { getTheme, setTheme };
+  window.UI3 = Object.assign(window.UI3 || {}, { getTheme, setTheme });
   setTheme(getTheme());
 
   // ---- keys by place on the rose (OrderPanel key handling) ----
@@ -499,6 +511,11 @@
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (e.key === '?') { keys.style.display = keys.style.display === 'flex' ? 'none' : 'flex'; e.preventDefault(); return; }
     if (tutOpen()) return;
+    if (level && level.interlude) {                        // a walking interlude has its own keys (interlude.js); only Centrar and the interface here
+      const k = e.key.toLowerCase();
+      if (k === 'v') centreCam(); else if (k === 'h') document.body.classList.toggle('hud3off'); else return;
+      e.preventDefault(); e.stopImmediatePropagation(); return;
+    }
     const sp = pickOpen('skPick');                         // the paces picker: Enter runs, Esc closes, − / + change
     if (sp && (e.key === 'Enter' || e.key === 'Escape' || e.key === '-' || e.key === '+')) {
       sp.querySelector(e.key === 'Enter' ? '.ok' : e.key === 'Escape' ? '.x' : e.key === '-' ? '.m' : '.pl').click();

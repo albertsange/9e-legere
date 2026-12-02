@@ -63,15 +63,57 @@
   // the company in the post pass (FOGP): clear within a third of fogR, white at fogR, so the men fade into it.
   const ATMOS = {
     night: { sky: '#6a7fb4', ground: '#20283a', hemi: 1.0, sun: '#b4c6f0', power: 1.7, exp: 1.0, haze: '#121a2e', stops: ['#02040a', '#0a1124', '#18233f'], fog: [0.75, 0.7] },
+    // rain (campaign 1 level 10, Châtelet): a low grey sky, dull light, grey haze
+    rain: { sky: '#b9c2c8', ground: '#4c5446', hemi: 1.25, sun: '#d2d6d8', power: 1.0, exp: 0.98, haze: '#8f989c', stops: ['#6f777c', '#858d91', '#9aa1a4'], fog: [0.85, 0.85] },
     mist: { sky: '#e9eeee', ground: '#6a705a', hemi: 1.45, sun: '#efe9dc', power: 1.6, exp: 1.02, haze: '#d4d9d6', stops: ['#c9cfcd', '#d6dbd8', '#e2e5e2'], fog: [1, 1] }
   };
   let ATM = null;
+  // The hour of the day (owner, 2 December 2026): a walk between two levels (level.tod() gives the hour, 0 to 24,
+  // carried from the previous level's hour to the next one's along the road) blends the light between these keys, and
+  // the sun goes round from the east at dawn to the west at dusk; at night the moon stands still.
+  const TOD_KEYS = [
+    [0, 'night'], [4.3, 'night'],
+    [5.6, { sky: '#b8a9c4', ground: '#3e4638', hemi: 1.1, sun: '#ffae80', power: 1.8, exp: 1.0, haze: '#caa79c', stops: ['#3a4a7a', '#c094a2', '#f5c39a'], fog: [0.85, 0.8] }],
+    [7.6, { sky: '#fff0dc', ground: '#7a8a4c', hemi: 1.42, sun: '#ffe0b8', power: 3.1, exp: 1.04, haze: '#e8dcc6', stops: ['#a9c3dc', '#dfe2dc', '#f6ead6'], fog: [1, 1] }],
+    [10, 'day'], [15, 'day'], [17.6, 'gold'],
+    [19.6, { sky: '#c79a8a', ground: '#3a3a30', hemi: 1.0, sun: '#ff8a50', power: 1.7, exp: 1.0, haze: '#b07a6a', stops: ['#2b3560', '#9a6a7a', '#e89a6a'], fog: [0.85, 0.8] }],
+    [21, 'night'], [24, 'night']];
+  const _ca = new T3.Color(), _cb = new T3.Color();
+  const mixC = (a, b, k) => '#' + _ca.set(a).lerp(_cb.set(b), k).getHexString();
+  function todKey(v) { return v === 'night' ? ATMOS.night : v === 'gold' ? LIGHTS.gold : v === 'day' ? (LIGHTS[gfx.light] || LIGHTS.gold) : v; }
+  function todLight(h) {
+    h = ((h % 24) + 24) % 24;
+    let i = 1; while (i < TOD_KEYS.length - 1 && TOD_KEYS[i][0] < h) i++;
+    const [h0, a0] = TOD_KEYS[i - 1], [h1, b0] = TOD_KEYS[i], a = todKey(a0), b = todKey(b0), k = h1 > h0 ? (h - h0) / (h1 - h0) : 0;
+    const f = (x, y) => x + (y - x) * k, fa = a.fog || [1, 1], fb = b.fog || [1, 1];
+    return { sky: mixC(a.sky, b.sky, k), ground: mixC(a.ground, b.ground, k), hemi: f(a.hemi, b.hemi), sun: mixC(a.sun, b.sun, k), power: f(a.power, b.power),
+      exp: f(a.exp, b.exp), haze: mixC(a.haze, b.haze, k), stops: a.stops.map((c, j) => mixC(c, b.stops[j], k)), fog: [f(fa[0], fb[0]), f(fa[1], fb[1])],
+      night: h < 4.3 || h > 21 ? 1 : h < 5.6 ? (5.6 - h) / 1.3 : h > 19.6 ? (h - 19.6) / 1.4 : 0 };
+  }
+  const SUN0 = SUN_DIR.clone(), MOON = new T3.Vector3(0.35, 0.62, 0.5).normalize(), _sv = new T3.Vector3();
+  let todH = null;
+  function todTick() {                                     // once a frame: the light of the hour, when it has moved enough
+    const L = level, h = L && L.tod ? L.tod() : null;
+    if (h == null) { if (todH !== null) { todH = null; SUN_DIR.copy(SUN0); } return; }
+    if (todH !== null && Math.abs(h - todH) < 0.03) return;
+    todH = h;
+    let T = todLight(h);
+    if (L.rain) { const r = ATMOS.rain, m = (x, y) => x + (y - x) * 0.7; T = Object.assign(T, { sky: mixC(T.sky, r.sky, 0.7), ground: mixC(T.ground, r.ground, 0.7), hemi: m(T.hemi, r.hemi),
+      sun: mixC(T.sun, r.sun, 0.7), power: m(T.power, r.power), haze: mixC(T.haze, r.haze, 0.7), stops: T.stops.map((c, j) => mixC(c, r.stops[j], 0.7)), fog: r.fog }); }
+    ATM = T; L.nightK = T.night; applyLight();
+    const hh = Math.min(19.6, Math.max(5.6, ((h % 24) + 24) % 24)), az = (hh - 6) / 12 * Math.PI, el = Math.max(0.16, Math.sin(Math.PI * (hh - 5.4) / 14.4) * 0.95);
+    _sv.set(Math.cos(az) * Math.cos(Math.asin(el)), el, Math.sin(az) * Math.cos(Math.asin(el))).lerp(MOON, T.night).normalize();
+    SUN_DIR.copy(_sv);
+  }
   const FOGP = { on: false, r: 24, c: new T3.Vector2() };
-  function applyGfx() {
+  function applyLight() {
     const L = ATM || LIGHTS[gfx.light] || LIGHTS.gold;
     hemi.color.set(L.sky); hemi.groundColor.set(L.ground); hemi.intensity = L.hemi;
     sun.color.set(L.sun); sun.intensity = L.power; R3.toneMappingExposure = L.exp;
     HAZE.set(L.haze); scene.fog.color.copy(HAZE); paintSky(L.stops);
+  }
+  function applyGfx() {
+    applyLight();
     const sh = gfx.shadows, type = sh === 'simple' ? T3.PCFShadowMap : T3.VSMShadowMap, size = sh === 'simple' ? 1024 : 2048;
     if (R3.shadowMap.enabled !== (sh !== 'off') || R3.shadowMap.type !== type || sun.shadow.mapSize.x !== size) {
       R3.shadowMap.enabled = sun.castShadow = sh !== 'off'; R3.shadowMap.type = type; sun.shadow.mapSize.set(size, size);
@@ -369,7 +411,7 @@
       P.push(piece(flat(0.11, 0.09, 'x'), U.plume2, 0.14, 1.82, 0));                            // front plate
     } else if (U.hat === 'bicorne') {                                                           // officer
       P.push(piece(tbox(0.19, 0.17, 0.48, 0.3, 0.75), U.hatc, 0, 1.84, 0));                      // worn across, its top narrower
-      P.push(piece(flat(0.06, 0.06, 'x'), '#c2262d', 0.075, 1.86, -0.13, Math.PI / 4, 0, -0.43));    // cockade
+      P.push(piece(flat(0.06, 0.06, 'x'), U.cockade || '#c2262d', 0.075, 1.86, -0.13, Math.PI / 4, 0, -0.43));    // cockade
     }
     if (U.offEpaul) {                                                                          // left: small silver epaulette, short fringe; right: strap with a red edge, no fringe
       P.push(piece(prism(6, 0.07, 0.085, 0.05, 1, 0.9, 'none'), U.offEpaul, 0, 1.495, -0.235));
@@ -503,7 +545,21 @@
       hat: 'shako', hatc: '#17171b', hatband: '#c9ccd2', cord: '#d7dbe2', plume: '#2f8a3a', plume2: '#d0262d', offEpaul: '#c9ccd2',
       gait: '#141416', shoe: '#141416', bootTop: '#c9ccd2', tassel: '#c9ccd2', pom: null, scabbard: '#141416' }
   };
-  UNIFORM.b14 = { ...UNIFORM.b33, collar: '#d8c49a', cuff: '#d8c49a' };                     // the 14th: buff collar and cuffs
+  UNIFORM.b14 = { ...UNIFORM.b33, collar: '#d8c49a', cuff: '#d8c49a' };
+  // Civilians (the walking interludes, December 2026): a countryman in a brown coat and a cocked hat with the
+  // tricolour cockade, and a carter in a blue smock, bare headed. No belts, no pack, no musket.
+  const CIV = { vest: null, tails: false, noBelts: true, epaul: null, straps: null, pack: null, briquet: false, knot: null, plume: null, tassel: null, shoe: '#2a1d16', skin: '#e8b48e' };
+  UNIFORM.cvl = { ...CIV, coat: '#6b4a2b', turn: '#6b4a2b', collar: '#6b4a2b', cuff: '#5a3d22', pipe: '#6b4a2b', vest: '#c9b58a', tails: true, belt: '#6b4a2b',
+    hat: 'bicorne', hatc: '#2a2420', hair: '#4a3222', trou: '#8a7a5e', gait: '#6a5a46' };
+  UNIFORM.cvb = { ...CIV, coat: '#4b6a8f', turn: '#4b6a8f', collar: '#4b6a8f', cuff: '#4b6a8f', pipe: '#4b6a8f', belt: '#4b6a8f',
+    hat: null, hair: '#3a2a1a', trou: '#a89a7a', gait: '#b9ab8a' };
+  // Campaign 1, levels 6 and 8 (December 2026): the volunteer of 1792-1794 (the short blue «carmagnole» coat with red
+  // collar and cuffs, white waistcoat and breeches, a bicorne with the tricolour cockade), mixed into the 9e after the
+  // amalgame; and the Dutch (States) infantry of the Prince of Orange: dark blue coat, white facings and breeches, bicorne.
+  UNIFORM.vb = { ...CH, coat: '#22357a', tails: false, turn: '#c2262d', collar: '#c2262d', cuff: '#c2262d', vest: '#f1efe8', trou: '#ece9de', gait: '#1c1c1f',
+    hat: 'bicorne', hatc: '#17171b', plume: null, plume2: null, epaul: null, tassel: null, cord: null, pompom: null, straps: '#22357a', knot: null };
+  UNIFORM.nl = { ...CH, coat: '#1d2a5c', lapel: '#efeee6', turn: '#efeee6', collar: '#efeee6', cuff: '#efeee6', vest: '#efeee6', trou: '#ece9de', gait: '#1c1c1f',
+    hat: 'bicorne', hatc: '#17171b', plume: null, plume2: null, epaul: null, tassel: null, cord: null, pompom: null, straps: '#1d2a5c', knot: null, cresc: null, cockade: '#e07a1f' };
   const MAXMEN = 300;
   const MEN = {};
   for (const k of Object.keys(UNIFORM)) MEN[k] = { body: inst(bodyGeo(UNIFORM[k]), MAXMEN), leg: inst(legGeo(UNIFORM[k]), MAXMEN * 2), shin: inst(shinGeo(UNIFORM[k]), MAXMEN * 2), arm: inst(armGeo(UNIFORM[k]), MAXMEN * 2) };
@@ -556,7 +612,15 @@
     apprete: { p: [0.12, 0.98, 0.14], r: [0, 0, -0.7], L: 0.72, R: 0.27 },
     joue:    { p: [0.02, 1.43, 0.15], r: [0, 0, -Math.PI / 2], L: 0.74, R: 0.27 },
     croise:  { p: [-0.02, 1.0, 0.18], r: [0, 0, -1.3], L: 0.66, R: 0.2 },
-    sergeant: { p: [0.14, 0.62, 0.27], r: [0, 0, 0], L: null, R: 0.62 }          // upright against the front of the right shoulder, held by the guard
+    sergeant: { p: [0.14, 0.62, 0.27], r: [0, 0, 0], L: null, R: 0.62 },        // upright against the front of the right shoulder, held by the guard
+    // L'arme à volonté (EdP 62, the march on the road): the musket sloped on the right shoulder, the butt in the right
+    // hand before the hip, the barrel back over the shoulder
+    volonte: { p: [0.22, 0.95, 0.24], r: [0, 0, 0.55], L: null, R: 0.08 },
+    // L'arme au bras (École du soldat, maniement des armes; the walking interludes): the musket upright on the left side,
+    // resting on the left forearm, which crosses the body under the cock
+    bras: { p: [0.16, 0.72, -0.2], r: [0.06, 0, 0.06], L: 0.42, R: null },
+    // L'arme sur l'épaule droite: the musket on the right shoulder, the barrel up and back, the right hand at the butt
+    epaule: { p: [0.2, 0.98, 0.22], r: [0.04, 0, 0.36], L: null, R: 0.06 }
   };
   for (const k of Object.keys(POSE)) { const P = POSE[k]; P.q = new T3.Quaternion().setFromEuler(new T3.Euler(P.r[0], P.r[1], P.r[2])); P.v = new T3.Vector3(...P.p); P.name = k; }
 
@@ -860,7 +924,7 @@
     WAGON.lan.visible = night; WAGON.light.intensity = night ? 9 + Math.sin(SIM_T * 9) * 0.6 + Math.sin(SIM_T * 23) * 0.3 : 0;
     // the driver walks at the horse's head, on its left
     const ch = Math.cos(WAGON.h), sh = Math.sin(WAGON.h), dxp = c.x + ch * 5.0 + sh * 1.25, dyp = c.y + sh * 5.0 - ch * 1.25;
-    put('ln', WAGON.driver, dxp, dyp, WAGON.h, null, 0, 1, null);
+    put(c.driver || 'ln', WAGON.driver, dxp, dyp, WAGON.h, null, 0, 1, null);
   }
   const HLEGS = [[0.52, 1.05, 0.16, 0], [0.52, 1.05, -0.16, Math.PI], [-0.55, 1.08, 0.16, Math.PI], [-0.55, 1.08, -0.16, 0]];   // x, y, z of the joint, trot phase
   const HCOUNT = HORSES.map(() => ({ b: 0, l: 0 }));
@@ -1088,14 +1152,16 @@
   capG.add(capGlow); capGlow.scale.set(2.6, 2.6, 1);
 
   // ---------- 8. The level: ground texture painted from the web map items, and the props in 3D ----------
-  const PAD = 40, GPX = 12;                     // ground texture: 40 m of country around the map, 8 px per metre
+  const PAD = 40; let GPX = 12;                 // ground texture: 40 m of country around the map, 12 px per metre (fewer on a large map: see buildWorld)
   const OVPX = 6;                               // overlay texture (orders' marks): px per metre
   let world = null, builtFor = null;
   // Ground height, for the eye only: a gentle swell inside the map (±0.5 m) and hills rising outside it.
-  let MAPW = 100, MAPH = 100; const GPAD = 110;
+  // A level may raise mounds (level.mounds: [{x, y, r, h}], e.g. the tumulus of Middelwinden); for the eye only too.
+  let MAPW = 100, MAPH = 100, MOUNDS = [], OPEN = 0; const GPAD = 110;
   function hgt(x, z) {
     let h = 0.42 * Math.sin(x * 0.09 + 1.3) * Math.sin(z * 0.11 + 0.4) + 0.25 * Math.sin(x * 0.043 - z * 0.061 + 2);
-    const d = Math.max(0, -x, x - MAPW, -z, z - MAPH);
+    for (const m of MOUNDS) { const d = Math.hypot(x - m.x, z - m.y); if (d < m.r) { const k = 1 - d / m.r; h += m.h * k * k * (3 - 2 * k); } }
+    const d = Math.max(0, -x, x - MAPW, -z, z - MAPH) - OPEN;          // an open map (level.open, the walks) keeps the hills far off
     if (d > 0) { const k = Math.min(1, d / 30), s = k * k * (3 - 2 * k); h += s * (5 + 3 * Math.sin(x * 0.05 + 0.7) * Math.cos(z * 0.06)); }
     return h;
   }
@@ -1108,7 +1174,7 @@
     const uc = (u0 + u1) / 2, vc = (v0 + v1) / 2;
     return { x: uc * c - vc * s, y: uc * s + vc * c, w: u1 - u0, h: v1 - v0, rot: a };
   }
-  function buildCountry(L, items, root) { if (KIT.build) KIT.build(L, items, root); }
+  function buildCountry(L, items, root) { if (KIT.build) KIT.build(L, items, root); if (KIT.live) KIT.live(L, root); }
 
   // Small things on the grass (owner 2026-12-01): tufts in clumps, stones and patches of wild flowers. They go only
   // where the painted ground is grass (read from the ground texture, so never on roads, water, fields, the square or
@@ -1213,7 +1279,7 @@
     }
     if (KIT.paint) KIT.paint(g, L, items, 'over');                                              // benchmarks and letters
     for (const it of items) {                                                                   // map names, written on the ground as on the web map
-      if (it._k !== 'label') continue;
+      if (it._k !== 'label' || window.V3D_NOLABELS) continue;                                   // V3D_NOLABELS: the campaign thumbnails are taken without them
       const [text, x, y, o = {}] = it._a, s = (o.scale || 1) * (o.kind === 'town' ? 5.2 : 3.6);
       g.save(); g.translate(x, y); g.rotate(o.rot || 0);
       g.font = (o.kind === 'town' ? '600 ' : 'italic 500 ') + s + 'px "Alegreya", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -1227,9 +1293,10 @@
   function buildWorld(L) {
     if (world) { scene.remove(world.root); world.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== MAT && o.material !== MAT_TINT && o.material !== CL_TINT && o.material !== CL_MAT && !WINDY.has(o.material)) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
     const root = new T3.Group(), items = flatItems(L.scene), R = seeded(13);
-    ATM = L.night ? ATMOS.night : L.fogR ? ATMOS.mist : null; FOGP.on = !!L.fogR; FOGP.r = L.fogR || 24; applyGfx();
+    ATM = L.night ? ATMOS.night : L.rain ? ATMOS.rain : L.fogR ? ATMOS.mist : null; todH = null; FOGP.on = !!L.fogR; FOGP.r = L.fogR || 24; applyGfx();
     // ground
-    MAPW = L.w; MAPH = L.h;
+    MAPW = L.w; MAPH = L.h; MOUNDS = L.mounds || []; OPEN = L.open ? 60 : 0;
+    GPX = Math.min(12, 4096 / Math.max(L.w + 2 * PAD, L.h + 2 * PAD));                         // the texture stays within 4096 px a side
     const gTex = paintGround(L, items);
     // ground: a faceted low-poly mesh (jittered triangles, flat shading) with gentle relief that is only for the
     // eye (the web simulation stays on a flat plane); hills rise outside the map to frame it.
@@ -1533,8 +1600,8 @@
     const W = canvas.width, H = canvas.height;
     if (glc.width !== Math.round(W * R3.getPixelRatio()) || glc.height !== Math.round(H * R3.getPixelRatio())) R3.setSize(W, H, true);
     cam3.aspect = W / Math.max(1, H);
-    const CI = window.V3D_CINE;
-    if (CI && CI.on && CI.cam) {                                        // the menu cinematic's own camera (cinema.js)
+    const CI = [window.V3D_STORY, window.V3D_CTX].find(c => c && c.on && c.cam) || window.V3D_CINE;   // a story scene (interlude.js), a level's context cinematic (context.js) or the menu's (cinema.js)   // a level's context cinematic (context.js) or the menu's (cinema.js)
+    if (CI && CI.on && CI.cam) {                                        // the cinematic's own camera
       const q = CI.cam; cam3.fov = q.fov;
       cam3.position.set(q.px, hgt(q.px, q.pz) + q.ph, q.pz); cam3.up.set(0, 1, 0); cam3.lookAt(q.ax, hgt(q.ax, q.az) + q.ah, q.az);
       cam3.near = 0.3; cam3.far = 900; cam3.updateProjectionMatrix(); cam3.updateMatrixWorld();
@@ -1596,8 +1663,27 @@
   const _showScreen = showScreen;
   showScreen = function (name) { glc.style.display = name === 'game' || (name === 'title' && window.V3D_CINE && V3D_CINE.on) ? 'block' : 'none'; return _showScreen.apply(this, arguments); };
 
+  // ---------- rain (level.rain; campaign 1 level 10): short grey streaks falling round the camera's target ----------
+  const RAIN_N = 2600, RAIN = (() => {
+    const g = new T3.BufferGeometry(), p = new Float32Array(RAIN_N * 6);
+    g.setAttribute('position', new T3.BufferAttribute(p, 3));
+    const m = new T3.LineSegments(g, new T3.LineBasicMaterial({ color: 0xc9d2d8, transparent: true, opacity: 0.45, depthWrite: false }));
+    m.frustumCulled = false; m.visible = false; scene.add(m);
+    return { m, p, d: Array.from({ length: RAIN_N }, () => ({ x: 0, y: -1, z: 0 })) };
+  })();
+  function rainTick() {
+    const on = !!(level && level.rain && gfx.rain !== false); RAIN.m.visible = on; if (!on) return;
+    const c = co.members.length ? unitCentre() : { x: level.w / 2, y: level.h / 2 }, R = 38, dt = Math.min(0.05, FRAME_DT), p = RAIN.p;
+    RAIN.d.forEach((q, i) => {
+      if (q.y < 0 || Math.abs(q.x - c.x) > R || Math.abs(q.z - c.y) > R) { q.x = c.x + (Math.random() * 2 - 1) * R; q.z = c.y + (Math.random() * 2 - 1) * R; q.y = q.y < -0.5 ? Math.random() * 26 : 22 + Math.random() * 4; }
+      q.y -= 13 * dt; q.x += 1.1 * dt;
+      const j = i * 6; p[j] = q.x; p[j + 1] = q.y; p[j + 2] = q.z; p[j + 3] = q.x - 0.06; p[j + 4] = q.y + 0.55; p[j + 5] = q.z;
+    });
+    RAIN.m.geometry.attributes.position.needsUpdate = true;
+  }
+
   // ---------- 10. Each frame ----------
-  function armOf(m, u = co) { return u.sk ? (m.rl ? 'charge' : 'apprete') : u.reloading && m.rl ? 'charge' : u.arm; }
+  function armOf(m, u = co) { return u.sk ? (m.rl ? 'charge' : 'apprete') : u.reloading && m.rl ? 'charge' : u.arm === 'volonte' ? ((m.file * 7 + m.rank * 3) % 4 ? 'volonte' : 'portez') : u.arm; }   // at will: most slope it, a few keep it on the left shoulder
   let lastT = performance.now(), lastSim = 0;
   function frame() {
     const now = performance.now(), simT = STAT.t, dSim = simT - lastSim;            // simulation time when it runs, real time when paused
@@ -1608,7 +1694,10 @@
     glc.style.display = 'block';
     placeCamera();
     if (FOGP.on && co.members.length) { const c = unitCentre(); FOGP.c.set(c.x, c.y); }
+    rainTick();
     ghostTrees();
+    todTick();
+    if (KIT.tick) KIT.tick(FRAME_DT, SIM_T);                                                    // the mills and the beasts (country.js)
 
     // the men: our company, the AI units (allies of the 9e and the Austrians), the cadre, the dead
     const idx = {}, shared = { m: { n: 0 }, blob: { n: 0 }, sab: { n: 0 }, pk: { n: 0 } };
@@ -1618,19 +1707,19 @@
     const arms = armMode();
     if (TAPS.size && co.state !== 'auto') for (const [m, p] of TAPS) if (p.t < 0) TAPS.delete(m);   // a new order: no more taps pending
     for (const k in INS) INS[k].count = 0;
-    const ours = (u) => { for (const m of u.members) { const tp = u === co && TAPS.size ? tapOf(m) : 0, ins = ROLL.get(m); put('fr', m, m.x, m.y, m.h + (m.hd || 0), arms ? POSE[armOf(m, u)] || POSE.portez : null, 0, m.ld ?? 1, tp || ins ? { tap: tp, ins } : null, cadence(u)); } };
+    const ours = (u) => { for (const m of u.members) { const tp = u === co && TAPS.size ? tapOf(m) : 0, ins = ROLL.get(m); put(m.uni || 'fr', m, m.x, m.y, m.h + (m.hd || 0), arms ? POSE[armOf(m, u)] || POSE.portez : null, 0, m.ld ?? 1, tp || ins ? { tap: tp, ins } : null, cadence(u)); } };
     ours(co); if (typeof SQ !== 'undefined' && SQ && SQ.G && SQ.G.members) ours(SQ.G);
     if (window.V3D_EXTRA) { for (const u of V3D_EXTRA) if (u !== co && u.members && !(typeof SQ !== 'undefined' && SQ && u === SQ.G)) ours(u); V3D_EXTRA.clear(); }   // other units the level draws as ours (drawCo inside withCo), e.g. the guard squad of campaign 1 level 4
     const aiPose = (u) => u.script ? (u.rest ? POSE.repose : POSE.portez) : u.ai ? (u.ph === 'aim' || u.ph === 'fire' ? POSE.joue : u.ph === 'load' && u.reload > 0 ? POSE.charge : POSE.portez) : (u.shoots && u.alert && u.reload > 0 ? POSE.charge : u.aimT > 0 ? POSE.joue : POSE.portez);
     const aiLd = (u) => u.reloadMax ? Math.max(0, Math.min(1, 1 - u.reload / u.reloadMax)) : 0.5;
     // French line units (the demi-brigades, campaign 1 level 1's army at the ford) wear the line fusilier's figure;
     // the 9e's own other companies keep the chasseur's
-    const allyUni = (a) => (a.flag && a.flag[0] === 'f') || a.name === 'Exèrcit francès' ? 'ln' : 'al';
+    const allyUni = (a) => a.uni || ((a.flag && a.flag[0] === 'f') || a.name === 'Exèrcit francès' ? 'ln' : 'al');
     for (const a of ALLY) for (const m of a.men) if (m.alive) put(allyUni(a), m, m.x, m.y, m.h ?? a.h, aiPose(a), 0, aiLd(a), null, cadence(a));
     const fogR = level.fogR, fc = fogR && co.members.length ? unitCentre() : null;   // in fog the web draws only the enemies near the unit (drawEnemies)
     const crewGun = new Map(); for (const g of GUNS) if (g.crewUnit) crewGun.set(g.crewUnit, g);
     const gunnerUni = (g) => /angl/i.test(g.name || '') ? 'ba' : 'ga';                          // owner 2026-12-01: Austrian and British gunners
-    const enemyUni = (e) => crewGun.has(e) ? gunnerUni(crewGun.get(e)) : e.jager ? 'jg' : e.flag === 'b33' || e.flag === 'b14' ? e.flag : e.flag === 'hun' ? 'hu' : 'au';
+    const enemyUni = (e) => e.uni ? e.uni : crewGun.has(e) ? gunnerUni(crewGun.get(e)) : e.jager ? 'jg' : e.flag === 'b33' || e.flag === 'b14' ? e.flag : e.flag === 'hun' ? 'hu' : 'au';
     for (const e of ENEMY) for (const m of e.men) {
       if (m.gone || (!m.alive && !m.fl)) continue;
       if (fc && Math.hypot(m.x - fc.x, m.y - fc.y) > fogR) continue;
@@ -1643,6 +1732,7 @@
       const crew = crewGun.has(e);
       put(enemyUni(e), m, m.x, m.y, m.fl ? Math.atan2(m.fl.vy, m.fl.vx) : (m.h ?? e.h), crew ? null : m.fl ? POSE.portez : aiPose(e), 0, aiLd(e), null, m.fl ? null : cadence(e));
     }
+    for (const r of (level && level.riders) || []) if (r.on) { const k = r.uni || 'of'; putCav(MEN[k], idx[k], r, r.x, r.y, r.h, anim(r, r.x, r.y), 0); }   // a rider a level puts on the road (the interludes' messenger)
     for (const k in HORSES) { const H = HORSES[k], C = HCOUNT[k]; H.body.count = C.b; H.up.count = H.lo.count = C.l; H.body.instanceMatrix.needsUpdate = H.up.instanceMatrix.needsUpdate = H.lo.instanceMatrix.needsUpdate = true; C.b = C.l = 0; }
     let gi = 0;                                                                                 // the guns, and the crew the web draws with a gun that has no crew unit
     for (const g of GUNS) {
@@ -1663,6 +1753,8 @@
       put(c.uni, c.ref, c.x, c.y, c.h, c.pose ? POSE[c.pose] : null, 0, 1, c.sabre ? { sabre: true } : c.role === 'gd' || c.role === 'gi' ? { ins: [['sg', 'c2'], ['sg']] } : c.role === 't' ? { ins: [['sgm', 's3'], ['sgm']] } : null, cadence(co));
       if (c.fanion && fi < FANIONS.length) { const a = MEM.get(c.ref); if (a) placeFanion(FANIONS[fi++], c, a); }
     }
+    // civilians (and idle soldiers) a level puts on the map (level.civils: [{ x, y, h, uni }]), with no weapon
+    { const CV = (level && level.civils) || window.V3D_CIVILS; if (CV) for (const c of CV) put(c.uni || 'cvl', c.ref || c, c.x, c.y, c.h, null, 0, 1, null); }
     for (let i = fi; i < FANIONS.length; i++) FANIONS[i].visible = false;
     // the cadre of every other regiment (drill.js): captain and lieutenant with the sabre, the guides and the colour's
     // sergeants with the musket upright (the British and Austrian one with the spontoon), the French right guide with the
