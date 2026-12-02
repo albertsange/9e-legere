@@ -32,18 +32,19 @@
     }
   }
   const facing = () => co.state === 'auto' || !co.members.length ? C.h : co.members[0].h;
+  const R = c => c.duty || c.role;                // the place he takes: his own, or (in a section apart) the one he plays there
   function place(c) {
     if (!co.members.length) return null;
     if (co.open) return skirmishPlace(c);
-    return c.role === 'cp' ? captainPlace() : c.role === 'gd' ? guidePlace() : lieutenantPlace(c);   // 't' and 'gi' are file-closers
+    return R(c) === 'cp' ? captainPlace() : R(c) === 'gd' ? guidePlace() : lieutenantPlace(c);   // 't' and 'gi' are file-closers
   }
   // Skirmish order (owner 2026-11-26; not in the sheets): two paces behind the chain's rearmost rank; the guide behind
   // the right file, the lieutenant behind the centre, the captain two paces behind the lieutenant.
   function skirmishPlace(c) {
     const h = facing(), fwd = V(Math.cos(h), Math.sin(h)), right = V(-Math.sin(h), Math.cos(h));
     let back = Infinity; for (const m of co.members) back = Math.min(back, dot(m, fwd));
-    const f0 = fileMen(0), fl = fileMen(nFiles() - 1), lat = c.role === 'gd' && f0.length ? dot(centre(f0), right) : c.role === 'gi' && fl.length ? dot(centre(fl), right) : dot(centre(co.members), right);
-    const k = c.role === 'cp' ? 2 : 1, b = back - k * LIEUTENANT_BACK;   // the left guide behind the left file
+    const f0 = fileMen(0), fl = fileMen(nFiles() - 1), lat = R(c) === 'gd' && f0.length ? dot(centre(f0), right) : R(c) === 'gi' && fl.length ? dot(centre(fl), right) : dot(centre(co.members), right);
+    const k = R(c) === 'cp' ? 2 : 1, b = back - k * LIEUTENANT_BACK;   // the left guide behind the left file
     return V(fwd.x * b + right.x * lat, fwd.y * b + right.y * lat);
   }
   // The company's right as the men stand, and whether they stand in a column (by the flank, Par file, Contremarche).
@@ -87,36 +88,53 @@
   }
   function lieutenantPlace(c) {
     const { column } = rightSide(), ranks = co.members.reduce((n, m) => Math.max(n, m.rank + 1), 1), back = (ranks - 1) * RANK_GAP * 0.5 + LIEUTENANT_BACK;
-    if (column && c.role === 'gi') {                       // by the left flank the left guide leads the front rank (EdP 41)
+    if (column && R(c) === 'gi') {                       // by the left flank the left guide leads the front rank (EdP 41)
       const { side, fwd } = rightSide(), leftLeads = dot(side, fwd) < 0, lead = fileMen(leftLeads ? nFiles() - 1 : 0);
       if (leftLeads && lead.length) { const head = lead.reduce((a, m) => m.rank < a.rank ? m : a, lead[0]); return V(head.x + Math.cos(head.h) * FRONT, head.y + Math.sin(head.h) * FRONT); }
     }
     if (column) {
-      let mid = fileMen(c.role === 'gi' ? nFiles() - 1 : Math.floor(nFiles() / 2)); if (!mid.length) mid = co.members;
+      let mid = fileMen(R(c) === 'gi' ? nFiles() - 1 : Math.floor(nFiles() / 2)); if (!mid.length) mid = co.members;
       const cm = centre(mid), perp = V(-Math.sin(mid[0].h), Math.cos(mid[0].h));
       let sg = Math.sign((c.x - cm.x) * perp.x + (c.y - cm.y) * perp.y); if (!sg) sg = 1;
       return V(cm.x + perp.x * sg * back, cm.y + perp.y * sg * back);
     }
-    const h = facing(), fl = c.role === 'gi' ? fileMen(nFiles() - 1) : [], cc = centre(fl.length ? fl : co.members);   // the left guide behind the left file (EdP 02)
+    const h = facing(), fl = R(c) === 'gi' ? fileMen(nFiles() - 1) : [], cc = centre(fl.length ? fl : co.members);   // the left guide behind the left file (EdP 02)
     return V(cc.x - Math.cos(h) * back, cc.y - Math.sin(h) * back);
   }
+  // Owner 2026-12-02 (EdP 02): when the company splits into its two sections (SQ, the Première escouade), each takes
+  // its own cadre. The 1st section (ours, the right half) keeps the captain and the right guide with the fanion; the
+  // 2nd (the left half) is led by the lieutenant (Louis), standing as its chief on the right of its front rank, with
+  // the left guide as its guide behind him. Each section's cadre keeps its own state (C for ours, C2 for the 2nd).
+  const KEYS = ['fire', 'front', 'mark', 'ahead', 'cpMark', 'h'], C2 = { fire: false, front: false, mark: null, ahead: null, cpMark: null, h: 0 };
+  function withFlags(F, f) { const sv = {}; for (const k of KEYS) { sv[k] = C[k]; C[k] = F[k]; } try { return f(); } finally { for (const k of KEYS) { F[k] = C[k]; C[k] = sv[k]; } } }
+  const section2 = () => typeof SQ !== 'undefined' && SQ && SQ.mode !== 'regroup' && SQ.G && SQ.G.members && SQ.G.members.length >= 2 ? SQ.G : null;   // regrouping, they go back to their places at once, before the files close in
   function update(dt) {
-    if (!co || !co.members) return;
+    if (!co || !co.members || SWAPPED) return;                // the 2nd section's own updateCo (withCo) is not ours
+    const G = section2(), ours = co.members;
+    for (const c of C.list) {
+      if (G && (c.role === 't' || c.role === 'gi')) { c.duty = c.role === 't' ? 'cp' : 'gd'; withCo(G, () => withFlags(C2, () => { prep(); step(c, dt, ours); })); c.duty = null; }
+      else { prep(); step(c, dt, G && G.members); }
+    }
+  }
+  function prep() {
     if (co.arm === 'apprete' || co.arm === 'joue') C.fire = true; else if (co.arm !== 'charge') C.fire = false;
     if (C.mark && co.state !== 'auto') C.mark = null;
     if (C.cpMark && co.state !== 'auto') C.cpMark = null;
     if (co.state === 'parat') { C.front = false; C.ahead = null; }
     if (co.state !== 'auto' && co.members.length) C.h = co.members[0].h;
-    for (const c of C.list) {
-      if (co.state === 'gir' && c.hold) { DRILL.walkCadre(c, c.hold, c.h, co.members, facing(), GUIDE_WALK, dt); continue; }   // while the men turn where they stand, he waits
-      const p = place(c); if (!p) continue; c.hold = p;
+  }
+  function step(c, dt, others) {                    // others: the other section's men, whom he must not walk into either
+    const avoid = others ? co.members.concat(others) : co.members;
+    {
+      if (co.state === 'gir' && c.hold) { DRILL.walkCadre(c, c.hold, c.h, co.members, facing(), GUIDE_WALK, dt, avoid); return; }   // while the men turn where they stand, he waits
+      const p = place(c); if (!p) return; c.hold = p;
       let hT = facing();
-      if (c.role === 'cp' && C.cpMark) hT = C.cpMark.h;
-      else if (c.role === 'cp' && C.ahead) hT += Math.PI;                          // ahead of the new front he faces the platoon (EdP 45a)
-      if ((c.role === 'gd' || (c.role === 'cp' && !C.cpMark && !C.ahead)) && co.arm === 'charge' && !C.fire) hT -= Math.PI / 2;   // the captain and the guide face along the company while it loads (EdP 21)
+      if (R(c) === 'cp' && C.cpMark) hT = C.cpMark.h;
+      else if (R(c) === 'cp' && C.ahead) hT += Math.PI;                          // ahead of the new front he faces the platoon (EdP 45a)
+      if ((R(c) === 'gd' || (R(c) === 'cp' && !C.cpMark && !C.ahead)) && co.arm === 'charge' && !C.fire) hT -= Math.PI / 2;   // the captain and the guide face along the company while it loads (EdP 21)
       // owner 2026-12-01: he walks facing the way and round the company, never through it (drill.js)
-      DRILL.walkCadre(c, p, hT, co.members, facing(), co.state === 'marxa' || co.state === 'conv' ? Math.min(GUIDE_RUN, Math.max(GUIDE_WALK, curSpeed() * 1.25)) : GUIDE_WALK, dt);
-      DRILL.giveWay(c, co.members);
+      DRILL.walkCadre(c, p, hT, co.members, facing(), co.state === 'marxa' || co.state === 'conv' ? Math.min(GUIDE_RUN, Math.max(GUIDE_WALK, curSpeed() * 1.25)) : GUIDE_WALK, dt, avoid);
+      DRILL.giveWay(c, avoid);
     }
   }
 
@@ -136,14 +154,14 @@
       if (mov.length) { const ut0 = U(mov[0]) + 3 * STEP, g0 = W(ut0 - FRONT, Vv(mov[0]) + 4 * STEP), c0 = W(ut0 - 2 * FRONT, Vv(mov[0]) + 4 * STEP); pre = { lead: mov[0], g0, c0 }; }
     }
     const r = _sld.apply(this, arguments);
-    if (pre && was !== 'auto' && co.state === 'auto' && pre.lead.file === 0) { C.mark = pre.g0; C.cpMark = { p: pre.c0, h: Math.atan2(pre.g0.y - pre.c0.y, pre.g0.x - pre.c0.x) }; }
+    if (pre && !SWAPPED && was !== 'auto' && co.state === 'auto' && pre.lead.file === 0) { C.mark = pre.g0; C.cpMark = { p: pre.c0, h: Math.atan2(pre.g0.y - pre.c0.y, pre.g0.x - pre.c0.x) }; }
     return r;
   };
   // Par peloton en ligne: the guide keeps the right of the front rank, the captain leads the new front (EdP 45a)
   const _ppl = parPelotonEnLigne;
   parPelotonEnLigne = function () {
     const r = _ppl.apply(this, arguments);
-    if (co.conv && co.conv.kind === 'ligne') {
+    if (!SWAPPED && co.conv && co.conv.kind === 'ligne') {
       const it = co.conv.items.find(i => i.locked), g = co.conv.g, l = Math.hypot(g.fx, g.fy) || 1;
       C.front = !!it && it.m.file === 0; C.ahead = V(g.fx / l, g.fy / l);
     }

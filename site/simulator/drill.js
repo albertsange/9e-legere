@@ -118,9 +118,9 @@
   // (turning first, keeping pace with the company as well), steps round any man in his way, by the free side, or waits;
   // only within ARRIVE of his place, standing, does he face hT.
   const ARRIVE = 0.15, TURN = 6;
-  function walkCadre(c, p, hT, men, h, speed, dt) {
+  function walkCadre(c, p, hT, men, h, speed, dt, avoid) {          // avoid: every man he must not walk into (default: men, his unit)
     const x0 = c.x, y0 = c.y, placed = c.h === undefined;
-    walkCadreStep(c, p, hT, men, h, speed, dt);
+    walkCadreStep(c, p, hT, men, h, speed, dt, avoid);
     // whatever moved him, he faces the way he moved: he turns to it, and does not step on while he faces more than
     // 53° away from it (so he never walks sideways or backwards)
     const mx = c.x - x0, my = c.y - y0, md = Math.hypot(mx, my);
@@ -129,7 +129,7 @@
       const k = WALK.ahead(wrapA(dir - c.h)); if (k < 1) { c.x = x0 + mx * k; c.y = y0 + my * k; }
     }
   }
-  function walkCadreStep(c, p, hT, men, h, speed, dt) {
+  function walkCadreStep(c, p, hT, men, h, speed, dt, avoid) {
     const rem = Math.hypot(p.x - c.x, p.y - c.y), face = to => { const e = wrapA(to - c.h); c.h += Math.sign(e) * Math.min(Math.abs(e), TURN * dt); };
     const vt = c.pt ? Math.hypot(p.x - c.pt.x, p.y - c.pt.y) / Math.max(dt, 1e-3) : 0, pt = c.pt; c.pt = { x: p.x, y: p.y };
     if (c.h === undefined || rem > RULES.cadreJump) { c.x = p.x; c.y = p.y; c.h = hT; c.moving = false; return; }
@@ -141,8 +141,12 @@
     const wp = route(c, p, men, h, 0.35), a0 = Math.atan2(wp.y - c.y, wp.x - c.x), d = Math.hypot(wp.x - c.x, wp.y - c.y);
     const look = Math.min(0.9, rem), half = 0.4, sd = c.dev || 1;
     let a = null;
-    for (const o of [0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5]) { const k = a0 + o * sd; if (clearWay(c, k, men, look, half)) { a = k; if (o) c.dev = Math.sign(o * sd); break; } }
-    if (a === null) { c.moving = false; return; }                                // hemmed in: he waits for the way to clear
+    for (const o of [0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5]) { const k = a0 + o * sd; if (clearWay(c, k, avoid || men, look, half)) { a = k; if (o) c.dev = Math.sign(o * sd); break; } }
+    if (a === null) {                                                             // hemmed in: he waits, then slips through a gap between two files (EdP 25: through the captain's gap)
+      c.stuck = (c.stuck || 0) + dt;
+      if (c.stuck > 0.6) for (const o of [0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0, 2.6, -2.6]) { const k = a0 + o * sd; if (clearWay(c, k, avoid || men, Math.min(0.5, rem), 0.2)) { a = k; break; } }
+      if (a === null) { c.moving = false; return; }
+    } else c.stuck = 0;
     face(a);
     const s = Math.min(speed * dt * WALK.ahead(wrapA(a - c.h)), d);
     c.x += Math.cos(a) * s; c.y += Math.sin(a) * s; c.moving = s > 1e-4;

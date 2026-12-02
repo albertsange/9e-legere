@@ -2080,7 +2080,7 @@
  "versió 1.5.0": "version 1.5.0",
  "zona vermella": "red zone",
  "«<b>Nosaltres tenim la missió de silenciar els canons.</b> Cal anar <b>de pressa</b>: si els aliats cauen abans que hi arribem, els canons es giraran contra nosaltres. Un canó queda <b>desarmat</b> quan has matat <b>més de la meitat dels seus servidors</b>. Has de desarmar <b>tots els canons</b> perquè l'exèrcit no quedi esclafat.»": "«<b>Our mission is to silence the guns.</b> We must go <b>fast</b>: if the allies fall before we get there, the guns will turn on us. A gun is <b>disabled</b> when you have killed <b>more than half of its crew</b>. You must disable <b>all the guns</b> so that the army is not crushed.»",
- "«Abans d'atacar, una cosa nova: pots <b>separar la tropa en dues esquadres</b>. La meitat esquerra la comanda el capità Le Jay i actua <b>sola</b>, amb les mateixes ordres que tu. Quan vulguis, la <b>reagrupes</b>.»": "“Before we attack, something new: you can <b>split the troop into two squads</b>. The left half is commanded by Captain Le Jay and acts <b>on its own</b>, with the same orders as you. Whenever you want, you <b>regroup</b> it.”",
+ "«Abans d'atacar, una cosa nova: pots <b>separar la tropa en dues esquadres</b>. La meitat esquerra és la 2a secció: la comanda el sergent-major Louis, que fa de tinent, i actua <b>sola</b>, amb les mateixes ordres que tu. Quan vulguis, la <b>reagrupes</b>.»": "“Before we attack, something new: you can <b>split the troop into two squads</b>. The left half is the 2nd section: it is commanded by Sergeant-Major Louis, acting as lieutenant, and acts <b>on its own</b>, with the same orders as you. Whenever you want, you <b>regroup</b> it.”",
  "«Acabem d'arribar a Philippeville, <b>chasseur</b>, i ja tenim la primera feina. Hem avistat una <b>patrulla de quinze jägers</b> austríacs al gual del riu. Si descobreixen el gruix del nostre exèrcit, l'artilleria enemiga ens farà miques abans de començar.»": "«We've just arrived at Philippeville, <b>chasseur</b>, and we already have our first job. We have spotted a <b>patrol of fifteen Austrian jägers</b> at the river ford. If they discover the bulk of our army, the enemy artillery will tear us to pieces before we even start.»",
  "«Això és <b>Neerwinden</b>, chasseur, i avui no som a Philippeville: aquí no podem esquivar l'enemic. L'Arxiduc ha plantat una <b>bateria de tres canons</b> a l'extrem est del camp, i <b>tres batallons austríacs</b> ataquen el poble per la seva banda.»": "«This is <b>Neerwinden</b>, chasseur, and today we are not at Philippeville: here we can't dodge the enemy. The Archduke has set up a <b>battery of three guns</b> at the east end of the field, and <b>three Austrian battalions</b> are attacking the village from their side.»",
  "«Aprofiteu els <b>arbres</b> i les <b>tanques</b>, ataqueu pel <b>flanc</b> i, si trobeu enemics, esclafeu-los. <b>Vive le 9e!</b>»": "«Use the <b>trees</b> and the <b>fences</b>, attack from the <b>flank</b> and, if you find enemies, crush them. <b>Vive le 9e!</b>»",
@@ -2127,5 +2127,10 @@
  "‹ Inici": "‹ Home",
  "‹ Nivells": "‹ Levels",
  "↑ ↓ · botó dret": "↑ ↓ · right button",
- "● carregats": "● loaded"
+ "● carregats": "● loaded",
+ "<b>Louis:</b> D'acord, m'emporto la meitat dels homes, bona sort!": "<b>Louis:</b> Very well, I am taking half of the men. Good luck!",
+ "<b>Louis:</b> Entesos! Anem al vostre costat, formats.": "<b>Louis:</b> Understood! We will move beside you, in formation.",
+ "<b>Louis:</b> Entesos! Ens unim al desplegament.": "<b>Louis:</b> Understood! We are joining the skirmish line.",
+ "<b>Louis:</b> Entesos! La Première escouade torna amb vosaltres.": "<b>Louis:</b> Understood! The Première escouade is rejoining you.",
+ "<b>Louis:</b> Veig que esteu desplegats en tiradors: voleu que ens unim a la formació o que ens quedem formats com una sola esquadra al vostre costat?": "<b>Louis:</b> I see you are deployed as skirmishers: do you want us to join your formation, or stay formed as a single squad beside you?"
 }

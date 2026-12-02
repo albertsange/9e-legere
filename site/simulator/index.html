@@ -1662,7 +1662,7 @@ function withCo(c, f) { const r = co, nb = bubbles.length; co = c; SWAPPED = tru
 // ---- Esquadres separades (nivell 5): la Première escouade del capità Le Jay actua sola amb les MATEIXES ordres i moviments que el jugador ----
 const totalMen = () => co.members.length + (SQ && !SWAPPED ? SQ.G.members.length : 0);          // tota la tropa (amb la Première escouade, si és separada)
 let SQ = null;                                   // { G: unitat del Le Jay, mode: 'split' | 'regroup' | 'follow', join: reagrupa dins el desplegament, d0, rem, prog }
-const SQ_SAY = (t, ms) => reac('assenyala', '<b>Capità Le Jay:</b> ' + t, ms || 4500);
+const SQ_SAY = (t, ms) => reac('assenyala', '<b>Louis:</b> ' + t, ms || 4500);   // owner 2026-12-02 (EdP 02): the 2nd section is led by the lieutenant (Louis), the captain stays with the 1st
 const sqFiles = men => [...new Set(men.map(m => m.file))].sort((a, b) => a - b);
 function sqCan() {                               // es pot separar? (cal la unitat aturada, en línia o desplegada i sense cap maniobra)
   if (!(level && level.split)) return 'no disponible en aquest nivell';
@@ -4945,7 +4945,7 @@ let autoStepT = 0;
 const VOICE = { on: false, rec: null, running: false, tested: false, seg: {}, interim: '', state: '', failT: 0, lastFail: null,
   learn: { phr: {}, ex: {} }, shared: { phr: {}, ex: {} }, opt: { mode: 'cont', vol: true, log: false, tele: true, engine: '' }, log: [], recentExec: null, ptt: false, db: false, loading: false };
 // Connexió amb Supabase (la mateixa de la web: si el joc s'obre dins la web, agafa window.APP_CONFIG) i fonts del motor local Vosk
-const GAME_VERSION = '1.9.7';
+const GAME_VERSION = '1.9.8';
 const CFG = Object.assign({
   SUPABASE_URL: 'https://ltopullwhasagnkuqaek.supabase.co',
   SUPABASE_ANON_KEY: 'sb_publishable_DhHFUh-UrbBrI0l476Vcnw_tSn-Gmkr',
@@ -7184,7 +7184,7 @@ function buildCampaign5() {
         '«Dins hi ha la <b>zona protegida</b>. Cal entrar-hi i <b>mantenir-s\'hi un minut</b>: la reserva enemiga contraatacarà. <b>Vive la République!</b>»'],
       done: () => TUT.intro },
     { title: 'Separar la tropa', pose: 'assenyala', hl: [], unlock: UNL, tag: 'Esquadres', hlSq: true, btn: 'Entesos',
-      text: ['«Abans d\'atacar, una cosa nova: pots <b>separar la tropa en dues esquadres</b>. La meitat esquerra la comanda el capità Le Jay i actua <b>sola</b>, amb les mateixes ordres que tu. Quan vulguis, la <b>reagrupes</b>.»',
+      text: ['«Abans d\'atacar, una cosa nova: pots <b>separar la tropa en dues esquadres</b>. La meitat esquerra és la 2a secció: la comanda el sergent-major Louis, que fa de tinent, i actua <b>sola</b>, amb les mateixes ordres que tu. Quan vulguis, la <b>reagrupes</b>.»',
         '«Prova-ho: prem <b>Separar en dues esquadres</b>, a baix a l\'esquerra.»'],
       done: () => !!SQ },
     { title: 'Mira com es separen', pose: 'assenyala', hl: [], unlock: UNL,
@@ -7806,12 +7806,12 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.9.7"></script>
-<script src="cadre.js?v=1.9.7"></script>
-<script src="web3d.js?v=1.9.7"></script>
-<script src="country.js?v=1.9.7"></script>
-<script src="ui.js?v=1.9.7"></script>
-<script src="cinema.js?v=1.9.7"></script>
-<script src="config.js?v=1.9.7"></script>
+<script src="drill.js?v=1.9.8"></script>
+<script src="cadre.js?v=1.9.8"></script>
+<script src="web3d.js?v=1.9.8"></script>
+<script src="country.js?v=1.9.8"></script>
+<script src="ui.js?v=1.9.8"></script>
+<script src="cinema.js?v=1.9.8"></script>
+<script src="config.js?v=1.9.8"></script>
 </body>
 </html>
