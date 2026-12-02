@@ -2817,11 +2817,11 @@ function aiAboutOrWheel(u, want, rate, dt) {
   if (u.about) {
     const a = u.about; a.t += dt; const k = Math.min(1, a.t / DRILL.ABOUT_T);          // as long as our demi-tour (drill.js)
     for (const v of u.men) v.h = a.h0 + Math.PI * k;
-    if (k >= 1) { u.about = null; u.h = wrapA(a.h0 + Math.PI); for (const v of u.men) delete v.h; DRILL.relayout(u); }
+    if (k >= 1) { u.about = null; u.h = wrapA(a.h0 + Math.PI); for (const v of u.men) delete v.h; DRILL.relayout(u); u.sinceAbout = 0; }
     return false;
   }
-  const df = wrapA(want - u.h);
-  if (Math.abs(df) > Math.PI / 2) { u.about = { t: 0, h0: u.h }; return false; }
+  const df = wrapA(want - u.h), R = DRILL.RULES; u.sinceAbout = (u.sinceAbout ?? 1e9) + dt;
+  if (Math.abs(df) > Math.PI / 2 + (u.sinceAbout < R.aboutRest ? R.aboutAgain : R.aboutMargin)) { u.about = { t: 0, h0: u.h }; return false; }   // owner 2 December 2026: no endless demi-tours (drill.js)
   aiWheel(u, Math.max(-rate * dt, Math.min(rate * dt, df)));
   return Math.abs(df) < 0.02;
 }
@@ -2979,7 +2979,7 @@ function aiUnitTick(u, side, dt) {
   if (ph !== 'move' && (!best || d > hold + 2 || Math.abs(diff) > 0.25)) { ph = u.ph = 'move'; u.aimT = 0; u.gap = GAP; }   // l'objectiu s'ha mogut: torna a maniobrar
   if (ph === 'move') {                                                       // maniobra: gira sobre un extrem (o contramarxa si ha de fer mitja volta) i avança, i s'hi va desordenant
     if (u.gap > 0) return;
-    if (Math.abs(diff) > Math.PI / 2) { DRILL.turnTo(u, want, dt); return; }   // drill.js: demi-tour à droite, each man where he stands (the web: a spin about the centre)
+    if (Math.abs(diff) > Math.PI / 2 + DRILL.RULES.aboutMargin) { DRILL.turnTo(u, want, dt); return; }   // drill.js: demi-tour à droite, each man where he stands (the web: a spin about the centre)
     const rate = Math.min(d > hold ? A.girMarxa : T.enGir * A.girParat, aiWheelRate(u)) * dt, st = Math.max(-rate, Math.min(rate, diff));
     const av = d > hold && !u.stay && !(u.ign > 0) ? aiAvoid(u) : null;
     if (u.ign > 0) u.ign -= dt;
@@ -4970,7 +4970,7 @@ let autoStepT = 0;
 const VOICE = { on: false, rec: null, running: false, tested: false, seg: {}, interim: '', state: '', failT: 0, lastFail: null,
   learn: { phr: {}, ex: {} }, shared: { phr: {}, ex: {} }, opt: { mode: 'cont', vol: true, log: false, tele: true, engine: '' }, log: [], recentExec: null, ptt: false, db: false, loading: false };
 // Connexió amb Supabase (la mateixa de la web: si el joc s'obre dins la web, agafa window.APP_CONFIG) i fonts del motor local Vosk
-const GAME_VERSION = '1.9.9';
+const GAME_VERSION = '1.9.10';
 const CFG = Object.assign({
   SUPABASE_URL: 'https://ltopullwhasagnkuqaek.supabase.co',
   SUPABASE_ANON_KEY: 'sb_publishable_DhHFUh-UrbBrI0l476Vcnw_tSn-Gmkr',
@@ -7838,13 +7838,13 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.9.9"></script>
-<script src="cadre.js?v=1.9.9"></script>
-<script src="web3d.js?v=1.9.9"></script>
-<script src="country.js?v=1.9.9"></script>
-<script src="ui.js?v=1.9.9"></script>
-<script src="minimap.js?v=1.9.9"></script>
-<script src="cinema.js?v=1.9.9"></script>
-<script src="config.js?v=1.9.9"></script>
+<script src="drill.js?v=1.9.10"></script>
+<script src="cadre.js?v=1.9.10"></script>
+<script src="web3d.js?v=1.9.10"></script>
+<script src="country.js?v=1.9.10"></script>
+<script src="ui.js?v=1.9.10"></script>
+<script src="minimap.js?v=1.9.10"></script>
+<script src="cinema.js?v=1.9.10"></script>
+<script src="config.js?v=1.9.10"></script>
 </body>
 </html>

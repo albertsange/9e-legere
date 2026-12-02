@@ -37,6 +37,9 @@
     cadreWalk: 1.4,             // m/s at least, as the company's cadre (cadre.js)
     cadreRun: 1.75,             // m/s at most, when he hurries after his place
     cadreGap: 0.32,             // m: he steps aside from a man closer than this
+    aboutMargin: 0.15,          // rad: a regiment faces about only when its aim is this much more than a quarter behind; nearer, it wheels
+    aboutRest: 4,               // s after a demi-tour during which a second one needs aboutAgain beyond the quarter (the demi-tour moves the
+    aboutAgain: 0.6,            // centre to the new front rank, so an aim square to the flank would otherwise fall behind each time: level 2)
     cadreJump: 40,              // m: farther than this (a checkpoint, a new level), the cadre is put in place at once; nearer, he walks
     colourGap: 0.7,             // m: the colour's sergeants (and the British lieutenant) beside the colour-bearer
     minMen: 4                   // a unit with fewer men left has no cadre drawn
