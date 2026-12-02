@@ -58,8 +58,17 @@
     neutral: { sky: '#fff0dc', ground: '#7f8f4e', hemi: 1.55, sun: '#ffd7a6', power: 3.4, exp: 1.05, haze: '#f4dcc2', stops: ['#efc9a6', '#f6dcc0', '#fbeedd'] },
     gold: { sky: '#ffe3bd', ground: '#6d7c3b', hemi: 1.3, sun: '#ffbd70', power: 3.9, exp: 1.08, haze: '#f0cd9e', stops: ['#e6b07c', '#f2cd9e', '#f8e4c4'] }
   };
+  // The level's own light (owner 2026-12-02): campaign 1 level 3 is played at night (moonlight, a dark blue sky and
+  // haze, the wagon's lantern); in a fog level (level.fogR, campaign 1 level 4) a grey dawn, and the fog closes round
+  // the company in the post pass (FOGP): clear within a third of fogR, white at fogR, so the men fade into it.
+  const ATMOS = {
+    night: { sky: '#6a7fb4', ground: '#20283a', hemi: 1.0, sun: '#b4c6f0', power: 1.7, exp: 1.0, haze: '#121a2e', stops: ['#02040a', '#0a1124', '#18233f'], fog: [0.75, 0.7] },
+    mist: { sky: '#e9eeee', ground: '#6a705a', hemi: 1.45, sun: '#efe9dc', power: 1.6, exp: 1.02, haze: '#d4d9d6', stops: ['#c9cfcd', '#d6dbd8', '#e2e5e2'], fog: [1, 1] }
+  };
+  let ATM = null;
+  const FOGP = { on: false, r: 24, c: new T3.Vector2() };
   function applyGfx() {
-    const L = LIGHTS[gfx.light] || LIGHTS.gold;
+    const L = ATM || LIGHTS[gfx.light] || LIGHTS.gold;
     hemi.color.set(L.sky); hemi.groundColor.set(L.ground); hemi.intensity = L.hemi;
     sun.color.set(L.sun); sun.intensity = L.power; R3.toneMappingExposure = L.exp;
     HAZE.set(L.haze); scene.fog.color.copy(HAZE); paintSky(L.stops);
@@ -83,10 +92,11 @@
   // the distance so the far woods do not turn into scribbles. Tone mapping and the sRGB output happen here.
   let RT = null;
   const POST = new T3.ShaderMaterial({
-    uniforms: { tCol: { value: null }, tDep: { value: null }, px: { value: new T3.Vector2() }, cn: { value: 0.5 }, cf: { value: 2000 }, f0: { value: 100 }, f1: { value: 300 }, gold: { value: 1 } },
+    uniforms: { tCol: { value: null }, tDep: { value: null }, px: { value: new T3.Vector2() }, cn: { value: 0.5 }, cf: { value: 2000 }, f0: { value: 100 }, f1: { value: 300 }, gold: { value: 1 },
+      outl: { value: 1 }, fogOn: { value: 0 }, fogC: { value: new T3.Vector2() }, fogR: { value: 24 }, fogCol: { value: new T3.Color() }, invPV: { value: new T3.Matrix4() } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: `
-      uniform sampler2D tCol, tDep; uniform vec2 px; uniform float cn, cf, f0, f1, gold; varying vec2 vUv;
+      uniform sampler2D tCol, tDep; uniform vec2 px; uniform float cn, cf, f0, f1, gold, outl, fogOn, fogR; uniform vec2 fogC; uniform vec3 fogCol; uniform mat4 invPV; varying vec2 vUv;
       float lz(vec2 p) { float d = texture2D(tDep, p).x; return cn * cf / (cf - d * (cf - cn)); }
       void main() {
         vec3 c = texture2D(tCol, vUv).rgb;
@@ -94,7 +104,14 @@
         float zl = lz(vUv - vec2(px.x, 0.0)), zr = lz(vUv + vec2(px.x, 0.0)), zd = lz(vUv - vec2(0.0, px.y)), zu = lz(vUv + vec2(0.0, px.y));
         float e = max(abs(zl + zr - 2.0 * z), abs(zd + zu - 2.0 * z)) / z;                    // a plane leaves (almost) nothing here
         float a = smoothstep(0.004, 0.014, e) * (1.0 - smoothstep(f0, f1, z));
-        c = mix(c, c * 0.12, 0.9 * a);
+        c = mix(c, c * 0.12, 0.9 * a * outl);
+        if (fogOn > 0.5) {                                                                     // the fog round the company
+          vec4 w = invPV * vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); w /= w.w;
+          float r = d > 0.99999 ? 1e4 : length(w.xz - fogC);
+          float f = smoothstep(fogR * 0.3, fogR, r) * 0.97 + 0.03 * smoothstep(0.0, fogR * 0.3, r);
+          f = max(f, smoothstep(0.0, 1.4, 1.0 - w.y) * 0.18 * smoothstep(fogR * 0.15, fogR * 0.5, r));   // a low mist on the ground
+          c = mix(c, fogCol, clamp(f, 0.0, 1.0));
+        }
         c *= mix(1.0, 0.88 + 0.12 * smoothstep(0.78, 0.3, length((vUv - 0.5) * vec2(1.25, 1.0))), gold);   // a light warm vignette
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
@@ -106,7 +123,7 @@
   { const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); g.setAttribute('uv', new T3.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
     const q = new T3.Mesh(g, POST); q.frustumCulled = false; postScene.add(q); }
   function render() {
-    if (!gfx.outline) { R3.render(scene, cam3); return; }
+    if (!gfx.outline && !FOGP.on) { R3.render(scene, cam3); return; }
     const w = glc.width, h = glc.height;
     if (!RT || RT.width !== w || RT.height !== h) {
       if (RT) { RT.depthTexture.dispose(); RT.dispose(); }
@@ -115,7 +132,9 @@
     R3.setRenderTarget(RT); R3.render(scene, cam3); R3.setRenderTarget(null);
     const u = POST.uniforms, k = Math.max(1, R3.getPixelRatio());   // one point wide whatever the resolution
     u.tCol.value = RT.texture; u.tDep.value = RT.depthTexture; u.px.value.set(k / w, k / h);
-    u.cn.value = cam3.near; u.cf.value = cam3.far; u.f0.value = scene.fog.near * 0.6; u.f1.value = scene.fog.far * 0.7; u.gold.value = gfx.light === 'gold' ? 1 : 0;
+    u.cn.value = cam3.near; u.cf.value = cam3.far; u.f0.value = scene.fog.near * 0.6; u.f1.value = scene.fog.far * 0.7; u.gold.value = gfx.light === 'gold' || ATM ? 1 : 0;
+    u.outl.value = gfx.outline ? 1 : 0; u.fogOn.value = FOGP.on ? 1 : 0;
+    if (FOGP.on) { u.fogC.value.copy(FOGP.c); u.fogR.value = FOGP.r; u.fogCol.value.copy(HAZE); u.invPV.value.multiplyMatrices(cam3.projectionMatrix, cam3.matrixWorldInverse).invert(); }
     R3.render(postScene, postCam);
   }
   applyGfx();
@@ -489,6 +508,11 @@
   const MEN = {};
   for (const k of Object.keys(UNIFORM)) MEN[k] = { body: inst(bodyGeo(UNIFORM[k]), MAXMEN), leg: inst(legGeo(UNIFORM[k]), MAXMEN * 2), shin: inst(shinGeo(UNIFORM[k]), MAXMEN * 2), arm: inst(armGeo(UNIFORM[k]), MAXMEN * 2) };
   const MUSKETS = inst(musketGeo, MAXMEN * 4), SABRES = inst(sabreGeo, 120);
+  // The British colour-serjeant's spontoon (owner 2026-12-02, after Hamilton Smith's 9th Foot, 1813): an ash shaft of
+  // about 2.6 m, a leaf blade and a crossbar under it; the Austrian sergeant beside the colour carries the same.
+  const pikeGeo = merge([piece(cyl(0.017, 0.02, 2.4, 6), '#6e4a2a', 0, 1.2, 0), piece(box(0.16, 0.025, 0.025), '#9aa2ab', 0, 2.42, 0),
+    piece(new T3.OctahedronGeometry(0.06, 0).scale(0.55, 3, 0.25), '#c9ced6', 0, 2.6, 0), piece(cyl(0.02, 0.02, 0.06, 6), '#c9a23a', 0, 2.38, 0)]);
+  const PIKES = inst(pikeGeo, 60);
 
   // The field gun (the Austrian 6-pounder of the Godot port's references ~/generations/9e_austrian-6pdr-*): ochre
   // carriage with black ironwork, bronze barrel, two wheels of twelve spokes with iron tyres, a single trail with the
@@ -644,6 +668,17 @@
       SABRES.setMatrixAt(idx.sab.n++, _m5.multiplyMatrices(base, _m4));
       return;
     }
+    if (extra && extra.colour) {                                                               // colour-bearer: both hands on the staff, before his right shoulder
+      _hand.set(0.24, 1.12, 0.2); armTo(set, idx, base, 1, _hand);
+      _hand.set(0.27, 1.45, 0.1); armTo(set, idx, base, 0, _hand);
+      return;
+    }
+    if (extra && extra.pike) {                                                                 // sergeant: the spontoon upright in the right hand, butt on the ground
+      hang(0, _hand); armTo(set, idx, base, 0, _hand);
+      _hand.set(0.2, 1.05, 0.27); armTo(set, idx, base, 1, _hand);
+      if (idx.pk.n < 60) PIKES.setMatrixAt(idx.pk.n++, _m5.multiplyMatrices(base, _m4.compose(_v.set(0.2, 0.03, 0.28), _q2.identity(), _s)));
+      return;
+    }
     const tap = extra && extra.tap > 0 ? extra.tap : 0;
     if (!pose) { for (const side of [0, 1]) { hang(side, _hand); if (side && tap) _hand.lerp(_tapAt, tap); armTo(set, idx, base, side, _hand); } return; }
     if (!a.pose) { a.pv.copy(pose.v); a.pq.copy(pose.q); }
@@ -667,11 +702,79 @@
     MUSKETS.setMatrixAt(idx.m.n++, _m5.multiplyMatrices(base, _m4));
   }
 
+  // ---------- 4a. The deaths (owner 2026-12-02), after the Godot port's six clips (tools/blender/author_drill.py) ----------
+  // die_knees (sinks to his knees, falls on his face), die_side (onto his side), die_back (onto his back), die_stagger
+  // (a hand to the arm, two steps forward, then down on his face), die_spin (spun half round, then on his face) and
+  // die_sit (both hands to the belly, sits down, lies back). Each fallen man takes one at random and plays it in 2.2 to
+  // 3 s (the port plays them slowly, so they are seen); the musket drops from his hands at the start. The keys:
+  // [u (0..1 of the clip), sink (on his knees), sit, lean (forward), tilt (back +, face -), side (onto his side), turn,
+  // fwd (m stepped forward)].
+  const DIE_COMMON = [[0, 0, 0, 0, 0, 0, 0, 0], [0.06, 0, 0, -0.1, 0, 0, 0, 0], [0.13, 0.45, 0, 0.2, 0, 0, 0, 0], [0.21, 0.62, 0, 0.28, 0, 0, 0, 0],
+    [0.33, 1, 0, 0.21, 0, 0, 0, 0], [0.5, 1, 0, 0.1, 0, 0, 0, 0], [0.6, 1, 0, 0.25, 0, 0, 0, 0]];
+  const HP = Math.PI / 2;
+  const DIES = {
+    knees: { hands: 'chest', k: DIE_COMMON.concat([[0.69, 0.9, 0, 0.3, -0.52, 0, 0, 0], [0.79, 0.35, 0, 0, -1.36, 0, 0, 0], [0.85, 0.15, 0, 0, -HP, 0, 0, 0]]) },
+    side: { hands: 'chest', k: DIE_COMMON.concat([[0.69, 0.9, 0, 0.2, 0, -0.49, 0, 0], [0.79, 0.45, 0, 0, 0, -1.4, 0, 0], [0.85, 0.35, 0, 0, 0, -HP, 0, 0]]) },
+    back: { hands: 'chest', k: DIE_COMMON.concat([[0.69, 0.5, 0, -0.1, 0.52, 0, 0, 0], [0.79, 0.2, 0, 0, 1.4, 0, 0, 0], [0.85, 0.1, 0, 0, HP, 0, 0, 0]]) },
+    stagger: { hands: 'arm', k: [[0, 0, 0, 0, 0, 0, 0, 0], [0.06, 0, 0, -0.09, 0, 0, 0.35, 0], [0.14, 0.15, 0, 0.28, 0, 0, 0.4, 0.12], [0.21, 0.1, 0, 0.38, 0, 0, 0.35, 0.36],
+      [0.3, 0.15, 0, 0.45, 0, 0, 0.17, 0.62], [0.39, 0.35, 0, 0.49, 0, 0, 0, 0.75], [0.52, 1, 0, 0.35, 0, 0, 0, 0.78], [0.64, 1, 0, 0.5, 0, 0, 0, 0.8],
+      [0.73, 0.9, 0, 0.3, -0.56, 0, 0, 0.82], [0.82, 0.35, 0, 0, -1.4, 0, 0, 0.82], [0.86, 0.15, 0, 0, -HP, 0, 0, 0.82]] },
+    spin: { hands: 'chest', k: [[0, 0, 0, 0, 0, 0, 0, 0], [0.05, 0, 0, -0.1, 0, 0, -0.35, 0], [0.15, 0.15, 0, 0.1, 0, 0, -1.22, 0], [0.27, 0.25, 0, 0.2, 0, 0, -2.0, 0],
+      [0.39, 0.55, 0, 0.3, 0, 0, -2.27, 0], [0.52, 1, 0, 0.25, 0, 0, -2.36, 0], [0.64, 1, 0, 0.45, 0, 0, -2.36, 0],
+      [0.73, 0.9, 0, 0.3, -0.52, 0, -2.36, 0], [0.82, 0.35, 0, 0, -1.4, 0, -2.36, 0], [0.86, 0.15, 0, 0, -HP, 0, -2.36, 0]] },
+    sit: { hands: 'belly', k: [[0, 0, 0, 0, 0, 0, 0, 0], [0.06, 0, 0, 0.25, 0, 0, 0, 0], [0.14, 0.5, 0, 0.5, 0, 0, 0, 0], [0.25, 0, 0.7, 0.6, 0, 0, 0, 0],
+      [0.36, 0, 1, 0.6, 0, 0, 0, 0], [0.53, 0, 1, 0.42, 0, 0, 0, 0], [0.64, 0, 1, 0.17, 0, 0, 0, 0], [0.75, 0, 1, -0.35, 0, 0, 0, 0],
+      [0.83, 0, 0.45, 0, 1.4, 0, 0, 0], [0.88, 0, 0.3, 0, HP, 0, 0, 0]] }
+  };
+  const DIE_KINDS = Object.keys(DIES), _dk = [0, 0, 0, 0, 0, 0, 0, 0];
+  function dieKeys(kind, u) {
+    const K = DIES[kind].k;
+    let i = 1; while (i < K.length && K[i][0] < u) i++;
+    if (i >= K.length) { for (let j = 0; j < 8; j++) _dk[j] = K[K.length - 1][j]; return _dk; }
+    const a = K[i - 1], b = K[i], f = Math.max(0, Math.min(1, (u - a[0]) / Math.max(1e-6, b[0] - a[0]))), e = f * f * (3 - 2 * f);
+    for (let j = 0; j < 8; j++) _dk[j] = a[j] + (b[j] - a[j]) * e;
+    return _dk;
+  }
+  const _hand2 = new T3.Vector3();
+  function putDead(set, idx, c) {
+    if (!c.die) { c.die = DIE_KINDS[Math.floor(Math.random() * DIE_KINDS.length)]; c.dur = 2.2 + Math.random() * 0.8; }
+    const u = Math.min(1, c.t / c.dur), [, sink, sit, lean, tilt, side, turn, fwd] = dieKeys(c.die, u);
+    const h = c.a, x = c.x + Math.cos(h) * fwd, y = c.y + Math.sin(h) * fwd, gy = hgt(x, y);
+    const down = Math.max(Math.abs(tilt), Math.abs(side)) / HP;
+    const drop = (0.4 * sink + 0.6 * sit) * (1 - down);
+    _q.setFromAxisAngle(UPY, -h + turn);
+    _q.multiply(_q2.setFromEuler(_e.set(side, 0, tilt - lean)));
+    const base = _base.compose(_v.set(x, gy - drop + 0.14 * Math.abs(Math.sin(tilt)) + 0.24 * Math.abs(Math.sin(side)), y), _q, _s);
+    set.body.setMatrixAt(idx.b++, base);
+    for (const s of [-1, 1]) {
+      const th = 0.2 * sink + 1.35 * sit + lean + (s > 0 ? 0.06 : -0.04) * sink, knee = 1.55 * sink + 0.5 * sit;
+      _m4.compose(_v.set(0, 0.86, s * 0.115), _q2.setFromEuler(_e.set(0, 0, th)), _s);
+      _m5.multiplyMatrices(base, _m4); set.leg.setMatrixAt(idx.l, _m5);
+      _m6.makeRotationZ(-knee).setPosition(0, -KNEE, 0);
+      set.shin.setMatrixAt(idx.l++, _m7.multiplyMatrices(_m5, _m6));
+    }
+    const grab = Math.max(0, Math.min(1, (u - 0.04) / 0.12)), kind = DIES[c.die].hands;
+    for (const sd of [0, 1]) {
+      _hand.set(0.03, 0.8, sd ? 0.27 : -0.27);
+      if (kind === 'chest') _hand2.set(0.2, 1.2, sd ? 0.05 : -0.07);
+      else if (kind === 'belly') _hand2.set(0.22, 0.97, sd ? 0.07 : -0.08);
+      else _hand2.copy(sd ? _v2.set(0.1, 1.27, -0.2) : _hand);                  // die_stagger: the right hand to the left arm
+      armTo(set, idx, base, sd, _hand.lerp(_hand2, grab));
+    }
+    if (u < 0.08) {                                                             // the musket still in his hands, then on the ground
+      _m4.compose(POSE.portez.v, POSE.portez.q, _s); MUSKETS.setMatrixAt(idx.m.n++, _m5.multiplyMatrices(base, _m4));
+    } else {
+      _q2.setFromAxisAngle(UPY, -h + 0.5).multiply(_mq.setFromEuler(_e.set(0, 0, -Math.PI / 2)));
+      MUSKETS.setMatrixAt(idx.m.n++, _m5.compose(_v.set(c.x + Math.cos(h + 1.3) * 0.55 - Math.cos(h) * 0.2, hgt(c.x, c.y) + 0.04, c.y + Math.sin(h + 1.3) * 0.55 - Math.sin(h) * 0.2), _q2, _s));
+    }
+    return u;
+  }
+
   // ---------- 4b. The Austrian light horse (owner's plates, 2026-12-01): the horse and its rider ----------
   // Horse: +X forward, the hooves at y = 0, the withers at 1.5 m, about 2.3 m long. The body, head, mane, tail and the
   // red shabraque with its yellow border are one piece; each leg is two pieces (forearm or gaskin, and the cannon with
   // the hoof) that swing in a trot (diagonal pairs) with the web's own speed. Two coats: chestnut and grey.
-  function horseBodyGeo(c, mane) {
+  function horseBodyGeo(c, mane, harness) {
     const P = [];
     P.push(piece(loft(8, [[-0.78, 0.4, 0.46], [-0.6, 0.52, 0.6], [-0.1, 0.56, 0.64], [0.4, 0.52, 0.66], [0.72, 0.42, 0.56]], 'both').rotateZ(-Math.PI / 2), c, 0, 1.17, 0));
     P.push(piece(tbox(0.36, 0.78, 0.3, 0.75, 0.7), c, 0.88, 1.52, 0, 0, 0, -0.62));             // neck
@@ -683,6 +786,12 @@
     P.push(piece(box(0.1, 0.72, 0.08), mane, 0.74, 1.66, 0, 0, 0, -0.62));                     // mane
     P.push(piece(tbox(0.16, 0.8, 0.14, 1.6, 1.6), mane, -0.88, 0.98, 0, 0, 0, Math.PI - 0.3));  // tail
     P.push(piece(box(0.22, 0.04, 0.04), '#1a1512', 1.42, 1.62, 0, 0, 0, -0.6));                // bridle
+    if (harness) {                                                                              // a draught horse (the wagon): collar, saddle pad, breeching
+      P.push(piece(new T3.TorusGeometry(0.34, 0.08, 5, 10), '#3a2a1c', 0.62, 1.42, 0, 0, Math.PI / 2, -0.62 + Math.PI / 2));
+      P.push(piece(box(0.36, 0.1, 0.62), '#2a1f16', -0.05, 1.47, 0));
+      for (const s of [-1, 1]) { P.push(piece(box(1.5, 0.06, 0.02), '#2a1f16', -0.1, 1.12, s * 0.34)); P.push(piece(box(0.05, 0.4, 0.02), '#2a1f16', -0.05, 1.27, s * 0.335)); }
+      return merge(P);
+    }
     // The saddle: shabraque on each side (red, yellow border), black sheepskin on the seat, rolled cloak at the back.
     for (const s of [-1, 1]) {
       P.push(piece(box(0.82, 0.5, 0.02), '#d8b43a', -0.12, 1.2, s * 0.37));
@@ -695,6 +804,64 @@
   const hUpper = (c) => merge([piece(loft(6, [[0, 0.16, 0.2], [-0.25, 0.12, 0.15], [-0.48, 0.09, 0.1]]), c)]);
   const hLower = (c) => merge([piece(loft(6, [[0, 0.09, 0.1], [-0.42, 0.07, 0.08]]), c), piece(box(0.11, 0.08, 0.1), '#1c1a18', 0.01, -0.46, 0)]);
   const HORSES = [['#8a5530', '#5a3a22'], ['#9a9c9e', '#5e6062']].map(([c, mn]) => ({ body: inst(horseBodyGeo(c, mn), 60), up: inst(hUpper(c), 240), lo: inst(hLower(c), 240) }));
+  const HLEGS_W = [[0.52, 1.05, 0.16, 0], [0.52, 1.05, -0.16, Math.PI], [-0.55, 1.08, 0.16, Math.PI * 1.5], [-0.55, 1.08, -0.16, Math.PI * 0.5]];   // a four-beat walk
+  // ---------- 4c. The ammunition wagon of campaign 1 level 3 (owner 2026-12-02) ----------
+  // The web draws it as a box on the map; here it is a four-wheeled wagon with a canvas tilt, drawn by one horse in
+  // shafts and led by a driver; the wheels turn with the distance it rolls, and at night a lantern hangs at the front.
+  const WAGON = (() => {
+    const G = new T3.Group(), WD = '#7a5a34', DK = '#4a3420', IR = '#2a2624';
+    const body = [];
+    body.push(piece(box(2.9, 0.08, 1.15), DK, 0, 0.92, 0));                                  // floor
+    for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) body.push(piece(box(2.9, 0.16, 0.05), i % 2 ? WD : '#86643c', 0, 1.02 + i * 0.17, s * 0.56)); body.push(piece(box(2.9, 0.06, 0.07), DK, 0, 1.5, s * 0.57)); }
+    for (const x of [-1.42, 1.42]) body.push(piece(box(0.05, 0.55, 1.15), WD, x, 1.2, 0));
+    for (const x of [-1.2, -0.4, 0.4, 1.2]) for (const s of [-1, 1]) body.push(piece(box(0.07, 0.56, 0.07), DK, x, 1.2, s * 0.59));   // stakes
+    const tilt = new T3.CylinderGeometry(0.62, 0.62, 2.7, 9, 1, true, -Math.PI / 2, Math.PI);  // the canvas tilt, open at the ends
+    body.push(piece(tilt, '#e2dac4', 0, 1.5, 0, 0, 0, Math.PI / 2));
+    for (const x of [-1.25, 0, 1.25]) body.push(piece(new T3.TorusGeometry(0.63, 0.035, 4, 12, Math.PI), DK, x, 1.5, 0, 0, Math.PI / 2, 0));
+    body.push(piece(box(0.12, 0.12, 1.5), IR, -0.95, 0.62, 0), piece(box(0.12, 0.12, 1.5), IR, 1.0, 0.55, 0));   // axles
+    for (const s of [-1, 1]) body.push(piece(box(2.5, 0.09, 0.08), WD, 2.35, 0.95, s * 0.42, 0, 0, 0.04));          // the shafts, forward to the horse
+    body.push(piece(box(0.1, 0.1, 0.9), WD, 3.2, 0.98, 0));
+    const B = new T3.Mesh(merge(body), MAT); B.castShadow = B.receiveShadow = true; G.add(B);
+    const wheel = (r) => { const P = [];
+      for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; P.push(piece(box(0.07, r * 0.48, 0.08), WD, Math.cos(a) * r * 0.93, Math.sin(a) * r * 0.93, 0, 0, 0, a), piece(box(0.035, r * 0.48, 0.085), IR, Math.cos(a) * r, Math.sin(a) * r, 0, 0, 0, a)); }
+      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; P.push(piece(box(0.035, r * 0.86, 0.035), WD, Math.cos(a) * r * 0.46, Math.sin(a) * r * 0.46, 0, 0, 0, a + Math.PI / 2)); }
+      P.push(piece(prism(8, 0.08, 0.08, 0.2), IR, 0, 0, 0, Math.PI / 2, 0, 0)); return merge(P); };
+    const wheels = [];
+    for (const [x, r] of [[-0.95, 0.62], [1.0, 0.55]]) for (const s of [-1, 1]) { const w = new T3.Mesh(wheel(r), MAT); w.position.set(x, r, s * 0.72); w.castShadow = true; w.userData.r = r; G.add(w); wheels.push(w); }
+    // the horse in the shafts
+    const H = new T3.Group(); H.position.set(3.75, 0, 0); G.add(H);
+    const hb = new T3.Mesh(horseBodyGeo('#6e4428', '#3a2616', true), MAT); hb.castShadow = true; H.add(hb);
+    const hl = HLEGS_W.map(([x, y, z]) => { const up = new T3.Mesh(hUpper('#6e4428'), MAT), lo = new T3.Mesh(hLower('#6e4428'), MAT); up.position.set(x, y, z); lo.position.set(0, -0.5, 0); up.add(lo); up.castShadow = lo.castShadow = true; H.add(up); return [up, lo]; });
+    // the lantern under the front of the tilt
+    const lan = new T3.Mesh(merge([piece(box(0.16, 0.22, 0.16), '#2a2624', 0, 0, 0), piece(box(0.13, 0.16, 0.17), '#ffd27a', 0, 0, 0), piece(prism(4, 0.0, 0.12, 0.1), '#2a2624', 0, 0.16, 0)]), new T3.MeshBasicMaterial({ vertexColors: true }));
+    lan.position.set(1.55, 1.55, 0.5); G.add(lan);
+    const light = new T3.PointLight('#ffb766', 0, 16, 1.6); light.position.set(1.7, 1.6, 0.5); G.add(light);
+    G.visible = false; scene.add(G);
+    return { G, wheels, H, hl, lan, light, x: null, y: null, h: 0, ph: 0, roll: 0, amp: 0, driver: {} };
+  })();
+  function placeWagon(put) {
+    const f = level && level.wagon, c = f && f();
+    WAGON.G.visible = !!c; if (!c) { WAGON.x = null; return; }
+    if (WAGON.x === null) { WAGON.x = c.x; WAGON.y = c.y; }
+    const dx = c.x - WAGON.x, dy = c.y - WAGON.y, d = Math.hypot(dx, dy);
+    if (d > 0.002 && d < 3) WAGON.h = Math.atan2(dy, dx);
+    WAGON.x = c.x; WAGON.y = c.y;
+    const sp = d < 3 ? d / Math.max(1e-3, FRAME_DT) : 0;
+    WAGON.amp += ((sp > 0.2 ? Math.min(1, sp / 1.2) : 0) - WAGON.amp) * Math.min(1, FRAME_DT * 5);
+    WAGON.roll += d < 3 ? d : 0; WAGON.ph += d < 3 ? d / 1.7 * Math.PI : 0;
+    const gy = hgt(c.x, c.y), front = hgt(c.x + Math.cos(WAGON.h) * 3.7, c.y + Math.sin(WAGON.h) * 3.7);
+    WAGON.G.position.set(c.x, gy, c.y); WAGON.G.rotation.set(0, -WAGON.h, Math.atan2(front - gy, 3.7) * 0.5);
+    for (const w of WAGON.wheels) w.rotation.z = -WAGON.roll / w.userData.r;
+    const p = WAGON.ph, mv = WAGON.amp, A = 0.42 * mv;                                              // the horse walks with the wagon
+    WAGON.H.position.y = 0.04 * mv * Math.abs(Math.sin(p));
+    WAGON.hl.forEach(([up, lo], i) => { const ph = HLEGS_W[i][3], sn = Math.sin(p + ph), cs = Math.cos(p + ph), front_ = HLEGS_W[i][0] > 0;
+      up.rotation.z = A * sn * (front_ ? 1 : 0.8); lo.rotation.z = (front_ ? -1 : 0.8) * (cs > 0 ? 1.0 * mv * cs * cs : 0.05 * mv); });
+    const night = !!(level && level.night);
+    WAGON.lan.visible = night; WAGON.light.intensity = night ? 9 + Math.sin(SIM_T * 9) * 0.6 + Math.sin(SIM_T * 23) * 0.3 : 0;
+    // the driver walks at the horse's head, on its left
+    const ch = Math.cos(WAGON.h), sh = Math.sin(WAGON.h), dxp = c.x + ch * 5.0 + sh * 1.25, dyp = c.y + sh * 5.0 - ch * 1.25;
+    put('ln', WAGON.driver, dxp, dyp, WAGON.h, null, 0, 1, null);
+  }
   const HLEGS = [[0.52, 1.05, 0.16, 0], [0.52, 1.05, -0.16, Math.PI], [-0.55, 1.08, 0.16, Math.PI], [-0.55, 1.08, -0.16, 0]];   // x, y, z of the joint, trot phase
   const HCOUNT = HORSES.map(() => ({ b: 0, l: 0 }));
   const _rb = new T3.Matrix4();
@@ -736,28 +903,116 @@
   const BLOOD = inst(bloodGeo, 400, new T3.MeshLambertMaterial({ color: '#6a0a0d', transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), false);
   BLOOD.castShadow = false; BLOOD.renderOrder = 2;
 
-  // ---------- 5b. The guide's fanion: green wool with a white 9, hanging from the muzzle, waving in the wind ----------
-  const FAN_TEX = (() => {
-    const c = document.createElement('canvas'); c.width = 128; c.height = 96; const g = c.getContext('2d');
-    g.fillStyle = '#2f6b3a'; g.fillRect(0, 0, 128, 96); g.strokeStyle = '#e9e3cf'; g.lineWidth = 5; g.strokeRect(5, 5, 118, 86);
-    g.fillStyle = '#f2eedf'; g.font = '700 64px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('9', 64, 52);
-    const t = new T3.CanvasTexture(c); t.colorSpace = T3.SRGBColorSpace; return t;
-  })();
+  // ---------- 5b. The fanions and the colours (owner 2026-12-02; references in docs/reference/colours/) ----------
+  // The 9e's fanion: the Godot port's own cloth (assets/textures/insignia/fanion_9e.png): dark green, the 9 in the
+  // centre and a hunting horn round a 9 in each corner, all in cream.
+  function texFrom(src) { const img = new Image(), t = new T3.Texture(img); t.colorSpace = T3.SRGBColorSpace; img.onload = () => { t.needsUpdate = true; }; img.src = src; return t; }
+  function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T3.CanvasTexture(c); t.colorSpace = T3.SRGBColorSpace; t.anisotropy = 4; return t; }
+  const FAN_TEX = texFrom('textures/fanion_9e.webp');
+  // Every other French regiment's fanion: from the owner's sheet of fanions (Kennedy & Chantelat), for now the last of
+  // its first column for all of them (3e de ligne, voltigeurs): cut on the diagonal, blue by the staff above, red below.
+  const FR_FAN_TEX = canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = '#c8202a'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#1f3fbf'; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0); g.lineTo(0, h); g.closePath(); g.fill();
+  });
   function makeFanion(tex) {
-    const g = new T3.PlaneGeometry(0.62, 0.44, 8, 4); g.translate(0.31, -0.22, 0);
+    const g = new T3.PlaneGeometry(0.62, 0.5, 8, 4); g.translate(0.31, -0.25, 0);
     const m = new T3.Mesh(g, new T3.MeshLambertMaterial({ map: tex, side: T3.DoubleSide }));
     m.userData.base = Float32Array.from(g.attributes.position.array); m.castShadow = true; m.visible = false; scene.add(m); return m;
   }
   const FANIONS = [0, 1].map(() => makeFanion(FAN_TEX));
-  // Every other regiment's right guide carries a fanion too (drill.js, EdP 02): its own colours, from the web's flag
-  // picture (FLAGS); the 9e's other companies carry the green 9.
-  const FLAG_TEX = {}, UNIT_FANIONS = new Map();
-  function flagTex(flag) {
-    if (!flag || flag === '9e' || typeof FLAGS === 'undefined' || !FLAGS[flag]) return FAN_TEX;
-    if (!FLAG_TEX[flag]) { const img = new Image(), t = new T3.Texture(img); t.colorSpace = T3.SRGBColorSpace; img.onload = () => { t.needsUpdate = true; }; img.src = FLAGS[flag]; FLAG_TEX[flag] = t; }
-    return FLAG_TEX[flag];
+  // Every other regiment's right guide carries a fanion only if it is French (drill.js): the 9e's other companies the
+  // green 9, the rest the diagonal one. The British and the Austrians have none: they carry the colour instead.
+  const UNIT_FANIONS = new Map();
+  function unitFanion(u) { let f = UNIT_FANIONS.get(u); if (!f) { f = makeFanion(u.flag === '9e' || !u.flag ? FAN_TEX : FR_FAN_TEX); UNIT_FANIONS.set(u, f); } return f; }
+
+  // The colours, carried behind the centre of each regiment (drill.js, colourParty). Each cloth hangs from its staff
+  // (x = 0 at the staff, the canvas's left edge) and waves like the fanion.
+  //   gb: the regimental colour, about 1.75 by 1.45 m: the facing colour (33rd red, 14th buff), the Union in the upper
+  //       canton by the staff, the number in roman figures on red within a wreath under the crown; staff of 3.2 m.
+  //   au: the Ordinärfahne, about 1.6 by 1.2 m: yellow, the black double eagle, a border of flames in black, yellow,
+  //       red and white; staff of 3.1 m.
+  //   fr: the 1804 drapeau, smaller, 0.85 m square, fringed with gold: the white lozenge with blue and red corners,
+  //       the dedication in gold; staff of 2.6 m with the gilt eagle.
+  const GOLD = '#d8b04a';
+  function unionJack(g, x, y, w, h) {
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+    g.fillStyle = '#1b2f6e'; g.fillRect(x, y, w, h);
+    const diag = (c, lw) => { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y + h); g.moveTo(x + w, y); g.lineTo(x, y + h); g.stroke(); };
+    diag('#f4f1e8', h * 0.2); diag('#c8202a', h * 0.07);
+    g.fillStyle = '#f4f1e8'; g.fillRect(x + w / 2 - h * 0.17, y, h * 0.34, h); g.fillRect(x, y + h * 0.33, w, h * 0.34);
+    g.fillStyle = '#c8202a'; g.fillRect(x + w / 2 - h * 0.1, y, h * 0.2, h); g.fillRect(x, y + h * 0.4, w, h * 0.2);
+    g.restore();
   }
-  function unitFanion(u) { let f = UNIT_FANIONS.get(u); if (!f) { f = makeFanion(flagTex(u.flag)); UNIT_FANIONS.set(u, f); } return f; }
+  const COLOUR_KIND = {
+    gb: { w: 1.75, h: 1.45, staff: 3.2, tex: (u) => canvasTex(288, 240, (g, w, h) => {
+      const roman = u.flag === 'b14' ? 'XIV' : 'XXXIII';
+      g.fillStyle = u.flag === 'b14' ? '#d6bd84' : '#b51f24'; g.fillRect(0, 0, w, h);
+      unionJack(g, 0, 0, w * 0.42, h * 0.42);
+      const cx = w * 0.56, cy = h * 0.58;
+      g.strokeStyle = '#3f7a2e'; g.lineWidth = 8; g.beginPath(); g.arc(cx, cy, 52, 0.15 * Math.PI, 0.85 * Math.PI, true); g.stroke();
+      g.fillStyle = '#5b9a3c'; for (let i = 0; i < 16; i++) { const t = 0.15 * Math.PI - i * (1.3 * Math.PI / 15); g.beginPath(); g.ellipse(cx + Math.cos(t) * 52, cy + Math.sin(t) * 52, 9, 4, t + 1, 0, 6.3); g.fill(); }
+      g.fillStyle = '#b51f24'; g.strokeStyle = GOLD; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, 36, 0, 6.3); g.fill(); g.stroke();
+      g.fillStyle = GOLD; g.font = '700 ' + (roman.length > 4 ? 20 : 28) + 'px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(roman, cx, cy + 1);
+      g.beginPath(); g.moveTo(cx - 18, cy - 44); g.lineTo(cx - 12, cy - 60); g.lineTo(cx - 4, cy - 50); g.lineTo(cx, cy - 64); g.lineTo(cx + 4, cy - 50); g.lineTo(cx + 12, cy - 60); g.lineTo(cx + 18, cy - 44); g.closePath(); g.fill();   // the crown
+    }) },
+    au: { w: 1.6, h: 1.2, staff: 3.1, tex: () => canvasTex(256, 192, (g, w, h) => {
+      g.fillStyle = '#f1c62f'; g.fillRect(0, 0, w, h);
+      const F = ['#1a1a1a', '#f1c62f', '#c8202a', '#f4f1e8'], d = 16; let k = 0;              // the border of flames
+      const flame = (x, y, dx, dy, nx, ny) => { g.fillStyle = F[k++ % 4]; g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y + dy); g.lineTo(x + dx / 2 + nx * d, y + dy / 2 + ny * d); g.closePath(); g.fill(); };
+      for (let x = 0; x < w; x += d) { flame(x, 0, d, 0, 0, 1); flame(x, h, d, 0, 0, -1); }
+      for (let y = 0; y < h; y += d) { flame(0, y, 0, d, 1, 0); flame(w, y, 0, d, -1, 0); }
+      const cx = w / 2, cy = h / 2 + 4; g.fillStyle = '#141414';                                // the double eagle
+      g.beginPath(); g.ellipse(cx, cy + 6, 16, 30, 0, 0, 6.3); g.fill();
+      for (const sx of [-1, 1]) {
+        g.beginPath(); g.moveTo(cx + sx * 8, cy - 14); g.lineTo(cx + sx * 62, cy - 40); g.lineTo(cx + sx * 56, cy - 20); g.lineTo(cx + sx * 66, cy - 12); g.lineTo(cx + sx * 54, cy + 2); g.lineTo(cx + sx * 60, cy + 14); g.lineTo(cx + sx * 12, cy + 12); g.closePath(); g.fill();
+        g.beginPath(); g.moveTo(cx + sx * 4, cy - 20); g.lineTo(cx + sx * 10, cy - 40); g.lineTo(cx + sx * 22, cy - 46); g.lineTo(cx + sx * 28, cy - 40); g.lineTo(cx + sx * 16, cy - 36); g.lineTo(cx + sx * 12, cy - 20); g.closePath(); g.fill();
+      }
+      g.beginPath(); g.moveTo(cx - 14, cy + 30); g.lineTo(cx, cy + 50); g.lineTo(cx + 14, cy + 30); g.closePath(); g.fill();   // the tail
+      g.fillStyle = GOLD; g.beginPath(); g.moveTo(cx - 12, cy - 52); g.lineTo(cx - 8, cy - 64); g.lineTo(cx, cy - 56); g.lineTo(cx + 8, cy - 64); g.lineTo(cx + 12, cy - 52); g.closePath(); g.fill();   // the crown
+      g.fillStyle = '#c8202a'; g.fillRect(cx - 8, cy - 4, 16, 18); g.fillStyle = '#f4f1e8'; g.fillRect(cx - 8, cy + 2, 16, 6);   // the shield
+    }) },
+    fr: { w: 0.85, h: 0.85, staff: 2.6, tex: (u) => canvasTex(256, 256, (g, w, h) => {
+      const leg = u.flag === '9e' || !u.flag, n = leg ? '9' : String(u.flag).replace(/\D/g, '') || '9';
+      g.fillStyle = '#1f3fbf'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#c8202a'; g.beginPath(); g.moveTo(w, 0); g.lineTo(w, h / 2); g.lineTo(w / 2, 0); g.closePath(); g.fill(); g.beginPath(); g.moveTo(0, h); g.lineTo(0, h / 2); g.lineTo(w / 2, h); g.closePath(); g.fill();
+      g.fillStyle = '#f6f3ea'; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w, h / 2); g.lineTo(w / 2, h); g.lineTo(0, h / 2); g.closePath(); g.fill();
+      g.fillStyle = '#b8902e'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const L = [["L'EMPEREUR", 15], ['DES FRANÇAIS', 15], ['AU ' + n + (n === '1' ? 'er' : 'e'), 24], ['RÉGIMENT', 15], ["D'INFANTERIE", 14], [leg ? 'LÉGÈRE' : 'DE LIGNE', 15]];
+      L.forEach(([t, z], i) => { g.font = '700 ' + z + 'px Georgia, serif'; g.fillText(t, w / 2, h / 2 + (i - 2.5) * 22); });
+      g.strokeStyle = GOLD; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);                // the gold fringe
+      g.strokeStyle = '#a8842c'; g.lineWidth = 2; g.beginPath(); for (let i = 6; i < w; i += 7) { g.moveTo(i, 0); g.lineTo(i, 11); g.moveTo(i, h); g.lineTo(i, h - 11); g.moveTo(w, i); g.lineTo(w - 11, i); } g.stroke();
+    }) }
+  };
+  const staffGeo = {}, UNIT_COLOURS = new Map();
+  function staffOf(kind) {
+    if (staffGeo[kind]) return staffGeo[kind];
+    const L = COLOUR_KIND[kind].staff, P = [piece(cyl(0.02, 0.022, L, 6), kind === 'fr' ? '#1f2f7a' : '#6e4a2a', 0, L / 2, 0)];
+    if (kind === 'fr') P.push(piece(box(0.1, 0.05, 0.1), GOLD, 0, L + 0.03, 0), piece(new T3.OctahedronGeometry(0.07, 0).scale(1, 1.3, 0.8), GOLD, 0, L + 0.14, 0),
+      piece(box(0.025, 0.12, 0.24), GOLD, 0, L + 0.2, 0, 0.5, 0, 0), piece(new T3.SphereGeometry(0.035, 6, 4), GOLD, 0.03, L + 0.26, 0));   // the eagle, wings half open
+    else P.push(piece(new T3.OctahedronGeometry(0.06, 0).scale(0.6, 2.6, 0.3), GOLD, 0, L + 0.15, 0), piece(new T3.SphereGeometry(0.035, 6, 4), GOLD, 0, L, 0));
+    return (staffGeo[kind] = merge(P));
+  }
+  function unitColour(u) {
+    let c = UNIT_COLOURS.get(u); if (c) return c;
+    const kind = DRILL.nation(u), K = COLOUR_KIND[kind];
+    const g = new T3.PlaneGeometry(K.w, K.h, 10, 6); g.translate(K.w / 2, -K.h / 2, 0);
+    const cloth = new T3.Mesh(g, new T3.MeshLambertMaterial({ map: K.tex(u), side: T3.DoubleSide }));
+    cloth.userData.base = Float32Array.from(g.attributes.position.array); cloth.castShadow = true;
+    const staff = new T3.Mesh(staffOf(kind), MAT); staff.castShadow = true;
+    for (const m of [cloth, staff]) { m.matrixAutoUpdate = false; m.visible = false; scene.add(m); }
+    c = { K, cloth, staff }; UNIT_COLOURS.set(u, c); return c;
+  }
+  // The staff held before the bearer's right shoulder, its foot at his belt (0.8 m), the cloth flying from its top.
+  function placeColour(C, b) {
+    const K = C.K, base = _base.compose(_v.set(b.x, hgt(b.x, b.y), b.y), _q.setFromAxisAngle(UPY, -b.h), _s), t = SIM_T;
+    C.staff.matrix.copy(base).multiply(_m4.makeTranslation(0.25, 0.8, 0.18)); C.staff.matrixWorldNeedsUpdate = true;
+    C.cloth.matrix.copy(base).multiply(_m4.makeTranslation(0.25, 0.8 + K.staff - 0.06, 0.18)).multiply(_m4.makeRotationY(Math.PI * 0.82 + 0.35 * Math.sin(t * 0.5)));
+    C.cloth.matrixWorldNeedsUpdate = true;
+    const P = C.cloth.geometry.attributes.position, B = C.cloth.userData.base, amp = 0.09 * K.w;
+    for (let i = 0; i < P.count; i++) { const x = B[i * 3], y = B[i * 3 + 1], k = x / K.w; P.setZ(i, Math.sin(x * 5.5 - t * 4.5 + y * 1.5) * amp * k); P.setY(i, y - k * k * 0.08 * K.h); }
+    P.needsUpdate = true; C.cloth.geometry.computeVertexNormals(); C.staff.visible = C.cloth.visible = true;
+  }
   function placeFanion(f, c, a) {
     const base = _base.compose(_v.set(c.x, hgt(c.x, c.y), c.y), _q.setFromAxisAngle(UPY, -c.h), _s);
     _m4.compose(a.pv, a.pq, _s); _m5.multiplyMatrices(base, _m4);                   // the musket's frame: the cloth at its muzzle
@@ -972,6 +1227,7 @@
   function buildWorld(L) {
     if (world) { scene.remove(world.root); world.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== MAT && o.material !== MAT_TINT && o.material !== CL_TINT && o.material !== CL_MAT && !WINDY.has(o.material)) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
     const root = new T3.Group(), items = flatItems(L.scene), R = seeded(13);
+    ATM = L.night ? ATMOS.night : L.fogR ? ATMOS.mist : null; FOGP.on = !!L.fogR; FOGP.r = L.fogR || 24; applyGfx();
     // ground
     MAPW = L.w; MAPH = L.h;
     const gTex = paintGround(L, items);
@@ -1155,6 +1411,16 @@
     buildClutter(L, gTex.image, root);
     buildCountry(L, items, root);
     scene.add(root);
+    { // the minimap's ground (owner 2026-12-02, minimap.js): the painted ground with the woods, hedges and houses over it
+      const MPX = 3, mc = document.createElement('canvas'); mc.width = Math.round(TW * MPX); mc.height = Math.round(TH * MPX);
+      const g = mc.getContext('2d'); g.drawImage(gTex.image, 0, 0, mc.width, mc.height);
+      g.setTransform(MPX, 0, 0, MPX, PAD * MPX, PAD * MPX);
+      g.fillStyle = 'rgba(52,96,40,.55)'; for (const t of trees) { g.beginPath(); g.arc(t.x, t.y, Math.max(1.1, t.r * 1.3), 0, 7); g.fill(); }
+      g.fillStyle = 'rgba(62,108,46,.75)'; for (const [x, y] of bushes) g.fillRect(x - 0.6, y - 0.6, 1.2, 1.2);
+      g.lineWidth = 0.4; g.strokeStyle = 'rgba(70,35,25,.85)'; g.fillStyle = '#b8563c';
+      for (const it of items) if (it._k === 'building' && it.poly) { g.beginPath(); it.poly.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.fill(); g.stroke(); }
+      window.V3D_MINI = { cv: mc, pad: PAD, ppm: MPX, L };
+    }
     world = { root, ov, ovCtx: ov.getContext('2d'), ovTex, L, trees, trunkCells, ghost, ghosted: new Set() };
     builtFor = L;
   }
@@ -1283,7 +1549,7 @@
     cam3.position.set(tx - fx * d * Math.cos(tilt), d * Math.sin(tilt), tz - fz * d * Math.cos(tilt));
     cam3.up.set(0, 1, 0); cam3.lookAt(tx, 0, tz);
     cam3.near = Math.max(0.3, d * 0.02); cam3.far = d * 12 + 400; cam3.updateProjectionMatrix(); cam3.updateMatrixWorld();
-    scene.fog.near = d * 1.0; scene.fog.far = d * 3.4 + 50;
+    const fk = ATM ? ATM.fog : [1, 1]; scene.fog.near = d * 1.0 * fk[0]; scene.fog.far = (d * 3.4 + 50) * fk[1];
     const S = Math.min(140, Math.max(40, d * 1.1));                     // the shadow box follows the view
     sun.position.set(tx + SUN_DIR.x * 120, SUN_DIR.y * 120, tz + SUN_DIR.z * 120); sun.target.position.set(tx, 0, tz);
     Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 320 }); sun.shadow.camera.updateProjectionMatrix();
@@ -1293,6 +1559,22 @@
     _ndc.set(sx / canvas.width * 2 - 1, -(sy / canvas.height) * 2 + 1); ray.setFromCamera(_ndc, cam3);
     if (!ray.ray.intersectPlane(PLANE, _hit)) { ray.ray.at(1e4, _hit); }
     return { x: _hit.x * M, y: _hit.z * M };
+  };
+  // Zoom towards the cursor in 3D (owner 2026-12-02): the web's setZoom moved the camera with its flat 2D formula,
+  // so near the horizon, where the cursor's ray meets the ground far away, the camera flew off. Here the ground
+  // point under the cursor is found before and after the zoom and the camera is shifted by the difference; a
+  // point beyond twice the view's depth, or none at all, zooms about the centre.
+  const groundAt = (sx, sy) => { _ndc.set(sx / canvas.width * 2 - 1, -(sy / canvas.height) * 2 + 1); ray.setFromCamera(_ndc, cam3); return ray.ray.intersectPlane(PLANE, _hit) ? { x: _hit.x, z: _hit.z } : null; };
+  setZoom = function (z, sx, sy) {
+    z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
+    const W = canvas.width, H = canvas.height, tx = (cam.x + W / 2) / M, tz = (cam.y + H / 2) / M;
+    placeCamera(); let a = groundAt(sx, sy);
+    const reach = 2 * (H / M / 2) / Math.tan(FOV0 * Math.PI / 360);
+    if (a && Math.hypot(a.x - tx, a.z - tz) > reach) a = null;
+    zoom = z; M = BASE_M * zoom;
+    cam.x = tx * M - W / 2; cam.y = tz * M - H / 2;
+    if (a) { placeCamera(); const b = groundAt(sx, sy); if (b) { cam.x += (a.x - b.x) * M; cam.y += (a.z - b.z) * M; } }
+    clampCam();
   };
   toScreen = function (wx, wy) { _v.set(wx / M, 0, wy / M).project(cam3); return { x: (_v.x + 1) / 2 * canvas.width, y: (1 - _v.y) / 2 * canvas.height }; };
   function proj(x, y, z) { _v.set(x, y, z).project(cam3); return { x: (_v.x + 1) / 2 * canvas.width, y: (1 - _v.y) / 2 * canvas.height, ok: _v.z < 1 }; }
@@ -1325,10 +1607,11 @@
     if (builtFor !== level) buildWorld(level);
     glc.style.display = 'block';
     placeCamera();
+    if (FOGP.on && co.members.length) { const c = unitCentre(); FOGP.c.set(c.x, c.y); }
     ghostTrees();
 
     // the men: our company, the AI units (allies of the 9e and the Austrians), the cadre, the dead
-    const idx = {}, shared = { m: { n: 0 }, blob: { n: 0 }, sab: { n: 0 } };
+    const idx = {}, shared = { m: { n: 0 }, blob: { n: 0 }, sab: { n: 0 }, pk: { n: 0 } };
     for (const k of Object.keys(MEN)) idx[k] = Object.assign({ b: 0, l: 0, a: 0 }, shared);
     const put = (k, m, x, y, h, pose, fall, ld, extra, g) => { const I = idx[k]; if (I.b >= MAXMEN) return; if (!fall) [x, y] = stepRound(m, x, y); putMan(MEN[k], I, x, y, h, anim(m, x, y, g), pose, fall || 0, ld ?? 1, extra); };
     stepCadences();
@@ -1381,8 +1664,9 @@
       if (c.fanion && fi < FANIONS.length) { const a = MEM.get(c.ref); if (a) placeFanion(FANIONS[fi++], c, a); }
     }
     for (let i = fi; i < FANIONS.length; i++) FANIONS[i].visible = false;
-    // the cadre of every other regiment (drill.js): captain and lieutenant with the sabre, the two guides with the
-    // musket upright, the right guide with the regiment's fanion; in the regiment's own uniform
+    // the cadre of every other regiment (drill.js): captain and lieutenant with the sabre, the guides and the colour's
+    // sergeants with the musket upright (the British and Austrian one with the spontoon), the French right guide with the
+    // fanion, the colour-bearer with the colour; in the regiment's own uniform
     const shownF = new Set();
     if (window.DRILL) for (const u of DRILL.drilled(crewGun)) {
       if (fc && Math.hypot(u.cx - fc.x, u.cy - fc.y) > fogR) continue;
@@ -1390,23 +1674,39 @@
       const k = ENEMY.includes(u) ? enemyUni(u) : allyUni(u), g = cadence(u);
       for (const r in st) {
         const c = st[r], off = r === 'cp' || r === 't';
-        put(k, c, c.x, c.y, c.h, off ? null : POSE.sergeant, 0, 1, off ? { sabre: true } : null, g);
-        if (r === 'gd') { const a = MEM.get(c), f = unitFanion(u); if (a) { placeFanion(f, c, a); shownF.add(f); } }
+        put(k, c, c.x, c.y, c.h, off || r === 'cl' || r === 'pk' ? null : POSE.sergeant, 0, 1, off ? { sabre: true } : r === 'cl' ? { colour: true } : r === 'pk' ? { pike: true } : null, g);
+        // owner 2026-12-02: the pickets carry no colours, and only the French a fanion (the British and Austrians the colour)
+        if (r === 'gd' && !u.picket && DRILL.nation(u) === 'fr') { const a = MEM.get(c), f = unitFanion(u); if (a) { placeFanion(f, c, a); shownF.add(f); } }
+        if (r === 'cl') { const C = unitColour(u); placeColour(C, c); shownF.add(C); }
       }
     }
     for (const f of UNIT_FANIONS.values()) if (!shownF.has(f)) f.visible = false;
+    for (const C of UNIT_COLOURS.values()) if (!shownF.has(C)) C.staff.visible = C.cloth.visible = false;
     let bi = 0;
     for (const c of CORPSES) {
-      put(c.own ? 'fr' : 'au', c, c.x, c.y, c.a, POSE.portez, Math.min(1, 0.05 + c.t / 0.9));
-      if (bi < 400 && c.t > 0.6) { const g = Math.min(1, 0.2 + 0.8 * Math.sqrt((c.t - 0.6) / 1.8)), r = Math.max(...c.rad) * g * 1.3; BLOOD.setMatrixAt(bi++, _m4.compose(_v.set(c.x + c.ox, hgt(c.x + c.ox, c.y + c.oy) + 0.06, c.y + c.oy), _q.identity(), _s.set(r, 1, r * 0.8))); }
+      // each fallen man in his own unit's uniform (owner 2026-12-02; the view drew every enemy as an Austrian): found
+      // once, from the dead man the simulation left at the very spot of the corpse
+      if (!c.uni) {
+        c.uni = c.own ? 'fr' : 'au';
+        if (c.own) { out: for (const a of ALLY) for (const m of a.men) if (!m.alive && m.x === c.x && m.y === c.y) { c.uni = allyUni(a); break out; } }
+        else { out2: for (const e of ENEMY) for (const m of e.men) if (!m.alive && m.x === c.x && m.y === c.y) { c.uni = e.cav ? 'cv' : enemyUni(e); break out2; } }
+      }
+      const I = idx[c.uni]; if (I.b >= MAXMEN) continue;
+      const u = putDead(MEN[c.uni], I, c), lt = c.t - 0.85 * c.dur;
+      if (bi < 400 && lt > 0) { const g = Math.min(1, 0.2 + 0.8 * Math.sqrt(lt / 1.8)), r = Math.max(...c.rad) * g * 1.3; BLOOD.setMatrixAt(bi++, _m4.compose(_v.set(c.x + c.ox, hgt(c.x + c.ox, c.y + c.oy) + 0.06, c.y + c.oy), _q.identity(), _s.set(r, 1, r * 0.8))); }
     }
     _s.set(1, 1, 1);
     for (const k of Object.keys(MEN)) { const S = MEN[k]; S.body.count = idx[k].b; S.leg.count = S.shin.count = idx[k].l; S.arm.count = idx[k].a; S.body.instanceMatrix.needsUpdate = S.leg.instanceMatrix.needsUpdate = S.shin.instanceMatrix.needsUpdate = S.arm.instanceMatrix.needsUpdate = true; }
     MUSKETS.count = shared.m.n; MUSKETS.instanceMatrix.needsUpdate = true;
     for (const k in INS) INS[k].instanceMatrix.needsUpdate = true;
     SABRES.count = shared.sab.n; SABRES.instanceMatrix.needsUpdate = true;
+    PIKES.count = shared.pk.n; PIKES.instanceMatrix.needsUpdate = true;
     BLOBS.count = shared.blob.n; BLOBS.instanceMatrix.needsUpdate = true;
     BLOOD.count = bi; BLOOD.instanceMatrix.needsUpdate = true;
+
+    placeWagon(put);
+    for (const k of Object.keys(MEN)) { const S = MEN[k]; S.body.count = idx[k].b; S.leg.count = S.shin.count = idx[k].l; S.arm.count = idx[k].a; }   // with the wagon's driver
+    MUSKETS.count = shared.m.n;
 
     // captain
     const k = level.captain, t = now / 1000;

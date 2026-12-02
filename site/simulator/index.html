@@ -2198,10 +2198,19 @@ function armOrder(fn) {                         // condicions comunes de les ord
   if (co.arm === 'charge') return 'estan carregant';
   return fn();
 }
+// Owner rule (2 December 2026): Croisez la baïonnette (and Portez back from it) can be given on the march, at any of
+// the three paces and in the oblique, but not in a conversion nor marching back. The web: only halted.
+function armOnMarch(fn) {
+  if (!armMode() || co.state !== 'marxa' || co.sk) return null;
+  const r = pre({ arm: true }); if (r) return r;
+  if (co.mode === 'enrere') return 'no es pot reculant';
+  if (busy()) return 'espera que acabi la maniobra';
+  return fn();
+}
 function setArm(a, text) { say(text); co.arm = a; SFX.rustle(); lastKey = ''; }
 function startLoad() {
   const T = TUNE.mosquet, slow = 1 + T.cansats * (1 - co.cansament / 100); co.fireDir = null; co.fireSide = null;
-  say('Chargez vos armes!'); co.arm = 'charge'; lastKey = '';
+  say('Chargez vos armes!'); co.arm = 'charge'; co.rlEnd = false; lastKey = '';
   for (const m of co.members) { m.ld = 0; m.ldDur = T.carrega * (1 - T.varia / 2 + Math.random() * T.varia) * slow; m.okT = 0; }
 }
 function makeStrip(men, h, a, open) {             // franja de foc d'un grup d'homes: origen al front de la línia, amplada de la línia, s'obre «open» rad a cada banda
@@ -2355,6 +2364,15 @@ function skChien() {                              // «Le chien au repos»: arme
   say('Le chien au repos!');
   for (const m of co.members) if (!m.sh && !m.rl) { m.rl = true; m.ld = m.ld || 0; m.ldDur = m.ldDur || loadDur(); }
   co.sk = null; co.arm = 'portez'; lastKey = '';
+  co.reloading = co.members.some(m => m.rl); co.loaded = !co.reloading;
+}
+// Owner rule (2 December 2026): Roulement can also be given while the company loads (Chargez), with its two options.
+// Roulement: they finish loading and then shoulder arms (as they would anyway); Le chien au repos: arms shouldered at
+// once, and those who had not finished go on loading with their clocks while the company can already move.
+function loadChien() {
+  say('Le chien au repos!');
+  for (const m of co.members) { m.sh = m.ld >= 1; m.rl = m.ld < 1; if (m.rl) m.ldDur = m.ldDur || loadDur(); }
+  co.arm = 'portez'; co.rlEnd = false; lastKey = '';
   co.reloading = co.members.some(m => m.rl); co.loaded = !co.reloading;
 }
 function updateReload(dt) {                        // recàrrega pendent després d'un «chien au repos»
@@ -2535,7 +2553,7 @@ function updateGuns(dt) {
     if (g.adv) { advGunTick(g, dt); continue; }
     if (g.mute > 0) { g.mute -= dt; g.aimT = 0; continue; }                // el foc dels tiradors els fa abaixar el cap: no disparen
     const d = Math.hypot(c.x - g.x, c.y - g.y);
-    if (d > A.abast || losBlocked(g.x, g.y, c.x, c.y)) { g.aimT = 0; continue; }
+    if (d > A.abast || losBlocked(g.x, g.y, c.x, c.y) || gunBlocked(g, c.x, c.y)) { g.aimT = 0; continue; }
     const dh = wrapA(Math.atan2(c.y - g.y, c.x - g.x) - g.h); g.h += Math.max(-A.gir * dt, Math.min(A.gir * dt, dh));
     if (Math.abs(dh) > A.tol || g.reload > 0) continue;
     g.aimT += dt; if (g.aimT < A.apunta) continue;
@@ -2552,6 +2570,8 @@ function gunDown(g) { const u = g.crewUnit; if (!u) return false; const n = enAl
 function gunBlocked(g, tx, ty) {                 // un altre canó (operatiu o trencat) al mig de la línia de tir?
   const dx = tx - g.x, dy = ty - g.y, L = Math.hypot(dx, dy) || 1;
   for (const o of GUNS) { if (o === g) continue; const rx = o.x - g.x, ry = o.y - g.y, u = (rx * dx + ry * dy) / L; if (u < 0.8 || u > L - 0.5) continue; if (Math.abs(-rx * dy + ry * dx) / L < 1.3) return true; }
+  // owner, 2 December 2026: a gun never fires through its own side's men; it holds fire while any of them stands in the line
+  for (const e of ENEMY) { if (e === g.crewUnit || e.gun) continue; for (const m of e.men) { if (m.alive === false || m.gone) continue; const rx = m.x - g.x, ry = m.y - g.y, u = (rx * dx + ry * dy) / L; if (u < 1 || u > L - 1) continue; if (Math.abs(-rx * dy + ry * dx) / L < 2.2) return true; } }
   return false;
 }
 function advGunTick(g, dt) {                     // bateria d'IA: tria objectiu (aliats al poble o, si l'ha vist o l'ha sentit, la teva unitat), gira lentament, apunta i dispara bala o metralla
@@ -2993,6 +3013,10 @@ function aiUnitTick(u, side, dt) {
   if (ph === 'aim') {
     if (best && d <= A.abast && Math.abs(diff) > 0.03) { const r = Math.min(0.7, aiWheelRate(u)) * dt; aiWheel(u, Math.max(-r, Math.min(r, diff))); }   // corregeix la punteria cap a l'objectiu (drill.js: on the wing)
     if (soft) { u.aimT = (u.aimT || 0) + dt; if (u.aimT >= A.apunta && (ok || u.aimT >= A.apunta + 1)) { u.ph = 'fire'; u.gap = GAP; } } else u.aimT = Math.max(0, (u.aimT || 0) - dt * 0.5);
+    // owner, 2 December 2026: a regiment never stands idle in front of the enemy. Unable to fire for 6 s while not pinned
+    // by fire (the target out of its strip or masked), it closes in by 10 m; pinned (u.idleAim long), a level may send it back.
+    u.idleAim = soft ? 0 : (u.idleAim || 0) + dt;
+    if (!soft && u.idleAim > 6 && (u.supp || 0) <= T.supMax && best && !u.stay) { u.hold = Math.max(12, Math.min(u.hold || 40, d) - 10); u.ph = 'move'; u.gap = GAP; u.idleAim = 0; }
     return;
   }
   if (ph === 'fire') { if (soft) { aiVolley(u, best, side); u.reloadMax = u.reload; u.ph = 'load'; } else { u.ph = 'aim'; u.aimT = 0; } }
@@ -3080,7 +3104,7 @@ function updateMusket(dt) {
       if (m.ld < 1) { m.ld = Math.min(1, m.ld + dt * (co.ldBoost || 1) / m.ldDur); if (m.ld >= 1) m.okT = 1.4; }
       else { done++; if (m.okT > 0) m.okT -= dt; }
     }
-    if (done === co.members.length) { co.arm = 'portez'; co.loaded = true; lastKey = ''; say('Portez vos armes!'); }
+    if (done === co.members.length) { co.arm = 'portez'; co.loaded = true; co.rlEnd = false; lastKey = ''; say('Portez vos armes!'); }
   } else for (const m of co.members) if (m.okT > 0) m.okT -= dt;
   const T = TUNE.mosquet;
   for (let i = FX.length - 1; i >= 0; i--) {
@@ -4253,13 +4277,13 @@ const ORDERS = [
     avail: aturatLinia, run: () => contremarche() },
   // Mosquet (maneig i foc)
   { id: 'MD-01', des: 0, fam: 'arm', k: 'musket', lvl: 'musket', fr: 'Portez vos armes', pair: true, full: 'Portez – vos armes!', gl: 'arma a l\'espatlla: cal per moure\'s', icon: 'musket', cmds: ['portez'],
-    avail: () => armOrder(() => co.arm === 'portez' ? 'ja la tenen a l\'espatlla' : co.arm === 'joue' && co.loaded ? 'primer Redressez' : true), run: () => setArm('portez', 'Portez vos armes!') },
+    avail: () => armOnMarch(() => co.arm === 'croise' ? true : co.arm === 'portez' ? 'ja la tenen a l\'espatlla' : 'cal aturar-se') || armOrder(() => co.arm === 'portez' ? 'ja la tenen a l\'espatlla' : co.arm === 'joue' && co.loaded ? 'primer Redressez' : true), run: () => setArm('portez', 'Portez vos armes!') },
   { id: 'MD-02', des: 0, fam: 'arm', k: 'musket', lvl: 'musket', fr: 'Reposez vos armes', pair: true, full: 'Reposez-vous – sur vos armes!', gl: 'arma a terra: es cansen menys', icon: 'rest', cmds: ['reposez'],
     avail: () => armOrder(() => co.arm === 'repose' ? 'ja la tenen a terra' : co.arm !== 'portez' ? 'cal tenir-la a l\'espatlla' : true), run: () => setArm('repose', 'Reposez-vous sur vos armes!') },
   { id: 'LS-01', des: 0, fam: 'arm', k: 'musket', lvl: 'musket', fr: 'Chargez', full: 'Chargez – vos armes!', gl: 'carregar: un bon chasseur fa 3 trets per minut; cansats, tarden més', icon: 'load', cmds: ['chargez'],
     avail: () => armOrder(() => co.loaded ? 'ja estan carregats' : co.arm !== 'portez' && co.arm !== 'joue' ? 'cal tenir-la a l\'espatlla' : true), run: () => startLoad() },
   { id: 'MD-10', des: 0, fam: 'arm', k: 'musket', lvl: 'musket', fr: 'Croisez la baïonnette', full: 'Croisez – la baïonnette!', gl: 'baioneta en càrrega, mirant endavant', icon: 'bayonet', cmds: ['croisez'],
-    avail: () => armOrder(() => co.arm === 'croise' ? 'ja la tenen creuada' : co.arm !== 'portez' ? 'cal tenir-la a l\'espatlla' : true), run: () => { setArm('croise', 'Croisez la baïonnette!'); SFX.cry(); } },
+    avail: () => { const f = () => co.arm === 'croise' ? 'ja la tenen creuada' : co.arm !== 'portez' ? 'cal tenir-la a l\'espatlla' : true; return armOnMarch(f) || armOrder(f); }, run: () => { setArm('croise', 'Croisez la baïonnette!'); SFX.cry(); } },
   { id: 'FI-01', des: 0, fam: 'arm', float: true, lvl: 'musket', fr: 'Apprêtez', full: 'Apprêtez – vos armes!', gl: 'preparar per disparar (cal estar carregats)', icon: 'aim', cmds: ['appretez'],
     avail: () => armOrder(() => co.arm !== 'portez' ? 'cal tenir-la a l\'espatlla' : !co.loaded ? 'primer cal carregar (Chargez)' : true), run: () => setArm('apprete', 'Apprêtez vos armes!') },
   { id: 'FI-02', des: 0, fam: 'arm', float: true, lvl: 'musket', fr: 'Joue', full: 'Joue!', gl: 'apuntar (des d\'Apprêtez)', icon: 'aim', cmds: ['joue'],
@@ -4285,10 +4309,11 @@ const ORDERS = [
     avail: () => skAvail(), run: () => skStart('place') },
   { id: 'SK-08', pk: 'ret', des: 0, fam: 'tir', k: 'skirm', lvl: 'skirm', sec: 'Foc', fr: 'Feu en reculant', full: 'Feu en reculant – marche!', gl: 'el rengle de davant dispara i es retira darrere l\'altre, i així successivament', icon: 'back', cmds: ['skRe'],
     avail: () => skAvail(), run: () => skStart('arriere') },
-  { id: 'SK-RL', sk: true, danger: true, pick: true, des: 0, fam: 'tir', k: 'skirm', lvl: 'skirm', sec: 'Foc', fr: 'Roulement', full: 'Roulement!', gl: 'aturar el foc: acaben de carregar i armes a l\'espatlla (o «chien au repos»: armes a l\'espatlla ja)', icon: 'halt', cmds: ['roulement'],
-    avail: () => !co.sk ? 'no estan fent foc' : co.sk.end ? 'ja estan acabant' : true, run: () => { co.sk.end = true; say('Roulement!'); } },
-  { id: 'SK-RC', sk: true, des: 0, fam: null, k: 'skirm', lvl: 'skirm', fr: 'Chien au repos', full: 'Le chien – au repos!', gl: 'aturar el foc a l\'instant: armes a l\'espatlla encara que no tots hagin carregat', icon: 'halt', cmds: ['chien'],
-    avail: () => !co.sk ? 'no estan fent foc' : true, run: () => skChien() },
+  { id: 'SK-RL', sk: true, danger: true, pick: true, des: 0, fam: 'tir', k: 'musket', lvl: 'musket', sec: 'Foc', fr: 'Roulement', full: 'Roulement!', gl: 'aturar el foc: acaben de carregar i armes a l\'espatlla (o «chien au repos»: armes a l\'espatlla ja)', icon: 'halt', cmds: ['roulement'],
+    avail: () => co.sk ? (co.sk.end ? 'ja estan acabant' : true) : co.arm === 'charge' && !co.sq ? (co.rlEnd ? 'ja estan acabant' : true) : 'no estan fent foc ni carregant',
+    run: () => { if (co.sk) co.sk.end = true; else co.rlEnd = true; say('Roulement!'); } },
+  { id: 'SK-RC', sk: true, des: 0, fam: null, k: 'musket', lvl: 'musket', fr: 'Chien au repos', full: 'Le chien – au repos!', gl: 'aturar el foc a l\'instant: armes a l\'espatlla encara que no tots hagin carregat', icon: 'halt', cmds: ['chien'],
+    avail: () => co.sk || (co.arm === 'charge' && !co.sq) ? true : 'no estan fent foc ni carregant', run: () => co.sk ? skChien() : loadChien() },
   { id: 'SK-AV', des: 0, fam: null, k: 'skirm', lvl: 'skirm', fr: 'Avancez', full: 'Avancez!', gl: 'el rengle que toca salta endavant', cmds: ['avancez'],
     avail: () => co.sk && co.sk.mode === 'avant' ? true : 'no estan fent foc en avançant', run: () => skGo() },
   { id: 'SK-RE', des: 0, fam: null, k: 'skirm', lvl: 'skirm', fr: 'Reculez', full: 'Reculez!', gl: 'el rengle de davant dispara i recula', cmds: ['reculez'],
@@ -4945,7 +4970,7 @@ let autoStepT = 0;
 const VOICE = { on: false, rec: null, running: false, tested: false, seg: {}, interim: '', state: '', failT: 0, lastFail: null,
   learn: { phr: {}, ex: {} }, shared: { phr: {}, ex: {} }, opt: { mode: 'cont', vol: true, log: false, tele: true, engine: '' }, log: [], recentExec: null, ptt: false, db: false, loading: false };
 // Connexió amb Supabase (la mateixa de la web: si el joc s'obre dins la web, agafa window.APP_CONFIG) i fonts del motor local Vosk
-const GAME_VERSION = '1.9.8';
+const GAME_VERSION = '1.9.9';
 const CFG = Object.assign({
   SUPABASE_URL: 'https://ltopullwhasagnkuqaek.supabase.co',
   SUPABASE_ANON_KEY: 'sb_publishable_DhHFUh-UrbBrI0l476Vcnw_tSn-Gmkr',
@@ -6893,6 +6918,10 @@ function buildCampaign3() {
   sc.push(...woods); cover.push(...woods.flatMap(w => w.trees));
   sc.push(wd([[-36, -36], [W + 36, -36], [W + 36, -2], [-36, -2]], 'mixed', 71), wd([[-36, H + 2], [W + 36, H + 2], [W + 36, H + 36], [-36, H + 36]], 'broad', 72), wd([[-36, -2], [-2, -2], [-2, H + 2], [-36, H + 2]], 'mixed', 73), wd([[W + 2, -2], [W + 36, -2], [W + 36, H + 2], [W + 2, H + 2]], 'mixed', 74));
   sc.push(A.label('Camí de retirada', 72, 26, { kind: 'place', scale: 0.55 }), A.label('Pont segur', BX + 12, BY - 6, { kind: 'place', scale: 0.55 }));
+  // owner 2026-12-02 (3D game): a farm on each side of the road and a house by the bridge, clear of the road and woods
+  const MSG_H = 'Has tocat una casa: torna-ho a provar';
+  const house = (x, y, w, h, rot, kind) => { sc.push(A.building({ x, y, w, h, rot, kind })); const m = Math.max(w, h) / 2; obs.push({ msg: MSG_H, x0: x - m, y0: y - m * 0.75, x1: x + m, y1: y + m * 0.75 }); };
+  house(84, 21, 7, 4.5, 0.05, 'house'); house(92, 19.5, 8, 4, 0.05, 'barn'); house(97, 41, 6, 4, -0.1, 'house'); house(103, 43.5, 5, 3.5, -0.1, 'house'); house(132, 21, 6, 4, 0.1, 'house');
   const roadY = x => { for (let i = 1; i < road.length; i++) if (x <= road[i][0]) { const a = road[i - 1], b = road[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return 30; };
   const QUEUE = ['c', 'i', 'c', 'c', 'i', 'c'], FINAL = ['i', 'c', 'c'];                                   // c = cavalleria (cal Ralliement), i = infanteria a la baioneta (cal línia i foc)
   const st = { t: 0, cart: { x: 22, y: roadY(22), hp: 3, idle: 0 }, q: QUEUE.slice(), act: null, wait: 12, resolved: 0, total: QUEUE.length + FINAL.length, volleyT: -9, done: false, fin: undefined, warnedFar: 0, finalOn: false, go: false, sx: 0, sy: 0, ncav: 0 };
@@ -6923,19 +6952,20 @@ function buildCampaign3() {
   };
   const resolveWave = () => { const u = st.act; if (!u) return; for (const m of u.men) m.alive = false; u.routed = true; const i = ENEMY.indexOf(u); if (i >= 0) ENEMY.splice(i, 1); st.act = null; st.resolved++; st.wait = 7 + Math.random() * 5; lastKey = ''; };
   return {
+    night: true, wagon: () => cartOk() ? st.cart : null,                                                  // the 3D view: night, and the wagon drawn in 3D (owner 2026-12-02)
     w: W, h: H, pad: 36, freeStab: true, localStab: true, square: true, start: { x: 10, y: 30 }, obstacles: obs, scene: MapKit.scene(sc), zone: null, musket: true, skirm: true, driftScale: 0.5, goalHeading: 0, minMen: 8, cover,
     guns: [], enemies: [],
     tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 1 },
     over(ctx, M, mini) {
       const c = st.cart;
-      if (!mini && cartOk()) {                                                                             // carro de municions: caixa de fusta amb quatre rodes
+      if (!mini && cartOk() && !window.V3D) {                                                              // carro de municions: caixa de fusta amb quatre rodes (the 3D view draws its own wagon and horse)
         ctx.save(); ctx.translate(c.x * M, c.y * M);
         ctx.fillStyle = '#7a5a34'; ctx.strokeStyle = '#2d1f10'; ctx.lineWidth = Math.max(1, 0.1 * M); ctx.fillRect(-1.7 * M, -0.9 * M, 3.4 * M, 1.8 * M); ctx.strokeRect(-1.7 * M, -0.9 * M, 3.4 * M, 1.8 * M);
         ctx.fillStyle = '#e9e1cf'; ctx.fillRect(-1.2 * M, -0.6 * M, 2.4 * M, 1.2 * M);
         ctx.fillStyle = '#2d1f10'; for (const [dx, dy] of [[-1.1, -1.05], [1.1, -1.05], [-1.1, 1.05], [1.1, 1.05]]) ctx.fillRect((dx - 0.35) * M, (dy - 0.12) * M, 0.7 * M, 0.24 * M);
         ctx.restore();
       } else if (mini && cartOk()) { ctx.fillStyle = '#7a5a34'; ctx.fillRect((c.x - 1.5) * M, (c.y - 1) * M, 3 * M, 2 * M); }
-      if (!mini) { ctx.save(); ctx.fillStyle = 'rgba(24,22,60,.22)'; ctx.fillRect(-600 * M, -600 * M, (W + 1200) * M, (H + 1200) * M); ctx.restore(); }
+      if (!mini && !window.V3D) { ctx.save(); ctx.fillStyle = 'rgba(24,22,60,.22)'; ctx.fillRect(-600 * M, -600 * M, (W + 1200) * M, (H + 1200) * M); ctx.restore(); }
     },
     onReset() {
       st.t = 0; st.go = false; st.ncav = 0; st.cart = { x: 22, y: roadY(22), hp: 3, idle: 0 }; st.q = QUEUE.slice(); st.act = null; st.wait = 12; st.resolved = 0; st.volleyT = -9; st.done = false; st.fin = undefined; st.warnedFar = 0; st.finalOn = false;
@@ -7085,9 +7115,11 @@ function buildCampaign4() {
         ctx.fillStyle = 'rgba(190,60,40,.10)'; ctx.beginPath(); ctx.moveTo(e.cx * M, e.cy * M); ctx.arc(e.cx * M, e.cy * M, 12 * M, e.h - 0.9, e.h + 0.9); ctx.closePath(); ctx.fill();
       }
       ctx.fillStyle = 'rgba(60,160,80,.10)'; ctx.strokeStyle = 'rgba(40,120,60,.6)'; ctx.setLineDash([0.8 * M, 0.6 * M]); ctx.lineWidth = Math.max(1, 0.1 * M); ctx.beginPath(); ctx.arc(BH.x * M, BH.y * M, BH.r * M, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+      if (!window.V3D) {   // the 3D view draws the fog itself, round the company (owner 2026-12-02)
       const g = ctx.createRadialGradient(c.x * M, c.y * M, FOG * 0.35 * M, c.x * M, c.y * M, FOG * M);               // boira: es veu només al voltant de la unitat
       g.addColorStop(0, 'rgba(226,229,224,0)'); g.addColorStop(1, 'rgba(226,229,224,0.96)');
       ctx.fillStyle = g; ctx.fillRect(-40 * M, -40 * M, (W + 80) * M, (H + 80) * M);
+      }
       ctx.restore();
     },
     onReset() {
@@ -7199,7 +7231,7 @@ function buildCampaign5() {
   ];
   return {
     w: W, h: H, pad: 36, files: 20, split: true, allyGuns: true, sqIdle: () => TUT.step < 4, freeStab: true, localStab: true, start: { x: 14, y: 55 }, obstacles: [], scene: MapKit.scene(sc), zone: null, musket: true, skirm: true, driftScale: 0.5, goalHeading: 0, minMen: 12, cover, mudK,
-    guns: [30].map((y, i) => ({ x: SX + 5, y, h: Math.PI, name: 'Canó anglès ' + (i + 1), crew: 5, adv: true, half: true, range: 95, vis: 62, cone: 1.0, can: 25, rt: 14, rot: 0.3 })),
+    guns: [42].map((y, i) => ({ x: SX + 5, y, h: Math.PI, name: 'Canó anglès ' + (i + 1), crew: 5, adv: true, half: true, range: 95, vis: 62, cone: 1.0, can: 25, rt: 14, rot: 0.3 })),
     enemies: [                                                                                             // 7 regiments: 3 de línia, 1 guarnició dins de l'estacada i 3 reserves (els francesos en tenen 6)
       U('33rd Regiment of Foot', 'b33', SX + 5, 30, 20), U('14th Regiment of Foot', 'b14', SX + 5, 55, 20), U('Regiment hongarès', 'hun', SX + 5, 80, 20),
       U('Guarnició britànica (33rd)', 'b33', ZN.x + 22, 42, 16, { garrison: true }),
@@ -7247,11 +7279,11 @@ function buildCampaign5() {
       sendRes(ALLY.filter(a => !a.script), 0.5, 'fr');
       const freeRsv = () => ENEMY.filter(q => q.rsv && !q.taken && !q.routed && enAlive(q) > 0);                // reserves petites lliures (la guarnició de dins de l'estacada no compta)
       const near = (e, l) => l.sort((a, b) => Math.hypot(a.cx - e.cx, a.cy - e.cy) - Math.hypot(b.cx - e.cx, b.cy - e.cy))[0];
-      for (const e of ENEMY) if (e.ai && !e.routed && !e.garrison && !e.rsv && e.state !== 'retreat' && e.n0 && enAlive(e) > 0 && enAlive(e) <= e.n0 * 0.5) {
+      for (const e of ENEMY) if (e.ai && !e.routed && !e.garrison && !e.rsv && e.state !== 'retreat' && e.n0 && enAlive(e) > 0 && (enAlive(e) <= e.n0 * 0.5 || (e.idleAim || 0) > 10)) {   // owner, 2 December 2026: pinned by our fire, unable to answer for 10 s, it falls back too
         const r = near(e, freeRsv());                                                                       // perd el 50%: es retira fins a una reserva i s'hi uneix; sense reserves, fuig del tot
         e.state = 'retreat'; e.stay = false;
         if (r) { r.taken = true; e.retTo = r; e.awayH = Math.atan2(r.cy - e.cy, r.cx - e.cx); reac('louis', '<b>Louis:</b> Es retiren a reagrupar-se amb la reserva!', 4000); }
-        else { e.retTo = null; e.awayH = 0; reac('louis', '<b>Louis:</b> Han perdut la meitat dels homes: es retiren del tot!', 4000); }
+        else { e.retTo = null; e.awayH = 0; reac('louis', enAlive(e) <= e.n0 * 0.5 ? '<b>Louis:</b> Han perdut la meitat dels homes: es retiren del tot!' : '<b>Louis:</b> No aguanten el nostre foc: es retiren!', 4000); }
       }
       for (const e of ENEMY) if (e.retTo && e.state === 'retreat' && !e.routed) {
         let r = e.retTo;
@@ -7806,12 +7838,13 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.9.8"></script>
-<script src="cadre.js?v=1.9.8"></script>
-<script src="web3d.js?v=1.9.8"></script>
-<script src="country.js?v=1.9.8"></script>
-<script src="ui.js?v=1.9.8"></script>
-<script src="cinema.js?v=1.9.8"></script>
-<script src="config.js?v=1.9.8"></script>
+<script src="drill.js?v=1.9.9"></script>
+<script src="cadre.js?v=1.9.9"></script>
+<script src="web3d.js?v=1.9.9"></script>
+<script src="country.js?v=1.9.9"></script>
+<script src="ui.js?v=1.9.9"></script>
+<script src="minimap.js?v=1.9.9"></script>
+<script src="cinema.js?v=1.9.9"></script>
+<script src="config.js?v=1.9.9"></script>
 </body>
 </html>

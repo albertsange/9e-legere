@@ -138,6 +138,77 @@
   }
   function offsetLine(line, d) { return line.map((p, i) => { const q = line[Math.min(line.length - 1, i + 1)], r = line[Math.max(0, i - 1)], dx = q[0] - r[0], dy = q[1] - r[1], l = Math.hypot(dx, dy) || 1; return [p[0] - dy / l * d, p[1] + dx / l * d]; }); }
   function band(g, line, w) { const L = offsetLine(line, -w / 2), R = offsetLine(line, w / 2); poly(g, L.concat(R.reverse())); }
+  // ---------- the marsh (owner 2026-12-02, campaign 1 level 4) ----------
+  // After the reference ~/generations/9e_marsh-lowpoly-reference_1796205084.jpg: dark olive mud and wet peat, many
+  // shallow grey-blue pools, clumps of reeds and cattails, grassy tussocks and a few dead pollard willows. A large
+  // marsh field is the swamp; a small one (under 600 m2) is the web's deep mud, painted darker and wetter. The pools
+  // are only for the eye: the web's mud rules are unchanged.
+  const MARSH = new WeakMap();
+  const area = pts => { let a = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };
+  const inside = (pts, x, y) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  function marsh(items) {
+    if (MARSH.has(items)) return MARSH.get(items);
+    const R = seeded(311), swamps = [], deep = [], pools = [], reeds = [], tufts = [], willows = [];
+    for (const it of items) if (it._k === 'field' && (it._a[1] || {}).kind === 'marsh') (area(it._a[0]) < 600 ? deep : swamps).push(it._a[0]);
+    const inDeep = (x, y) => deep.some(p => inside(p, x, y));
+    for (const sw of swamps) {
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of sw) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+      const n = Math.round(area(sw) / 110);
+      for (let k = 0, tries = 0; k < n && tries < n * 6; tries++) {
+        const x = x0 + R() * (x1 - x0), y = y0 + R() * (y1 - y0), r = 1.1 + R() * 2.6;
+        if (!inside(sw, x, y) || inDeep(x, y) || pools.some(p => Math.hypot(p.x - x, p.y - y) < p.r + r + 1.2)) continue;
+        const pts = []; for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, kk = 0.7 + R() * 0.45; pts.push([x + Math.cos(a) * r * kk * 1.25, y + Math.sin(a) * r * kk * 0.85]); }
+        pools.push({ x, y, r, pts }); k++;
+        for (let i = 0; i < 2 + Math.floor(R() * 3); i++) { const a = R() * TAU, d = r * (0.95 + R() * 0.4); reeds.push([x + Math.cos(a) * d * 1.2, y + Math.sin(a) * d * 0.85, R() < 0.55]); }
+      }
+      for (let i = 0; i < area(sw) / 32; i++) { const x = x0 + R() * (x1 - x0), y = y0 + R() * (y1 - y0); if (!inside(sw, x, y) || pools.some(p => Math.hypot(p.x - x, p.y - y) < p.r)) continue; (R() < 0.55 ? reeds : tufts).push([x, y, R() < 0.3]); }
+      for (let i = 0; i < area(sw) / 650; i++) { const x = x0 + R() * (x1 - x0), y = y0 + R() * (y1 - y0); if (inside(sw, x, y) && !pools.some(p => Math.hypot(p.x - x, p.y - y) < p.r + 1)) willows.push([x, y, R()]); }
+    }
+    const out = { swamps, deep, pools, reeds, tufts, willows }; MARSH.set(items, out); return out;
+  }
+  function paintMarsh(g, items) {
+    const M = marsh(items), R = seeded(312);
+    for (const sw of M.swamps) {
+      g.save(); poly(g, sw); g.fillStyle = '#76703f'; g.fill(); g.clip();
+      const bx = Math.min(...sw.map(q => q[0])), by = Math.min(...sw.map(q => q[1])), bw = Math.max(...sw.map(q => q[0])) - bx, bh = Math.max(...sw.map(q => q[1])) - by;
+      for (let i = 0; i < area(sw) / 14; i++) {                               // mottled mud, peat and wet grass
+        const x = bx + R() * bw, y = by + R() * bh, r = 1 + R() * 3, gr = g.createRadialGradient(x, y, 0, x, y, r);
+        const c = R() < 0.5 ? '88,80,46' : R() < 0.5 ? '120,128,70' : '64,58,36'; gr.addColorStop(0, 'rgba(' + c + ',.45)'); gr.addColorStop(1, 'rgba(' + c + ',0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+      g.restore();
+    }
+    for (const d of M.deep) { g.save(); poly(g, d); g.fillStyle = 'rgba(58,46,30,.82)'; g.fill(); g.clip(); const cx = d.reduce((a, q) => a + q[0], 0) / d.length, cy = d.reduce((a, q) => a + q[1], 0) / d.length; for (let i = 0; i < 30; i++) { const x = cx + (R() - 0.5) * 14, y = cy + (R() - 0.5) * 11; g.fillStyle = R() < 0.5 ? 'rgba(40,32,22,.5)' : 'rgba(96,86,70,.35)'; g.beginPath(); g.ellipse(x, y, 0.6 + R() * 1.6, 0.4 + R(), R() * 3, 0, TAU); g.fill(); } g.restore(); }
+    for (const p of M.pools) { g.fillStyle = 'rgba(60,54,32,.75)'; g.lineWidth = 0.9; g.strokeStyle = 'rgba(60,54,32,.6)'; poly(g, p.pts); g.stroke(); g.fill(); }
+  }
+  function buildMarsh(items, root, parts) {
+    const M = marsh(items); if (!M.swamps.length) return;
+    const R = seeded(313);
+    for (const p of M.pools) {                                                  // the water: a flat faceted sheet a little above the mud
+      const sh = new T3.Shape(p.pts.map(q => new T3.Vector2(q[0], q[1]))), g = new T3.ShapeGeometry(sh); g.rotateX(Math.PI / 2);
+      const pos = g.attributes.position; let lo = 1e9; for (const q of p.pts) lo = Math.min(lo, hgt(q[0], q[1]));
+      for (let i = 0; i < pos.count; i++) pos.setY(i, Math.max(lo, hgt(pos.getX(i), pos.getZ(i)) - 0.05) + 0.07);
+      g.computeVertexNormals(); const m = new T3.Mesh(g, MARSH_WATER); m.receiveShadow = true; root.add(m);
+    }
+    const reed = (x, y, cat) => {                                               // a clump of reeds, some with a cattail head
+      const n = 5 + Math.floor(R() * 5), gy = hgt(x, y);
+      for (let i = 0; i < n; i++) { const dx = (R() - 0.5) * 0.7, dz = (R() - 0.5) * 0.7, h = 0.9 + R() * 0.9, lean = (R() - 0.5) * 0.35, ry = R() * TAU;
+        parts.push(piece(new T3.ConeGeometry(0.035, h, 3), R() < 0.5 ? '#6d7a3e' : '#8a8a4a', x + dx, gy + h / 2, y + dz, lean, ry, lean * 0.5));
+        if (cat && R() < 0.6) parts.push(piece(cyl(0.045, 0.045, 0.2, 5), '#5a3a22', x + dx + Math.sin(lean * 0.5) * -h * 0.5, gy + h * 0.92, y + dz + Math.sin(lean) * h * 0.45)); }
+      for (let i = 0; i < 3; i++) parts.push(piece(new T3.ConeGeometry(0.12, 0.55 + R() * 0.3, 3), '#7f8a48', x + (R() - 0.5) * 0.6, gy + 0.28, y + (R() - 0.5) * 0.6, (R() - 0.5) * 0.9, R() * TAU, (R() - 0.5) * 0.9));
+    };
+    for (const [x, y, cat] of M.reeds) reed(x, y, cat);
+    for (const [x, y] of M.tufts) { const gg = new T3.IcosahedronGeometry(0.45 + R() * 0.3, 0); gg.scale(1, 0.45, 1); parts.push(piece(gg, R() < 0.5 ? '#7c8a46' : '#6b7a3c', x, hgt(x, y) + 0.08, y));
+      for (let i = 0; i < 4; i++) parts.push(piece(new T3.ConeGeometry(0.06, 0.5, 3), '#94985a', x + (R() - 0.5) * 0.5, hgt(x, y) + 0.3, y + (R() - 0.5) * 0.5, (R() - 0.5) * 0.7, 0, (R() - 0.5) * 0.7)); }
+    for (const [x, y, s] of M.willows) {                                        // a dead pollard willow: a thick trunk, a knuckle and bare limbs
+      const gy = hgt(x, y), h = 2.2 + s * 1.2, out = [];
+      out.push(piece(cyl(0.2, 0.32, h, 6), '#5f5446', 0, h / 2, 0), piece(new T3.IcosahedronGeometry(0.36, 0), '#564b3e', 0, h, 0));
+      for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + s * 3, l = 1.2 + R() * 1.4, el = 0.6 + R() * 0.5, tip = [Math.cos(a) * Math.cos(el) * l, h + Math.sin(el) * l, Math.sin(a) * Math.cos(el) * l];
+        out.push(rod(0.06, '#665a4a', [0, h + 0.1, 0], tip, 4));
+        out.push(rod(0.03, '#6d6151', tip, [tip[0] + Math.cos(a + 0.8) * 0.6, tip[1] + 0.4, tip[2] + Math.sin(a + 0.8) * 0.6], 3)); }
+      at(out, parts, x, y, s * TAU);
+    }
+  }
+  const MARSH_WATER = new T3.MeshPhongMaterial({ color: '#7d8f95', specular: '#dfe6e6', shininess: 60, flatShading: true, side: T3.DoubleSide });
+
   K.paint = function (g, L, items, pass) {
     const R = seeded(311);
     if (pass === 'over') {
@@ -166,8 +237,8 @@
       const [pts, o = {}] = it._a;
       if (o.kind === 'arable') { g.save(); poly(g, pts); g.fillStyle = 'rgba(176,160,96,.38)'; g.fill(); g.clip(); g.strokeStyle = 'rgba(120,96,56,.3)'; g.lineWidth = 0.25;
         for (let k = -200; k < 400; k += 1.8) { g.beginPath(); g.moveTo(k, -50); g.lineTo(k + 0.15 * 400, 350); g.stroke(); } g.restore(); }
-      else if (o.kind === 'marsh') { g.save(); poly(g, pts); g.fillStyle = 'rgba(70,110,80,.3)'; g.fill(); g.restore(); }
     }
+    paintMarsh(g, items);
     for (const it of items) if (it._k === 'boundary') { const [pts, o = {}] = it._a; g.strokeStyle = 'rgba(80,110,50,.35)'; g.lineWidth = 0.3; poly(g, pts, !!o.close); g.stroke(); }
     // the drill square: trodden earth, octagonal as on the web map
     for (const it of items) if (it._k === 'plaza') {
@@ -269,6 +340,7 @@
     for (const it of items) if (it._k === 'tent') { const [x, y, o = {}] = it._a, w = o.w || 2.5; at(P.troopTent(1.82 * w, w, 1.75), parts, x, y, (o.rot || 0) + Math.PI); }
     // level 1: the camp
     if (camp) for (const [k, x, y, door] of campProps()) at(P[k](), k === 'flame' ? glow : parts, x, y, door);
+    buildMarsh(items, root, parts);
     if (parts.length) { const m = new T3.Mesh(merge(parts), MAT); m.castShadow = m.receiveShadow = true; root.add(m); }
     if (glow.length) root.add(new T3.Mesh(merge(glow), GLOW));
   };

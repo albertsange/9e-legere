@@ -9,11 +9,14 @@
 //     a conversion on the wing towards which it turns, the outer wing at most at the pas accéléré (EdP 53);
 //   - it reloads as fast as ours: the volley waits for the slowest man, each man taking TUNE.mosquet.carrega
 //     ± varia (EdP 21: the charge à volonté, about three shots a minute);
-//   - it has its cadre (EdP 02): the captain on the right of the front rank, the right guide (sergeant) with the fanion
-//     behind him on the right of the rear rank, and behind the rear rank, two paces off, the file-closers: the
+//   - it has its cadre (EdP 02): the captain on the right of the front rank, the right guide (sergeant), with the fanion if
+//     French, behind him on the right of the rear rank, and behind the rear rank, two paces off, the file-closers: the
 //     lieutenant behind the centre and the left guide behind the left file. When it fires, the right guide steps back
 //     onto the file-closers' line and the captain goes two paces behind them, behind the centre (EdP 23); while it
 //     loads, the captain and the right guide face the left, along the company (EdP 21).
+//   - it carries its colour (owner, 2 December 2026) behind the centre, on the file-closers' line (colourParty): the
+//     French with two sergeants and a fanion with the right guide, the British and Austrians with the sergeant with the
+//     spontoon and the lieutenant beside it, and no fanion.
 //
 // A new level never moves a regiment by hand: it calls DRILL.march (go somewhere at a purpose's pace), DRILL.turnTo
 // (face somewhere), DRILL.reload (time to reload) and DRILL.speed (m/s of a purpose). The web game's AI
@@ -35,6 +38,7 @@
     cadreRun: 1.75,             // m/s at most, when he hurries after his place
     cadreGap: 0.32,             // m: he steps aside from a man closer than this
     cadreJump: 40,              // m: farther than this (a checkpoint, a new level), the cadre is put in place at once; nearer, he walks
+    colourGap: 0.7,             // m: the colour's sergeants (and the British lieutenant) beside the colour-bearer
     minMen: 4                   // a unit with fewer men left has no cadre drawn
   };
   const speed = purpose => STEP * PACES[RULES.pace[purpose] || 'ordinari'].cad / 60;
@@ -172,9 +176,27 @@
     return {
       cp: { ...(fire ? P(back - RULES.fileCloser, mid) : P(fmax, lmax + FRONT)), h: load ? left : h },
       gd: { ...(fire ? P(back, lmax) : P(fmin, lmax + FRONT)), h: load ? left : h },
-      t: { ...P(back, mid - FRONT * 0.5), h },
+      ...colourParty(u, P, back, mid, h),
       gi: { ...P(back, lmin), h }
     };
+  }
+  // The colour (owner, 2 December 2026): every regiment carries its colour behind the centre, on the file-closers' line.
+  //   - French: the small fanion stays with the right guide; behind the centre the porte-drapeau (cl) with the colour,
+  //     smaller and fringed with gold, between two sergeants (s1 on his right, s2 on his left); the lieutenant moves
+  //     beside them.
+  //   - British and Austrians: no fanion; behind the centre the ensign (cl) with the large colour, the sergeant with
+  //     the spontoon (pk) on his right and the lieutenant, as ever a file-closer, on his left.
+  // Light troops (jägers) and pickets carry no colour.
+  function nation(u) {
+    if (ALLY.includes(u)) return 'fr';
+    if (u.flag === 'b33' || u.flag === 'b14') return 'gb';
+    return 'au';
+  }
+  function colourParty(u, P, back, mid, h) {
+    if (u.jager || u.picket) return { t: { ...P(back, mid - FRONT * 0.5), h } };
+    const w = RULES.colourGap;
+    if (nation(u) === 'fr') return { cl: { ...P(back, mid), h }, s1: { ...P(back, mid + w), h }, s2: { ...P(back, mid - w), h }, t: { ...P(back, mid - 2.2 * w), h } };
+    return { cl: { ...P(back, mid), h }, pk: { ...P(back, mid + w), h }, t: { ...P(back, mid - w), h } };
   }
   function cadreOf(u, dt) {
     const p = places(u); if (!p) { CAD.delete(u); return null; }
@@ -191,5 +213,5 @@
     return out;
   }
 
-  window.DRILL = { RULES, speed, reload, relayout, turnTo, march, cadreOf, drilled, walkCadre, giveWay, route, clearWay, ABOUT_T };
+  window.DRILL = { RULES, nation, speed, reload, relayout, turnTo, march, cadreOf, drilled, walkCadre, giveWay, route, clearWay, ABOUT_T };
 })();

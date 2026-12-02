@@ -471,8 +471,8 @@
       const a = i * 15 * Math.PI / 180, r1 = 104, r2 = i % 6 === 0 ? 112 : 108;
       s += '<line x1="' + f2(116 + Math.sin(a) * r1) + '" y1="' + f2(116 - Math.cos(a) * r1) + '" x2="' + f2(116 + Math.sin(a) * r2) + '" y2="' + f2(116 - Math.cos(a) * r2) + '" style="stroke:var(--ggold);stroke-opacity:.7" stroke-width="1"/>';
     }
-    s += '<text x="116" y="13" text-anchor="middle" font-family="Barlow Semi Condensed,Avenir Next Condensed,sans-serif" font-weight="700" font-size="11" style="fill:var(--ggold)">N</text>';
-    s += '<path id="ringV3" d="M116 3 L121 14 L111 14 Z" fill="#c9473a"/></svg>';
+    s += '<g id="ringV3"><text x="116" y="13" text-anchor="middle" font-family="Barlow Semi Condensed,Avenir Next Condensed,sans-serif" font-weight="700" font-size="11" style="fill:var(--ggold)">N</text>';
+    s += '<path d="M116 -6 L121 3 L111 3 Z" fill="#c9473a"/></g></svg>';   // the N and its mark turn with the map (minimap.js)
     ring.innerHTML = s;
   }
   const ringHit = el('div'); ringHit.id = 'ringHit3'; ringHit.title = 'Brúixola: el nord a dalt';
@@ -574,7 +574,7 @@
     if (armSmall) { const m = armMode(); armSmall.textContent = m ? (co.loaded ? '● carregats' : 'sense carregar') : ''; armSmall.classList.toggle('ld', m && !!co.loaded); }
     if (tirSmall) tirSmall.textContent = SKCFG.adv + ' passos per salt';
     ctr.classList.toggle('hl3', HL.includes('centrar')); ring.classList.toggle('hl3', HL.includes('compass'));
-    const v = document.getElementById('ringV3'); if (v) v.setAttribute('transform', 'rotate(' + (-rot * 180 / Math.PI).toFixed(1) + ' 116 116)');
+    const v = document.getElementById('ringV3'); if (v) v.setAttribute('transform', 'rotate(' + (rot * 180 / Math.PI).toFixed(1) + ' 116 116)');
     // the unit card's title, as in the port
     const t = document.getElementById('ucTitle');
     if (t && !t.querySelector('.h')) t.innerHTML = '<span class="h">La unitat</span><small>' + co.members.length + ' homes</small>';

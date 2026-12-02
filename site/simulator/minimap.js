@@ -1,0 +1,156 @@
+// minimap.js: the minimap of the low-poly game (owner, 2 December 2026).
+//
+// It replaces the web's minimap (the whole paper map squeezed into the round box, always north up), which the owner
+// found hard to read: the enemy hardly showed, it did not turn with the camera and it could not be moved.
+// - It is centred on the point the camera looks at and turns with the camera, so what is up on the screen is up on
+//   the minimap; the compass ring's N and its red mark point to the map's north.
+// - The ground is the 3D view's own painted ground, with the woods, hedges and houses (web3d.js, V3D_MINI).
+// - Every man is a dot: ours dark blue edged white, the allies light blue, the enemy red edged dark; the guns are
+//   drawn as a barrel and a wheel. A unit beyond the rim is shown as an arrow on the rim in its colour. In fog only
+//   the enemies the 3D view draws (within level.fogR of the company) are shown.
+// - The view's footprint on the ground is drawn as a light trapezoid; the level's zone, if any, as a dashed gold box.
+// - Drag on the minimap to move the camera, click to go to a point, the wheel zooms the minimap, double click centres
+//   the camera on the company again.
+(() => {
+  const st = document.createElement('style');
+  st.textContent = '#mapctl #mini{position:absolute!important;left:0!important;top:0!important;transform:none!important;width:100%!important;height:100%!important;cursor:grab;touch-action:none}' +
+    '#mapctl #mini.dragging{cursor:grabbing}';
+  document.head.appendChild(st);
+
+  let R = 100, dpr = 1, spanUser = 70, drag = null;
+  const viewCentre = () => ({ x: (cam.x + canvas.width / 2) / M, y: (cam.y + canvas.height / 2) / M });
+  let span = 70;
+  // minimap pixel (relative to the box) -> map metres, with the transform of the last frame
+  const toMap = (px, py) => {
+    const c = viewCentre(), k = R / span, dx = (px - R) / k, dy = (py - R) / k, co = Math.cos(rot), si = Math.sin(rot);
+    return { x: c.x + dx * co + dy * si, y: c.y - dx * si + dy * co };
+  };
+  const goTo = (wx, wy) => { follow = false; INPUT.dragged = true; cam.x = wx * M - canvas.width / 2; cam.y = wy * M - canvas.height / 2; clampCam(); };
+
+  function hook() {
+    if (!mini || mini._mm3) return;
+    mini._mm3 = true;
+    mini.addEventListener('pointerdown', e => {
+      e.stopImmediatePropagation();
+      const r = mini.getBoundingClientRect();
+      drag = { x: e.clientX, y: e.clientY, c: viewCentre(), moved: false, r };
+      mini.setPointerCapture(e.pointerId);
+    }, true);
+    mini.addEventListener('pointermove', e => {
+      if (!drag) return;
+      e.stopImmediatePropagation();
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+      drag.moved = true; mini.classList.add('dragging');
+      const k = R / span, co = Math.cos(rot), si = Math.sin(rot), mx = dx / k, my = dy / k;
+      goTo(drag.c.x - (mx * co + my * si), drag.c.y - (-mx * si + my * co));
+    }, true);
+    const up = e => {
+      if (!drag) return;
+      e.stopImmediatePropagation();
+      if (!drag.moved) { const p = toMap(e.clientX - drag.r.left, e.clientY - drag.r.top); goTo(p.x, p.y); }
+      drag = null; mini.classList.remove('dragging');
+    };
+    mini.addEventListener('pointerup', up, true);
+    mini.addEventListener('pointercancel', up, true);
+    mini.addEventListener('dblclick', e => { e.preventDefault(); centreCam(); });
+    mini.addEventListener('wheel', e => {
+      e.preventDefault(); e.stopPropagation();
+      const dy = e.deltaY * (e.deltaMode === 1 ? 33 : 1);
+      spanUser = Math.max(25, Math.min(Math.max(MAP_W, MAP_H) * 0.75, spanUser * Math.exp(dy * 0.0012)));
+    }, { passive: false });
+  }
+
+  miniGo = function () {};                                // the web's click handler: replaced by the drag above
+  buildMini = function () {
+    if (!mini) return;
+    const box = mini.parentElement;
+    R = (box.clientWidth || 200) / 2; dpr = Math.min(2, window.devicePixelRatio || 1);
+    mini.width = mini.height = Math.round(2 * R * dpr);
+    miniBase = true;
+    hook();
+  };
+
+  const C_OURS = ['#1f3a78', '#ffffff'], C_ALLY = ['#4f7fd6', '#ffffff'], C_EN = ['#d8322a', '#3a1210'];
+  function unitMen(men) { return men.filter(m => m.alive !== false && !m.gone); }
+  function centreOf(L) { let x = 0, y = 0; for (const m of L) { x += m.x; y += m.y; } return { x: x / L.length, y: y / L.length }; }
+
+  drawMini = function () {
+    if (!mini || !miniBase || !level || !co || !co.members.length) return;
+    const c = mini.getContext('2d'), W2 = 2 * R;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W2, W2);
+    const v = viewCentre();
+    // the view's footprint on the ground (far corners cut back to keep it on the minimap)
+    const MAXD = 320, foot = [[0, 0], [canvas.width, 0], [canvas.width, canvas.height], [0, canvas.height]].map(([qx, qy]) => {
+      const w = toWorldPx(qx, qy); let x = w.x / M, y = w.y / M; const d = Math.hypot(x - v.x, y - v.y);
+      if (d > MAXD) { x = v.x + (x - v.x) * MAXD / d; y = v.y + (y - v.y) * MAXD / d; }
+      return [x, y];
+    });
+    let ext = 0; for (const [x, y] of foot) ext = Math.max(ext, Math.hypot(x - v.x, y - v.y));
+    span = Math.max(spanUser, Math.min(ext * 1.08, 260));
+    const k = R / span;
+    c.save(); c.translate(R, R); c.rotate(rot); c.scale(k, k); c.translate(-v.x, -v.y);
+    c.fillStyle = '#9fb46e'; c.fillRect(v.x - span * 1.5, v.y - span * 1.5, span * 3, span * 3);
+    const B = window.V3D_MINI;
+    if (B && B.L === level) c.drawImage(B.cv, -B.pad, -B.pad, B.cv.width / B.ppm, B.cv.height / B.ppm);
+    if (level.night) { c.fillStyle = 'rgba(8,16,44,.45)'; c.fillRect(v.x - span * 1.5, v.y - span * 1.5, span * 3, span * 3); }
+    c.lineWidth = 1.2 / k; c.strokeStyle = 'rgba(70,55,30,.55)'; c.setLineDash([5 / k, 4 / k]); c.strokeRect(0, 0, MAP_W, MAP_H);
+    const z = level.zone;
+    if (z) { c.strokeStyle = '#c9a227'; c.lineWidth = 2 / k; c.strokeRect(z.x0, z.y0, z.x1 - z.x0, z.y1 - z.y0); c.fillStyle = 'rgba(201,162,39,.16)'; c.fillRect(z.x0, z.y0, z.x1 - z.x0, z.y1 - z.y0); }
+    c.setLineDash([]);
+    c.beginPath(); foot.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath();
+    c.fillStyle = 'rgba(255,255,255,.16)'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1.5 / k; c.stroke();
+
+    // the units: one dot a man, edge first then fill, and a short mark the way the unit faces
+    const rings = [];
+    const dotR = Math.max(0.45, 1.5 / k), edgeW = 1.3 / k;
+    const unit = (men, h, col) => {
+      const L = unitMen(men); if (!L.length) return;
+      const ce = centreOf(L), off = Math.hypot(ce.x - v.x, ce.y - v.y);
+      if (off > span * 0.93) { rings.push([ce.x, ce.y, col[0], col[1]]); return; }
+      c.fillStyle = col[1]; for (const m of L) { c.beginPath(); c.arc(m.x, m.y, dotR + edgeW, 0, 7); c.fill(); }
+      c.fillStyle = col[0]; for (const m of L) { c.beginPath(); c.arc(m.x, m.y, dotR, 0, 7); c.fill(); }
+      if (h != null) {
+        let fr = -Infinity; for (const m of L) fr = Math.max(fr, (m.x - ce.x) * Math.cos(h) + (m.y - ce.y) * Math.sin(h));
+        const x0 = ce.x + Math.cos(h) * (fr + dotR), y0 = ce.y + Math.sin(h) * (fr + dotR), l = 5 / k;
+        c.lineCap = 'round'; c.strokeStyle = col[1]; c.lineWidth = 3.4 / k; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x0 + Math.cos(h) * l, y0 + Math.sin(h) * l); c.stroke();
+        c.strokeStyle = col[0]; c.lineWidth = 1.8 / k; c.stroke(); c.lineCap = 'butt';
+      }
+    };
+    const fogR = level.fogR, fc = fogR ? unitCentre() : null;
+    for (const e of ENEMY) {
+      if (e.gun) continue;
+      const men = fc ? e.men.filter(m => Math.hypot(m.x - fc.x, m.y - fc.y) <= fogR) : e.men;
+      unit(men, e.cav && e.cstate === 'circle' ? null : e.h, C_EN);
+    }
+    for (const g of GUNS) {
+      if (fc && Math.hypot(g.x - fc.x, g.y - fc.y) > fogR) continue;
+      if (Math.hypot(g.x - v.x, g.y - v.y) > span * 0.93) { rings.push([g.x, g.y, C_EN[0], C_EN[1]]); continue; }
+      c.save(); c.translate(g.x, g.y); c.rotate(g.h); c.scale(1 / k, 1 / k);
+      c.fillStyle = g.down ? '#8f8a80' : C_EN[0]; c.strokeStyle = C_EN[1]; c.lineWidth = 1.2;
+      c.beginPath(); c.rect(-2, -1.8, 11, 3.6); c.fill(); c.stroke();
+      c.beginPath(); c.arc(-1, 0, 3.4, 0, 7); c.fill(); c.stroke();
+      c.restore();
+    }
+    const wg = level.wagon && level.wagon();                                    // campaign 1 level 3: the ammunition wagon
+    if (wg) { c.save(); c.translate(wg.x, wg.y); c.fillStyle = '#7a5a34'; c.strokeStyle = '#fff'; c.lineWidth = 1.2 / k; c.fillRect(-1.7, -0.9, 5.6, 1.8); c.strokeRect(-1.7, -0.9, 5.6, 1.8); c.restore(); }
+    for (const a of ALLY) if (!a.script) unit(a.men, a.h, C_ALLY);
+    if (typeof SQ !== 'undefined' && SQ && SQ.G && SQ.G.members) unit(SQ.G.members, SQ.G.members[0] && SQ.G.members[0].h, C_OURS);
+    unit(co.members, co.members[0].h, C_OURS);
+    c.restore();
+
+    // the units beyond the rim: an arrow on the rim pointing at them
+    for (const [x, y, f, s] of rings) {
+      const dx = x - v.x, dy = y - v.y, co_ = Math.cos(rot), si = Math.sin(rot);
+      const sx = dx * co_ - dy * si, sy = dx * si + dy * co_, a = Math.atan2(sy, sx), rr = R - 9;
+      c.save(); c.translate(R + Math.cos(a) * rr, R + Math.sin(a) * rr); c.rotate(a);
+      c.beginPath(); c.moveTo(6, 0); c.lineTo(-4, -5); c.lineTo(-4, 5); c.closePath();
+      c.fillStyle = f; c.strokeStyle = s; c.lineWidth = 1.4; c.fill(); c.stroke(); c.restore();
+    }
+    // a soft shade at the rim, so the edge of the round box reads
+    const gr = c.createRadialGradient(R, R, R * 0.78, R, R, R);
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.22)');
+    c.fillStyle = gr; c.fillRect(0, 0, W2, W2);
+  };
+  if (typeof level !== 'undefined' && level && mini) buildMini();
+})();
