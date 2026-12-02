@@ -6,7 +6,7 @@ Snapshot: simulator version **1.8.61** (4 November 2026). This note lets a new C
 
 - Repository: `https://github.com/albertsange/9e-legere`, branch `main`.
 - The simulator is a single file: `site/simulator/index.html` (HTML, CSS and JavaScript, canvas rendering). English strings live in `site/simulator/i18n/en.json`. Audio is in `site/simulator/audio/`.
-- GitHub Pages deploys the site on every push to `main`. Check with `gh run list -L 2`.
+- Cloudflare Pages (project `9e-legere`) deploys the site on every push to `main`. Check the deployment in the Cloudflare dashboard (Workers & Pages → `9e-legere`).
 - Test and audit tooling: `tools/i18n-audit.mjs`, `test/run_tests.py`, `test/mock-supabase.js`.
 - Rules documents: `docs/game-rules.md` (English) and `docs/regles-del-joc.md` (Catalan).
 
