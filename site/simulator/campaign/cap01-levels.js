@@ -104,14 +104,6 @@
       x += w + 0.35;
     }
   }
-  // A block of the town: houses along its north and south sides; a deep block keeps a yard between the two rows, open at
-  // its ends, and `pass` (x) opens a carriage way through both rows: the side ways through the town.
-  function block(A, sc, obs, walls, R, b, msg) {
-    const h = b.y1 - b.y0, gaps = b.pass !== undefined ? [[b.pass - 3.2, b.pass + 3.2]] : [];
-    if (h < 12.5) { houses(A, sc, obs, walls, R, (b.y0 + b.y1) / 2, h, b.x0, b.x1, gaps, msg); return; }
-    houses(A, sc, obs, walls, R, b.y0 + 2.8, 5.6, b.x0, b.x1, gaps, msg); houses(A, sc, obs, walls, R, b.y1 - 2.8, 5.6, b.x0, b.x1, gaps, msg);
-    for (let i = 0; i < 2; i++) { const x = b.x0 + 3 + R() * (b.x1 - b.x0 - 6), y = (b.y0 + b.y1) / 2; if (b.pass === undefined || Math.abs(x - b.pass) > 4.5) sc.push(A.tree(x, y, { kind: 'broad', r: 0.8, seed: Math.round(x * 7 + y) })); }
-  }
   // the walls of a box (the redoubts' and the field works' parapets): obstacles that do not hide the men behind them
   function hedgeLine(sc, cover, A, pts, seed, gateAt) {             // a hedge with its cover points, and a gate where asked (gateAt: fraction along)
     sc.push(A.hedge(pts, { spacing: 2, seed }));
@@ -132,57 +124,158 @@
     el.querySelector('b').style.color = col; const f = el.querySelector('i'); f.style.width = Math.min(100, d * 100) + '%'; f.style.background = col;
   }
 
+  // ---- level 6's organic town ----
+  // A point in a polygon ([[x, y], …]).
+  const inPolyL = (p, P) => { let o = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > p.y) !== (yj > p.y) && p.x < (xj - xi) * (p.y - yi) / (yj - yi) + xi) o = !o; } return o; };
+  // The street face of a block side: its north (s = 0) or south (s = 1) edge, a little askew (b.tn, b.ts).
+  const edgeY = (b, s, x) => (s ? b.y1 : b.y0) + (x - (b.x0 + b.x1) / 2) * Math.tan(s ? b.ts : b.tn);
+  // A row of houses along one street face of a block (owner, 3 December 2026: an organic town): each house has its own
+  // width and depth, stands a little back from the street or not, and is turned a little off the street's line. The
+  // obstacle and the wall that hides the view are the house's axis-aligned bounding box (the turns are small).
+  function townRow(A, sc, obs, walls, R, row, msg) {
+    for (let x = row.x0; x < row.x1 - 3;) {
+      let w = Math.min(4.6 + R() * 3.8, row.x1 - x); if (row.x1 - x - w < 3) w = row.x1 - x;            // no scrap of a plot left at the end
+      const g = (row.gaps || []).find(([a, b]) => x + w > a && x < b);
+      if (g) { if (g[0] - x < 3.5) { x = g[1]; continue; } w = g[0] - x; }                                // a house ends at a carriage way
+      const cx = x + w / 2, sb = R() < 0.4 ? 0.3 + R() * 1.1 : R() * 0.25, D = row.depth(cx);
+      const d = row.full ? Math.max(3, D - sb - R() * 0.7) : D * (0.72 + R() * 0.28), rot = row.t + (R() - 0.5) * 0.18;
+      if (row.full && d > 8.5 && R() < 0.6) {                                   // two houses back to back, each on its street
+        const d1 = 4.2 + R() * (d - 8.2), d2 = d - d1 - 0.3, r2 = row.t2 + (R() - 0.5) * 0.18, w2 = w - R() * 1.2;
+        solidHouse(A, sc, obs, walls, cx, row.edge(cx) + sb + d1 / 2, w, d1, rot, R() < 0.08 ? 'barn' : 'house', msg);
+        solidHouse(A, sc, obs, walls, cx + (R() - 0.5) * (w - w2), row.edge(cx) + sb + d1 + 0.3 + d2 / 2, w2, d2, r2, 'house', msg);
+      } else solidHouse(A, sc, obs, walls, cx, row.edge(cx) + row.side * (sb + d / 2), w, d, rot, R() < 0.08 ? 'barn' : 'house', msg);
+      x += w + 0.25 + (R() < 0.12 ? 1.1 : R() * 0.35);
+    }
+  }
+  // One house: drawn turned by rot; its obstacle and view-blocking wall are its axis-aligned bounding box.
+  function solidHouse(A, sc, obs, walls, x, y, w, h, rot, kind, msg) {
+    sc.push(A.building({ x, y, w, h, rot, kind }));
+    const hw = (w * Math.abs(Math.cos(rot)) + h * Math.abs(Math.sin(rot))) / 2, hh = (w * Math.abs(Math.sin(rot)) + h * Math.abs(Math.cos(rot))) / 2;
+    const r = { x0: x - hw + 0.15, y0: y - hh + 0.15, x1: x + hw - 0.15, y1: y + hh - 0.15 }; obs.push(Object.assign({ msg }, r)); walls.push(r);
+  }
+  // A block of the organic town: a shallow block is one row of houses from street to street; a deep one keeps a yard
+  // between its two rows, open at its ends; `pass` (x) opens a carriage way through both rows.
+  function townBlock(A, sc, obs, walls, R, b, msg) {
+    const gaps = b.pass !== undefined ? [[b.pass - 3.2, b.pass + 3.2]] : [], N = x => edgeY(b, 0, x), S = x => edgeY(b, 1, x);
+    if (b.y1 - b.y0 < 12.5) { townRow(A, sc, obs, walls, R, { x0: b.x0, x1: b.x1, edge: N, side: 1, t: b.tn, t2: b.ts, depth: x => S(x) - N(x), full: true, gaps }, msg); return; }
+    const dd = Math.min(6.2, (b.y1 - b.y0) / 2 - 1);
+    townRow(A, sc, obs, walls, R, { x0: b.x0, x1: b.x1, edge: N, side: 1, t: b.tn, depth: () => dd, gaps }, msg);
+    townRow(A, sc, obs, walls, R, { x0: b.x0, x1: b.x1, edge: S, side: -1, t: b.ts, depth: () => dd, gaps }, msg);
+    for (let i = 0; i < 2; i++) { const x = b.x0 + 3 + R() * (b.x1 - b.x0 - 6), y = (b.y0 + b.y1) / 2; if (b.pass === undefined || Math.abs(x - b.pass) > 4.5) sc.push(A.tree(x, y, { kind: 'broad', r: 0.8, seed: Math.round(x * 7 + y) })); }
+    if (b.y1 - b.y0 > 17 && b.x1 - b.x0 > 12) {                                // a shed in the yard, set at its own angle
+      const x = b.x0 + 4 + R() * (b.x1 - b.x0 - 8), y = (b.y0 + b.y1) / 2 + (R() - 0.5) * 1.5;
+      if (b.pass === undefined || Math.abs(x - b.pass) > 6) solidHouse(A, sc, obs, walls, x, y, 3 + R() * 1.5, 2.4 + R(), (R() - 0.5) * 0.6, 'barn', msg);
+    }
+  }
+
   // ======================================================================================================
   // Level 6 · Els carrers de Wervicq (13 September 1793, morning). The town is a knot of crooked streets, yards and
-  // carriage ways; the Dutch hold a barricade, the corners, the church and the square, and fire from the windows; the
-  // Austrians come to help them over the Lys bridge, down the Menin road and along the river. Take the town in any
-  // order: drive the Dutch out, hold the square, and beat the Austrian columns.
+  // carriage ways; the Dutch hold a barricade, the corners, the church and the square, and fire from the windows. The
+  // company goes in alone; once it holds the square the 2nd company and Hédouville's battalion come up from the west, and
+  // the Austrians come to help the Dutch over the Lys bridge, down the Menin road and along the river.
+  //
+  // Owner, 3 December 2026: the Austrians come only once the square is ours; the company is alone until then; the town
+  // is organic (askew blocks, houses of every size, turned and set back, crooked streets, an irregular square); each
+  // street's windows fall silent once that street's garrison is gone; the Dutch fire on sight (u.track) and, attacked
+  // from behind or the flank before they have seen the company, cannot fire for a few seconds while they face about.
   function buildCampaign6() {
     const A = MapKit.A, W = 190, H = 104, sc = [], obs = [], walls = [], cover = [], R = MapKit.rng(66);
     const MSG = 'Has topat amb una casa: torna-ho a provar';
-    const SQ = { x0: 100, x1: 126, y0: 30, y1: 64 }, RIV = 160, BY = 50;
+    const SQ = { x0: 98.8, x1: 127.5, y0: 29.2, y1: 65.2 }, RIV = 160, BY = 50;
+    // the square: an irregular plaza, with a house in its north-east and south-west corners
+    const PLZ = [[100.5, 30.5], [108, 29.2], [117, 30.2], [120.5, 30.8], [120.8, 37.2], [126.4, 38], [127.5, 46], [126, 55], [127, 63], [118, 65.2], [107.5, 64.6], [107, 57.8], [100.4, 57.2], [98.8, 44]];
+    const inSq = p => inPolyL(p, PLZ);
     sc.push(A.field([[-36, -36], [W + 36, -36], [W + 36, H + 36], [-36, H + 36]], { kind: 'meadow' }));
     sc.push(A.field([[0, 2], [30, 2], [30, 24], [0, 24]], { kind: 'arable', seed: 3 }), A.field([[0, 74], [30, 74], [30, 100], [0, 100]], { kind: 'arable', seed: 4 }), A.field([[36, 90], [98, 90], [98, 102], [36, 102]], { kind: 'arable', seed: 5 }));
     sc.push(A.hedge([[0, 24.5], [30, 24.5]], { seed: 2 }), A.hedge([[0, 73.5], [30, 73.5]], { seed: 3 }), A.fence([[36, 89.5], [98, 89.5]]));
-    // the streets: the Grand-rue jogs from block to block; the lanes and the carriage ways cross it
-    sc.push(A.road([[0, 50], [34, 49.5], [48, 49], [52, 46.5], [70, 46], [74, 49.5], [100, 50]], { kind: 'main' }), A.road([[10, 26], [34, 27], [56, 30], [78, 28.5], [100, 29]], { kind: 'lane' }),
-      A.road([[8, 76], [34, 68], [56, 64], [78, 69.5], [100, 68]], { kind: 'lane' }), A.road([[112, -30], [112, SQ.y0]], { kind: 'main' }),
-      A.road([[52, 6], [52, 88]], { kind: 'lane' }), A.road([[74, 6], [74, 88]], { kind: 'lane' }), A.road([[97, 8], [97, 88]], { kind: 'lane' }), A.road([[113, SQ.y1], [113, 94], [140, 96]], { kind: 'lane' }));
-    sc.push(A.plaza((SQ.x0 + SQ.x1) / 2, (SQ.y0 + SQ.y1) / 2, SQ.x1 - SQ.x0, SQ.y1 - SQ.y0, { chamfer: 3 }));
-    sc.push(A.road([[SQ.x1, BY], [RIV - 8, BY]], { kind: 'main' }), A.road([[RIV + 8, BY], [W + 30, BY]], { kind: 'main' }), A.road([[RIV + 2, 96], [RIV + 6, 60]], { kind: 'track' }));
-    sc.push(A.river([[RIV, -36], [RIV + 1, 30], [RIV - 0.5, 70], [RIV + 1, H + 36]], { width: 9 }), A.bridge(RIV, BY, 0, { span: 14, width: 7, label: 'Pont del Lys' }));
-    // the blocks: three columns of blocks whose cross streets do not meet straight, so the streets jog
-    const BLOCKS = [
+    // the blocks: three columns of blocks whose cross streets do not meet straight; each block is then pushed a little
+    // out of true (its sides moved and turned), so that no street runs straight
+    const B0 = [
       { x0: 34, x1: 48, y0: 8, y1: 24 }, { x0: 34, x1: 48, y0: 31, y1: 46, pass: 41 }, { x0: 34, x1: 48, y0: 53, y1: 65 }, { x0: 34, x1: 48, y0: 72, y1: 86 },
       { x0: 56, x1: 70, y0: 8, y1: 26 }, { x0: 56, x1: 70, y0: 33, y1: 42.5 }, { x0: 56, x1: 70, y0: 49.5, y1: 60, pass: 63 }, { x0: 56, x1: 70, y0: 67, y1: 86 },
       { x0: 78, x1: 93, y0: 8, y1: 25 }, { x0: 78, x1: 93, y0: 32, y1: 46, pass: 86 }, { x0: 78, x1: 93, y0: 53, y1: 65 }, { x0: 78, x1: 93, y0: 72, y1: 86, pass: 85 },
-      { x0: 100, x1: 108, y0: 8, y1: 26 }, { x0: 100, x1: 126, y0: 70, y1: 86, pass: 113 },
+      { x0: 100, x1: 108, y0: 8, y1: 26 }, { x0: 100.5, x1: 126, y0: 70, y1: 86, pass: 113 },
       { x0: 130, x1: 150, y0: 14, y1: 44 }, { x0: 130, x1: 150, y0: 56, y1: 88, pass: 140 }];
-    for (const b of BLOCKS) block(A, sc, obs, walls, R, b, MSG);
-    { const r = { x0: 116, y0: 10, x1: 126, y1: 24 }; sc.push(A.building({ x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, w: r.x1 - r.x0, h: r.y1 - r.y0, kind: 'church' })); obs.push(Object.assign({ msg: MSG }, r)); walls.push(r); }
+    const J = a => (R() - 0.5) * 2 * a;
+    const BLOCKS = B0.map(b => Object.assign({}, b, { tn: J(0.07), ts: J(0.07) })), COLS = [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11]].map(c => c.map(i => BLOCKS[i]));
+    for (const col of COLS) {                                                 // the streets between the rows: moved and turned, both sides alike
+      col[0].y0 += J(1); col[3].y1 += J(1);
+      for (let r = 0; r < 3; r++) { const dy = J(1.1), dw = J(0.35), t = J(0.09); col[r].y1 += dy - dw; col[r].ts = t; col[r + 1].y0 += dy + dw; col[r + 1].tn = t; }
+    }
+    for (let r = 0; r < 4; r++) {                                             // the lanes between the columns, likewise
+      COLS[0][r].x0 += J(1.2); COLS[2][r].x1 += J(0.8);
+      for (let c = 0; c < 2; c++) { const dx = J(1.2), dw = J(0.3); COLS[c][r].x1 += dx - dw; COLS[c + 1][r].x0 += dx + dw; }
+    }
+    for (const b of BLOCKS.slice(12)) { b.x0 += J(0.6); b.x1 += J(0.6); b.y0 += J(0.6); b.y1 += J(0.6); }
+    // the streets follow the blocks: the Grand-rue and the two lanes run east between the rows, the side lanes north and
+    // south between the columns, and all of them bend and jog with the houses
+    const ewLane = (r, head, tail) => { const p = head.slice(); for (const col of COLS) { const a = col[r], b = col[r + 1]; for (const x of [Math.max(a.x0, b.x0) + 1.5, Math.min(a.x1, b.x1) - 1.5]) p.push([x, (edgeY(a, 1, x) + edgeY(b, 0, x)) / 2]); } return p.concat(tail); };
+    const nsLane = xOf => { const p = []; for (let r = 0; r < 4; r++) { const a = COLS[0][r]; p.push([xOf(r), (a.y0 + a.y1) / 2]); } return [[p[0][0], 6]].concat(p, [[p[3][0], 88]]); };
+    sc.push(A.road(ewLane(1, [[0, 50], [30, 49.5]], [[100, 50]]), { kind: 'main' }), A.road(ewLane(0, [[10, 26], [30, 27]], [[100, 29]]), { kind: 'lane' }),
+      A.road(ewLane(2, [[8, 76], [30, 69]], [[100, 68]]), { kind: 'lane' }), A.road([[112, -30], [112.4, 14], [111.6, 31]], { kind: 'main' }),
+      A.road(nsLane(r => (COLS[0][r].x1 + COLS[1][r].x0) / 2), { kind: 'lane' }), A.road(nsLane(r => (COLS[1][r].x1 + COLS[2][r].x0) / 2), { kind: 'lane' }),
+      A.road(nsLane(r => COLS[2][r].x1 + 3.6), { kind: 'lane' }), A.road([[113, 64], [113, 94], [140, 96]], { kind: 'lane' }));
+    sc.push(A.plaza((SQ.x0 + SQ.x1) / 2, (SQ.y0 + SQ.y1) / 2, SQ.x1 - SQ.x0, SQ.y1 - SQ.y0, { poly: PLZ }));
+    sc.push(A.road([[127, BY], [RIV - 8, BY]], { kind: 'main' }), A.road([[RIV + 8, BY], [W + 30, BY]], { kind: 'main' }), A.road([[RIV + 2, 96], [RIV + 6, 60]], { kind: 'track' }));
+    sc.push(A.river([[RIV, -36], [RIV + 1, 30], [RIV - 0.5, 70], [RIV + 1, H + 36]], { width: 9 }), A.bridge(RIV, BY, 0, { span: 14, width: 7, label: 'Pont del Lys' }));
+    for (const b of BLOCKS) townBlock(A, sc, obs, walls, R, b, MSG);
+    const solid = (x, y, w, h, rot, kind) => solidHouse(A, sc, obs, walls, x, y, w, h, rot, kind, MSG);
+    solid(121, 10 + 7, 10, 14, 0, 'church');
+    solid(124.3, 33.6, 6, 7.2, 0.05, 'house'); solid(103.4, 61.1, 6.2, 6.4, -0.06, 'house');          // the square's corner houses
     sc.push(A.wall([[114, 25.5], [127, 25.5], [127, 8]]));
-    // the barricades: carts and furniture across a street, a man's width left open at one end
-    const BAR = [{ x0: 49.6, x1: 50.6, y0: 45.6, y1: 50.6 }, { x0: 75.6, x1: 76.6, y0: 65.4, y1: 69.6 }];
-    for (const r of BAR) { obs.push(Object.assign({ msg: 'Has topat amb una barricada: torna-ho a provar' }, r)); sc.push(A.wall(r.x1 - r.x0 > r.y1 - r.y0 ? [[r.x0, (r.y0 + r.y1) / 2], [r.x1, (r.y0 + r.y1) / 2]] : [[(r.x0 + r.x1) / 2, r.y0], [(r.x0 + r.x1) / 2, r.y1]])); }
+    // the barricades: carts and furniture across a street, a man's width left open at one end (they follow the blocks)
+    const bA = COLS[0][1], bB = COLS[0][2], cA = COLS[2][2], cB = COLS[2][3];
+    const lane = (c, r) => (COLS[c][r].x1 + COLS[c + 1][r].x0) / 2, xb1 = lane(0, 1) - 2, xb2 = lane(1, 3) + 2;
+    const BAR = [{ x0: xb1 - 0.5, x1: xb1 + 0.5, y0: edgeY(bA, 1, xb1) - 0.4, y1: edgeY(bB, 0, xb1) - 2.4 }, { x0: xb2 - 0.5, x1: xb2 + 0.5, y0: edgeY(cA, 1, cA.x0) + 0.4, y1: edgeY(cB, 0, cB.x0) - 2.4 }];
+    for (const r of BAR) { obs.push(Object.assign({ msg: 'Has topat amb una barricada: torna-ho a provar' }, r)); sc.push(A.wall([[(r.x0 + r.x1) / 2, r.y0], [(r.x0 + r.x1) / 2 + 0.3, (r.y0 + r.y1) / 2], [(r.x0 + r.x1) / 2, r.y1]])); }
     for (let y = 4; y < H - 2; y += 7) if (Math.abs(y - BY) > 6) { const x = RIV - 8 + (R() - 0.5); sc.push(A.tree(x, y, { kind: 'mixed', r: 0.9, seed: y })); cover.push({ x, y, r: 1 }); }   // poplars on the bank
     sc.push(...edgeWoods(A, W, H, 81));
-    sc.push(A.label('Wervicq', 66, 4, { kind: 'town', scale: 0.7 }), A.label('Grand-rue', 62, 46.2, { kind: 'abbr', scale: 0.6 }), A.label('Camí de Menin', 112, 3, { kind: 'abbr', scale: 0.6 }),
+    sc.push(A.label('Wervicq', 66, 4, { kind: 'town', scale: 0.7 }), A.label('Grand-rue', 62, (edgeY(COLS[1][1], 1, 62) + edgeY(COLS[1][2], 0, 62)) / 2 - 0.4, { kind: 'abbr', scale: 0.6 }), A.label('Camí de Menin', 112, 3, { kind: 'abbr', scale: 0.6 }),
       A.label('Plaça', 113, 40, { kind: 'place', scale: 0.55 }), A.label('El Lys', RIV + 1, 84, { kind: 'water', scale: 0.6 }), A.label('Messines', 8, 8, { kind: 'place', scale: 0.5 }));
     const mudK = () => { const c = unitCentre(); return Math.abs(c.x - RIV) < 5 && Math.abs(c.y - BY) > 3.6 ? 0.25 : 1; };
-    // the Prince of Orange's Dutch: a barricade, two corners, the church and a battalion in the square; men at the windows
-    const NL = (name, x, y, nf, h, extra) => holder({ name, flag: 'nld', uni: 'nl', cx: x, cy: y, h, nFiles: nf }, Object.assign({ dutch: true }, extra || {}));
-    const WIN = BLOCKS.flatMap(b => [[b.x0 + 2 + R() * (b.x1 - b.x0 - 4), b.y0 - 0.6], [b.x0 + 2 + R() * (b.x1 - b.x0 - 4), b.y1 + 0.6]]).filter(([, y]) => y > 9 && y < 88 && R() < 0.55).map(([x, y]) => ({ x, y }));   // windows over the streets
-    const dutch = () => ENEMY.filter(e => e.dutch), dutchLeft = () => dutch().filter(standing).length;
-    const AUS = [{ k: 'E', at: 0, name: '1r batalló austríac (pel pont)', nf: 12, x: W - 4, y: BY, way: [[RIV + 10, BY], [RIV - 10, BY], [138, BY]] },
-      { k: 'N', at: 45, name: '2n batalló austríac (pel camí de Menin)', nf: 8, x: 112, y: 2, h: Math.PI / 2, way: [[112, 14], [112, 34]] },
-      { k: 'S', at: 95, name: '3r batalló austríac (per la riba)', nf: 6, x: RIV - 6, y: H - 3, h: -Math.PI / 2, way: [[RIV - 10, 94], [113, 94], [113, 72]] }];
+    // the Prince of Orange's Dutch: a barricade, two corners, the church and a battalion in the square; men at the windows.
+    // u.track: they fire on sight (index.html, aiUnitTick).
+    const NL = (gk, name, x, y, nf, h, extra) => holder({ name, flag: 'nld', uni: 'nl', cx: x, cy: y, h, nFiles: nf }, Object.assign({ dutch: true, gk, track: true, reload: 0.5 + Math.random() * 2 }, extra || {}));
+    const GAR = [{ k: 'bar', x: xb1 + 3.5, y: (BAR[0].y0 + BAR[0].y1) / 2 + 0.6 }, { k: 'men', x: (COLS[1][0].x1 + COLS[2][0].x0) / 2 + 2, y: (edgeY(COLS[2][0], 1, COLS[2][0].x0) + edgeY(COLS[2][1], 0, COLS[2][1].x0)) / 2 },
+      { k: 'sud', x: (cA.x1 + 100) / 2 + 0.5, y: (edgeY(cA, 1, cA.x1) + edgeY(cB, 0, cB.x1)) / 2 }, { k: 'esg', x: 112, y: 32.5 }];
+    // the windows over the streets, each with the garrison of its street (the nearest one); those round the square and
+    // beyond it are the square battalion's, those of the church the church's
+    const WIN = BLOCKS.flatMap(b => { const x1 = b.x0 + 2 + R() * (b.x1 - b.x0 - 4), x2 = b.x0 + 2 + R() * (b.x1 - b.x0 - 4); return [[x1, edgeY(b, 0, x1) - 0.6], [x2, edgeY(b, 1, x2) + 0.6]]; })
+      .filter(([, y]) => y > 9 && y < 88 && R() < 0.55).map(([x, y]) => ({ x, y }))
+      .concat([{ x: 118.5, y: 24.6, g: 'esg' }, { x: 123.5, y: 24.6, g: 'esg' }, { x: 120.9, y: 33.4, g: 'pla' }, { x: 106.6, y: 60.5, g: 'pla' }]);
+    for (const w of WIN) if (!w.g) {
+      if (w.x > 98.5) { w.g = 'pla'; continue; }                                    // east of the last lane: round the square
+      let best = null, bd = 1e9; for (const g of GAR) { const d = Math.hypot(g.x - w.x, g.y - w.y); if (d < bd) { bd = d; best = g.k; } } w.g = best;
+    }
+    const dutch = () => ENEMY.filter(e => e.dutch), dutchLeft = () => dutch().filter(standing).length, garrison = k => ENEMY.find(e => e.dutch && e.gk === k);
+    const AUS = [{ k: 'E', at: 16, name: '1r batalló austríac (pel pont)', nf: 12, x: W - 4, y: BY, way: [[RIV + 10, BY], [RIV - 10, BY], [138, BY]] },
+      { k: 'N', at: 61, name: '2n batalló austríac (pel camí de Menin)', nf: 8, x: 112, y: 2, h: Math.PI / 2, way: [[112, 14], [112, 34]] },
+      { k: 'S', at: 111, name: '3r batalló austríac (per la riba)', nf: 6, x: RIV - 6, y: H - 3, h: -Math.PI / 2, way: [[RIV - 10, 94], [113, 94], [113, 72]] }];
     const ausUnits = () => ENEMY.filter(e => e.aus), ausDone = () => co.lv.waves >= AUS.length && ausUnits().every(gone);
+    // A Dutch group that has not seen the company yet: seen in front (±60°), it fires on sight; attacked from behind or
+    // the flank (seen there, or fired on), it is surprised: it stands out of the AI and cannot fire while it faces about
+    // by the drill (DRILL.turnTo) for a few seconds, then fights.
+    function watch(e, c, dt) {
+      const n = enAlive(e), want = Math.atan2(c.y - e.cy, c.x - e.cx);
+      if (e.surp != null) {
+        e.surp -= dt; const faced = DRILL.turnTo(e, want, dt) && !e.about;
+        if (e.surp <= 0 && faced) { e.surp = null; e.ai = true; e.shoots = true; e.ph = 'move'; e.gap = 0; }
+        e.nSeen = n; return;
+      }
+      if (e.seen) return;
+      const hit = n < (e.nSeen ?? n); e.nSeen = n;
+      const vis = Math.hypot(c.x - e.cx, c.y - e.cy) <= TUNE.ia.abast && !losBlocked(e.cx, e.cy, c.x, c.y);
+      if (!vis && !hit) return;
+      e.seen = true;
+      if (Math.abs(wrapA(want - e.h)) > Math.PI / 3) { e.surp = 3.5 + Math.random() * 1.5; e.ai = false; e.shoots = false; e.ph = 'move'; clue('surp', 'Els hem agafat per l\'esquena! Mentre es giren, no poden tirar.', 4000, 'louis'); }
+    }
     const steps = [
       intro('Els carrers de Wervicq', 'Wervicq · 13 de setembre de 1793 · matí',
         ['«Ahir vam prendre Messines. Avui toca Wervicq, i els holandesos són a cada finestra.»',
           '«Wervicq és un garbuix de carrerons, patis i portals. No hi ha un sol camí: busca el teu.»',
+          '«Entrem sols. La 2a companyia i el batalló d\'Hédouville vindran quan la plaça sigui nostra.»',
           '«I estigues atent al pont del Lys: els austríacs no deixaran els holandesos sols.»'],
-        'Fes fora els <b>holandesos</b> de la vila, fes-te amo de la <b>plaça</b> i rebutja els <b>austríacs</b> que vindran a ajudar-los. L\'ordre i el camí els tries tu. Les cases tapen la visual i no s\'hi pot passar; les finestres disparen mentre hi hagi holandesos a prop.'),
+        'Fes fora els <b>holandesos</b> de la vila, fes-te amo de la <b>plaça</b> i rebutja els <b>austríacs</b> que vindran a ajudar-los. L\'ordre i el camí els tries tu. Estàs <b>sol</b> fins que prenguis la plaça; després arribaran reforços. Les cases tapen la visual i no s\'hi pot passar; les finestres de cada carrer disparen mentre en resisteixi la guarnició.'),
       step('Wervicq', () => { const S = co.lv; if (!S) return ''; return 'Holandesos que resisteixen: <b>' + dutchLeft() + '</b> · Plaça: <b>' + (S.sq ? 'nostra' : Math.floor(S.sqT) + ' / 20 s') + '</b> · Austríacs: <b>' + (S.waves ? ausUnits().filter(standing).length + ' en lluita' : 'encara no') + '</b>'; })
     ];
     return {
@@ -192,40 +285,47 @@
       tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 1 },
       over(ctx, M, mini) {
         if (mini) return;
-        box(ctx, M, SQ, co.lv && co.lv.sq ? GREEN : GOLD);
+        ctx.save(); ctx.strokeStyle = co.lv && co.lv.sq ? GREEN : GOLD; ctx.lineWidth = Math.max(1.5, 0.16 * M); ctx.setLineDash([0.8 * M, 0.6 * M]);
+        ctx.beginPath(); PLZ.forEach(([x, y], i) => i ? ctx.lineTo(x * M, y * M) : ctx.moveTo(x * M, y * M)); ctx.closePath(); ctx.stroke(); ctx.restore();
         if (co.lv && co.lv.sqT > 0 && !co.lv.sq) { ctx.save(); ctx.strokeStyle = GREEN; ctx.lineWidth = Math.max(2, 0.45 * M); ctx.beginPath(); ctx.arc(113 * M, 47 * M, 9 * M, -Math.PI / 2, -Math.PI / 2 + Math.min(1, co.lv.sqT / 20) * Math.PI * 2); ctx.stroke(); ctx.restore(); }
       },
       onReset() {
-        co.lv = { t: 0, sqT: 0, sq: false, waves: 0, tw: -1, win: WIN.map(() => ({ t: 3 + Math.random() * 5, off: false })), done: false, clue: {} };
-        ENEMY.push(NL('Holandesos de la barricada', 53.5, 48.2, 6, Math.PI, { picket: true, noRetreat: true }), NL('Holandesos del carrer de Menin', 76, 29.5, 6, Math.PI, { picket: true, noRetreat: true }),
-          NL('Holandesos de la cantonada sud', 97, 68.5, 6, Math.PI, { picket: true, noRetreat: true }), NL('Holandesos de l\'església', 112, 32, 6, Math.PI / 2 + 0.6, { picket: true, noRetreat: true }),
-          NL('Batalló holandès de la plaça', 114, 50, 12, Math.PI));
-        ALLY.push(unit({ name: '2a companyia del 9e', flag: '9e', cx: 8, cy: 27, h: 0, nFiles: 8, hold: 26 }, { noRetreat: true, last: { x: 76, y: 29.5 } }));
-        ALLY.push(unit({ name: 'Batalló de línia de la divisió Hédouville', flag: 'frl', uni: 'ln', cx: 6, cy: 80, h: 0, nFiles: 12, hold: 30 }, { noRetreat: true, stay: true, last: { x: 97, y: 68 } }));
+        co.lv = { t: 0, sqT: 0, sq: false, waves: 0, tw: -1, rf: false, win: WIN.map(() => ({ t: 3 + Math.random() * 5, off: false })), done: false, clue: {} };
+        const g = k => GAR.find(q => q.k === k);
+        ENEMY.push(NL('bar', 'Holandesos de la barricada', g('bar').x, g('bar').y, 6, Math.PI, { picket: true, noRetreat: true }), NL('men', 'Holandesos del carrer de Menin', g('men').x, g('men').y, 6, Math.PI, { picket: true, noRetreat: true }),
+          NL('sud', 'Holandesos de la cantonada sud', g('sud').x, g('sud').y, 6, Math.PI, { picket: true, noRetreat: true }), NL('esg', 'Holandesos de l\'església', g('esg').x, g('esg').y, 6, Math.PI / 2 + 0.6, { picket: true, noRetreat: true }),
+          NL('pla', 'Batalló holandès de la plaça', 114, 50, 12, Math.PI));
       },
       tick(dt) {
         if (!tick0()) return;
         const S = co.lv; S.t += dt;
         const c = unitCentre();
-        if (S.t > 25) for (const a of ALLY) if (a.stay && !a.way) a.stay = false;                  // Hédouville's battalion follows us in
-        // the windows: while Dutch stand within 30 m, a shot every few seconds at our company in sight; a window we come
-        // up to (5 m) is cleared
+        for (const e of dutch()) if (standing(e)) watch(e, c, dt);
+        // the windows: while the garrison of their street stands, a shot every few seconds at our company in sight; a
+        // window we come up to (5 m) is cleared, and all of a street's windows fall silent once its garrison is gone
         WIN.forEach((w, i) => {
           const s = S.win[i]; if (s.off) return;
           if (Math.hypot(c.x - w.x, c.y - w.y) < 5) { s.off = true; reac('aprova', '<b>Louis:</b> Hem fet fora els de la finestra!', 3000); return; }
-          if (!dutch().some(e => standing(e) && Math.hypot(e.cx - w.x, e.cy - w.y) < 30)) return;
+          if (gone(garrison(w.g))) { s.off = true; clue('wq', 'Aquell carrer ja és net: les seves finestres callen.', 4000, 'louis'); return; }
           s.t -= dt; if (s.t > 0) return; s.t = 5 + Math.random() * 4;
           const d = Math.hypot(c.x - w.x, c.y - w.y); if (d > 26 || losBlocked(w.x, w.y, c.x, c.y)) return;
           FX.push({ k: 'shot', x: w.x, y: w.y, a: Math.atan2(c.y - w.y, c.x - w.x), t: 0 }); FX.push({ k: 'smoke', x: w.x, y: w.y, t: 0, life: 3, r0: 0.4 }); SFX.shot(0);
           if (Math.random() < 0.35 && co.members.length > 1) killOwn(co.members[Math.floor(Math.random() * co.members.length)]);
-          clue('win', 'Les finestres no callaran mentre hi hagi holandesos a prop. O els fas fora a ells, o hi vas a sobre.');
+          clue('win', 'Les finestres no callaran mentre el grup holandès del seu carrer resisteixi. O el fas fora, o hi vas a sobre.');
           if (totalMen() < 8 && !co.lost) { co.lost = true; setTimeout(() => deathRetry('La unitat ha quedat destrossada: torna-ho a provar'), TUNE.mort.destrossadaMs); }
         });
         // the square: ours once we have stood in it 20 s with no enemy in it
-        if (!S.sq) { if (inRect(c, SQ) && !enemyIn(p => inRect(p, SQ))) S.sqT += dt; if (S.sqT >= 20) { S.sq = true; reac('aprova', '<b>Capità Le Jay:</b> La plaça és nostra! Ara, compte amb els austríacs.', 5500); } }
-        // the Austrians: the first column once the square is ours or after two minutes; the others after it, from other sides
-        if (S.tw < 0 && (S.sq || S.t > 120 || dutchLeft() <= 1)) { S.tw = 0; clue('aus', 'Escolta… tambors a l\'altra banda del Lys. No són dels nostres.', 6000); }
+        if (!S.sq) { if (inSq(c) && !enemyIn(inSq)) S.sqT += dt; if (S.sqT >= 20) { S.sq = true; reac('aprova', '<b>Capità Le Jay:</b> La plaça és nostra! Ara, compte amb els austríacs.', 5500); } }
+        // once the square is ours, and only then: the reinforcements come in from the west, and the Austrians come, the
+        // first column over the bridge, the others from other sides
+        if (S.tw < 0 && S.sq) {
+          S.tw = 0;
+          ALLY.push(unit({ name: '2a companyia del 9e', flag: '9e', cx: 4, cy: 27, h: 0, nFiles: 8, hold: 26 }, { noRetreat: true, script: true, way: [[30, 27]], afterWay: { last: { x: 112, y: 40 } } }));
+          ALLY.push(unit({ name: 'Batalló de línia de la divisió Hédouville', flag: 'frl', uni: 'ln', cx: 4, cy: 82, h: 0, nFiles: 12, hold: 30 }, { noRetreat: true, script: true, way: [[26, 82], [30, 70]], afterWay: { last: { x: 110, y: 58 } } }));
+        }
         if (S.tw >= 0) S.tw += dt;
+        if (S.tw >= 5.5 && !S.rf) { S.rf = true; reac('aprova', '<b>Capità Le Jay:</b> Ja vénen els reforços: la 2a companyia i el batalló d\'Hédouville entren a la vila per l\'oest. Aguanteu la plaça!', 5500); }
+        if (S.tw >= 11) clue('aus', 'Escolta… tambors a l\'altra banda del Lys. No són dels nostres.', 5000);
         while (S.waves < AUS.length && S.tw >= AUS[S.waves].at) {
           const a = AUS[S.waves++];
           ENEMY.push(unit({ name: a.name, flag: 'aut', cx: a.x, cy: a.y, h: a.h ?? Math.PI, nFiles: a.nf, hold: 28 }, { aus: true, ai: false, shoots: false, way: a.way.map(p => p.slice()), last: { x: 113, y: 47 } }));

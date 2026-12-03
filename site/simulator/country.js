@@ -320,7 +320,7 @@
     // the drill square: trodden earth, octagonal as on the web map
     for (const it of items) if (it._k === 'plaza') {
       const [x, y, w, h, o = {}] = it._a, c = o.chamfer ?? 2.5, x0 = x - w / 2, x1 = x + w / 2, y0 = y - h / 2, y1 = y + h / 2;
-      const pts = [[x0 + c, y0], [x1 - c, y0], [x1, y0 + c], [x1, y1 - c], [x1 - c, y1], [x0 + c, y1], [x0, y1 - c], [x0, y0 + c]];
+      const pts = o.poly || [[x0 + c, y0], [x1 - c, y0], [x1, y0 + c], [x1, y1 - c], [x1 - c, y1], [x0 + c, y1], [x0, y1 - c], [x0, y0 + c]];   // o.poly: an irregular square (level 6)
       g.save(); poly(g, pts); g.fillStyle = 'rgba(190,165,112,.25)'; g.lineWidth = 1.6; g.strokeStyle = 'rgba(190,165,112,.25)'; g.stroke(); g.fillStyle = '#cdb689'; g.fill(); g.clip();
       for (let i = 0; i < w * h / 3; i++) { g.fillStyle = R() < 0.5 ? 'rgba(150,125,80,.18)' : 'rgba(235,220,180,.2)'; g.fillRect(x0 + R() * w, y0 + R() * h, 0.5 + R(), 0.3 + R() * 0.5); }
       g.restore();
