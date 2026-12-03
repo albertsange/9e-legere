@@ -1,6 +1,6 @@
 // 9e Simulator · web3d prototype: the Configuració dialog (owner 2026-12-01). Every setting of the game in one dialog
 // with a tab for each aspect: Àudio (all sounds, the music and its volume, the effects' volume, the drum, the troops'
-// movement), Gràfics (the theme and the 3D view's options: outline, light, shadows, resolution), Veu (the web's voice options) and Idioma. It opens from the side menu (Menú →
+// movement), Gràfics (the theme and the 3D view's options: outline, light, shadows, resolution, the film effects), Veu (the web's voice options) and Idioma. It opens from the side menu (Menú →
 // Configuració) and from the title screen. The web's own settings panel (built by buildMapControls into #sideSet) is
 // moved into the dialog whole, so its handlers and its sync code (syncVoiceOpts reads «.pop .vopts») keep working;
 // only the music switch, the two volume sliders and the theme row are new.
@@ -95,16 +95,26 @@
   const G = window.V3D_GFX;
   const YN = [[true, 'Sí'], [false, 'No']];
   const PRESETS = [
-    ['Baixa', { res: 'normal', shadows: 'off', outline: false, grass: false, stones: false, birds: false, wind: false, water: false }],
-    ['Mitjana', { res: 'normal', shadows: 'simple', outline: true, grass: false, stones: true, birds: true, wind: false, water: true }],
-    ['Alta', { res: 'normal', shadows: 'soft', outline: true, grass: true, stones: true, birds: true, wind: true, water: true }],
-    ['HD', { res: 'high', shadows: 'soft', outline: true, grass: true, stones: true, birds: true, wind: true, water: true }]];
+    ['Baixa', { res: 'normal', dynres: true, shadows: 'off', outline: false, grass: false, stones: false, birds: false, wind: false, water: false, sky: false, reflect: false, terrain: 'off', trees: 'simple', treeLod: 'near', flora: 'plain', ao: false, bloom: false, grade: false, dof: false }],
+    ['Mitjana', { res: 'normal', dynres: true, shadows: 'simple', outline: true, grass: false, stones: true, birds: true, wind: false, water: true, sky: true, reflect: true, terrain: 'flat', trees: 'rich', treeLod: 'near', flora: 'plain', ao: false, bloom: true, grade: true, dof: false }],
+    ['Alta', { res: 'normal', dynres: false, shadows: 'csm', outline: true, grass: true, stones: true, birds: true, wind: true, water: true, sky: true, reflect: true, terrain: 'relief', trees: 'rich', treeLod: 'far', flora: 'rich', ao: true, bloom: true, grade: true, dof: true }],
+    ['HD', { res: 'high', dynres: false, shadows: 'csm', outline: true, grass: true, stones: true, birds: true, wind: true, water: true, sky: true, reflect: true, terrain: 'relief', trees: 'rich', treeLod: 'far', flora: 'rich', ao: true, bloom: true, grade: true, dof: true }]];
   const GROUPS = [
     ['Imatge', [['res', 'Resolució', 'Alta dibuixa el doble de punts en una pantalla Retina; Normal és molt més lleugera', [['high', 'Alta'], ['normal', 'Normal']]],
-      ['shadows', 'Ombres', 'Ombres suaus, simples (més lleugeres) o cap', [['soft', 'Suaus'], ['simple', 'Simples'], ['off', 'No']]],
+      ['dynres', 'Resolució dinàmica', 'Si el joc va lent, dibuixa menys punts fins que torna a anar fluid', YN],
+      ['shadows', 'Ombres', 'Nítides: definides a prop i presents fins lluny (dos mapes en cascada); suaus, simples (més lleugeres) o cap', [['csm', 'Nítides'], ['soft', 'Suaus'], ['simple', 'Simples'], ['off', 'No']]],
       ['outline', 'Contorn', 'Línia fosca al voltant dels homes, els arbres i les cases', YN],
       ['light', 'Llum', 'Llum de tarda daurada o la llum d\'abans', [['gold', 'Daurada'], ['neutral', 'Neutra']]]]],
-    ['Escenari', [['grass', 'Herba i flors', 'Mates d\'herba i flors pel camp', YN], ['stones', 'Pedres', 'Pedres pel camp', YN], ['birds', 'Ocells', 'Estols d\'ocells que volen per sobre del mapa', YN]]],
+    ['Cinema', [['ao', 'Ombra als racons', 'Enfosqueix suaument els racons, els peus dels homes i les vores de les cases (oclusió ambiental)', YN],
+      ['bloom', 'Resplendor', 'Un halo suau al voltant de la llum més forta', YN],
+      ['grade', 'Color de cinema', 'Colors càlids de pel·lícula i les vores de la imatge una mica més fosques', YN],
+      ['dof', 'Desenfocament', 'A les cinemàtiques, el fons i el primer pla es desenfoquen com amb una càmera de cinema', YN]]],
+    ['Escenari', [['terrain', 'Terra', 'Textura d\'herba, terra, fang i camins sobre el terra, amb relleu o sense (a resolució Alta, més fina)', [['relief', 'Relleu'], ['flat', 'Simple'], ['off', 'No']]],
+       ['grass', 'Herba i flors', 'Mates d\'herba i flors pel camp', YN], ['stones', 'Pedres', 'Pedres pel camp', YN], ['birds', 'Ocells', 'Estols d\'ocells que volen per sobre del mapa', YN],
+      ['sky', 'Cel', 'Un cel pintat amb núvols que passen a poc a poc, segons l\'hora i el temps', YN], ['reflect', 'Reflexos', 'L\'aigua reflecteix el cel i les ribes, amb una vora suau', YN],
+      ['trees', 'Arbres', 'Detallats: els arbres del kit low-poly (roures, pins i pins pinyers) i boscos grans pels voltants; Simples: una sola capçada', [['rich', 'Detallats'], ['simple', 'Simples']]],
+      ['treeLod', 'Arbres llunyans', 'On els arbres passen a la forma senzilla de lluny: Lluny (95 m) o A prop (55 m, més lleuger)', [['far', 'Lluny'], ['near', 'A prop']]],
+      ['flora', 'Plantes', 'Rica: falgueres, bolets, herba alta, julivert bord i didaleres segons el terreny; Simple: les mates i flors d\'abans', [['rich', 'Rica'], ['plain', 'Simple']]]]],
     ['Animació', [['wind', 'Vent', 'Els arbres, els matolls, l\'herba i les flors es mouen amb el vent', YN], ['water', 'Aigua', 'Reflexos que es mouen pel riu i els estanys', YN]]]];
   if (G) {
     let at3 = gfx.nextSibling;

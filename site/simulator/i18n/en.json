@@ -3111,5 +3111,16 @@
  "Un tap al canó del fusell": "A stopper in the musket barrel",
  "La cassoleta tapada": "The pan covered",
  "Els cartutxos a la cartutxera, ben tancada": "The cartridges in the pouch, tightly closed",
- "Mirar sovint la pedra": "Check the flint often"
+ "Mirar sovint la pedra": "Check the flint often",
+ "Arbres": "Trees",
+ "Detallats: els arbres del kit low-poly (roures, pins i pins pinyers) i boscos grans pels voltants; Simples: una sola capçada": "Detailed: the trees of the low-poly kit (oaks, pines and umbrella pines) and large woods round the map; Simple: a single crown",
+ "Detallats": "Detailed",
+ "Arbres llunyans": "Far trees",
+ "On els arbres passen a la forma senzilla de lluny: Lluny (95 m) o A prop (55 m, més lleuger)": "Where the trees change to their simple far shape: Far (95 m) or Near (55 m, lighter)",
+ "Lluny": "Far",
+ "A prop": "Near",
+ "Plantes": "Plants",
+ "Rica: falgueres, bolets, herba alta, julivert bord i didaleres segons el terreny; Simple: les mates i flors d'abans": "Rich: ferns, toadstools, tall grass, cow parsley and foxgloves by the kind of ground; Simple: the earlier tufts and flowers",
+ "Rica": "Rich",
+ "Simple": "Simple"
 }

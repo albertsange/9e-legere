@@ -266,27 +266,44 @@
   };
 
   // ---------- 3D ----------
-  const WATER = new T3.MeshPhongMaterial({ color: '#79b0c2', specular: '#fff3d8', shininess: 70, flatShading: true, transparent: true, opacity: 0.92, side: T3.DoubleSide });
+  const WATER = new T3.MeshPhongNodeMaterial({ color: '#79b0c2', specular: '#fff3d8', shininess: 70, flatShading: true, transparent: true, opacity: 0.92, side: T3.DoubleSide });
   // Moving water (owner 2026-12-01, view only): the surface is cut into small triangles whose shade and normal rock to
   // and fro, so faceted glints drift over rivers and ponds. Off (uWater 0) it is the still water of before.
-  if (K.ANIM) WATER.onBeforeCompile = sh => {
-    sh.uniforms.uTime = K.ANIM.uTime; sh.uniforms.uWater = K.ANIM.uWater;
-    sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = `uniform float uTime, uWater; varying vec3 vWP;
-      vec2 wCell() {                                    // triangles of a grid turned 30 degrees, about 1.6 m a side
-        vec2 p = mat2(0.866, -0.5, 0.5, 0.866) * vWP.xz / 1.6, c = floor(p), f = fract(p);
-        return c + step(f.x, f.y) * vec2(0.5, 0.37);
-      }
-      float wWave(vec2 c, float k) { return sin(c.x * 2.1 + c.y * 1.3 + uTime * 1.1 + k) + sin(-c.x * 1.4 + c.y * 2.3 + uTime * 0.7 + 2.0 + k); }
-      ` + sh.fragmentShader
-      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
-        vec2 wc = wCell();
-        normal = normalize(normal + mat3(viewMatrix) * vec3(wWave(wc, 0.0), 0.0, wWave(wc, 1.7)) * 0.08 * uWater);`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        float wv = wWave(wCell(), 0.0);
-        diffuseColor.rgb *= 1.0 + 0.035 * uWater * wv;                                        // facets a shade lighter or darker
-        diffuseColor.rgb += uWater * smoothstep(1.86, 1.98, wv) * vec3(0.16, 0.15, 0.12);   // and now and then a glint`);
-  };
+  // Node material (TSL, three.js r180): the former onBeforeCompile shader, term by term.
+  // Reflections and a soft shore (owner's visual list, item 7; 3 December 2026; gfx.reflect): the water mirrors the
+  // same painted sky as the dome (K.skyColor, along the reflected view), more at a grazing look than from above, and
+  // near the banks a darker band of the banks' own green (the hemisphere's ground colour); it is shallower and lighter
+  // and greener (the teal shallows of the concept) at the edge, where it fades out over the painted sand instead of ending on a hard line, with a pale lapping line
+  // just inside. The geometry carries 'shore' (0 at the water's edge, 1 a few metres in). Off (uRefl 0) it is the
+  // water of before.
+  if (K.ANIM) {
+    const { Fn, vec2, vec3, vec4, float, floor, fract, step, sin, smoothstep, normalize, positionWorld, normalFlat, cameraViewMatrix, materialColor,
+      cameraPosition, reflect, dot, max, abs, pow, mix, attribute, uniform } = T3.TSL;
+    const { uTime, uWater, uRefl } = K.ANIM;
+    const wCell = Fn(() => {                                                // triangles of a grid turned 30 degrees, about 1.6 m a side
+      const q = positionWorld.xz.div(1.6), p = vec2(q.x.mul(0.866).add(q.y.mul(0.5)), q.x.mul(-0.5).add(q.y.mul(0.866))), f = fract(p);
+      return floor(p).add(step(f.x, f.y).mul(vec2(0.5, 0.37)));
+    });
+    const wWave = (c, k) => sin(c.x.mul(2.1).add(c.y.mul(1.3)).add(uTime.mul(1.1)).add(k)).add(sin(c.x.mul(-1.4).add(c.y.mul(2.3)).add(uTime.mul(0.7)).add(2 + k)));
+    WATER.normalNode = Fn(() => { const wc = wCell(); return normalize(normalFlat.add(cameraViewMatrix.mul(vec4(wWave(wc, 0), 0, wWave(wc, 1.7), 0)).xyz.mul(uWater.mul(0.08)))); })();
+    const shore = attribute('shore', 'float'), bankC = uniform(K.hemi ? K.hemi.groundColor : new T3.Color('#6d7c3b'));
+    const look = () => {                                                // the reflection's weight, the reflected sky and banks, and the shallows
+      const wc = wCell(), w1 = wWave(wc, 0), w2 = wWave(wc, 1.7), n = normalize(vec3(w1.mul(uWater.mul(0.06)), 1, w2.mul(uWater.mul(0.06))));
+      const v = normalize(positionWorld.sub(cameraPosition)), r = reflect(v, n), ct = max(dot(v.negate(), n), 0), g = float(1).sub(ct);
+      const fres = mix(0.2, 0.72, pow(g, 3)), sky = K.skyColor(normalize(vec3(r.x, abs(r.y), r.z)));
+      const bank = smoothstep(0.95, 0.1, shore).mul(pow(g, 1.5).mul(0.45).add(0.25)).add(pow(g, 2).mul(0.4)).min(0.75);   // the near bank, and the far one at a grazing look
+      const lap = smoothstep(0.1, 0.22, shore).mul(smoothstep(0.42, 0.24, shore)).mul(sin(uTime.mul(1.3).add(wc.x.mul(0.9)).add(wc.y.mul(0.6))).mul(0.3).add(0.7));
+      return { w1, fres, refl: mix(mix(sky, bankC.mul(0.6), bank), vec3(0.3, 0.5, 0.56), 0.3), shallow: smoothstep(0, 0.45, shore), lap };
+    };
+    WATER.colorNode = Fn(() => {
+      const L = look(), wv = L.w1;
+      const c = materialColor.mul(uWater.mul(0.035).mul(wv).add(1)).add(vec3(0.16, 0.15, 0.12).mul(uWater.mul(smoothstep(1.86, 1.98, wv))));   // facets a shade lighter or darker, and now and then a glint
+      const body = mix(mix(c, vec3(0.2, 0.4, 0.3), 0.4), c.mul(0.85), L.shallow).mul(float(1).sub(L.fres.mul(0.65)));
+      return mix(c, body, uRefl);
+    })();
+    WATER.emissiveNode = Fn(() => { const L = look(); return L.refl.mul(L.fres.mul(0.85)).add(K.SKY.hor.mul(L.lap.mul(0.3))).mul(uRefl); })();
+    WATER.opacityNode = float(0.92).mul(mix(1, smoothstep(0, 0.45, shore), uRefl));
+  }
   const GLOW = new T3.MeshBasicMaterial({ vertexColors: true });
   function ribbon(line, w, lift) {                                          // a faceted strip following the ground
     const pts = [];
@@ -295,11 +312,64 @@
     const across = [-0.5, -0.17, 0.17, 0.5], V = [], wob = seeded(5);
     const rows = pts.map((p, i) => { const q = pts[Math.min(pts.length - 1, i + 1)], r = pts[Math.max(0, i - 1)], dx = q[0] - r[0], dy = q[1] - r[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
       return across.map(k => { const x = p[0] + nx * w * k, y = p[1] + ny * w * k; return [x, Math.max(hgt(x, y), hgt(p[0], p[1])) + lift * (Math.abs(k) > 0.4 ? 0.6 : 1) + (wob() - 0.5) * 0.04, y]; }); });
-    for (let i = 1; i < rows.length; i++) for (let j = 1; j < across.length; j++) { const a = rows[i - 1][j - 1], b = rows[i - 1][j], c = rows[i][j - 1], d = rows[i][j]; V.push(...a, ...c, ...b, ...b, ...c, ...d); }
-    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(V, 3)); g.computeVertexNormals(); return g;
+    const S = [], sh = across.map(k => Math.abs(k) > 0.4 ? 0 : 1);           // the shore: 0 on the edges, 1 on the inner rows
+    for (let i = 1; i < rows.length; i++) for (let j = 1; j < across.length; j++) { const a = rows[i - 1][j - 1], b = rows[i - 1][j], c = rows[i][j - 1], d = rows[i][j]; V.push(...a, ...c, ...b, ...b, ...c, ...d); S.push(sh[j - 1], sh[j - 1], sh[j], sh[j], sh[j - 1], sh[j]); }
+    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(V, 3)); g.setAttribute('shore', new T3.Float32BufferAttribute(S, 1)); g.computeVertexNormals(); return g;
+  }
+  // Bank stones (3 December 2026, after the low-poly kit's LPK.rock, docs/LOWPOLY_KIT.md): a squashed icosphere moved
+  // by a smooth field, with two or three planar cuts so it reads as broken stone and a flattened, buried base; per
+  // facet the kit's colours: grey at the foot to light stone at the top, sometimes moss on top, darker at the ground
+  // (contact occlusion) and each facet a few per cent lighter or darker. About 80 triangles.
+  const C_LO = new T3.Color('#8d8a82'), C_HI = new T3.Color('#b9b4a6'), C_MOSS = new T3.Color('#6f8a45'), _rc = new T3.Color();
+  function bankRock(R, x, y, size) {
+    const g = new T3.IcosahedronGeometry(1, 1), pos = g.attributes.position, sx = 0.8 + R() * 0.55, sy = 0.5 + R() * 0.35, sz = 0.75 + R() * 0.45;
+    const ph = [R() * 9, R() * 9, R() * 9], cuts = [];
+    for (let k = 0; k < 2 + (R() < 0.5 ? 1 : 0); k++) { const n = new T3.Vector3(R() * 2 - 1, R() * 1.3 - 0.3, R() * 2 - 1).normalize(); cuts.push([n, 0.45 + R() * 0.3]); }
+    let lo = 1e9, hi = -1e9;
+    for (let i = 0; i < pos.count; i++) {
+      let vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+      vx += Math.sin(vy * 2.1 + vz * 1.3 + ph[0]) * 0.18; vy += Math.sin(vx * 1.7 + vz * 2.3 + ph[1]) * 0.18; vz += Math.sin(vx * 2.4 + vy * 1.1 + ph[2]) * 0.18;
+      vx *= sx; vy *= sy; vz *= sz;
+      for (const [n, d] of cuts) { const e = vx * n.x + vy * n.y + vz * n.z - d * Math.max(sx, sz) * 0.9; if (e > 0) { vx -= n.x * e; vy -= n.y * e; vz -= n.z * e; } }
+      pos.setXYZ(i, vx, vy, vz); lo = Math.min(lo, vy); hi = Math.max(hi, vy);
+    }
+    for (let i = 0; i < pos.count; i++) { let vy = pos.getY(i) - lo - 0.12; if (vy < 0) vy *= 0.3; pos.setY(i, vy); }
+    const top = hi - lo - 0.12, moss = R() < 0.35 ? 0.3 + R() * 0.4 : 0, col = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i += 3) {
+      const h = Math.max(0, (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3) / top, t = h * h * (3 - 2 * h);
+      _rc.copy(C_LO).lerp(C_HI, t); if (moss) _rc.lerp(C_MOSS, Math.max(0, (h - 0.55) * 2) * moss);
+      _rc.multiplyScalar((1 - 0.45 * Math.max(0, 1 - h * 2.2)) * (1 + (R() * 2 - 1) * 0.04));
+      for (let j = 0; j < 3; j++) col.set([_rc.r, _rc.g, _rc.b], (i + j) * 3);
+    }
+    g.deleteAttribute('uv'); g.setAttribute('color', new T3.BufferAttribute(col, 3));
+    g.scale(size, size, size); g.rotateY(R() * TAU); g.translate(x, hgt(x, y) - 0.05, y); g.computeVertexNormals();
+    return g;
+  }
+  function stonesAlong(pts, d, R, n, out, ok) {                             // a few stones along a line, offset by d (both ways if d is an array)
+    for (const dd of Array.isArray(d) ? d : [d]) {
+      const L = offsetLine(pts, dd);
+      for (let i = 1; i < L.length; i++) {
+        const a = L[i - 1], b = L[i], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        for (let u = 0; u < len; u += 1.5) if (R() < n) {
+          const x = a[0] + (b[0] - a[0]) * u / len + (R() - 0.5) * 0.6, y = a[1] + (b[1] - a[1]) * u / len + (R() - 0.5) * 0.6; if (!ok(x, y)) continue;
+          const k = R() < 0.3 ? 2 + Math.floor(R() * 2) : 1;
+          for (let j = 0; j < k; j++) out.push(bankRock(R, x + (R() - 0.5) * 0.9 * j, y + (R() - 0.5) * 0.9 * j, (0.22 + R() * 0.35) * (j ? 0.6 : 1)));
+        }
+      }
+    }
+  }
+  function pondGeo(s) {                                                     // the pond's outline, a ring 2.2 m in (the shore) and the inner sheet
+    if (Math.hypot(s[0][0] - s[s.length - 1][0], s[0][1] - s[s.length - 1][1]) < 0.01) s = s.slice(0, -1);
+    const cx = s.reduce((a, p) => a + p[0], 0) / s.length, cy = s.reduce((a, p) => a + p[1], 0) / s.length;
+    const inner = s.map(([x, y]) => { const d = Math.hypot(x - cx, y - cy) || 1, k = Math.max(0.25, 1 - 2.2 / d); return [cx + (x - cx) * k, cy + (y - cy) * k]; });
+    const V = [], S = [], put = (p, sh) => { V.push(p[0], hgt(p[0], p[1]) + 0.08, p[1]); S.push(sh); };
+    for (let i = 0; i < s.length; i++) { const j = (i + 1) % s.length; put(s[i], 0); put(s[j], 0); put(inner[i], 1); put(inner[i], 1); put(s[j], 0); put(inner[j], 1); }
+    const tri = T3.ShapeUtils.triangulateShape(inner.map(p => new T3.Vector2(p[0], p[1])), []);
+    for (const t of tri) for (const k of t) put(inner[k], 1);
+    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(V, 3)); g.setAttribute('shore', new T3.Float32BufferAttribute(S, 1)); g.computeVertexNormals(); return g;
   }
   K.build = function (L, items, root) {
-    const R = seeded(97), parts = [], glow = [];
+    const R = seeded(97), RS = seeded(211), parts = [], glow = [];   // RS: the bank stones, apart so the rest keeps its layout
     const crossings = items.filter(it => it._k === 'bridge' || it._k === 'ford').map(it => [it._a[0], it._a[1], it._k === 'bridge' ? (it._a[3] || {}).width / 2 + 2 || 4 : 3]);
     const clearBank = (x, y) => !crossings.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r + 1.5);
     // water
@@ -313,15 +383,16 @@
         rg.computeVertexNormals();
       }
       const m = new T3.Mesh(rg, WATER); m.receiveShadow = true; root.add(m);
+      stonesAlong(line, [-(it.width / 2 + 0.35), it.width / 2 + 0.35], RS, 0.12, parts, clearBank);   // grey stones on the banks
       for (const side of [-1, 1]) for (const p of offsetLine(line, side * (it.width / 2 + 0.5))) if (R() < 0.55) {   // reeds on the banks
         const x = p[0] + (R() - 0.5), y = p[1] + (R() - 0.5); if (!clearBank(x, y)) continue; for (let k = 0; k < 3; k++) parts.push(...(() => { const g = new T3.ConeGeometry(0.05, 0.7 + R() * 0.5, 3); return [piece(g, R() < 0.5 ? '#6f8a45' : '#86a052', x + (R() - 0.5) * 0.4, hgt(x, y) + 0.35, y + (R() - 0.5) * 0.4)]; })());
       }
     }
     for (const it of items) if (it._k === 'pond') {
-      const s = MapKit.smooth(it._a[0].concat([it._a[0][0]]), 6), sh = new T3.Shape(s.map(p => new T3.Vector2(p[0], p[1])));
-      const g = new T3.ShapeGeometry(sh); g.rotateX(Math.PI / 2); const pos = g.attributes.position;
-      for (let i = 0; i < pos.count; i++) pos.setY(i, hgt(pos.getX(i), pos.getZ(i)) + 0.08);
-      g.computeVertexNormals(); const m = new T3.Mesh(g, WATER); m.receiveShadow = true; root.add(m);
+      const sp = MapKit.smooth(it._a[0].concat([it._a[0][0]]), 6), g = pondGeo(sp);
+      const m = new T3.Mesh(g, WATER); m.receiveShadow = true; root.add(m);
+      { const cx = sp.reduce((a, p) => a + p[0], 0) / sp.length, cy = sp.reduce((a, p) => a + p[1], 0) / sp.length, ring = sp.map(([x, y]) => { const dd = Math.hypot(x - cx, y - cy) || 1; return [x + (x - cx) / dd * 0.4, y + (y - cy) / dd * 0.4]; });
+        stonesAlong(ring, 0, RS, 0.12, parts, () => true); }
     }
     for (const it of items) if (it._k === 'ford') {
       const [x, y, ang, o = {}] = it._a, n = o.n || 6, st = o.step || 0.85, Rf = seeded(o.seed || 3);
@@ -470,7 +541,7 @@
   };
 
   // ---------- copses and woods out in the country ----------
-  K.farTrees = function (L, items) {
+  K.farTrees = function (L, items, rich) {
     const R = seeded(53), out = [], camp = isCamp(items);
     const roads = items.filter(it => it._k === 'road').map(it => MapKit.smooth(it._a[0]));
     const nearRoad = (x, y) => roads.some(line => { for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i], dx = b[0] - a[0], dy = b[1] - a[1], k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); if (Math.hypot(x - a[0] - dx * k, y - a[1] - dy * k) < 6) return true; }
@@ -482,6 +553,20 @@
       if (side < 0.25) { x = -d; y = R() * (L.h + 80) - 40; } else if (side < 0.5) { x = L.w + d; y = R() * (L.h + 80) - 40; } else if (side < 0.75) { y = -d; x = R() * (L.w + 80) - 40; } else { y = L.h + d; x = R() * (L.w + 80) - 40; }
       const k = 3 + Math.floor(R() * 9), con = R() < 0.3;
       for (let i = 0; i < k; i++) { const tx = x + (R() - 0.5) * 14, ty = y + (R() - 0.5) * 10; if (free(tx, ty)) out.push({ x: tx, y: ty, r: 1 + R() * 0.5, k: con && R() < 0.7 ? 'con' : 'broad' }); }
+    }
+    // large woods (3 December 2026, with Arbres «Detallats»: rich): a dozen woods of 40 to 200 trees on the hills
+    // round the map, 3 m apart with some jitter and a ragged edge; nearly all of them drawn as far trees (web3d.js)
+    if (rich) {
+      const RW = seeded(59);
+      for (let n = 0; n < 12; n++) {
+        const side = RW(), d = 30 + RW() * 70, rad = 10 + RW() * 14, mix = RW() < 0.35; let x, y;
+        if (side < 0.25) { x = -d; y = RW() * (L.h + 100) - 50; } else if (side < 0.5) { x = L.w + d; y = RW() * (L.h + 100) - 50; } else if (side < 0.75) { y = -d; x = RW() * (L.w + 100) - 50; } else { y = L.h + d; x = RW() * (L.w + 100) - 50; }
+        for (let gy = -rad; gy <= rad; gy += 3) for (let gx = -rad; gx <= rad; gx += 3) {
+          const tx = x + gx + (RW() - 0.5) * 2.2, ty = y + gy + (RW() - 0.5) * 2.2, e = Math.hypot(gx, gy) / rad;
+          if (e > 1 || (e > 0.7 && RW() < (e - 0.7) * 2.5) || !free(tx, ty)) continue;
+          out.push({ x: tx, y: ty, r: 1 + RW() * 0.6, k: mix && RW() < 0.45 ? 'con' : 'broad', w: 1 });
+        }
+      }
     }
     return out;
   };

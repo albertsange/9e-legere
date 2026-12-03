@@ -5,8 +5,8 @@
 // Map axes: web x (east) -> world X; web y (south) -> world Z; height -> world Y. One unit = one metre.
 (() => {
   'use strict';
-  if (!window.THREE) { console.warn('web3d: three.js did not load; the 2D view is kept.'); return; }
-  const T3 = THREE;
+  if (!window.THREE || !window.V3D_R3) { console.warn('web3d: three.js did not load; the 2D view is kept.'); return; }
+  const T3 = THREE, TSL = THREE.TSL;                     // three.js r180, WebGPU build (boot3d.js); TSL: the node shading language
   window.V3D = true;
 
   // ---------- 1. Keep the arguments of every map item (the web items only keep a draw function) ----------
@@ -17,10 +17,10 @@
   }
 
   // ---------- 2. Renderer, scene, lights ----------
-  const glc = document.createElement('canvas');
+  // The renderer is created and initialised by boot3d.js: WebGPU, or three's WebGL2 backend where WebGPU is missing.
+  const R3 = window.V3D_R3, glc = R3.domElement;
   glc.id = 'c3d'; glc.style.pointerEvents = 'none'; glc.style.display = 'none';
   canvas.parentNode.insertBefore(glc, canvas);
-  const R3 = new T3.WebGLRenderer({ canvas: glc, antialias: true, powerPreference: 'high-performance' });
   R3.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   R3.shadowMap.enabled = true; R3.shadowMap.type = T3.VSMShadowMap;                        // soft, blurred shadows
   R3.toneMapping = T3.ACESFilmicToneMapping; R3.toneMappingExposure = 1.05;
@@ -37,35 +37,149 @@
   const FOV0 = 32, cam3 = new T3.PerspectiveCamera(FOV0, 1, 0.5, 2000);
   const hemi = new T3.HemisphereLight('#fff0dc', '#7f8f4e', 1.55);
   scene.add(hemi);
-  const sun = new T3.DirectionalLight('#ffd7a6', 3.4);
+  let sun = new T3.DirectionalLight('#ffd7a6', 3.4);                                        // replaced when the shadow type changes (applyGfx)
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
   sun.shadow.radius = 5; sun.shadow.blurSamples = 12;
   scene.add(sun, sun.target);
   const SUN_DIR = new T3.Vector3(-0.85, 0.46, 0.42).normalize();                            // low sun from the west-south-west: long shadows
+
+  // ---------- 2a. The sky (owner's visual list, item 3; 3 December 2026) ----------
+  // A painted dome round the camera instead of the flat screen gradient: from the haze at the horizon through the
+  // level's three sky stops to a zenith colour, a glow round the sun (or the moon) and its disc, and stars at night.
+  // Low-poly clouds with flat bottoms stand round the horizon and drift slowly; how many, and their light and shade,
+  // follow the level's hour and weather (ATMOS, TOD_KEYS: 'cover' and 'cloud'). Both live in the camera's own space,
+  // just inside the far plane, so they never come between the camera and the field. They write no view distance,
+  // so the outline and the fog pass treat them as the sky, as before. Off (gfx.sky false) the flat gradient is kept.
+  // skyColor(dir) is shared with the water (country.js), which reflects the same sky.
+  const SKY = { zen: TSL.uniform(new T3.Color()), top: TSL.uniform(new T3.Color()), mid: TSL.uniform(new T3.Color()), hor: TSL.uniform(new T3.Color()),
+    haze: TSL.uniform(new T3.Color()), sun: TSL.uniform(new T3.Color()), dir: TSL.uniform(SUN_DIR), night: TSL.uniform(0),
+    lit: TSL.uniform(new T3.Color()), shade: TSL.uniform(new T3.Color()), cover: 0.5, drift: 0 };
+  const skyColor = TSL.Fn(([d]) => {
+    const { mix, smoothstep, max, pow, dot, float } = TSL, e = d.y;
+    const c = mix(SKY.haze, SKY.hor, smoothstep(-0.03, 0.03, e)).toVar();
+    c.assign(mix(c, SKY.mid, smoothstep(0.03, 0.16, e)));
+    c.assign(mix(c, SKY.top, smoothstep(0.16, 0.45, e)));
+    c.assign(mix(c, SKY.zen, smoothstep(0.45, 0.95, e)));
+    const s = max(dot(d, SKY.dir), 0), day = float(1).sub(SKY.night);
+    c.addAssign(SKY.sun.mul(pow(s, 6).mul(0.22).add(pow(s, 48).mul(0.35)).mul(day.mul(0.8).add(0.2)).mul(smoothstep(-0.05, 0.05, e))));   // the glow round the sun
+    return c;
+  });
+  const SKYDOME = (() => {
+    const { Fn, vec3, vec4, float, normalize, positionLocal, smoothstep, max, dot, mix, floor, fract, length, hash, cross } = TSL;
+    const mat = new T3.MeshBasicNodeMaterial({ side: T3.BackSide, depthWrite: false, fog: false });
+    mat.colorNode = Fn(() => {
+      const d = normalize(positionLocal), c = skyColor(d).toVar(), s = max(dot(d, SKY.dir), 0);
+      // the sun's disc; at night a larger crescent moon (a disc less a second one set off to its side), as in the concept
+      const disc = smoothstep(mix(0.99955, 0.99928, SKY.night), mix(0.99975, 0.99942, SKY.night), s);
+      const side = normalize(cross(SKY.dir, vec3(0, 1, 0))), d2 = normalize(SKY.dir.add(side.mul(0.022)).add(vec3(0, 0.01, 0)));
+      const moon = disc.mul(float(1).sub(smoothstep(0.99930, 0.99944, max(dot(d, d2), 0)).mul(SKY.night)));
+      c.assign(mix(c, mix(SKY.sun.mul(1.6).add(0.4), vec3(0.95, 0.94, 0.86), SKY.night), moon.mul(smoothstep(-0.02, 0.02, d.y))));
+      const g = d.mul(260), cell = floor(g), f = fract(g).sub(0.5), h = hash(cell.x.add(cell.y.mul(57)).add(cell.z.mul(113)));   // stars: one dot in a few cells
+      const star = smoothstep(0.995, 1, h).mul(smoothstep(0.3, 0.12, length(f))).mul(smoothstep(0.06, 0.3, d.y)).mul(SKY.night);
+      return c.add(vec3(star.mul(0.75)));
+    })();
+    mat.mrtNode = TSL.mrt({ vz: vec4(0) });                                                // the sky for the outline and fog pass
+    const m = new T3.Mesh(new T3.SphereGeometry(1, 32, 16), mat);
+    m.frustumCulled = false; m.renderOrder = -1000; scene.add(m);
+    return m;
+  })();
+  // The clouds, in the style of the low-poly kit (docs/LOWPOLY_KIT.md, `LPK.padBlob`): each is a cluster of three to
+  // five wide pads, as the kit's foliage pads are built: an irregular prism of six to eight sides with a bevelled flat
+  // underside, the widest girth low and a low dome on top, moved by a smooth field so the big planar facets never look
+  // stamped, about 42 triangles a pad. Colour as the kit bakes it: two-tone from the sun's side, the cool underside
+  // darker than the warm top (attribute 'tone', by height) and each facet a few per cent lighter or darker; towards
+  // the horizon they fade into the sky colour. Three shapes, as instances.
+  const CLOUDS = (() => {
+    const { Fn, vec3, vec4, normalize, mix, smoothstep, dot, positionWorld, cameraPosition, normalFlat, cameraWorldMatrix, attribute } = TSL;
+    const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(71);
+    const pad = (P, T, cx, cy, cz, r, h, H) => {                   // one pad into the positions P and tones T (H: the cloud's height)
+      const n = 6 + Math.floor(rnd() * 3), ph = [rnd() * 9, rnd() * 9, rnd() * 9], prof = [];
+      for (let i = 0; i < n; i++) { const a = (i + (rnd() - 0.5) * 0.36) / n * Math.PI * 2, rr = 0.86 + rnd() * 0.24; prof.push([Math.cos(a) * rr, Math.sin(a) * rr]); }
+      const k = [0.72 + rnd() * 0.1, 1, 0.72 + rnd() * 0.12], ys = [0, h * 0.3, h * 0.78], ox = (rnd() - 0.5) * 0.3 * r, oz = (rnd() - 0.5) * 0.3 * r;
+      const wob = (x, y, z) => [x + Math.sin(z * 1.3 + ph[0]) * r * 0.06, y + Math.sin(x * 1.1 + z * 0.7 + ph[1]) * h * 0.06, z + Math.sin(x * 1.2 + ph[2]) * r * 0.06];
+      const ring = j => prof.map(([u, v]) => wob(cx + u * r * k[j] + ox * ys[j] / h, cy + ys[j], cz + v * r * k[j] + oz * ys[j] / h));
+      const R = [0, 1, 2].map(ring), top = wob(cx + ox, cy + h, cz + oz), bot = [cx, cy, cz];
+      const tri = (a, b, c) => { const t = (1 + (rnd() * 2 - 1) * 0.04) * (0.84 + 0.2 * Math.min(1, ((a[1] + b[1] + c[1]) / 3) / H)); P.push(...a, ...c, ...b); T.push(t, t, t); };   // wound outwards
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        tri(bot, R[0][j], R[0][i]);
+        for (let q = 0; q < 2; q++) { tri(R[q][i], R[q][j], R[q + 1][i]); tri(R[q + 1][i], R[q][j], R[q + 1][j]); }
+        tri(R[2][i], R[2][j], top);
+      }
+    };
+    const shapes = [3, 4, 5].map(np => {
+      const P = [], T = [], H = 1.2;
+      pad(P, T, 0, 0, 0, 1.25, 0.75, H);                                                      // the main pad, then smaller ones beside and above it
+      for (let i = 1; i < np; i++) { const sd = i % 2 ? 1 : -1, x = sd * (0.9 + rnd() * 0.6) * Math.ceil(i / 2) * 0.8;
+        pad(P, T, x, (rnd() - 0.3) * 0.15, (rnd() - 0.5) * 0.6, 0.6 + rnd() * 0.35, 0.45 + rnd() * 0.25, H); }
+      pad(P, T, (rnd() - 0.5) * 0.6, 0.45, (rnd() - 0.5) * 0.3, 0.7, 0.5, H);
+      const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(P, 3)); g.setAttribute('tone', new T3.Float32BufferAttribute(T, 1));
+      g.computeVertexNormals(); return g;
+    });
+    const mat = new T3.MeshBasicNodeMaterial({ fog: false });
+    mat.colorNode = Fn(() => {
+      const n = normalize(cameraWorldMatrix.mul(vec4(normalFlat, 0)).xyz), k = smoothstep(-0.15, 0.45, dot(n, SKY.dir)).mul(0.85).add(n.y.max(0).mul(0.15));
+      const c = mix(SKY.shade, SKY.lit, k).mul(attribute('tone', 'float')), d = normalize(positionWorld.sub(cameraPosition));
+      return mix(c, skyColor(d), smoothstep(0.16, 0.0, d.y).mul(0.75).add(0.1));                    // into the haze towards the horizon
+    })();
+    mat.mrtNode = TSL.mrt({ vz: vec4(0) });
+    const N = 14, list = [];                                                                      // 14 of each shape
+    const meshes = shapes.map(g => { const m = new T3.InstancedMesh(g, mat, N); m.frustumCulled = false; m.renderOrder = -999; m.instanceMatrix.setUsage(T3.DynamicDrawUsage); scene.add(m); return m; });
+    for (let i = 0; i < N * 3; i++) list.push({ m: i % 3, a: rnd() * Math.PI * 2, e: 0.035 + Math.pow(rnd(), 1.6) * 0.3, s: 0.8 + rnd() * 0.7, sy: 0.75 + rnd() * 0.5, ry: rnd() * Math.PI, o: rnd() });
+    list.sort((p, q) => p.o - q.o);                                                                   // a low cover shows the first ones
+    return { meshes, list };
+  })();
+  const _cm = new T3.Matrix4(), _cq = new T3.Quaternion(), _cp = new T3.Vector3(), _cs = new T3.Vector3(), _cy = new T3.Vector3(0, 1, 0);
+  function skyTick(dt) {                                   // once a frame: the dome and the clouds follow the camera
+    const on = SKYDOME.visible; for (const m of CLOUDS.meshes) m.visible = on && SKY.cover > 0.01;
+    if (!on) return;
+    const R = cam3.far * 0.9, c = cam3.position; SKYDOME.position.copy(c); SKYDOME.scale.setScalar(R); SKYDOME.updateMatrixWorld();
+    SKY.drift += dt * 0.0035;
+    const D = cam3.far * 0.78, n = Math.round(CLOUDS.list.length * Math.min(1, SKY.cover)), cnt = [0, 0, 0], big = 1 + Math.max(0, SKY.cover - 0.8) * 2;
+    for (let i = 0; i < n; i++) {
+      const q = CLOUDS.list[i], a = q.a + SKY.drift * (0.7 + q.s * 0.3), e = q.e / big, ce = Math.cos(e), k = D * 0.065 * q.s * big;
+      _cp.set(c.x + Math.cos(a) * ce * D, c.y + Math.sin(e) * D, c.z + Math.sin(a) * ce * D);
+      _cq.setFromAxisAngle(_cy, -a - Math.PI / 2 + (q.ry - 1.5) * 0.3); _cs.set(k, k * q.sy, k);
+      CLOUDS.meshes[q.m].setMatrixAt(cnt[q.m]++, _cm.compose(_cp, _cq, _cs));
+    }
+    CLOUDS.meshes.forEach((m, j) => { m.count = cnt[j]; m.instanceMatrix.needsUpdate = true; });
+  }
 
   // ---------- 2b. Graphics options (Menú → Gràfics, owner 2026-12-01): view only, kept in this browser ----------
   // light: 'gold' (a warmer, lower-feeling sun and haze) or 'neutral' (the earlier light); outline: dark silhouette
   // lines from one full-screen pass over the depth buffer (no extra geometry); shadows: 'soft' (VSM 2048), 'simple'
   // (PCF 1024) or 'off'; res: 'high' (up to 2 pixels per point) or 'normal' (1); grass (tufts and wild flowers),
   // stones, birds, wind (trees, bushes, grass and flowers sway) and water (moving glints): on or off. The dialog also
-  // offers four presets (config.js): Baixa, Mitjana, Alta and HD.
-  const GFX_KEY = 'web3d.gfx', GFX_DEF = { outline: true, light: 'gold', shadows: 'soft', res: 'high', grass: true, stones: true, birds: true, wind: true, water: true };
-  let clutter = null;                                                       // { grass, stones }: groups of the current map (section 8)
-  const ANIM = { uTime: { value: 0 }, uWind: { value: 1 }, uWater: { value: 1 } };   // shared by the wind and water shaders
+  // offers four presets (config.js): Baixa, Mitjana, Alta and HD. dynres (2026-12-02): dynamic resolution, the internal
+  // resolution drops (down to half) while the frames take longer than the budget and comes back when they are quick.
+  // The film look (2026-12-03, docs/WEB3D_PERFORMANCE.md): ao (ambient occlusion, GTAO at half resolution), bloom (a
+  // soft glow round the brightest light), grade (a warm colour grade and a light vignette), dof (depth of field, only
+  // while a cinematic camera is on) and shadows 'csm' (cascaded shadow maps: two maps along the view, sharp near the
+  // camera and still present far away). The Baixa preset turns them all off.
+  // terrain (2026-12-03): the ground's detail textures (section 8, TERRAIN): 'relief' (detail and normal maps), 'flat'
+  // (detail only) or 'off' (the painted ground alone, nothing downloaded).
+  const GFX_KEY = 'web3d.gfx', GFX_DEF = { outline: true, light: 'gold', shadows: 'csm', res: 'high', dynres: false, grass: true, stones: true, birds: true, wind: true, water: true, sky: true, reflect: true, terrain: 'relief', trees: 'rich', treeLod: 'far', flora: 'rich',
+    ao: true, bloom: true, grade: true, dof: true };
+  // trees (3 December 2026, flora.js): 'rich' (layered crowns, large woods in the country) or 'simple' (one crown); treeLod:
+  // where a tree changes to its far shape, 'far' (95 m) or 'near' (55 m); flora: 'rich' (the plants by the kind of ground)
+  // or 'plain' (the tufts, flowers and stones of before). trees and flora rebuild the map's scenery when changed.
+  const ADD = window.V3D_ADDONS || {};                                      // the three.js add-ons that loaded (boot3d.js)
+  let clutter = null, floraBuilt = null;                                    // { grass, stones }: groups of the current map (section 8); the trees and flora it was built with
+  const ANIM = { uTime: TSL.uniform(0), uWind: TSL.uniform(1), uWater: TSL.uniform(1), uRefl: TSL.uniform(1) };   // shared by the wind and water node materials
   const gfx = Object.assign({}, GFX_DEF, (() => { try { return JSON.parse(localStorage.getItem(GFX_KEY)) || {}; } catch (e) { return {}; } })());
   if (gfx.detail === 'low') gfx.grass = gfx.stones = false; delete gfx.detail;                 // the earlier single Detall option
   const LIGHTS = {
-    neutral: { sky: '#fff0dc', ground: '#7f8f4e', hemi: 1.55, sun: '#ffd7a6', power: 3.4, exp: 1.05, haze: '#f4dcc2', stops: ['#efc9a6', '#f6dcc0', '#fbeedd'] },
-    gold: { sky: '#ffe3bd', ground: '#6d7c3b', hemi: 1.3, sun: '#ffbd70', power: 3.9, exp: 1.08, haze: '#f0cd9e', stops: ['#e6b07c', '#f2cd9e', '#f8e4c4'] }
+    neutral: { sky: '#fff0dc', ground: '#7f8f4e', hemi: 1.55, sun: '#ffd7a6', power: 3.4, exp: 1.05, haze: '#f4dcc2', stops: ['#efc9a6', '#f6dcc0', '#fbeedd'], zen: '#c4d0d8', cover: 0.45 },
+    gold: { sky: '#ffe3bd', ground: '#6d7c3b', hemi: 1.3, sun: '#ffbd70', power: 3.9, exp: 1.08, haze: '#f0cd9e', stops: ['#e6b07c', '#f2cd9e', '#f8e4c4'], zen: '#ddd3be', cover: 0.5, cloud: ['#fff3df', '#b9b2ab'] }
   };
   // The level's own light (owner 2026-12-02): campaign 1 level 3 is played at night (moonlight, a dark blue sky and
   // haze, the wagon's lantern); in a fog level (level.fogR, campaign 1 level 4) a grey dawn, and the fog closes round
   // the company in the post pass (FOGP): clear within a third of fogR, white at fogR, so the men fade into it.
   const ATMOS = {
-    night: { sky: '#6a7fb4', ground: '#20283a', hemi: 1.0, sun: '#b4c6f0', power: 1.7, exp: 1.0, haze: '#121a2e', stops: ['#02040a', '#0a1124', '#18233f'], fog: [0.75, 0.7] },
+    night: { sky: '#6a7fb4', ground: '#20283a', hemi: 1.0, sun: '#b4c6f0', power: 1.7, exp: 1.0, haze: '#121a2e', stops: ['#0b1430', '#16244a', '#26385f'], fog: [0.75, 0.7], zen: '#070d22', cover: 0.35, cloud: ['#34446c', '#121a33'] },
     // rain (campaign 1 level 10, Châtelet): a low grey sky, dull light, grey haze
-    rain: { sky: '#b9c2c8', ground: '#4c5446', hemi: 1.25, sun: '#d2d6d8', power: 1.0, exp: 0.98, haze: '#8f989c', stops: ['#6f777c', '#858d91', '#9aa1a4'], fog: [0.85, 0.85] },
-    mist: { sky: '#e9eeee', ground: '#6a705a', hemi: 1.45, sun: '#efe9dc', power: 1.6, exp: 1.02, haze: '#d4d9d6', stops: ['#c9cfcd', '#d6dbd8', '#e2e5e2'], fog: [1, 1] }
+    rain: { sky: '#b9c2c8', ground: '#4c5446', hemi: 1.25, sun: '#d2d6d8', power: 1.0, exp: 0.98, haze: '#8f989c', stops: ['#6f777c', '#858d91', '#9aa1a4'], fog: [0.85, 0.85], zen: '#5f676c', cover: 1, cloud: ['#a3abb0', '#5a6267'] },
+    mist: { sky: '#e9eeee', ground: '#6a705a', hemi: 1.45, sun: '#efe9dc', power: 1.6, exp: 1.02, haze: '#d4d9d6', stops: ['#c9cfcd', '#d6dbd8', '#e2e5e2'], fog: [1, 1], zen: '#c2c9c9', cover: 0.9, cloud: ['#e8ecec', '#b9c0c0'] }
   };
   let ATM = null;
   // The hour of the day (owner, 2 December 2026): a walk between two levels (level.tod() gives the hour, 0 to 24,
@@ -73,13 +187,16 @@
   // the sun goes round from the east at dawn to the west at dusk; at night the moon stands still.
   const TOD_KEYS = [
     [0, 'night'], [4.3, 'night'],
-    [5.6, { sky: '#b8a9c4', ground: '#3e4638', hemi: 1.1, sun: '#ffae80', power: 1.8, exp: 1.0, haze: '#caa79c', stops: ['#3a4a7a', '#c094a2', '#f5c39a'], fog: [0.85, 0.8] }],
-    [7.6, { sky: '#fff0dc', ground: '#7a8a4c', hemi: 1.42, sun: '#ffe0b8', power: 3.1, exp: 1.04, haze: '#e8dcc6', stops: ['#a9c3dc', '#dfe2dc', '#f6ead6'], fog: [1, 1] }],
+    [5.6, { sky: '#b8a9c4', ground: '#3e4638', hemi: 1.1, sun: '#ffae80', power: 1.8, exp: 1.0, haze: '#caa79c', stops: ['#3a4a7a', '#c094a2', '#f5c39a'], fog: [0.85, 0.8], zen: '#26325c', cover: 0.45, cloud: ['#f2b8a0', '#6a5f84'] }],
+    [7.6, { sky: '#fff0dc', ground: '#7a8a4c', hemi: 1.42, sun: '#ffe0b8', power: 3.1, exp: 1.04, haze: '#e8dcc6', stops: ['#a9c3dc', '#dfe2dc', '#f6ead6'], fog: [1, 1], zen: '#7ea6cf', cover: 0.4 }],
     [10, 'day'], [15, 'day'], [17.6, 'gold'],
-    [19.6, { sky: '#c79a8a', ground: '#3a3a30', hemi: 1.0, sun: '#ff8a50', power: 1.7, exp: 1.0, haze: '#b07a6a', stops: ['#2b3560', '#9a6a7a', '#e89a6a'], fog: [0.85, 0.8] }],
+    [19.6, { sky: '#c79a8a', ground: '#3a3a30', hemi: 1.0, sun: '#ff8a50', power: 1.7, exp: 1.0, haze: '#b07a6a', stops: ['#2b3560', '#9a6a7a', '#e89a6a'], fog: [0.85, 0.8], zen: '#1c2550', cover: 0.45, cloud: ['#f0a070', '#4f4060'] }],
     [21, 'night'], [24, 'night']];
   const _ca = new T3.Color(), _cb = new T3.Color();
   const mixC = (a, b, k) => '#' + _ca.set(a).lerp(_cb.set(b), k).getHexString();
+  // the sky dome's zenith and the clouds' lit and shaded colours, where a key does not give its own
+  const skyZen = L => L.zen || L.stops[0];
+  const cloudOf = L => L.cloud || [mixC(L.sun, '#ffffff', 0.55), mixC(mixC(L.stops[1], L.ground, 0.3), '#8a93a6', 0.35)];
   function todKey(v) { return v === 'night' ? ATMOS.night : v === 'gold' ? LIGHTS.gold : v === 'day' ? (LIGHTS[gfx.light] || LIGHTS.gold) : v; }
   function todLight(h) {
     h = ((h % 24) + 24) % 24;
@@ -88,6 +205,7 @@
     const f = (x, y) => x + (y - x) * k, fa = a.fog || [1, 1], fb = b.fog || [1, 1];
     return { sky: mixC(a.sky, b.sky, k), ground: mixC(a.ground, b.ground, k), hemi: f(a.hemi, b.hemi), sun: mixC(a.sun, b.sun, k), power: f(a.power, b.power),
       exp: f(a.exp, b.exp), haze: mixC(a.haze, b.haze, k), stops: a.stops.map((c, j) => mixC(c, b.stops[j], k)), fog: [f(fa[0], fb[0]), f(fa[1], fb[1])],
+      zen: mixC(skyZen(a), skyZen(b), k), cover: f(a.cover ?? 0.45, b.cover ?? 0.45), cloud: [0, 1].map(j => mixC(cloudOf(a)[j], cloudOf(b)[j], k)),
       night: h < 4.3 || h > 21 ? 1 : h < 5.6 ? (5.6 - h) / 1.3 : h > 19.6 ? (h - 19.6) / 1.4 : 0 };
   }
   const SUN0 = SUN_DIR.clone(), MOON = new T3.Vector3(0.35, 0.62, 0.5).normalize(), _sv = new T3.Vector3();
@@ -99,11 +217,27 @@
     todH = h;
     let T = todLight(h);
     if (L.rain) { const r = ATMOS.rain, m = (x, y) => x + (y - x) * 0.7; T = Object.assign(T, { sky: mixC(T.sky, r.sky, 0.7), ground: mixC(T.ground, r.ground, 0.7), hemi: m(T.hemi, r.hemi),
-      sun: mixC(T.sun, r.sun, 0.7), power: m(T.power, r.power), haze: mixC(T.haze, r.haze, 0.7), stops: T.stops.map((c, j) => mixC(c, r.stops[j], 0.7)), fog: r.fog }); }
+      sun: mixC(T.sun, r.sun, 0.7), power: m(T.power, r.power), haze: mixC(T.haze, r.haze, 0.7), stops: T.stops.map((c, j) => mixC(c, r.stops[j], 0.7)), fog: r.fog,
+      zen: mixC(T.zen, r.zen, 0.7), cover: 1, cloud: T.cloud.map((c, j) => mixC(c, r.cloud[j], 0.7)) }); }
     ATM = T; L.nightK = T.night; applyLight();
     const hh = Math.min(19.6, Math.max(5.6, ((h % 24) + 24) % 24)), az = (hh - 6) / 12 * Math.PI, el = Math.max(0.16, Math.sin(Math.PI * (hh - 5.4) / 14.4) * 0.95);
     _sv.set(Math.cos(az) * Math.cos(Math.asin(el)), el, Math.sin(az) * Math.cos(Math.asin(el))).lerp(MOON, T.night).normalize();
     SUN_DIR.copy(_sv);
+  }
+  let drawn = false;                                                        // a frame has been drawn (the materials are built)
+  // Dynamic resolution: a running average of the frame time; above the budget (60 frames a second) for half a second
+  // the pixel ratio drops by a step, below three quarters of it for two seconds it climbs back.
+  const DYN = { k: 1, ema: 16.7, last: 0, slow: 0, quick: 0, BUDGET: 1000 / 58 };
+  const basePR = () => gfx.res === 'normal' ? 1 : Math.min(2, window.devicePixelRatio || 1);
+  function dynRes(now) {
+    const dt = DYN.last ? Math.min(100, now - DYN.last) : 16.7; DYN.last = now;
+    if (!gfx.dynres) return;
+    DYN.ema += (dt - DYN.ema) * 0.1;
+    DYN.slow = DYN.ema > DYN.BUDGET ? DYN.slow + dt : 0; DYN.quick = DYN.ema < DYN.BUDGET * 0.75 ? DYN.quick + dt : 0;
+    let k = DYN.k;
+    if (DYN.slow > 500 && k > 0.5) k = Math.max(0.5, k * 0.85);
+    else if (DYN.quick > 2000 && k < 1) k = Math.min(1, k / 0.85);
+    if (k !== DYN.k) { DYN.k = k; DYN.slow = DYN.quick = 0; R3.setPixelRatio(basePR() * k); }
   }
   const FOGP = { on: false, r: 24, c: new T3.Vector2() };
   function applyLight() {
@@ -111,73 +245,167 @@
     hemi.color.set(L.sky); hemi.groundColor.set(L.ground); hemi.intensity = L.hemi;
     sun.color.set(L.sun); sun.intensity = L.power; R3.toneMappingExposure = L.exp;
     HAZE.set(L.haze); scene.fog.color.copy(HAZE); paintSky(L.stops);
+    SKY.zen.value.set(skyZen(L)); SKY.top.value.set(L.stops[0]); SKY.mid.value.set(L.stops[1]); SKY.hor.value.set(L.stops[2]); SKY.haze.value.copy(HAZE);
+    SKY.sun.value.set(L.sun); SKY.night.value = L === ATMOS.night ? 1 : L.night || 0; SKY.cover = L.cover ?? 0.45;
+    const cl = cloudOf(L); SKY.lit.value.set(cl[0]); SKY.shade.value.set(cl[1]);
   }
+  // Cascaded shadows: the sun's shadow node is replaced by three's CSMShadowNode, which renders one map per cascade
+  // (soft PCF, 2048 each) and follows the view; the cascades reach as far as the haze (updated in render()).
+  let csm = null, csmKey = '';
   function applyGfx() {
     applyLight();
-    const sh = gfx.shadows, type = sh === 'simple' ? T3.PCFShadowMap : T3.VSMShadowMap, size = sh === 'simple' ? 1024 : 2048;
-    if (R3.shadowMap.enabled !== (sh !== 'off') || R3.shadowMap.type !== type || sun.shadow.mapSize.x !== size) {
+    const sh = gfx.shadows === 'csm' && !ADD.csm ? 'soft' : gfx.shadows, cs = sh === 'csm';
+    const type = sh === 'simple' ? T3.PCFShadowMap : cs ? T3.PCFSoftShadowMap : T3.VSMShadowMap, size = sh === 'simple' ? 1024 : 2048;
+    if (R3.shadowMap.enabled !== (sh !== 'off') || R3.shadowMap.type !== type || sun.shadow.mapSize.x !== size || !!csm !== cs) {
+      // WebGPURenderer builds one shadow node per light, for the shadow type and size of that moment, and rebuilds the
+      // materials only when the lights change: so a new sun (a copy of the old one) takes the new type and size (a
+      // shadow node dropped while the shadows were off must not be reused either).
+      if (csm) { csm.dispose(); csm = null; }
+      if (drawn) {
+        const old = sun; sun = old.clone(); sun.shadow.mapSize.set(size, size);
+        scene.remove(old, old.target); scene.add(sun, sun.target); old.dispose();
+      }
       R3.shadowMap.enabled = sun.castShadow = sh !== 'off'; R3.shadowMap.type = type; sun.shadow.mapSize.set(size, size);
-      if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
-      scene.traverse(o => { const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.needsUpdate = true; }); });   // the shadow code is compiled into each material
+      delete sun.shadow.shadowNode;                                          // (three tests it against undefined)
+      if (cs) { csm = new ADD.csm.CSMShadowNode(sun, { cascades: 2, maxFar: 200, mode: 'practical', lightMargin: 80 }); csm.fade = true; sun.shadow.shadowNode = csm; csmKey = ''; }
     }
-    R3.setPixelRatio(gfx.res === 'normal' ? 1 : Math.min(2, window.devicePixelRatio || 1));
+    if (!gfx.dynres) DYN.k = 1;
+    R3.setPixelRatio(basePR() * DYN.k);
     if (clutter) { clutter.grass.visible = gfx.grass; clutter.stones.visible = gfx.stones; }
-    ANIM.uWind.value = gfx.wind ? 1 : 0; ANIM.uWater.value = gfx.water ? 1 : 0;
+    ANIM.uWind.value = gfx.wind ? 1 : 0; ANIM.uWater.value = gfx.water ? 1 : 0; ANIM.uRefl.value = gfx.reflect ? 1 : 0;
+    SKYDOME.visible = !!gfx.sky; scene.background = gfx.sky ? null : skyTex;
+    if (window.V3D_TERRAIN) V3D_TERRAIN.apply();                              // section 8 (defined later)
   }
   function setGfx(k, v) {
     if (!(k in GFX_DEF)) return; gfx[k] = v; applyGfx();
     try { localStorage.setItem(GFX_KEY, JSON.stringify(gfx)); } catch (e) { /* private window */ }
   }
 
-  // The outline pass: the scene is drawn into a target with its depth, then one full-screen triangle darkens the
-  // pixels where the depth breaks (both sides of each silhouette, so the line is about two pixels wide). Lines fade with
-  // the distance so the far woods do not turn into scribbles. Tone mapping and the sRGB output happen here.
-  let RT = null;
-  const POST = new T3.ShaderMaterial({
-    uniforms: { tCol: { value: null }, tDep: { value: null }, px: { value: new T3.Vector2() }, cn: { value: 0.5 }, cf: { value: 2000 }, f0: { value: 100 }, f1: { value: 300 }, gold: { value: 1 },
-      outl: { value: 1 }, fogOn: { value: 0 }, fogC: { value: new T3.Vector2() }, fogR: { value: 24 }, fogCol: { value: new T3.Color() }, invPV: { value: new T3.Matrix4() } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: `
-      uniform sampler2D tCol, tDep; uniform vec2 px; uniform float cn, cf, f0, f1, gold, outl, fogOn, fogR; uniform vec2 fogC; uniform vec3 fogCol; uniform mat4 invPV; varying vec2 vUv;
-      float lz(vec2 p) { float d = texture2D(tDep, p).x; return cn * cf / (cf - d * (cf - cn)); }
-      void main() {
-        vec3 c = texture2D(tCol, vUv).rgb;
-        float d = texture2D(tDep, vUv).x, z = lz(vUv);
-        float zl = lz(vUv - vec2(px.x, 0.0)), zr = lz(vUv + vec2(px.x, 0.0)), zd = lz(vUv - vec2(0.0, px.y)), zu = lz(vUv + vec2(0.0, px.y));
-        float e = max(abs(zl + zr - 2.0 * z), abs(zd + zu - 2.0 * z)) / z;                    // a plane leaves (almost) nothing here
-        float a = smoothstep(0.004, 0.014, e) * (1.0 - smoothstep(f0, f1, z));
-        c = mix(c, c * 0.12, 0.9 * a * outl);
-        if (fogOn > 0.5) {                                                                     // the fog round the company
-          vec4 w = invPV * vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); w /= w.w;
-          float r = d > 0.99999 ? 1e4 : length(w.xz - fogC);
-          float f = smoothstep(fogR * 0.3, fogR, r) * 0.97 + 0.03 * smoothstep(0.0, fogR * 0.3, r);
-          f = max(f, smoothstep(0.0, 1.4, 1.0 - w.y) * 0.18 * smoothstep(fogR * 0.15, fogR * 0.5, r));   // a low mist on the ground
-          c = mix(c, fogCol, clamp(f, 0.0, 1.0));
-        }
-        c *= mix(1.0, 0.88 + 0.12 * smoothstep(0.78, 0.3, length((vUv - 0.5) * vec2(1.25, 1.0))), gold);   // a light warm vignette
-        gl_FragColor = vec4(c, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-    depthTest: false, depthWrite: false
-  });
-  const postScene = new T3.Scene(), postCam = new T3.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  { const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); g.setAttribute('uv', new T3.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
-    const q = new T3.Mesh(g, POST); q.frustumCulled = false; postScene.add(q); }
-  function render() {
-    if (!gfx.outline && !FOGP.on) { R3.render(scene, cam3); return; }
-    const w = glc.width, h = glc.height;
-    if (!RT || RT.width !== w || RT.height !== h) {
-      if (RT) { RT.depthTexture.dispose(); RT.dispose(); }
-      RT = new T3.WebGLRenderTarget(w, h, { type: T3.HalfFloatType, samples: 4, depthTexture: new T3.DepthTexture(w, h) });
+  // The post pass (three's node post-processing, TSL). The scene is drawn into a multisampled target with a second
+  // target that keeps the distance along the view, then one full-screen pass puts the picture together:
+  // - outline: darkens the pixels where the distance breaks (both sides of each silhouette, so the line is about two
+  //   pixels wide); the lines fade with the distance so the far woods do not turn into scribbles;
+  // - ao (2026-12-03): ambient occlusion from three's GTAO node, at half resolution, softened by four taps here and
+  //   faded out with the distance like the outline;
+  // - bloom (2026-12-03): three's bloom node, a weak, wide glow round the brightest light only;
+  // - the fog round the company (FOGP);
+  // - dof (2026-12-03): three's depth-of-field node, only while a cinematic camera is on (cinema.js, context.js,
+  //   interlude.js), focused on the point the camera looks at;
+  // - then tone mapping and the sRGB output, and in display space the colour grade (grade, 2026-12-03): a warm white
+  //   balance and warm lift in the shadows (by the light of the hour: none at night), a little more saturation and a
+  //   gentle S-curve, and the light vignette.
+  // The graph is rebuilt only when ao, bloom or dof change (one graph per combination, kept); the rest are uniforms.
+  // Without any of them (the Baixa preset), the scene is drawn straight to the screen.
+  const PU = { px: TSL.uniform(new T3.Vector2()), cn: TSL.uniform(0.5), cf: TSL.uniform(2000), f0: TSL.uniform(100), f1: TSL.uniform(300),
+    outl: TSL.uniform(1), fogOn: TSL.uniform(0), fogC: TSL.uniform(new T3.Vector2()), fogR: TSL.uniform(24), fogCol: TSL.uniform(new T3.Color()),
+    pInv: TSL.uniform(cam3.projectionMatrixInverse), camW: TSL.uniform(cam3.matrixWorld),     // the camera's own matrices, by reference
+    grade: TSL.uniform(1), warm: TSL.uniform(1), vig: TSL.uniform(1), aoK: TSL.uniform(0.85),
+    focus: TSL.uniform(30), focal: TSL.uniform(20), bokeh: TSL.uniform(1.6) };
+  const POST = new T3.PostProcessing(R3);
+  POST.outputColorTransform = false;                                                             // done in the graph, before the grade
+  const CINE = { focus: 0 };                                                                     // > 0 while a cinematic camera is on (placeCamera)
+  const PP = (() => {
+    const { Fn, If, vec2, vec3, vec4, float, uv, screenUV, smoothstep, mix, max, abs, length, clamp, select, getViewPosition, viewZToPerspectiveDepth, renderOutput, luminance } = TSL;
+    // A multisampled depth buffer cannot be read in WebGPU, so the scene pass writes the distance along the view (a
+    // second, multisampled colour target, half float): whole metres in x and the rest in y, so it keeps millimetres
+    // at any distance (the multisample resolve averages each part, and the parts still add up). Its alpha is 0, so
+    // the see-through smoke, glints and flashes leave it unchanged, as they left the depth buffer before.
+    const sp = TSL.pass(scene, cam3, { samples: 4 });
+    const zv = TSL.positionView.z.negate();
+    sp.setMRT(TSL.mrt({ output: TSL.output, vz: vec4(zv.floor(), zv.fract(), 0, 0) }));
+    const tCol = sp.getTextureNode('output'), tVz = sp.getTextureNode('vz');
+    const vzAt = p => { const t = tVz.sample(p); return t.x.add(t.y); };
+    const lz = p => { const v = vzAt(p); return select(v.greaterThan(0), v, PU.cf); };           // the sky: as far as the far plane
+    // GTAO reads a depth texture: the distance turned back into depth, in a float target (the sky at 1, which it skips)
+    let aoN = null, aoTex = null, aoRT = [];
+    if (ADD.ao) {
+      const v = vzAt(uv());                                     // (plain expressions: an RTT input must not be a Fn with a return)
+      const dep = TSL.rtt(vec4(select(v.greaterThan(0), viewZToPerspectiveDepth(v.negate(), PU.cn, PU.cf), 1), 0, 0, 1), 1, 1, { type: T3.FloatType, format: T3.RedFormat });
+      // the normals from the same distances (flat faces, as the models are): GTAO's own way needs a real depth texture
+      const p = getViewPosition(uv(), viewZToPerspectiveDepth(v.negate(), PU.cn, PU.cf), PU.pInv), n = TSL.normalize(TSL.cross(TSL.dFdx(p), TSL.dFdy(p)));
+      const nrm = TSL.rtt(vec4(select(TSL.dot(n, p).greaterThan(0), n.negate(), n), 1), 1, 1, { type: T3.HalfFloatType });   // facing the camera
+      aoRT = [dep, nrm];                                        // at half resolution, as GTAO itself (sized in render())
+      aoN = ADD.ao.ao(dep, nrm, cam3);
+      aoN.resolutionScale = 0.5; aoN.radius.value = 0.9; aoN.samples.value = 12; aoN.thickness.value = 1; aoN.distanceFallOff.value = 1;
+      aoTex = aoN.getTextureNode();
     }
-    R3.setRenderTarget(RT); R3.render(scene, cam3); R3.setRenderTarget(null);
-    const u = POST.uniforms, k = Math.max(1, R3.getPixelRatio());   // one point wide whatever the resolution
-    u.tCol.value = RT.texture; u.tDep.value = RT.depthTexture; u.px.value.set(k / w, k / h);
-    u.cn.value = cam3.near; u.cf.value = cam3.far; u.f0.value = scene.fog.near * 0.6; u.f1.value = scene.fog.far * 0.7; u.gold.value = gfx.light === 'gold' || ATM ? 1 : 0;
-    u.outl.value = gfx.outline ? 1 : 0; u.fogOn.value = FOGP.on ? 1 : 0;
-    if (FOGP.on) { u.fogC.value.copy(FOGP.c); u.fogR.value = FOGP.r; u.fogCol.value.copy(HAZE); u.invPV.value.multiplyMatrices(cam3.projectionMatrix, cam3.matrixWorldInverse).invert(); }
-    R3.render(postScene, postCam);
+    const aoAt = p => {                                         // four bilinear taps one AO texel apart: about 4 × 4 texels, as GTAO's noise needs
+      const t = vec2(1).div(aoN.resolution);
+      return aoTex.sample(p.add(t.mul(vec2(-1, -1)))).r.add(aoTex.sample(p.add(t.mul(vec2(1, -1)))).r)
+        .add(aoTex.sample(p.add(t.mul(vec2(-1, 1)))).r).add(aoTex.sample(p.add(t)).r).mul(0.25);
+    };
+    let bl = null;
+    if (ADD.bloom) bl = ADD.bloom.bloom(tCol, 0.2, 0.6, 1.05);   // strength, radius, threshold (luminance before tone mapping)
+    const hdrBody = o => {                                      // the picture before tone mapping (called inside a Fn)
+      const uv0 = screenUV, c = tCol.sample(uv0).rgb.toVar(), z = lz(uv0), d = viewZToPerspectiveDepth(z.negate(), PU.cn, PU.cf);
+      const far = float(1).sub(smoothstep(PU.f0, PU.f1, z));
+      if (o.ao) c.mulAssign(mix(1, aoAt(uv0), PU.aoK.mul(far)));
+      const zl = lz(uv0.sub(vec2(PU.px.x, 0))), zr = lz(uv0.add(vec2(PU.px.x, 0))), zd = lz(uv0.sub(vec2(0, PU.px.y))), zu = lz(uv0.add(vec2(0, PU.px.y)));
+      const e = max(abs(zl.add(zr).sub(z.mul(2))), abs(zd.add(zu).sub(z.mul(2)))).div(z);              // a plane leaves (almost) nothing here
+      const a = smoothstep(0.004, 0.014, e).mul(far);
+      c.assign(mix(c, c.mul(0.12), a.mul(0.9).mul(PU.outl)));
+      if (o.bloom) c.addAssign(bl.rgb);
+      If(PU.fogOn.greaterThan(0.5), () => {                                                              // the fog round the company
+        const w = PU.camW.mul(vec4(getViewPosition(uv0, d, PU.pInv), 1)).xyz;
+        const r = select(d.greaterThan(0.99999), float(1e4), length(w.xz.sub(PU.fogC)));
+        const f = smoothstep(PU.fogR.mul(0.3), PU.fogR, r).mul(0.97).add(smoothstep(0, PU.fogR.mul(0.3), r).mul(0.03)).toVar();
+        f.assign(max(f, smoothstep(0, 1.4, float(1).sub(w.y)).mul(0.18).mul(smoothstep(PU.fogR.mul(0.15), PU.fogR.mul(0.5), r))));   // a low mist on the ground
+        c.assign(mix(c, PU.fogCol, clamp(f, 0, 1)));
+      });
+      return vec4(c, 1);
+    };
+    const build = o => Fn(() => {
+      // with depth of field the picture is first drawn into a target that the node blurs (one Fn each, none nested)
+      const h = o.dof ? ADD.dof.dof(Fn(() => hdrBody(o))(), lz(uv()).negate(), PU.focus, PU.focal, PU.bokeh) : hdrBody(o);
+      {
+        const c = clamp(renderOutput(h).rgb, 0, 1).toVar(), w = PU.warm.mul(PU.grade);
+        c.mulAssign(mix(vec3(1), vec3(1.02, 1.0, 0.955), w));                                          // warm white balance
+        c.addAssign(vec3(0.016, 0.009, 0.002).mul(w).mul(c.oneMinus().mul(c.oneMinus())));             // warm lift in the shadows
+        c.assign(mix(vec3(luminance(c)), c, PU.grade.mul(0.04).add(1)));                               // a little more colour
+        c.assign(clamp(c, 0, 1)); c.assign(mix(c, c.mul(c).mul(c.mul(-2).add(3)), PU.grade.mul(0.12)));   // a gentle S-curve
+        c.mulAssign(mix(1, smoothstep(0.78, 0.3, length(uv().sub(0.5).mul(vec2(1.25, 1)))).mul(0.12).add(0.88), PU.vig));   // the light vignette
+        return vec4(c, 1);
+      }
+    })();
+    const graphs = new Map();
+    let cur = null;
+    return {
+      aoN, bl,
+      halfSize(w, h) { for (const t of aoRT) if (t.width !== w || t.height !== h) t.setSize(w, h); },
+      use(o) {                                                    // o: { ao, bloom, dof } that can be drawn
+        o = { ao: !!(o.ao && aoN), bloom: !!(o.bloom && bl), dof: !!(o.dof && ADD.dof) };
+        const k = (o.ao ? 'a' : '') + (o.bloom ? 'b' : '') + (o.dof ? 'd' : '');
+        if (k === cur) return;
+        if (!graphs.has(k)) graphs.set(k, build(o));
+        POST.outputNode = graphs.get(k); POST.needsUpdate = true; cur = k;
+      } };
+  })();
+  function render() {
+    drawn = true; dynRes(performance.now());
+    if (csm && csm.camera) {                                    // the cascades follow the view's projection and reach to the haze
+      const mf = Math.min(cam3.far, scene.fog.far), k = [cam3.near, cam3.far, cam3.fov, cam3.aspect, mf].map(v => v.toFixed(3)).join();
+      if (k !== csmKey) {
+        csmKey = k; csm.maxFar = mf; csm.updateFrustums();
+        for (const l of csm.lights) { l.shadow.camera.near = 1; l.shadow.camera.far = 80 + 2.5 * mf; l.shadow.camera.updateProjectionMatrix(); }
+      }
+    }
+    const dof = gfx.dof && CINE.focus > 0;
+    if (!gfx.outline && !FOGP.on && !gfx.ao && !gfx.bloom && !gfx.grade && !dof) { R3.render(scene, cam3); return; }
+    PP.use({ ao: gfx.ao, bloom: gfx.bloom, dof });
+    if (gfx.ao) {                                               // AO at half the screen's points, whatever the pixel ratio (HD: a quarter of its pixels)
+      const q = 0.5 / Math.max(1, R3.getPixelRatio()); PP.aoN.resolutionScale = q;
+      PP.halfSize(Math.max(1, Math.round(glc.width * q)), Math.max(1, Math.round(glc.height * q)));
+    }
+    const k = Math.max(1, R3.getPixelRatio());                                                       // one point wide whatever the resolution
+    PU.px.value.set(k / glc.width, k / glc.height);
+    PU.cn.value = cam3.near; PU.cf.value = cam3.far; PU.f0.value = scene.fog.near * 0.6; PU.f1.value = scene.fog.far * 0.7;
+    PU.outl.value = gfx.outline ? 1 : 0; PU.fogOn.value = FOGP.on ? 1 : 0;
+    PU.grade.value = PU.vig.value = gfx.grade ? 1 : 0;
+    // the warmth of the grade: full in the golden light, a little in the neutral one, less in rain and mist, none at night
+    PU.warm.value = !ATM ? (gfx.light === 'gold' ? 1 : 0.35) : ATM === ATMOS.night ? 0 : ATM.night != null ? 1 - ATM.night : 0.4;
+    if (FOGP.on) { PU.fogC.value.copy(FOGP.c); PU.fogR.value = FOGP.r; PU.fogCol.value.copy(HAZE); }
+    if (dof) { PU.focus.value = CINE.focus; PU.focal.value = Math.max(6, CINE.focus * 0.7); PU.bokeh.value = 1.6 * Math.max(1, R3.getPixelRatio()); }
+    POST.render();
   }
   applyGfx();
   window.V3D_GFX = { get: k => gfx[k], set: setGfx, all: () => Object.assign({}, gfx), setAll(o) { for (const k of Object.keys(o)) if (k in GFX_DEF) gfx[k] = o[k]; setGfx('outline', gfx.outline); } };                    // for Menú → Gràfics (ui.js)
@@ -212,25 +440,19 @@
   // Wind (owner 2026-12-01, view only): a copy of a material whose vertices sway with their height above the piece's
   // foot (local y + base), in world space so a whole wood moves as one gust. The shadows stay still.
   function windy(mat, k, base = 0) {
-    const m = mat.clone();
-    m.onBeforeCompile = sh => {
-      sh.uniforms.uTime = ANIM.uTime; sh.uniforms.uWind = ANIM.uWind;
-      sh.vertexShader = 'uniform float uTime, uWind;\n' + sh.vertexShader.replace('#include <project_vertex>', `
-        vec4 wp = vec4(transformed, 1.0);
-        #ifdef USE_INSTANCING
-          wp = instanceMatrix * wp;
-        #endif
-        wp = modelMatrix * wp;
-        float wh = max(0.0, transformed.y + ${base.toFixed(3)}) * ${k.toFixed(4)} * uWind, wph = uTime * 1.5 + wp.x * 0.13 + wp.z * 0.09;
-        wp.x += wh * (sin(wph) + 0.35 * sin(wph * 2.7 + 1.3) + 0.3);
-        wp.z += wh * 0.45 * (sin(wph * 0.8 + 2.0) + 0.2);
-        vec4 mvPosition = viewMatrix * wp;
-        gl_Position = projectionMatrix * mvPosition;`);
-    };
-    m.customProgramCacheKey = () => 'wind' + k + '/' + base + '/' + m.depthWrite;
+    const m = new T3.MeshLambertNodeMaterial();
+    m.setValues({ vertexColors: mat.vertexColors, flatShading: mat.flatShading, depthWrite: mat.depthWrite, transparent: mat.transparent, side: mat.side });
+    const { Fn, vec4, max, sin, positionLocal, positionGeometry, modelWorldMatrix, modelWorldMatrixInverse } = TSL;
+    m.positionNode = Fn(() => {                                     // positionLocal: after the instance matrix
+      const wp = modelWorldMatrix.mul(vec4(positionLocal, 1));
+      const wh = max(0, positionGeometry.y.add(base)).mul(k).mul(ANIM.uWind), wph = ANIM.uTime.mul(1.5).add(wp.x.mul(0.13)).add(wp.z.mul(0.09));
+      const dx = wh.mul(sin(wph).add(sin(wph.mul(2.7).add(1.3)).mul(0.35)).add(0.3)), dz = wh.mul(0.45).mul(sin(wph.mul(0.8).add(2)).add(0.2));
+      return positionLocal.add(modelWorldMatrixInverse.mul(vec4(dx, 0, dz, 0)).xyz);
+    })();
+    m.castShadowPositionNode = positionLocal;                       // the shadows stay still, as before
     return m;
   }
-  const W_CROWN = windy(MAT_TINT, 0.06, 1.2), W_CONE = windy(MAT_TINT, 0.05), W_BUSH = windy(MAT_TINT, 0.05, 1), WINDY = new Set([W_CROWN, W_CONE, W_BUSH]);
+  const W_CROWN = windy(MAT_TINT, 0.06, 1.2), W_CONE = windy(MAT_TINT, 0.05), W_BUSH = windy(MAT_TINT, 0.05, 1), W_TREE = windy(MAT_TINT, 0.022), WINDY = new Set([W_CROWN, W_CONE, W_BUSH, W_TREE]);   // W_TREE: a whole tree of the kit, foot at 0
   function inst(geo, max, mat = MAT, shadow = true) {
     const m = new T3.InstancedMesh(geo, mat, max);
     m.instanceMatrix.setUsage(T3.DynamicDrawUsage); m.castShadow = shadow; m.receiveShadow = true; m.count = 0; m.frustumCulled = false;
@@ -1166,7 +1388,7 @@
     return h;
   }
   // Kit for country.js (the props and the country round the map, built at load time; filled in by that file).
-  const KIT = window.V3D_KIT = { ANIM, T3, piece, merge, box, cyl, col, MAT, hgt: (x, z) => hgt(x, z), seeded: (s) => seeded(s), paint: null, build: null, farTrees: null };
+  const KIT = window.V3D_KIT = { ANIM, SKY, skyColor, hemi, T3, piece, merge, box, cyl, col, MAT, hgt: (x, z) => hgt(x, z), seeded: (s) => seeded(s), paint: null, build: null, farTrees: null };
   function rectOf(poly) {                                                     // an oriented rectangle round a polygon, along its first edge
     const a = Math.atan2(poly[1][1] - poly[0][1], poly[1][0] - poly[0][0]), c = Math.cos(a), s = Math.sin(a);
     let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
@@ -1193,7 +1415,34 @@
   // The tufts and flowers write no depth, so the outline pass leaves them alone (their blades are thinner than its
   // line); they are drawn after the solid things, against whose depth they are still tested.
   const CL_TINT = windy(Object.assign(MAT_TINT.clone(), { depthWrite: false }), 0.18), CL_MAT = windy(Object.assign(MAT.clone(), { depthWrite: false }), 0.18);
-  function buildClutter(L, gcv, root) {
+  // The ground's kinds (3 December 2026, item 6 of the owner's visual list; Flora «Rica», gfx.flora 'rich'): a map of
+  // metre cells says where the floor of a wood is (and its edge), where the verges of the roads and the banks of the
+  // water are; the meadow is the rest. Each kind has its own plants: ferns, toadstools and mossy stones in the woods,
+  // foxgloves at their edges and on the banks, tall grass and cow parsley on the verges, more stones by the roads,
+  // and in the meadow the tufts and flower patches of before with some tall grass. «Simple» ('plain') keeps the
+  // tufts, flowers and stones of before, in the same places.
+  function groundKinds(L, items, trees, X0, Y0, W, H) {
+    const cv = document.createElement('canvas'); cv.width = Math.ceil(W); cv.height = Math.ceil(H);
+    const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
+    g.setTransform(1, 0, 0, 1, -X0, -Y0); g.globalCompositeOperation = 'lighter';
+    for (const t of trees) {                                                    // red: the woods, strong inside, weak at the edge
+      const r = t.r * 2.4 + 1.5, gr = g.createRadialGradient(t.x, t.y, 0, t.x, t.y, r);
+      gr.addColorStop(0, 'rgba(255,0,0,.55)'); gr.addColorStop(1, 'rgba(255,0,0,0)'); g.fillStyle = gr; g.fillRect(t.x - r, t.y - r, 2 * r, 2 * r);
+    }
+    g.lineCap = g.lineJoin = 'round';
+    for (const it of items) if (it._k === 'road') {                             // green: the verges
+      const [pts, o = {}] = it._a, w = o.width || { main: 5, lane: 3.5, track: 3, path: 1 }[o.kind || 'lane'], line = o.smooth === false ? pts : MapKit.smooth(pts);
+      g.beginPath(); line.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.strokeStyle = '#00ff00'; g.lineWidth = w + 5; g.stroke();
+    }
+    g.strokeStyle = '#0000ff';                                                  // blue: the banks
+    for (const it of items) if (it._k === 'river' && it.line) { const l = it.line.map(p => Array.isArray(p) ? p : [p.x, p.y]); g.beginPath(); l.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.lineWidth = (it.width || 3) + 7; g.stroke(); }
+    for (const it of items) if (it._k === 'pond' && it._a && it._a[0]) { g.beginPath(); it._a[0].forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.lineWidth = 7; g.stroke(); }
+    const px = g.getImageData(0, 0, cv.width, cv.height).data, cw = cv.width, ch = cv.height;
+    // 'wood', 'edge' (of a wood), 'verge', 'bank' or 'meadow'
+    return (x, y) => { const i = Math.floor(x - X0), j = Math.floor(y - Y0); if (i < 0 || j < 0 || i >= cw || j >= ch) return 'meadow';
+      const k = (j * cw + i) * 4, w = px[k]; return px[k + 2] > 100 ? 'bank' : px[k + 1] > 100 ? 'verge' : w > 150 ? 'wood' : w > 45 ? 'edge' : 'meadow'; };
+  }
+  function buildClutter(L, gcv, root, items, trees) {
     clutter = { grass: new T3.Group(), stones: new T3.Group() }; clutter.grass.visible = gfx.grass; clutter.stones.visible = gfx.stones; root.add(clutter.grass, clutter.stones);
     const SC = 2, sw = Math.round(gcv.width / GPX * SC), sh = Math.round(gcv.height / GPX * SC), sm = document.createElement('canvas');
     sm.width = sw; sm.height = sh; const sg = sm.getContext('2d'); sg.drawImage(gcv, 0, 0, sw, sh);
@@ -1201,41 +1450,84 @@
     const grass = (x, y) => { const i = (Math.floor((y + PAD) * SC) * sw + Math.floor((x + PAD) * SC)) * 4; if (x < -PAD || y < -PAD || i < 0 || i >= px.length) return false;
       const r = px[i], g = px[i + 1], b = px[i + 2]; return g > r + 22 && g > b + 55 && g > 95 && g < 215; };
     const R = seeded(211), X0 = -PAD, Y0 = -PAD, W = L.w + 2 * PAD, H = L.h + 2 * PAD, area = W * H, M4 = new T3.Matrix4(), Q = new T3.Quaternion(), E = new T3.Euler(), S = new T3.Vector3(), V = new T3.Vector3(), C = new T3.Color();
-    const make = (geo, mat, n, grp = clutter.grass) => { const m = new T3.InstancedMesh(geo, mat, Math.max(1, n)); m.count = 0; m.renderOrder = mat.depthWrite ? 0 : 1; m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; grp.add(m); return m; };
+    const FLO = KIT.flora, rich = gfx.flora !== 'plain' && !!FLO, RZ = seeded(223), kind = rich ? groundKinds(L, items, trees, X0, Y0, W, H) : () => 'meadow', PL = rich ? FLO.plants() : null;
+    // Frustum culling (2026-12-02): each kind may be cut into square tiles of TILE metres, one instanced mesh per tile
+    // with its own bounds, so that the tiles out of the view are skipped. The benchmark (docs/WEB3D_PERFORMANCE.md)
+    // found the extra draw calls cost more than the culling saves, so by default each kind stays one mesh (bounds over
+    // the whole map, always drawn); «?tile» in the address turns the 48 m tiles on for further tests. make() collects
+    // the instances, done() builds the meshes. The wind moves a blade by a few centimetres, inside the bounds' margin.
+    const TILE = /[?&]tile\b/.test(location.search) ? 48 : 1e6, TW = Math.ceil(W / TILE), sets = [];
+    const make = (geo, mat, n, grp = clutter.grass) => { const m = { count: 0, M: [], C: [], setMatrixAt(i, M4) { this.M[i] = M4.clone(); }, setColorAt(i, c) { this.C[i] = c.clone(); },
+      done() { const T = new Map();
+        for (let i = 0; i < this.count; i++) { const e = this.M[i].elements, k = Math.floor((e[12] - X0) / TILE) + TW * Math.floor((e[14] - Y0) / TILE); (T.get(k) || T.set(k, []).get(k)).push(i); }
+        for (const ids of T.values()) { const q = new T3.InstancedMesh(geo, mat, ids.length); q.renderOrder = mat.depthWrite ? 0 : 1; q.castShadow = false; q.receiveShadow = true;
+          ids.forEach((i, j) => { q.setMatrixAt(j, this.M[i]); if (this.C[i]) q.setColorAt(j, this.C[i]); });
+          q.computeBoundingSphere(); q.boundingSphere.radius += 0.5; grp.add(q); } } };
+      sets.push(m); return m; };
     const put = (m, x, y, sx, sy, sz, ry, rx = 0, dy = 0) => { M4.compose(V.set(x, hgt(x, y) + dy, y), Q.setFromEuler(E.set(rx, ry, 0)), S.set(sx, sy, sz)); m.setMatrixAt(m.count++, M4); };
-    // tufts: clumps of 2 to 6
+    // tufts: clumps of 2 to 6 (rich: tall grass on the verges and banks and now and then in the meadow, ferns in the woods)
     const NT = Math.min(20000, Math.round(area / 3)), tufts = make(bladeGeo(), CL_TINT, NT);
-    for (let tries = 0; tufts.count < NT - 6 && tries < NT * 6; tries++) {
+    const tall = rich ? make(PL.tall, CL_TINT, Math.round(NT * 0.5)) : null, ferns = rich ? make(PL.fern, CL_TINT, Math.round(NT * 0.3)) : null;
+    for (let tries = 0, nt = 0; nt < NT - 6 && tries < NT * 6; tries++) {
       const cx = X0 + R() * W, cy = Y0 + R() * H; if (!grass(cx, cy)) continue;
+      const z = kind(cx, cy), u = RZ(), alt = !rich ? null : (z === 'wood' && u < 0.6) || (z === 'edge' && u < 0.3) ? ferns : (z === 'verge' && u < 0.65) || (z === 'bank' && u < 0.75) || (z === 'meadow' && u < 0.16) ? tall : null;
       for (let k = 3 + Math.floor(R() * 6); k > 0; k--) {
         const x = cx + (R() - 0.5) * 1.2, y = cy + (R() - 0.5) * 1.2; if (!grass(x, y)) continue;
-        const s = 0.8 + R() * 0.7; put(tufts, x, y, s, s * (0.8 + R() * 0.5), s, R() * 6.28);
-        tufts.setColorAt(tufts.count - 1, C.setRGB(0.88 + R() * 0.22, 0.9 + R() * 0.15, 0.75 + R() * 0.2));
+        const s = 0.8 + R() * 0.7, sy = s * (0.8 + R() * 0.5), ry = R() * 6.28, c0 = 0.88 + R() * 0.22, c1 = 0.9 + R() * 0.15, c2 = 0.75 + R() * 0.2;
+        const m = alt || tufts; nt++;
+        if (m === ferns) put(m, x, y, s * 0.9, s * (0.8 + RZ() * 0.4), s * 0.9, ry); else put(m, x, y, s, sy, s, ry);
+        m.setColorAt(m.count - 1, C.setRGB(c0, c1, c2));
       }
     }
-    // stones: alone or in twos and threes, half sunk
-    const NS = Math.round(area / 140), stones = make(merge([piece(ico(1, 0), '#ffffff')]), MAT_TINT, NS * 3, clutter.stones);
+    // stones: alone or in twos and threes, half sunk (rich: mossy stones in the woods, more and smaller by the roads)
+    const NS = Math.round(area / 140), stones = make(rich ? PL.rock : merge([piece(ico(1, 0), '#ffffff')]), MAT_TINT, NS * 3, clutter.stones);   // rich: the kit's rock (0.5 m round, its colours baked in)
+    const mossy = rich ? make(PL.moss, MAT_TINT, NS, clutter.stones) : null;
     for (let n = 0, tries = 0; n < NS && tries < NS * 20; tries++) {
       const cx = X0 + R() * W, cy = Y0 + R() * H; if (!grass(cx, cy)) continue; n++;
+      const z = kind(cx, cy), wood = rich && (z === 'wood' || (z === 'edge' && RZ() < 0.4));
       for (let k = 1 + Math.floor(R() * R() * 3); k > 0; k--) {
-        const x = cx + (R() - 0.5) * 0.9, y = cy + (R() - 0.5) * 0.9, s = 0.12 + R() * R() * 0.35;
-        put(stones, x, y, s * (1 + R() * 0.5), s * (0.5 + R() * 0.3), s, R() * 6.28, (R() - 0.5) * 0.4, -0.03);
-        const g = 0.55 + R() * 0.2; stones.setColorAt(stones.count - 1, C.setRGB(g, g * 0.97, g * 0.9));
+        const x = cx + (R() - 0.5) * 0.9, y = cy + (R() - 0.5) * 0.9, s = 0.12 + R() * R() * 0.35, a = s * (1 + R() * 0.5), b = s * (0.5 + R() * 0.3), ry = R() * 6.28, rx = (R() - 0.5) * 0.4, g = 0.55 + R() * 0.2;
+        if (wood) { const f = 2 * (1.6 + RZ() * 0.8); put(mossy, x, y, a * f, s * f, s * f, ry, rx * 0.5, -0.04 * f); mossy.setColorAt(mossy.count - 1, C.setRGB(0.85 + g * 0.25, 0.85 + g * 0.25, 0.85 + g * 0.25)); continue; }
+        if (rich) { put(stones, x, y, a * 2, s * 2, s * 2, ry, rx * 0.5, -0.02); stones.setColorAt(stones.count - 1, C.setRGB(0.82 + g * 0.25, 0.82 + g * 0.25, 0.82 + g * 0.24)); continue; }
+        put(stones, x, y, a, b, s, ry, rx, -0.03); stones.setColorAt(stones.count - 1, C.setRGB(g, g * 0.97, g * 0.9));
       }
     }
-    // wild flowers: patches of one kind (daisies, buttercups, poppies, cornflowers, mallows)
-    const FL = ['#f4f1e6', '#f2c94c', '#d8442f', '#5f83d6', '#c27ad0'], NP = Math.round(area / 90);
+    if (rich) for (let n = 0, tries = 0; n < NS && tries < NS * 30; tries++) {   // pebbles along the roads
+      const cx = X0 + RZ() * W, cy = Y0 + RZ() * H; if (kind(cx, cy) !== 'verge' || !grass(cx, cy)) continue; n++;
+      for (let k = 2 + Math.floor(RZ() * 4); k > 0; k--) {
+        const x = cx + (RZ() - 0.5) * 1.4, y = cy + (RZ() - 0.5) * 1.4, s = 0.06 + RZ() * 0.1; if (!grass(x, y)) continue;
+        put(stones, x, y, 2 * s * (1 + RZ() * 0.6), 1.4 * s, 2 * s, RZ() * 6.28, 0, -0.01); const g = 0.85 + RZ() * 0.2; stones.setColorAt(stones.count - 1, C.setRGB(g * 1.02, g, g * 0.94));
+      }
+    }
+    // wild flowers: patches of one kind (daisies, buttercups, poppies, cornflowers, mallows); rich: in the woods white
+    // anemones and bluebells, on the verges daisies and buttercups, none on the banks
+    const FL = ['#f4f1e6', '#f2c94c', '#d8442f', '#5f83d6', '#c27ad0'], FLZ = { wood: ['#f4f1e6', '#7d86e8'], edge: ['#f4f1e6', '#7d86e8', '#f2c94c'], verge: ['#f4f1e6', '#f2c94c', '#f2c94c'] }, NP = Math.round(area / 90);
     const stems = make(merge([piece(box(0.025, 0.3, 0.025), '#5b8a35', 0, 0.15, 0), piece(box(0.12, 0.012, 0.05), '#5b8a35', 0.04, 0.1, 0, 0, 0, 0.5)]), CL_MAT, NP * 10);
     const heads = make(merge([piece(new T3.OctahedronGeometry(0.06, 0), '#ffffff', 0, 0.31, 0)]), CL_TINT, NP * 10);
     for (let n = 0, tries = 0; n < NP && tries < NP * 20; tries++) {
       const cx = X0 + R() * W, cy = Y0 + R() * H; if (!grass(cx, cy)) continue; n++;
       C.set(FL[Math.floor(R() * FL.length)]);
+      const z = kind(cx, cy); if (rich && FLZ[z]) C.set(FLZ[z][Math.floor(RZ() * FLZ[z].length)]);
+      const skip = rich && z === 'bank', low = rich && (z === 'wood' || z === 'edge') ? 0.6 : 1;
       for (let k = 4 + Math.floor(R() * 7); k > 0; k--) {
         const x = cx + (R() - 0.5) * 1.6, y = cy + (R() - 0.5) * 1.6; if (!grass(x, y)) continue;
-        const s = 0.8 + R() * 0.5, ry = R() * 6.28; put(stems, x, y, s, s, s, ry); put(heads, x, y, s, s, s, ry); heads.setColorAt(heads.count - 1, C);
+        const s = 0.8 + R() * 0.5, ry = R() * 6.28; if (skip) continue;
+        put(stems, x, y, s, s * low, s, ry); put(heads, x, y, s, s * low, s, ry); heads.setColorAt(heads.count - 1, C);
       }
     }
-    for (const m of [tufts, stones, heads]) if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    if (rich) {
+      // cow parsley on the verges, foxgloves at the edges of the woods and on the banks, toadstools in the woods
+      const umbels = make(PL.umbel, CL_MAT, NP * 4), spikes = make(PL.spike, CL_MAT, NP * 3), toads = make(PL.toad, MAT, NP * 3);
+      for (let n = 0, tries = 0; n < NP * 1.5 && tries < NP * 40; tries++) {
+        const cx = X0 + RZ() * W, cy = Y0 + RZ() * H, z = kind(cx, cy); if (z === 'meadow' || !grass(cx, cy)) continue;
+        const m = z === 'verge' ? umbels : z === 'wood' ? (RZ() < 0.45 ? toads : null) : z === 'bank' || RZ() < 0.3 ? spikes : null; if (!m) continue; n++;
+        for (let k = 2 + Math.floor(RZ() * (m === toads ? 5 : 4)); k > 0; k--) {
+          const x = cx + (RZ() - 0.5) * (m === toads ? 0.8 : 1.4), y = cy + (RZ() - 0.5) * (m === toads ? 0.8 : 1.4); if (!grass(x, y)) continue;
+          const s = m === toads ? 0.7 + RZ() * 0.7 : 0.75 + RZ() * 0.5; put(m, x, y, s, s * (0.85 + RZ() * 0.3), s, RZ() * 6.28, (RZ() - 0.5) * 0.15);
+        }
+      }
+    }
+    for (const m of sets) if (m.count) m.done();
   }
   function seeded(s) { return () => (s = (s * 16807) % 2147483647) / 2147483647; }
   function flatItems(sc) { const out = []; const walk = (it) => { if (!it) return; if (Array.isArray(it)) { it.forEach(walk); return; } out.push(it); if (it.items) it.items.forEach(walk); }; walk(sc.items || []); return out; }
@@ -1286,9 +1578,76 @@
       g.lineWidth = 0.5; g.strokeStyle = 'rgba(255,250,230,.55)'; g.strokeText(text, 0, 0);
       g.fillStyle = 'rgba(40,52,24,.78)'; g.fillText(text, 0, 0); g.restore();
     }
-    const tex = new T3.CanvasTexture(cv); tex.colorSpace = T3.SRGBColorSpace; tex.anisotropy = R3.capabilities.getMaxAnisotropy();
+    const tex = new T3.CanvasTexture(cv); tex.colorSpace = T3.SRGBColorSpace; tex.anisotropy = R3.getMaxAnisotropy();
     return tex;
   }
+
+  // Ground detail (owner's visual list, item 5, 2026-12-03): real textures blended on the painted ground. Four CC0
+  // materials from Poly Haven (sparse_grass, dirt_floor, brown_mud_02, park_dirt), packed by tools/terrain-tex.py into
+  // one small WebP each (textures/ground_<kind>_<512|1024>.webp): R, G = the normal map's x and y, B = the softened
+  // luminance centred on 0.5. The painted ground keeps every colour (and so the map stays as the web game draws it);
+  // the detail only lightens or darkens it and, with relief, bends the facet's normal. Which material a pixel takes is
+  // read from the painted colour itself: green over red is grass, blue over red is water (no detail), and the rest is
+  // road (light), earth (middle) or mud (dark), with soft edges between them. The textures tile in world metres,
+  // the grass at two scales turned against each other so that its repetition does not show. The look follows the
+  // low-poly kit's concept images (branch claude/lowpoly-kit-c60a9f, tools/lookdev-ref/): a smooth painted ground with
+  // broad soft patches and its big facets, no photographic grain, so the textures are blurred wide when packed.
+  // Configuració → Gràfics → Terra: Relleu, Simple or No; Resolució Alta takes the 1024 px set (248 KB),
+  // Normal the 512 px one (88 KB). Nothing is downloaded while it is off.
+  const TERRAIN = (() => {
+    const KINDS = ['grass', 'earth', 'mud', 'road'], cache = {}, U = { relief: TSL.uniform(1), str: TSL.uniform(1.6) };
+    let mesh = null, plain = null, detail = null, nodes = null, want = 0;
+    const size = () => gfx.res === 'high' ? 1024 : 512;
+    function load(n) {                                                           // the four textures of one size, once
+      if (!cache[n]) cache[n] = Promise.all(KINDS.map(k => new T3.TextureLoader().loadAsync('textures/ground_' + k + '_' + n + '.webp').then(t => {
+        t.wrapS = t.wrapT = T3.RepeatWrapping; t.colorSpace = T3.NoColorSpace; t.anisotropy = Math.min(8, R3.getMaxAnisotropy()); return t; })));
+      return cache[n];
+    }
+    function material(gTex, tex) {
+      const { texture, uv, vec2, vec3, float, positionWorld, normalFlat, cameraViewMatrix, smoothstep, clamp, dot, pow, normalize } = TSL;
+      const base = texture(gTex, uv()), s = pow(base.rgb, vec3(1 / 2.2));      // the painted colour, back in sRGB to sort it
+      const lum = dot(s, vec3(0.3, 0.59, 0.11));
+      const wet = smoothstep(0.0, 0.06, s.z.sub(s.x)), dry = float(1).sub(wet);
+      const wG = smoothstep(0.02, 0.13, s.y.sub(s.x)).mul(dry), rest = dry.sub(wG);
+      const wR = smoothstep(0.64, 0.72, lum).mul(rest), wM = float(1).sub(smoothstep(0.4, 0.52, lum)).mul(rest), wE = clamp(rest.sub(wR).sub(wM), 0, 1);
+      const p = positionWorld.xz, q = vec2(p.x.mul(0.825).sub(p.y.mul(0.565)), p.x.mul(0.565).add(p.y.mul(0.825)));   // p turned by 0.6 rad
+      const T = (i, at) => texture(tex[i], at);
+      const g1 = T(0, p.div(7.3)), g2 = T(0, q.div(19.1)), e = T(1, p.div(6.4)), m = T(2, p.div(5.6)), r = T(3, p.div(7.6));
+      const g = g1.mul(0.5).add(g2.mul(0.5));
+      // the luminance: each material's strength. The grass stays gentle, below the facets' own shades, which remain the
+      // main variety of the low-poly ground; the bare ground (earth, mud, road) takes more.
+      const d = wG.mul(g.z.sub(0.5).mul(0.5)).add(wE.mul(e.z.sub(0.5).mul(0.85))).add(wM.mul(m.z.sub(0.5).mul(1.2))).add(wR.mul(r.z.sub(0.5).mul(0.8)));
+      const mat = new T3.MeshLambertNodeMaterial({ vertexColors: true, flatShading: true });
+      mat.colorNode = base.rgb.mul(d.mul(U.str).add(1));
+      // the relief: the facet's own normal (flat shading) bent by the materials' normals, in world space
+      const nxy = (t) => t.xy.mul(2).sub(1);
+      const n = nxy(g).mul(wG.mul(0.3)).add(nxy(e).mul(wE.mul(0.8))).add(nxy(m).mul(wM.mul(0.9))).add(nxy(r).mul(wR.mul(0.55))).mul(U.relief);
+      const nW = normalFlat.transformDirection(cameraViewMatrix);              // view to world (the vector before the matrix: its transpose)
+      mat.normalNode = cameraViewMatrix.transformDirection(normalize(nW.add(vec3(n.x, 0, n.y.negate()))));
+      nodes = { tex: [g1, g2, e, m, r], idx: [0, 0, 1, 2, 3] };
+      return mat;
+    }
+    // Called by buildWorld with the new ground; the detail material is made for each map (its painted texture).
+    function setGround(m, gTex) {
+      if (mesh && mesh.material !== plain && plain) { if (plain.map) plain.map.dispose(); plain.dispose(); }   // buildWorld disposed only the one in use
+      mesh = m; plain = m.material; if (detail) detail.dispose(); detail = null; nodes = null;
+      mesh.userData.gTex = gTex; apply();
+    }
+    function apply() {
+      if (!mesh) return;
+      const on = gfx.terrain === 'relief' || gfx.terrain === 'flat', n = size(), my = ++want;
+      U.relief.value = gfx.terrain === 'relief' ? 1 : 0;
+      if (!on) { mesh.material = plain; return; }
+      load(n).then(tex => {
+        if (my !== want || !mesh) return;                                        // a newer choice came in meanwhile
+        if (!detail) detail = material(mesh.userData.gTex, tex);
+        else nodes.tex.forEach((t, i) => { t.value = tex[nodes.idx[i]]; });
+        mesh.material = detail;
+      }).catch(err => { console.warn('web3d: ground textures', err); });
+    }
+    return { setGround, apply, U };
+  })();
+  window.V3D_TERRAIN = TERRAIN;
 
   function buildWorld(L) {
     if (world) { scene.remove(world.root); world.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== MAT && o.material !== MAT_TINT && o.material !== CL_TINT && o.material !== CL_MAT && !WINDY.has(o.material)) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
@@ -1316,7 +1675,7 @@
     gGeo.setAttribute('position', new T3.Float32BufferAttribute(P, 3)); gGeo.setAttribute('uv', new T3.Float32BufferAttribute(UV, 2)); gGeo.setAttribute('color', new T3.Float32BufferAttribute(C, 3));
     gGeo.computeVertexNormals();
     const ground = new T3.Mesh(gGeo, new T3.MeshLambertMaterial({ map: gTex, vertexColors: true, flatShading: true }));
-    ground.receiveShadow = true; root.add(ground);
+    ground.receiveShadow = true; root.add(ground); TERRAIN.setGround(ground, gTex);
     // overlay for the web's map marks (turn lines, fire strips, reload clocks of the AI units, hover), laid on the same facets
     const ov = document.createElement('canvas'); ov.width = Math.round((L.w + 2 * PAD) * OVPX); ov.height = Math.round((L.h + 2 * PAD) * OVPX);
     const ovTex = new T3.CanvasTexture(ov); ovTex.colorSpace = T3.SRGBColorSpace;
@@ -1327,55 +1686,83 @@
     // trees
     const trees = [];
     for (const it of items) {
-      if (it._k === 'wood') for (const t of it.trees) trees.push({ x: t.x, y: t.y, r: t.r, k: t.k });
+      if (it._k === 'wood') for (const t of it.trees) trees.push({ x: t.x, y: t.y, r: t.r, k: t.k, w: 1 });
       if (it._k === 'tree') { const [x, y, o = {}] = it._a; if (L.start && Math.hypot(x - L.start.x, y - L.start.y) <= 9) continue;   // as the 3D port: none on the unit's start
         trees.push({ x, y, r: o.r || 1.2, k: o.kind || 'broad' }); }
       if (it._k === 'treeLine') { /* not used by any level */ }
     }
-    if (KIT.farTrees) for (const t of KIT.farTrees(L, items)) trees.push(t);   // woods and copses out in the country
+    if (KIT.farTrees) for (const t of KIT.farTrees(L, items, gfx.trees !== 'simple')) trees.push(t);   // with Arbres «Detallats», large woods too   // woods and copses out in the country
     const broad = trees.filter(t => t.k !== 'con'), con = trees.filter(t => t.k === 'con');
+    // Item 6 of the owner's visual list (3 December 2026), in the style of the low-poly kit (lowpoly-kit.js, flora.js):
+    // with Arbres «Detallats» (gfx.trees 'rich') every tree is one of the kit's trees (oaks and umbrella trees for the
+    // broad-leaved, the kit's conifer for the pines), a whole tree in one instanced geometry with its colours baked in;
+    // «Simples» keeps the trunk, single crown and cone of before. Beyond a distance (gfx.treeLod) a tree is drawn as
+    // its far shape (layoutTrees). The random draws of before are kept in their order (the same sizes and greens);
+    // the new choices take their own sequence.
+    const FLO = KIT.flora, KT = gfx.trees !== 'simple' && FLO ? FLO.kitTrees() : null, rich = !!KT, RV = seeded(97);
     const trunkG = merge([piece(cyl(0.13, 0.2, 2.0, 6), '#7a5638', 0, 1.0, 0)]);
-    const crownG = merge([piece(new T3.IcosahedronGeometry(1, 1), '#ffffff', 0, 0, 0)]);
-    const coneG = merge([piece(new T3.ConeGeometry(1, 2.6, 8), '#ffffff', 0, 1.3, 0)]);
-    const trunks = new T3.InstancedMesh(trunkG, MAT, trees.length), crowns = new T3.InstancedMesh(crownG, W_CROWN, Math.max(1, broad.length)), cones = new T3.InstancedMesh(coneG, W_CONE, Math.max(1, con.length));
-    for (const m of [trunks, crowns, cones]) { m.castShadow = true; m.receiveShadow = true; root.add(m); }
+    const CG = {}, VAR = {};
+    if (rich) for (const v of KT.variants) { CG[v.key] = v.geo; VAR[v.key] = v; }
+    else { CG.ball = merge([piece(new T3.IcosahedronGeometry(1, 1), '#ffffff', 0, 0, 0)]); CG.cone = merge([piece(new T3.ConeGeometry(1, 2.6, 8), '#ffffff', 0, 1.3, 0)]); }
     const GREENS = ['#74ad4e', '#84b957', '#66a249', '#93c060', '#79ad4f', '#9bc263'], CON_G = ['#5c9a4b', '#4f8e45', '#68a553'];
-    trees.forEach((t, i) => {
+    const pick = (kind) => { const vs = KT.variants.filter(v => v.kind === kind); return vs[Math.floor(RV() * vs.length)].key; };
+    for (const t of broad) { const u = RV(); t.v = rich ? pick(!t.w && u < 0.3 ? 'umbrella' : 'oak') : 'ball'; }   // umbrella trees stand alone or in copses, not in the woods
+    for (const t of con) t.v = rich ? pick('pine') : 'cone';
+    const nOf = (v) => trees.filter(t => t.v === v).length, KEYS = Object.keys(CG).filter(v => nOf(v));
+    const trunks = new T3.InstancedMesh(trunkG, MAT, Math.max(1, rich ? 1 : trees.length)), crowns = {};
+    for (const v of KEYS) crowns[v] = new T3.InstancedMesh(CG[v], rich ? W_TREE : v === 'cone' ? W_CONE : W_CROWN, nOf(v));
+    for (const m of [trunks, ...Object.values(crowns)]) { m.castShadow = true; m.receiveShadow = true; m.count = 0; root.add(m); }
+    trees.forEach((t) => {
       const s = 0.85 + R() * 0.4, rot = R() * 6.28;
-      const sy = t.k === 'con' ? 0.7 * s : s * (0.9 + t.r * 0.3);
-      trunks.setMatrixAt(i, _m4.compose(_v.set(t.x, hgt(t.x, t.y) - 0.1, t.y), _q.setFromAxisAngle(UPY, rot), _s.set(s, sy, s)));
-      Object.assign(t, { ti: i, tm: _m4.clone(), base: hgt(t.x, t.y) - 0.1, top: hgt(t.x, t.y) - 0.1 + 2 * sy });
+      const sy = t.k === 'con' ? 0.7 * s : s * (0.9 + t.r * 0.3), g = hgt(t.x, t.y) - 0.1;
+      if (rich) {   // the kit's tree, as tall as the tree of before (5.8 m, the pine 6.3 m, for the web's r of 1.2), its
+        // crown narrowed where it would be much wider than before (2.3 times r in a wood, 2.8 alone)
+        const V0 = VAR[t.v], top = V0.cy + V0.ry, kh = t.r / 1.2 * (t.k === 'con' ? 6.3 : 5.8) / top * (0.9 + s * 0.15);
+        const k = Math.min(kh, t.r * (t.k === 'con' ? 1.5 : t.w ? 2.3 : 2.8) / V0.rx), ky = kh * (0.95 + (sy / s - 1) * 0.25);
+        _m4.compose(_v.set(t.x, g + 0.08, t.y), _q.setFromAxisAngle(UPY, rot), _s.set(k, ky, k));
+        Object.assign(t, { cm: _m4.clone(), fm: _m4.clone(), fk: V0.kind, base: g, top: g + V0.low * ky, cy: g + V0.cy * ky, rx: V0.rx * k * 0.85, ry: V0.ry * ky * 0.9 });
+        return;
+      }
+      _m4.compose(_v.set(t.x, g, t.y), _q.setFromAxisAngle(UPY, rot), _s.set(s, sy, s));
+      Object.assign(t, { tm: _m4.clone(), base: g, top: g + 2 * sy });
     });
     _s.set(1, 1, 1);
-    broad.forEach((t, i) => {
+    const _cv = new T3.Color();
+    broad.forEach((t) => {
       const rr = t.r * (1.45 + R() * 0.3), hh = 2.0 * (0.9 + t.r * 0.3) + rr * 0.7;
-      const ry = rr * (0.85 + R() * 0.25);
-      crowns.setMatrixAt(i, _m4.compose(_v.set(t.x, hgt(t.x, t.y) + hh, t.y), _q.setFromEuler(_e.set(R() * 0.6, R() * 6.28, R() * 0.6)), _s.set(rr, ry, rr)));
-      crowns.setColorAt(i, t.col = col(GREENS[Math.floor(R() * GREENS.length)]).clone());
-      Object.assign(t, { ci: i, cm: _m4.clone(), cy: hgt(t.x, t.y) + hh, rx: rr * 0.9, ry: ry * 0.9 });
+      const ry = rr * (0.85 + R() * 0.25), E = _e.set(R() * 0.6, R() * 6.28, R() * 0.6), c = col(GREENS[Math.floor(R() * GREENS.length)]);
+      if (rich) { t.col = _cv.setRGB(0.94 + c.r * 0.2, 0.94 + c.g * 0.12, 0.94 + c.b * 0.2).clone(); return; }   // the kit's colours, varied a little
+      _m4.compose(_v.set(t.x, hgt(t.x, t.y) + hh, t.y), _q.setFromEuler(E), _s.set(rr, ry, rr));
+      t.col = c.clone();
+      Object.assign(t, { cm: _m4.clone(), fm: _m4.clone(), fk: 'broad', cy: hgt(t.x, t.y) + hh, rx: rr * 0.9, ry: ry * 0.9 });
     });
-    con.forEach((t, i) => {
+    con.forEach((t) => {
       const rr = t.r * (1.2 + R() * 0.3);
-      const sy = rr * (1.6 + R() * 0.5);
-      cones.setMatrixAt(i, _m4.compose(_v.set(t.x, hgt(t.x, t.y) + 0.9, t.y), _q.setFromAxisAngle(UPY, R() * 6.28), _s.set(rr * 0.95, sy, rr * 0.95)));
-      cones.setColorAt(i, t.col = col(CON_G[Math.floor(R() * CON_G.length)]).clone());
-      Object.assign(t, { ci: i, cm: _m4.clone(), cy: hgt(t.x, t.y) + 0.9 + 0.9 * sy, rx: rr * 0.75, ry: 1.3 * sy });
+      const sy = rr * (1.6 + R() * 0.5), a = R() * 6.28, c = col(CON_G[Math.floor(R() * CON_G.length)]);
+      if (rich) { t.col = _cv.setRGB(0.94 + c.r * 0.2, 0.94 + c.g * 0.12, 0.94 + c.b * 0.2).clone(); return; }
+      _m4.compose(_v.set(t.x, hgt(t.x, t.y) + 0.9, t.y), _q.setFromAxisAngle(UPY, a), _s.set(rr * 0.95, sy, rr * 0.95));
+      t.col = c.clone();
+      Object.assign(t, { cm: _m4.clone(), fm: _m4.clone(), fk: 'con', cy: hgt(t.x, t.y) + 0.9 + 0.9 * sy, rx: rr * 0.75, ry: 1.3 * sy });
     });
     _s.set(1, 1, 1);
-    crowns.count = broad.length; cones.count = con.length;
+    // the far trees: the kit's reduced trees (rich) or one low shape per kind (simple); none without flora.js
+    const far = {};
+    if (FLO) { const FG = rich ? KT.far : FLO.farTrees(GREENS), FGk = rich ? FG : { broad: FG.broad, con: FG.pine };
+      for (const k of Object.keys(FGk)) { const n = trees.filter(t => t.fk === k).length; if (!n) continue;
+        const m = far[k] = new T3.InstancedMesh(FGk[k], MAT_TINT, n); m.castShadow = true; m.receiveShadow = true; m.count = 0; root.add(m); } }
     const trunkCells = new Map();                                              // 4 m cells -> the trunks the men step round
     for (const t of trees) { const k = Math.floor(t.x / 4) + ',' + Math.floor(t.y / 4); if (!trunkCells.has(k)) trunkCells.set(k, []); trunkCells.get(k).push(t); }
     // the see-through copies: translucent trees drawn instead of the opaque ones, and shadow-only copies so the light stays
     const gMat = new T3.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, opacity: GHOST_ALPHA, depthWrite: false });
     const sMat = new T3.MeshLambertMaterial({ colorWrite: false, depthWrite: false });
     const ghost = {};
-    for (const [k, g, src] of [['trunks', trunkG, trunks], ['crowns', crownG, crowns], ['cones', coneG, cones]]) {
-      const n = Math.max(1, k === 'trunks' ? trees.length : k === 'crowns' ? broad.length : con.length);
-      const gm = new T3.InstancedMesh(g, gMat, n), sm = new T3.InstancedMesh(g, sMat, n);
-      gm.count = sm.count = 0; gm.renderOrder = 4; sm.castShadow = true; gm.frustumCulled = sm.frustumCulled = false; root.add(gm, sm);
-      ghost[k] = { src, gm, sm };
+    for (const [k, g] of [...(rich ? [] : [['trunks', trunkG]]), ...KEYS.map(v => [v, CG[v]])]) {
+      const n = Math.min(256, Math.max(1, trees.length)), gm = new T3.InstancedMesh(g, gMat, n), sm = new T3.InstancedMesh(g, sMat, n);
+      gm.count = sm.count = 0; gm.renderOrder = 4; sm.castShadow = true; gm.frustumCulled = sm.frustumCulled = false; gm.visible = sm.visible = false; root.add(gm, sm);
+      ghost[k] = { gm, sm };
     }
-
+    for (const v of Object.keys(CG)) if (!KEYS.includes(v)) CG[v].dispose();
+    if (rich) for (const k of Object.keys(KT.far)) if (!far[k]) KT.far[k].dispose();
     // hedges: rows of round bushes along the web line
     const bushes = [];
     for (const it of items) if (it._k === 'hedge') {
@@ -1475,7 +1862,7 @@
       hm.position.set(o.x, hgt(o.x, o.y) - 0.35, o.y); hm.rotation.y = -(o.rot || 0) - (along ? 0 : Math.PI / 2);
       hm.castShadow = hm.receiveShadow = true; root.add(hm);
     }
-    buildClutter(L, gTex.image, root);
+    buildClutter(L, gTex.image, root, items, trees);
     buildCountry(L, items, root);
     scene.add(root);
     { // the minimap's ground (owner 2026-12-02, minimap.js): the painted ground with the woods, hedges and houses over it
@@ -1488,7 +1875,9 @@
       for (const it of items) if (it._k === 'building' && it.poly) { g.beginPath(); it.poly.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.fill(); g.stroke(); }
       window.V3D_MINI = { cv: mc, pad: PAD, ppm: MPX, L };
     }
-    world = { root, ov, ovCtx: ov.getContext('2d'), ovTex, L, trees, trunkCells, ghost, ghosted: new Set() };
+    world = { root, ov, ovCtx: ov.getContext('2d'), ovTex, L, trees, trunkCells, ghost, ghosted: new Set(), tset: { trunks, crowns, far, lod: -1, at: 0 } };
+    floraBuilt = { trees: gfx.trees, flora: gfx.flora };
+    layoutTrees();
     builtFor = L;
   }
 
@@ -1579,19 +1968,49 @@
     }
     const old = world.ghosted;
     if (now.size === old.size && [...now].every(t => old.has(t))) return;
-    const G = world.ghost, Z = new T3.Matrix4().makeScale(0, 0, 0);
-    for (const t of old) if (!now.has(t)) { G.trunks.src.setMatrixAt(t.ti, t.tm); if (t.cm) G[t.k === 'con' ? 'cones' : 'crowns'].src.setMatrixAt(t.ci, t.cm); }
-    for (const k of ['trunks', 'crowns', 'cones']) { G[k].gm.count = G[k].sm.count = 0; }
+    world.ghosted = now;
+    const G = world.ghost;
+    for (const k in G) G[k].gm.count = G[k].sm.count = 0;
     for (const t of now) {
-      G.trunks.src.setMatrixAt(t.ti, Z);
-      for (const [k, i, mx] of [['trunks', -1, t.tm], [t.k === 'con' ? 'cones' : 'crowns', t.ci, t.cm]]) {
-        if (!mx) continue; const q = G[k], j = q.gm.count++; q.sm.count++;
-        q.gm.setMatrixAt(j, mx); q.sm.setMatrixAt(j, mx); if (t.col && k !== 'trunks') q.gm.setColorAt(j, t.col);
-        if (i >= 0) q.src.setMatrixAt(i, Z);
+      for (const [k, mx] of [['trunks', t.tm], [t.v, t.cm]]) {
+        const q = G[k]; if (!q || !mx || q.gm.count >= q.gm.instanceMatrix.count) continue;
+        const j = q.gm.count++; q.sm.count++;
+        q.gm.setMatrixAt(j, mx); q.sm.setMatrixAt(j, mx); if (k !== 'trunks' && t.col) q.gm.setColorAt(j, t.col);
       }
     }
-    for (const k of ['trunks', 'crowns', 'cones']) { const q = G[k]; q.src.instanceMatrix.needsUpdate = q.gm.instanceMatrix.needsUpdate = q.sm.instanceMatrix.needsUpdate = true; if (q.gm.instanceColor) q.gm.instanceColor.needsUpdate = true; }
-    world.ghosted = now;
+    for (const k in G) { const q = G[k]; q.gm.visible = q.sm.visible = q.gm.count > 0; q.gm.instanceMatrix.needsUpdate = q.sm.instanceMatrix.needsUpdate = true; if (q.gm.instanceColor) q.gm.instanceColor.needsUpdate = true; }
+    layoutTrees();
+  }
+  // The trees into their instanced meshes (3 December 2026): a near tree as its trunk and layered crown, a far one as
+  // its low shape (flora.js), a see-through one only in the ghost copies. Called when a tree changes over (treeLodTick)
+  // or turns see-through (ghostTrees); a few thousand matrices, well under a millisecond.
+  function layoutTrees() {
+    const T = world.tset, { trunks, crowns, far } = T, ghosted = world.ghosted;
+    trunks.count = 0; for (const k in crowns) crowns[k].count = 0; for (const k in far) far[k].count = 0;
+    for (const t of world.trees) {
+      if (ghosted.has(t)) continue;                                              // drawn by the ghost copies only
+      if (t.far && far[t.fk]) { const m = far[t.fk]; m.setMatrixAt(m.count, t.fm); m.setColorAt(m.count++, t.col); continue; }
+      if (t.tm) trunks.setMatrixAt(trunks.count++, t.tm);
+      const c = crowns[t.v]; c.setMatrixAt(c.count, t.cm); c.setColorAt(c.count++, t.col);
+    }
+    for (const m of [trunks, ...Object.values(crowns), ...Object.values(far)]) {
+      m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      if (m.count) m.computeBoundingSphere();                                    // the bounds follow the trees it now holds
+    }
+  }
+  // Far trees (gfx.treeLod: 'far', the change at 95 m, or 'near', at 55 m; as seen through the game's lens, so a wider
+  // lens changes over sooner): checked four times a second, with 6 m of slack so a tree does not flicker between the two.
+  const LOD_D = { far: 95, near: 55 };
+  function treeLodTick(now) {
+    const T = world.tset; if (!Object.keys(T.far).length) return;
+    if (now - T.at < 250 && T.lod === gfx.treeLod) return;
+    const D = LOD_D[gfx.treeLod] || 0, k = Math.tan(cam3.fov * Math.PI / 360) / Math.tan(FOV0 * Math.PI / 360), c = cam3.position;
+    let changed = T.lod !== gfx.treeLod; T.at = now; T.lod = gfx.treeLod;
+    for (const t of world.trees) {
+      const d = D ? Math.hypot(t.x - c.x, t.cy - c.y, t.y - c.z) * k : 0, f = D > 0 && !world.ghosted.has(t) && (t.far ? d > D - 6 : d > D + 6);
+      if (f !== !!t.far) { t.far = f; changed = true; }
+    }
+    if (changed) layoutTrees();
   }
 
   // ---------- 9. Camera: the web camera (cam, zoom, rot) seen from the tilt ----------
@@ -1600,12 +2019,14 @@
     const W = canvas.width, H = canvas.height;
     if (glc.width !== Math.round(W * R3.getPixelRatio()) || glc.height !== Math.round(H * R3.getPixelRatio())) R3.setSize(W, H, true);
     cam3.aspect = W / Math.max(1, H);
-    const CI = [window.V3D_STORY, window.V3D_CTX].find(c => c && c.on && c.cam) || window.V3D_CINE;   // a story scene (interlude.js), a level's context cinematic (context.js) or the menu's (cinema.js)   // a level's context cinematic (context.js) or the menu's (cinema.js)
+    const CI = [window.V3D_BENCH, window.V3D_STORY, window.V3D_CTX].find(c => c && c.on && c.cam) || window.V3D_CINE;   // a story scene (interlude.js), a level's context cinematic (context.js) or the menu's (cinema.js)   // a level's context cinematic (context.js) or the menu's (cinema.js)
+    CINE.focus = 0;
     if (CI && CI.on && CI.cam) {                                        // the cinematic's own camera
       const q = CI.cam; cam3.fov = q.fov;
       cam3.position.set(q.px, hgt(q.px, q.pz) + q.ph, q.pz); cam3.up.set(0, 1, 0); cam3.lookAt(q.ax, hgt(q.ax, q.az) + q.ah, q.az);
       cam3.near = 0.3; cam3.far = 900; cam3.updateProjectionMatrix(); cam3.updateMatrixWorld();
       scene.fog.near = 45; scene.fog.far = 280;
+      if (CI !== window.V3D_BENCH || CI.dof) CINE.focus = Math.hypot(q.ax - q.px, hgt(q.ax, q.az) + q.ah - hgt(q.px, q.pz) - q.ph, q.az - q.pz);   // depth of field: on the point looked at
       sun.position.set(q.ax + SUN_DIR.x * 120, SUN_DIR.y * 120, q.az + SUN_DIR.z * 120); sun.target.position.set(q.ax, 0, q.az);
       Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 320 }); sun.shadow.camera.updateProjectionMatrix();
       return;
@@ -1690,13 +2111,14 @@
     FRAME_DT = Math.min(0.1, Math.max(0.001, dSim > 0 && dSim < 1 ? dSim : (now - lastT) / 1000)); lastT = now; lastSim = simT;
     if (dSim > 0 && dSim < 1) SIM_T += dSim;   // the view's own motion (fanion, captain) stops while the game is paused
     if (!level) return;
-    if (builtFor !== level) buildWorld(level);
+    if (builtFor !== level || floraBuilt.trees !== gfx.trees || floraBuilt.flora !== gfx.flora) buildWorld(level);
     glc.style.display = 'block';
     placeCamera();
     if (FOGP.on && co.members.length) { const c = unitCentre(); FOGP.c.set(c.x, c.y); }
     rainTick();
     ghostTrees();
-    todTick();
+    treeLodTick(now);
+    todTick(); skyTick(FRAME_DT);
     if (KIT.tick) KIT.tick(FRAME_DT, SIM_T);                                                    // the mills and the beasts (country.js)
 
     // the men: our company, the AI units (allies of the 9e and the Austrians), the cadre, the dead
@@ -1871,7 +2293,7 @@
   }
   draw = frame;
 
-  window.V3D_VIEW = { get flocks() { return flocks; }, birds: birdBody, cam3, taps: TAPS, fig: { bodyGeo, legGeo, shinGeo, armGeo, KNEE, musketGeo, UNIFORM, MAT }, get ghosted() { return world ? world.ghosted.size : 0; }, get tilt() { return tilt; }, set tilt(v) { tilt = Math.max(TILT_MIN, Math.min(TILT_MAX, v)); } };   // for checks from the console
+  window.V3D_VIEW = { get flocks() { return flocks; }, birds: birdBody, cam3, scene, R3, gfx, dyn: DYN, taps: TAPS, fig: { bodyGeo, legGeo, shinGeo, armGeo, KNEE, musketGeo, UNIFORM, MAT }, get ghosted() { return world ? world.ghosted.size : 0; }, get tilt() { return tilt; }, set tilt(v) { tilt = Math.max(TILT_MIN, Math.min(TILT_MAX, v)); } };   // for checks from the console
   // Prototype entry: «#nivell10» in the address opens level 10 straight away.
   if (/nivell10/.test(location.hash)) setTimeout(() => { try { startLevel(9); } catch (e) { console.error(e); } }, 1200);
 })();
