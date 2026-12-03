@@ -290,7 +290,7 @@
         if (co.lv && co.lv.sqT > 0 && !co.lv.sq) { ctx.save(); ctx.strokeStyle = GREEN; ctx.lineWidth = Math.max(2, 0.45 * M); ctx.beginPath(); ctx.arc(113 * M, 47 * M, 9 * M, -Math.PI / 2, -Math.PI / 2 + Math.min(1, co.lv.sqT / 20) * Math.PI * 2); ctx.stroke(); ctx.restore(); }
       },
       onReset() {
-        co.lv = { t: 0, sqT: 0, sq: false, waves: 0, tw: -1, rf: false, win: WIN.map(() => ({ t: 3 + Math.random() * 5, off: false })), done: false, clue: {} };
+        co.lv = { t: 0, sqT: 0, sq: false, waves: 0, tw: -1, rf: false, win: WIN.map(() => ({ t: 5 + Math.random() * 5, off: false })), done: false, clue: {} };
         const g = k => GAR.find(q => q.k === k);
         ENEMY.push(NL('bar', 'Holandesos de la barricada', g('bar').x, g('bar').y, 6, Math.PI, { picket: true, noRetreat: true }), NL('men', 'Holandesos del carrer de Menin', g('men').x, g('men').y, 6, Math.PI, { picket: true, noRetreat: true }),
           NL('sud', 'Holandesos de la cantonada sud', g('sud').x, g('sud').y, 6, Math.PI, { picket: true, noRetreat: true }), NL('esg', 'Holandesos de l\'església', g('esg').x, g('esg').y, 6, Math.PI / 2 + 0.6, { picket: true, noRetreat: true }),
@@ -301,16 +301,17 @@
         const S = co.lv; S.t += dt;
         const c = unitCentre();
         for (const e of dutch()) if (standing(e)) watch(e, c, dt);
-        // the windows: while the garrison of their street stands, a shot every few seconds at our company in sight; a
+        // the windows (owner, 3 December 2026: less often than at first): while the garrison of their street stands, a
+        // shot every 9 to 14 s at our company in sight within 22 m, which hits less the farther it is; a
         // window we come up to (5 m) is cleared, and all of a street's windows fall silent once its garrison is gone
         WIN.forEach((w, i) => {
           const s = S.win[i]; if (s.off) return;
           if (Math.hypot(c.x - w.x, c.y - w.y) < 5) { s.off = true; reac('aprova', '<b>Louis:</b> Hem fet fora els de la finestra!', 3000); return; }
           if (gone(garrison(w.g))) { s.off = true; clue('wq', 'Aquell carrer ja és net: les seves finestres callen.', 4000, 'louis'); return; }
-          s.t -= dt; if (s.t > 0) return; s.t = 5 + Math.random() * 4;
-          const d = Math.hypot(c.x - w.x, c.y - w.y); if (d > 26 || losBlocked(w.x, w.y, c.x, c.y)) return;
+          s.t -= dt; if (s.t > 0) return; s.t = 9 + Math.random() * 5;
+          const d = Math.hypot(c.x - w.x, c.y - w.y); if (d > 22 || losBlocked(w.x, w.y, c.x, c.y)) return;
           FX.push({ k: 'shot', x: w.x, y: w.y, a: Math.atan2(c.y - w.y, c.x - w.x), t: 0 }); FX.push({ k: 'smoke', x: w.x, y: w.y, t: 0, life: 3, r0: 0.4 }); SFX.shot(0);
-          if (Math.random() < 0.35 && co.members.length > 1) killOwn(co.members[Math.floor(Math.random() * co.members.length)]);
+          if (Math.random() < 0.25 - 0.006 * d && co.members.length > 1) killOwn(co.members[Math.floor(Math.random() * co.members.length)]);
           clue('win', 'Les finestres no callaran mentre el grup holandès del seu carrer resisteixi. O el fas fora, o hi vas a sobre.');
           if (totalMen() < 8 && !co.lost) { co.lost = true; setTimeout(() => deathRetry('La unitat ha quedat destrossada: torna-ho a provar'), TUNE.mort.destrossadaMs); }
         });
