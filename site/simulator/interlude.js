@@ -529,6 +529,12 @@
         if (rnd() < 0.5) for (let i = 0; i < 3; i++) animals.push({ k: 'cow', x: cx + (rnd() - 0.5) * hw, y: cyy + (rnd() - 0.5) * hh2, h: rnd() * TAU, r: 3 });
       }
       else if (rnd() < 0.8) sc.push(a_.field(P, { kind: 'arable', seed: 3 + nf, crop: pick(crops || ['rye', 'flax', 'green', 'plain', 'rye']) })); else sc.push(a_.field(P, { kind: 'orchard', seed: 5 + nf }));
+      // the open world: a post-and-rail fence along one or two sides of some fields of Flanders and Brabant (owner, 3
+      // December 2026: "afegeix valles"), a metre outside the field
+      if (zone === 'flanders' || zone === 'brabant') { const u = rnd(); if (u < 0.4) {
+        const out1 = (p, q) => [p[0] + (p[0] - cx) * 0.08, p[1] + (p[1] - cyy) * 0.08], i0 = Math.floor(rnd() * 4), sides = u < 0.15 ? 2 : 1, F = [];
+        for (let k = 0; k <= sides; k++) F.push(out1(P[(i0 + k) % 4]));
+        sc.push(a_.fence(F)); line(F, 0.6, 5); } }
       nf++;
     }
     sc.unshift(a_.field([[-70, -70], [W + 70, -70], [W + 70, H + 70], [-70, H + 70]], { kind: 'meadow' }));

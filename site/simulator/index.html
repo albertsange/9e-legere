@@ -594,7 +594,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.9.23';
+const GAME_VERSION = '1.9.24';
 /* =====================================================================
    MapKit — llibreria d'assets cartogràfics per a 9e Simulator
    Estil: full topogràfic anglès de 6 polzades (Ordnance Survey, c. 1880–1900):
@@ -2899,7 +2899,7 @@ function aiVolley(u, g, side) {
   if (!live.length) return;
   for (const v of live) { const d = Math.random() * T.escalf * (Math.random() < T.tardaP ? T.tardaK : 1); FX.push({ k: 'shot', x: v.x + Math.cos(u.h) * 1.25, y: v.y + Math.sin(u.h) * 1.25, a: u.h, t: -d }); SFX.shot(d); }
   SFX.rumble(0.08, T.escalf + 1.2);
-  const S = makeStrip(all, u.h, u.h, T.obertura), n = live.length / 20 * (side === 'au' ? TUNE.ia.nAu : TUNE.ia.nFr) * (1 - Math.min(TUNE.ia.supMax, u.supp || 0));
+  const S = makeStrip(all, u.h, u.h, T.obertura), n = live.length / 20 * (side === 'au' ? TUNE.ia.nAu : TUNE.ia.nFr) * (1 - Math.min(TUNE.ia.supMax, u.supp || 0)) * (u.acc ?? 1);   // u.acc (level 6, 3 December 2026): a unit's own accuracy, 1 unless a level sets it
   const r = hitMen(S, g.men, n);
   if (g.own) {
     const k = r.dead.length; for (const m of r.dead) killOwn(m); lastKey = '';
@@ -7898,9 +7898,9 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.9.23"></script>
-<script src="cadre.js?v=1.9.23"></script>
-<script src="voicetpl.js?v=1.9.23"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
+<script src="drill.js?v=1.9.24"></script>
+<script src="cadre.js?v=1.9.24"></script>
+<script src="voicetpl.js?v=1.9.24"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",

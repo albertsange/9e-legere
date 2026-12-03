@@ -95,7 +95,10 @@
     const nearRoad = (x, y, d) => rb.some(b => x > b[0] && x < b[2] && y > b[1] && y < b[3] && lineD(x, y, b[4]) < d);
     const nearWater = (x, y, k) => wb.some(b => x > b[0] && x < b[2] && y > b[1] && y < b[3] && lineD(x, y, b[4]) < b[5] + k);
     const inBlock = (x, y) => bb.some(b => x > b[0] && x < b[2] && y > b[1] && y < b[3] && inside(b[4], x, y));
-    const ok = (x, y) => x > 2 && y > 2 && x < L.w - 2 && y < L.h - 2 && weight(x, y, 'ardennes') > 0.55
+    // not in the walks' own ground (their camps, tents and fields: trees stood among the tents, audit of 3 December 2026)
+    const WB = L.world && window.WALK_OPEN && WALK_OPEN.mon1 ? WALK_OPEN.mon1.blocks.map(b => b.box) : [];
+    const inWalk = (x, y) => WB.some(b => x > b[0] - 4 && x < b[2] + 4 && y > b[1] - 4 && y < b[3] + 4);
+    const ok = (x, y) => x > 2 && y > 2 && x < L.w - 2 && y < L.h - 2 && weight(x, y, 'ardennes') > 0.55 && !inWalk(x, y)
       && !nearRoad(x, y, 6.5) && !nearWater(x, y, 0) && !inBlock(x, y)
       && !(L.places || []).some(p => Math.hypot(p.x - x, p.y - y) < (p.r || 20));
     for (const line of roads) for (let i = 1; i < line.length; i++) {

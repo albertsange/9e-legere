@@ -294,7 +294,7 @@
       let i = Math.floor(hash(++sd) * 20);
       while (i < S.length - 6) {
         const [x, y] = S[i], reg = RG(x, y), td = townD(x, y);
-        const kind = reg === 'marsh' ? null : td < 120 ? 'wall' : reg === 'ardennes' ? 'wall' : reg === 'flanders' || reg === 'brabant' ? 'fence' : reg === 'bocage' ? (hash(sd, i) < 0.3 ? 'wall' : hash(sd, i) < 0.65 ? 'fence' : null) : null;
+        const kind = reg === 'marsh' ? null : td < 120 ? 'wall' : reg === 'ardennes' ? 'wall' : reg === 'flanders' || reg === 'brabant' ? 'fence' : reg === 'bocage' || reg === 'valley' ? (hash(sd, i) < 0.3 ? 'wall' : hash(sd, i) < 0.8 ? 'fence' : null) : null;
         const run = 10 + Math.floor(hash(sd, i + 1) * 22), gap = 12 + Math.floor(hash(sd, i + 2) * (td < 120 ? 12 : 45));
         if (!kind || hash(sd, i + 3) < 0.25) { i += run + gap; continue; }
         const sides = td < 120 || hash(sd, i + 4) < 0.35 ? [-1, 1] : [hash(sd, i + 5) < 0.5 ? -1 : 1];

@@ -149,7 +149,14 @@
     act(o) {
       const S = o.shop;
       if (!openNow(S)) { IL().sayNow('biberon', tr(kindName(S.kind)) + ' ' + tr('ja ha tancat. Tornarà a obrir a l\'alba: podem acampar (K) a la vila.'), 6000); return; }
-      shopCard(S);
+      // the keeper greets in the talk box (journal.js), as the country people do; the wares open in the trade window
+      if (!window.DLG) { shopCard(S); return; }
+      const Kd = KINDS[S.kind], i = hashS(S.id), W = WD().state(), who = Kd.who[i % Kd.who.length], f = /^(Mestressa|La )/.test(who);
+      const price = S.f < 0.88 ? 'Aquí trobareu bon preu, soldats.' : S.f > 1.25 ? 'Ho sento: amb tanta tropa pel país, aquí tot s\'ha encarit.' : '';
+      DLG.run({ who: { p: { name: who, role: tr(Kd.n) + ' · ' + tr(S.name), svg: JOURNAL.portrait('keeper', f, i) } }, start: 'hi', nodes: {
+        hi: { who: 'p', t: Kd.hi[(i + W.day) % Kd.hi.length].replace(/^«|»$/g, '') + (price ? ' ' + price : ''),
+          ch: [{ t: '«Ensenyeu-nos el que teniu.»', go: () => { setTimeout(() => shopCard(S), 0); return 'end'; }, cls: 'em' }, { t: '«Només miràvem. Adéu.»', go: 'bye', cls: 'dim' }] },
+        bye: { who: 'p', t: 'Torneu quan vulgueu: obrim de l\'alba al vespre.', go: 'end' } } });
     },
     hint: o => tr(kindName(o.shop.kind)) + ' ' + tr('de') + ' ' + tr(o.shop.name) + ': ' + tr('fes <b>Halte</b> i prem <b>E</b>.'),
     icons(t) {
