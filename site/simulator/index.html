@@ -2,6 +2,23 @@
 <html lang="ca">
 <head>
 <meta charset="UTF-8">
+<script>
+// 3D port, tests (owner 2026-12-03): «?mute=1» in the address silences the game before any other script runs (the menu
+// music starts as soon as the page is up, without a click): every AudioContext sends to a muted gain, every <audio> or
+// <video> plays muted, speech synthesis is off. The owner's sound settings in localStorage are not touched.
+if (new URLSearchParams(location.search).has('mute')) (() => {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (AC) {
+    const dest = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'destination').get;
+    class MutedAC extends AC { get destination() { if (!this.__sink) { this.__sink = AC.prototype.createGain.call(this); this.__sink.gain.value = 0; this.__sink.connect(dest.call(this)); } return this.__sink; } }
+    MutedAC.__muted = true; window.AudioContext = window.webkitAudioContext = MutedAC;
+  }
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () { this.muted = true; this.volume = 0; return play.call(this); };
+  HTMLMediaElement.prototype.play.__muted = true;
+  if (window.speechSynthesis) { speechSynthesis.cancel(); speechSynthesis.speak = () => {}; }
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>9e Simulator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -577,7 +594,7 @@
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.9.15';
+const GAME_VERSION = '1.9.16';
 /* =====================================================================
    MapKit — llibreria d'assets cartogràfics per a 9e Simulator
    Estil: full topogràfic anglès de 6 polzades (Ordnance Survey, c. 1880–1900):
@@ -2336,6 +2353,19 @@ function updateGlide(dt) {                       // els qui cobreixen un buit hi
   for (const m of co.members) if (m.gd) {
     if (m.gw > 0) { m.gw -= dt; continue; }
     const d = Math.hypot(m.gd.x, m.gd.y), st = OWNER.fill.speed * dt;
+    // owner, 3 December 2026 (nobody walks through another): he waits while his next step would take him into a man
+    // still leaving the place (the next of the chain catches up with the one ahead); without it the push apart counted
+    // as disorder and every volley that took a man disordered the line. After 3 s he goes on.
+    const nx = m.x + (d <= st ? m.gd.x : m.gd.x / d * st), ny = m.y + (d <= st ? m.gd.y : m.gd.y / d * st);
+    const blk = co.members.find(w => w !== m && Math.hypot(w.x - nx, w.y - ny) < WALK.gap && Math.hypot(w.x - nx, w.y - ny) < Math.hypot(w.x - m.x, w.y - m.y));
+    if (blk && !blk.gd && Math.hypot(blk.x - m.x - m.gd.x, blk.y - m.y - m.gd.y) < WALK.gap) { m.gd = null; m.gb = 0; continue; }   // a man already stands on the place: he stays where he is
+    if (blk && blk.gd && (m.gb = (m.gb || 0) + dt) < 3) continue;                      // a man still leaving: he waits for him
+    if (blk) {                                                                           // a man standing in the way: he steps round him
+      const ux = m.gd.x / d, uy = m.gd.y / d, ax = m.x - blk.x, ay = m.y - blk.y, al = Math.hypot(ax, ay) || 1;
+      let vx = ux + ax / al, vy = uy + ay / al; const vl = Math.hypot(vx, vy) || 1; vx = vx / vl * st; vy = vy / vl * st;
+      m.x += vx; m.y += vy; m.gd.x -= vx; m.gd.y -= vy; continue;
+    }
+    m.gb = 0;
     if (d <= st) { m.x += m.gd.x; m.y += m.gd.y; m.gd = null; } else { const ax = m.gd.x / d * st, ay = m.gd.y / d * st; m.x += ax; m.y += ay; m.gd.x -= ax; m.gd.y -= ay; }
   }
 }
@@ -7859,15 +7889,15 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.9.15"></script>
-<script src="cadre.js?v=1.9.15"></script>
-<script src="voicetpl.js?v=1.9.15"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
+<script src="drill.js?v=1.9.16"></script>
+<script src="cadre.js?v=1.9.16"></script>
+<script src="voicetpl.js?v=1.9.16"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.9.15"></script>   <!-- three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.9.16"></script>   <!-- three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.
