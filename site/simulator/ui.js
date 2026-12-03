@@ -193,6 +193,15 @@
   #ctrBtn3 .l{font-size:12px;letter-spacing:.07em;flex:1}
   #ctrBtn3 kbd{font:700 11px var(--glab);color:var(--gtm)}
   #ctrBtn3:hover{background:var(--gch)}
+  /* the voice mode (owner 2026-12-03): the web's Veu button, beside Centrar */
+  #micBtn3{position:absolute;right:152px;bottom:260px;height:28px;box-sizing:border-box;border-radius:14px;display:flex;align-items:center;gap:6px;padding:0 12px 0 10px;cursor:pointer}
+  #micBtn3 svg{width:16px;height:16px} #micBtn3 .l{font-size:12px;letter-spacing:.07em}
+  #micBtn3:hover{background:var(--gch)}
+  #micBtn3.on{background:var(--gred);border-color:var(--gred);color:#fff} #micBtn3.on .l{color:#fff}
+  #vpill{background:var(--gf)!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid var(--ge)!important;box-shadow:var(--gsh)!important;
+    color:var(--gtm)!important;font-family:var(--glab)!important;z-index:8!important}
+  #vpill b,#vpill i{color:var(--gt)!important} #vpill .no{color:var(--gredt)!important} #vpill.wait{border-color:var(--gred)!important} #vpill .dot{background:var(--gred)!important}
+  #micBtn3.on::before{content:"";width:7px;height:7px;border-radius:50%;background:#fff;animation:pulse 1.3s ease-in-out infinite}
 
   /* the pickers (the web's own: paces, Roulement, squads) */
   #controls #skPick,#controls #rlPick{position:absolute!important;right:auto!important;top:auto!important;transform:translateX(-50%);border-radius:14px!important;
@@ -224,7 +233,7 @@
   :root[data-theme="dark"] body.cine #screenTitle{background:linear-gradient(90deg,rgba(18,22,31,.6),rgba(18,22,31,0) 48%)!important}
 
   body.hud3off #g3,body.hud3off #ucard,body.hud3off #mapctl,body.hud3off #goal{display:none!important}
-  body.map3off #mapctl,body.map3off #ctrBtn3{display:none!important}
+  body.map3off #mapctl,body.map3off #ctrBtn3,body.map3off #micBtn3{display:none!important}
   `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
@@ -492,6 +501,8 @@
   mapctl.appendChild(ring); mapctl.appendChild(ringHit);
   const ctr = el('div', 'g3', icon('centre') + '<span class="l cap3">Centrar</span><kbd>V</kbd>'); ctr.id = 'ctrBtn3'; ctr.title = 'Centrar la càmera i seguir la unitat (V)';
   ctr.onclick = () => centreCam(); g3.appendChild(ctr);
+  const mic = el('div', 'g3', ICONS.mic + '<span class="l cap3">Veu</span>'); mic.id = 'micBtn3'; mic.title = 'Activar el mode de veu (cridar les ordres)';
+  mic.onclick = e => { e.stopPropagation(); voiceToggle(); }; g3.appendChild(mic);   // updVoicePill marks it .on; tutUpdate highlights it (hlMic)
 
   // ---- the theme is chosen in Configuració → Gràfics (config.js) ----
   window.UI3 = Object.assign(window.UI3 || {}, { getTheme, setTheme });
@@ -523,6 +534,7 @@
     }
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     let used = true;
+    if (e.code === 'Space' && VOICE.on && VOICE.opt.mode === 'ptt') return;   // the voice's push to talk (index.html) keeps the space bar
     if (e.code === 'Space') { if (e.repeat) return; if (!HALTE.k || tutUnlocked(HALTE.k)) press(HALTE); }
     else if (k === 'f') chain();
     else if (k === 'g') press(O('FD-02'));
@@ -605,6 +617,7 @@
     const rw = Math.min(Math.max(BW * sc, 520), room);
     reason.style.width = rw + 'px'; reason.style.left = Math.max(20, Math.min(vw - 20 - rw, cx - rw / 2)).toFixed(0) + 'px'; reason.style.bottom = top + 'px';
     for (const id of ['skPick', 'rlPick']) { const p = document.getElementById(id); if (p) { p.style.left = cx.toFixed(0) + 'px'; p.style.bottom = (top + 32 + 8) + 'px'; } }
+    { const vp = document.getElementById('vpill'); if (vp) { vp.style.left = cx.toFixed(0) + 'px'; vp.style.bottom = (top + 32 + 8) + 'px'; } }   // the voice line, over the reason line
     return r;
   };
   // rebuild the board when a level starts (its orders depend on the level)

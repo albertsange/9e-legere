@@ -577,7 +577,7 @@
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.9.13';
+const GAME_VERSION = '1.9.14';
 /* =====================================================================
    MapKit — llibreria d'assets cartogràfics per a 9e Simulator
    Estil: full topogràfic anglès de 6 polzades (Ordnance Survey, c. 1880–1900):
@@ -3970,7 +3970,7 @@ function tutShow() {
 }
 function tutStart() { TUT.snap = null; TUT.hinted = -1; TUT.idleSince = 0; TUT.soon = 0; TUT.gStep = -1; TUT.g = 0; TUT.gNext = 0; document.getElementById('reac').classList.remove('show'); TUT.page = 0; TUT.pageStep = -1; TUT.cued = -1; TUT.pending = false; TUT.step = 0; TUT.reached = 0; TUT.intro = false; TUT.dismissed = false; tutShow(); }
 function tutUpdate() {
-  { const mb = document.querySelector('#controls .mmb.mic'), cs = level && level.tutorial && level.tutorial.steps[TUT.step]; if (mb) mb.classList.toggle('hl', !!(tutOn() && cs && cs.hlMic && !VOICE.on)); }
+  { const mb = document.querySelector('#controls .mmb.mic'), cs = level && level.tutorial && level.tutorial.steps[TUT.step], m3 = document.getElementById('micBtn3'), h = !!(tutOn() && cs && cs.hlMic && !VOICE.on); if (mb) mb.classList.toggle('hl', h); if (m3) m3.classList.toggle('hl3', h); }
   if (!tutOn() || paused) return;
   const st = level.tutorial.steps, s = st[TUT.step];
   if (TUT.pending) {
@@ -4994,7 +4994,8 @@ function sbFetch(path, opts = {}) {
 }
 // Clau d'una ordre al diccionari de veu: «ID» o «ID|argument» (p. ex. «MA-01», «MA-07|1», «HALTE|sol»).
 // Les versions anteriors deien «ID|undefined» quan l'ordre no té argument: es normalitza en llegir.
-function vKey(id, arg) { return arg === undefined || arg === null ? id : id + '|' + arg; }
+// 3D port (2026-12-03): renamed from vKey, which the phonetic vKey(w) below overrode (the web's keys lost the side and the pace).
+function vOKey(id, arg) { return arg === undefined || arg === null ? id : id + '|' + arg; }
 function vKeyNorm(k) { return typeof k === 'string' ? k.replace(/\|undefined$/, '') : k; }
 function vLearnNorm(L) {
   for (const h of Object.keys(L.phr || {})) L.phr[h] = { key: vKeyNorm(L.phr[h] && L.phr[h].key) };
@@ -5055,7 +5056,7 @@ function voiceCands() {
     for (const arg of args) {
       const t = orderTitle(o, arg), i = t.indexOf(' – ');
       const prev = i < 0 ? null : t.slice(0, i), exec = i < 0 ? t : t.slice(i + 3);
-      out.push({ o, arg, key: vKey(o.id || 'HALTE', arg), prev, exec, P: vToks(prev || exec), E: vToks(exec) });
+      out.push({ o, arg, key: vOKey(o.id || 'HALTE', arg), prev, exec, P: vToks(prev || exec), E: vToks(exec) });
     }
   }
   if (!HALTE.k || tutUnlocked(HALTE.k)) out.push({ o: HALTE, arg: undefined, key: 'HALTE|sol', prev: null, exec: 'Halte!', P: vToks('halte'), E: vToks('halte') });   // «Halte!» sol
@@ -5096,6 +5097,7 @@ function vRank(alts) {
       for (const h of H) { const w = VSTOP[h] || 1, hk = vKey(h); tw += w; if (c.P.some(p => vSim(vKey(p), hk) >= 0.6) || vSim(ek, hk) >= 0.6) ew += w; }
       let s = m.s * (0.45 + 0.55 * (tw ? ew / tw : 1)) * (0.85 + 0.15 * (al.c || 0.7));   // «oblique à droite» no s'ha de confondre amb «à droite»
       for (const sp of spans) if (sp.lk.key === c.key) { const v = (sp.lk.w || 0.95) * (0.8 + 0.2 * (sp.j - sp.i) / H.length); if (v > s) { s = v; m = { s: 1, start: sp.i, end: sp.j, cnt: sp.j - sp.i }; } }
+      const tp = vTplRecent(); if (tp) { const st = tp.sc.get(vTplP(c)) || 0; if (st) s = 1 - (1 - s) * (1 - 0.85 * st); }   // 3D port: the player's own templates (voicetpl.js)
       s *= vPrior(c);
       if (c.o.avail(c.arg) !== true) s *= 0.85;
       const k = c.key, cur = byO.get(k);
@@ -5125,10 +5127,12 @@ function vlog(kind, text, detail, data) {
   if (VOICE.opt.log) renderVoiceLog();
 }
 function voiceExecute(c, how) {
+  const pendingT0 = pendingCmd && pendingCmd.voice && pendingCmd.cand.key === c.key ? pendingCmd.t0 : 0;
   pendingCmd = null; VOICE.vad.phase = 'idle';
   const a = c.o.avail(c.arg);
   if (a !== true) { showMsg('No es pot: ' + a, 2500); vlog('no', c.exec, 'no es pot: ' + a); return; }
   VOICE_RUN = true; try { runOrder(c.o, c.arg, c.exec); } finally { VOICE_RUN = false; }
+  VOICE.lastExec = { key: c.key, t: performance.now() }; vTplLearnLater(c, pendingT0);
   if (VOICE.auto && VOICE.auto.key === c.key) { voiceTeachPhr(VOICE.auto.nh, c.key, 'ús'); } VOICE.auto = null;
   if (how === 'volum') VOICE.recentExec = { ek: vKey(c.E[c.E.length - 1]), t: performance.now() };   // la paraula arribarà després pel reconeixedor
   VOICE.state = ''; vlog('exec', c.exec, how);
@@ -5176,6 +5180,9 @@ function voiceProcess(alts, idx, fin) {
     return;
   }
   const c = best.c;
+  { const le = VOICE.lastExec, ta = VOICE.tplActed, now = performance.now();       // 3D port: the same order already done (or already given) by the templates
+    if (le && le.key === c.key && now - le.t < 2500 && !(pendingCmd && pendingCmd.voice)) { seg.done = true; vlog('eco', text, 'ordre ja feta'); return; }
+    if (ta && now - ta.t < 2500 && ta.key !== c.key && best.s < 0.85) { seg.done = true; vlog('eco', text, 'la plantilla ja ha triat ' + ta.key); return; } }
   if (!c.prev) { seg.done = true; voiceExecute(c, 'ordre d\'una paraula'); return; }        // Fixe!, Contremarche!, Halte!
   if (!pendingCmd || !pendingCmd.voice || pendingCmd.cand.key !== c.key) {
     const a = c.o.avail(c.arg);
@@ -5217,12 +5224,63 @@ function vadTick(dt) {                                  // es crida cada fotogra
   }
 }
 
+// ---- 3D port (owner 2026-12-03): the player's own acoustic templates (voicetpl.js) ----
+// Every utterance is compared with the player's recordings of each preventive (the Sala d'instrucció, corrections
+// and the orders understood in play). A clear match gives the preventive at once, whatever the accent; a weaker one
+// only adds to the text score in vRank. The executive is still the web's: by volume or by the word.
+const vTplP = c => vNorm(c.prev || c.exec);                       // a template's phrase: the preventive, or the whole one-word order
+const vTplRecent = () => VOICE.tpl && performance.now() - VOICE.tpl.t < 2500 ? VOICE.tpl : null;
+VOICE.utts = [];                                                  // the last utterances (for learning after the order is carried out)
+function voiceTplUtt(u) {
+  VOICE.utts.push(u); if (VOICE.utts.length > 6) VOICE.utts.shift();
+  if (!VOICE.on || screen !== 'game' || paused || tutOpen() || vtestOpen()) return;
+  const now = performance.now();
+  if (VOICE.opt.mode === 'ptt' && !VOICE.ptt && !(now - (VOICE.pttUpT || 0) < 700)) return;
+  if (pendingCmd && pendingCmd.voice && u.dur < 0.9) return;     // the executive after a preventive, not a new order
+  const cands = voiceCands(), r = VTPL.rank(u, [...new Set(cands.map(vTplP))]);
+  VOICE.tpl = { t: now, u, sc: new Map(r.map(x => [x.p, x.s])) };
+  if (!r.length) return;
+  const b = r[0], ratio = r[1] ? r[1].d / b.d : 2;
+  const cs = cands.filter(c => vTplP(c) === b.p), c = cs.find(c => c.o.avail(c.arg) === true) || cs[0];
+  const one = !c.prev, sure = b.s >= (one ? 0.8 : 0.7) && ratio >= (one ? 1.4 : 1.25);
+  const late = !sure && VOICE.state === 'fail' && now - VOICE.failT < 2500 && b.s >= 0.55 && ratio >= 1.15;   // the text path gave up a moment ago
+  vlog('tpl', c.prev || c.exec, Math.round(b.s * 100) + '% ×' + ratio.toFixed(2) + (sure ? ' (clar)' : late ? ' (rescat)' : ''));
+  if (!sure && !late) return;
+  if (VOICE.lastExec && VOICE.lastExec.key === c.key && now - VOICE.lastExec.t < 2500) return;
+  if (pendingCmd && pendingCmd.voice && pendingCmd.cand.key === c.key) return;
+  VOICE.state = ''; VOICE.lastFail = null; VOICE.tplActed = { key: c.key, t: now };
+  if (!c.prev) { voiceExecute(c, 'plantilla'); return; }
+  const a = c.o.avail(c.arg);
+  if (a !== true) { showMsg('No es pot: ' + a, 2500); vlog('no', c.prev, 'no es pot: ' + a); return; }
+  voicePrevent(c); vlog('prev', c.prev, 'plantilla ' + Math.round(b.s * 100) + '%');
+  VOICE.state = 'wait'; updVoicePill(true);
+}
+function vTplLearnLater(c, t0) {                                  // the order was carried out: keep how the player said it
+  if (!window.VTPL) return;
+  const tx = performance.now();
+  setTimeout(() => {
+    const us = VOICE.utts.filter(u => u.dur >= 0.25 && u.dur <= 3.5);
+    const longest = l => l.reduce((a, u) => !a || u.dur > a.dur ? u : a, null);   // the preventive is the long one; the executive is a short shout
+    const u = longest(c.prev ? us.filter(u => u.t >= (t0 || tx) - 1200 && u.t <= tx + 150) : us.filter(u => u.t >= tx - 1500));
+    if (!u || u.learned) return;
+    const p = vTplP(c);
+    if (VTPL.has(p)) { const r = VTPL.rank(u, [p]); if (!r.length || r[0].s < 0.35) return; }   // not like the player's other takes: a wrong cut, not learnt
+    u.learned = true; if (VTPL.add(p, u, 'auto')) vlog('apren', c.prev || c.exec, 'plantilla (ús)');
+  }, 800);
+}
+function vTplFix(o, arg) {                                        // a miss corrected by a click: the missed utterance is that order
+  if (!window.VTPL || !VOICE.failT) return;
+  const u = VOICE.utts.filter(u => u.t >= VOICE.failT - 3000 && u.t <= VOICE.failT + 1500 && u.dur >= 0.25).reduce((a, u) => !a || u.dur > a.dur ? u : a, null);
+  const c = voiceCands().find(c => c.o === o && c.arg === arg); if (!u || !c || u.learned) return;
+  u.learned = true; if (VTPL.add(vTplP(c), u, 'fix')) vlog('apren', c.prev || c.exec, 'plantilla (correcció)');
+}
+
 // ---- Aprenentatge: local, compartit (si hi ha base de dades) i correccions ----
 function voiceTeachPhr(nh, key, src) { if (!nh) return; VOICE.learn.phr[nh] = { key }; voiceSave(); vShare('phr', nh, key); vlog('apren', nh, '→ ' + key + (src ? ' (' + src + ')' : '')); }
 function voiceTeachEx(hk, ek) { if (!hk || hk.length < 2 || hk === ek) return; VOICE.learn.ex[hk] = ek; voiceSave(); vShare('ex', hk, ek); }
 function voiceLearnClick(o, arg) {                     // una frase no entesa seguida d'un clic manual a una ordre
   const f = VOICE.lastFail; if (!VOICE.on || !f || performance.now() - f.t > 8000) return;
-  voiceTeachPhr(f.nh, vKey(o.id || 'HALTE', arg), 'clic'); VOICE.lastFail = null;
+  voiceTeachPhr(f.nh, vOKey(o.id || 'HALTE', arg), 'clic'); vTplFix(o, arg); VOICE.lastFail = null;
 }
 async function vShareInit() {                          // diccionari compartit de tots els jugadors (Supabase)
   try {
@@ -5243,7 +5301,7 @@ function vShare(kind, h, key) {
   sbFetch('/rest/v1/rpc/voice_learn', { method: 'POST', body: JSON.stringify({ p_kind: kind, p_heard: String(h).slice(0, 80), p_key: key }) }).catch(() => {});
 }
 function voiceExport() {
-  const blob = new Blob([JSON.stringify({ app: '9e-simulator-veu', v: 1, learn: VOICE.learn }, null, 1)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ app: '9e-simulator-veu', v: 1, learn: VOICE.learn, tpl: window.VTPL ? VTPL.exportData() : null }, null, 1)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'veu-9e-apresa.json'; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
@@ -5254,12 +5312,13 @@ function voiceImport() {
       const v = JSON.parse(await inp.files[0].text()); let n = 0;
       const inc = vLearnNorm({ phr: {}, ex: {}, ...(v.learn || {}) });
       for (const k of ['phr', 'ex']) for (const [h, val] of Object.entries(inc[k] || {})) if (!VOICE.learn[k][h]) { VOICE.learn[k][h] = val; n++; }
+      if (v.tpl && window.VTPL) n += VTPL.importData(v.tpl);
       voiceSave(); showMsg('Importades ' + n + ' maneres de dir les ordres', 3000);
     } catch (e) { showMsg('Aquest fitxer no és un diccionari de veu del joc', 3000); }
   };
   inp.click();
 }
-function voiceForget() { VOICE.learn = { phr: {}, ex: {} }; PROG.voiceResetAt = new Date().toISOString(); progSaveLocal(); voiceSave(); showMsg('S\'ha oblidat el que s\'havia après de la teva veu', 2500); }
+function voiceForget() { if (window.VTPL) VTPL.clear(); VOICE.learn = { phr: {}, ex: {} }; PROG.voiceResetAt = new Date().toISOString(); progSaveLocal(); voiceSave(); showMsg('S\'ha oblidat el que s\'havia après de la teva veu', 2500); }
 
 // ---- Motor local (Vosk): reconeixement dins del navegador, amb vocabulari tancat a les paraules de les ordres ----
 const VK = { model: null, loading: null, rec: null, ctx: null, node: null, src: null, stream: null, listening: false, capture: null, seg: 0, interim: null };
@@ -5376,7 +5435,7 @@ function voskResult(text, fin) {
 // ---- Escolta: continua (robusta) o mantenint premut ----
 function voiceStart() {
   if (!voiceSupported()) return false;
-  vadStart();
+  vadStart(); if (window.VTPL) { VTPL.onUtt = voiceTplUtt; VTPL.start(); }
   if (vEngine() === 'vosk') {
     if (VK.rec) { VK.listening = VOICE.opt.mode === 'cont'; return true; }
     VOICE.loading = true; updVoicePill(true);
@@ -5407,7 +5466,7 @@ function voiceStart() {
   if (VOICE.opt.mode === 'cont') { try { r.start(); } catch (e) {} }
   return true;
 }
-function voiceStop() { const r = VOICE.rec; VOICE.rec = null; VOICE.running = false; if (r) { try { r.onend = null; r.abort(); } catch (e) {} } voskAudioStop(); vadStop(); }
+function voiceStop() { if (window.VTPL && !CAL.on) VTPL.stop(); const r = VOICE.rec; VOICE.rec = null; VOICE.running = false; if (r) { try { r.onend = null; r.abort(); } catch (e) {} } voskAudioStop(); vadStop(); }
 setInterval(() => {                                     // vigilant: si l'escolta continua s'ha aturat sola, es torna a engegar
   if (vEngine() === 'web' && VOICE.on && VOICE.rec && !VOICE.running && screen === 'game' && VOICE.opt.mode === 'cont' && !vtestOpen()) { try { VOICE.rec.start(); } catch (e) {} }
 }, 3000);
@@ -5417,7 +5476,7 @@ function pttDown() {
   if (!VOICE.rec) return; VOICE.ptt = true; try { VOICE.rec.start(); } catch (e) {} updVoicePill();
 }
 function pttUp() {
-  if (!VOICE.ptt) return; VOICE.ptt = false;
+  if (!VOICE.ptt) return; VOICE.ptt = false; VOICE.pttUpT = performance.now();
   if (vEngine() === 'vosk') { setTimeout(() => { if (!VOICE.ptt) { VK.listening = false; try { VK.rec && VK.rec.retrieveFinalResult && VK.rec.retrieveFinalResult(); } catch (e) {} } }, 350); updVoicePill(); return; }
   try { VOICE.rec.stop(); } catch (e) {} updVoicePill();
 }
@@ -5442,7 +5501,7 @@ function setVoiceMode(m) { VOICE.opt.mode = m; voiceSave(); if (VOICE.on) { voic
 
 // ---- Píndola d'estat (sota el mapa, a sobre del tauler) ----
 function updVoicePill(force) {
-  const el = document.getElementById('vpill'), b = document.querySelector('.mmb.mic');
+  const el = document.getElementById('vpill'), b = document.querySelector('#micBtn3') || document.querySelector('.mmb.mic');
   if (b) { b.classList.toggle('on', VOICE.on); b.title = VOICE.on ? 'Mode de veu actiu: clica per tornar als controls manuals' : 'Activar el mode de veu (cridar les ordres)'; }
   if (!el) return;
   el.style.display = VOICE.on && screen === 'game' ? 'flex' : 'none';
@@ -5464,7 +5523,7 @@ function updVoicePill(force) {
 document.addEventListener('click', e => {                // correcció d'un clic: tria la teva ordre i el joc ho aprèn
   const b = e.target.closest && e.target.closest('#vpill button[data-g]'); if (!b) return;
   const c = (VOICE.guesses || [])[+b.dataset.g]; if (!c) return;
-  if (VOICE.lastFail) voiceTeachPhr(VOICE.lastFail.nh, c.key, 'correcció');
+  if (VOICE.lastFail) { voiceTeachPhr(VOICE.lastFail.nh, c.key, 'correcció'); vTplFix(c.o, c.arg); }
   VOICE.lastFail = null; VOICE.state = ''; VOICE.guesses = [];
   fire(c.o, c.arg); updVoicePill(true);
 });
@@ -5476,7 +5535,7 @@ function renderVoiceLog() {
   const el = document.getElementById('vlog'); if (!el) return;
   el.style.display = VOICE.opt.log && screen === 'game' ? 'block' : 'none';
   if (!VOICE.opt.log) return;
-  const K = { sent: 'Sentit', prev: 'Preventiva', exec: 'Executiva', fail: 'No entès', no: 'No es pot', eco: 'Eco', apren: 'Après', error: 'Error' };
+  const K = { tpl: 'Plantilla', calib: 'Calibratge', sent: 'Sentit', prev: 'Preventiva', exec: 'Executiva', fail: 'No entès', no: 'No es pot', eco: 'Eco', apren: 'Après', error: 'Error' };
   el.querySelector('.l').innerHTML = VOICE.log.map(r => '<div class="r ' + r.kind + '"><span class="tm">' + r.t + '</span><b>' + (K[r.kind] || r.kind) + '</b> ' + vEsc(r.text) + (r.detail ? '<small>' + vEsc(r.detail) + '</small>' : '') + '</div>').join('') || '<div class="r"><small>Encara no s\'ha sentit res.</small></div>';
 }
 
@@ -5518,9 +5577,9 @@ function buildVoiceOpts(pop) {
 const VT = { stream: null, raf: 0, rec: null, timer: 0 };
 const vtestOpen = () => document.getElementById('vtest').classList.contains('show');
 function openVoiceTest() { const el = document.getElementById('vtest'); el.classList.add('show'); el.querySelector('h4').textContent = 'Prova del micròfon'; vtView('intro'); }
-function closeVoiceTest() { vtCleanup(); CAL.on = false; document.getElementById('vtest').classList.remove('show'); updVoicePill(); }
+function closeVoiceTest() { vtCleanup(); CAL.on = false; if (window.VTPL) { VTPL.cancelNext(); if (!VOICE.on) VTPL.stop(); } document.getElementById('vtest').classList.remove('show'); updVoicePill(); }
 function vtCleanup() {
-  clearTimeout(VT.timer); cancelAnimationFrame(VT.raf);
+  clearTimeout(VT.timer); if (window.VTPL) VTPL.cancelNext(); cancelAnimationFrame(VT.raf);
   if (VK.capture) { VK.capture = null; VK.listening = VOICE.on && VOICE.opt.mode === 'cont' && screen === 'game'; }
   if (VT.rec) { try { VT.rec.onend = null; VT.rec.onerror = null; VT.rec.abort(); } catch (e) {} VT.rec = null; }
   if (VT.stream) { VT.stream.getTracks().forEach(t => t.stop()); VT.stream = null; }
@@ -5614,7 +5673,11 @@ function calItems() {
     if (!c.prev && !seenP.has(c.exec)) { seenP.add(c.exec); items.push({ kind: 'phr', say: c.exec.replace('!', ''), c }); }
     const ek = c.E[c.E.length - 1]; if (c.prev && !seenE.has(ek)) { seenE.add(ek); items.push({ kind: 'ex', say: ek, ek: vKey(ek) }); }
   }
-  return items;
+  // 3D port (2026-12-03): the most used orders first and the executive words last, so that a short session (it can be
+  // left at any item) records what matters; the executive is usually given by volume.
+  const PRI = ['HALTE', 'MA-01', 'CD-06', 'LS-01', 'FI-01', 'FI-02', 'FI-04', 'FD-04', 'FD-05', 'MA-07', 'MA-02', 'WH-01', 'WH-02', 'WH-03', 'MA-04'];
+  const pri = it => it.kind === 'ex' ? 1000 : (i => i < 0 ? 100 : i)(PRI.indexOf(it.c.o.id || 'HALTE'));
+  return items.map((it, i) => [it, i]).sort((a, b) => pri(a[0]) - pri(b[0]) || a[1] - b[1]).map(x => x[0]);
 }
 function openCalib() {
   if (!voiceSupported()) { showMsg('Aquest navegador no té reconeixement de veu', 3000); return; }
@@ -5626,8 +5689,9 @@ function calShow(msg) {
   const el = document.getElementById('vtest'), p = el.querySelector('.vbody'); el.querySelector('img').src = AV.mapa || AV.serios;
   el.querySelector('.meter').style.display = 'none';
   if (CAL.i >= CAL.items.length) {
-    const learned = CAL.results.filter(r => r === 'apres').length;
-    p.innerHTML = '<p class="big">Calibratge fet</p><p>He escoltat ' + CAL.results.length + ' ordres i paraules; n\'he après ' + learned + ' maneres noves de dir-les. Quan aprenguis ordres noves, pots tornar a calibrar.</p>';
+    const learned = CAL.results.filter(r => r === 'apres').length, nt = window.VTPL ? VTPL.phrases().length : 0;
+    p.innerHTML = '<p class="big">Calibratge fet</p><p>He escoltat ' + CAL.results.length + ' ordres i paraules; n\'he après ' + learned + ' maneres noves de dir-les' +
+      (nt ? ', i tinc gravada la teva veu per a ' + nt + ' ordres' : '') + '. Quan aprenguis ordres noves, pots tornar a calibrar.</p>';
     vtButtons([['Tornar al joc', () => { closeVoiceTest(); if (VOICE.on) voiceStart(); }, true]]);
     return;
   }
@@ -5640,8 +5704,20 @@ function calListen() {
   const it = CAL.items[CAL.i], p = document.querySelector('#vtest .vbody');
   p.innerHTML = '<p class="big">Digues: <b>«' + vEsc(it.say) + (it.kind === 'ex' ? '!' : '') + '»</b></p><p class="st">Escoltant…</p>';
   vtButtons([['Cancel·lar', () => { vtCleanup(); calShow(); }]]);
-  vtListen((heard, alts) => {
+  // 3D port: the preventives are also recorded as the player's own templates (voicetpl.js), twice each. The take is
+  // kept even when the text recogniser does not understand it: that is the point, the template does not need it.
+  let utt = null, textDone = null;
+  const tplOn = it.kind === 'phr' && window.VTPL;
+  if (tplOn) VTPL.start().then(ok => { if (ok) VTPL.next(u => { utt = u || false; if (textDone) textDone(); }, 9000); else utt = false; });
+  const withUtt = fn => { if (!tplOn || utt !== null) { fn(); return; } const t = setTimeout(() => { textDone = null; fn(); }, 1500); textDone = () => { clearTimeout(t); textDone = null; fn(); }; };
+  const tplTake = () => {                                         // keeps the take; true when the phrase still needs a second one
+    if (!tplOn || !utt) return null;
+    const ph = vTplP(it.c); if (!VTPL.add(ph, utt, 'cal')) return null;
+    return (VTPL.data.items[ph] || []).filter(x => x.src === 'cal').length < 2;
+  };
+  vtListen((heard, alts) => withUtt(() => {
     let res = 'ok', note;
+    const again = tplTake();
     if (it.kind === 'phr') {
       const rank = vRank(alts), top = rank[0];
       if (top && top.c.key === it.c.key && top.s >= 0.7) note = 'Entès a la primera: <i>«' + vEsc(heard) + '»</i> ✓';
@@ -5654,8 +5730,15 @@ function calListen() {
       else if (!hk || hk.length < 2 || other) { res = 'dubte'; note = 'He sentit <i>«' + vEsc(heard) + '»</i>' + (other ? ', que sembla «' + vEsc(other.say) + '»' : '') + '. No ho aprenc: torna-ho a provar o salta-la.'; CAL.i--; }
       else { voiceTeachEx(hk, it.ek); res = 'apres'; note = 'He sentit <i>«' + vEsc(heard) + '»</i>: ara ja sé que és «' + vEsc(it.say) + '».'; }
     }
+    if (again !== null && res === 'dubte') { res = 'veu'; CAL.i++; note = 'He sentit <i>«' + vEsc(heard) + '»</i>. El text no l\'encerta, però ja tinc gravada <b>la teva veu</b>: la reconeixeré igualment.'; }
+    if (again) { CAL.i--; note += ' Digues-ho <b>una altra vegada</b>, per tenir-ne dues.'; }
     vlog('calib', heard, it.say + ' → ' + res); CAL.results.push(res); CAL.i++; calShow(note);
-  }, why => calShow('<span style="color:var(--ecarlate)">' + why + '</span>'));
+  }), why => withUtt(() => {
+    const again = tplTake();                                       // the text recogniser heard nothing it knows, but the voice was recorded
+    if (again === null) { calShow('<span style="color:var(--ecarlate)">' + why + '</span>'); return; }
+    CAL.results.push('veu'); if (!again) CAL.i++;
+    calShow('Ja tinc gravada <b>la teva veu</b>.' + (again ? ' Digues-ho <b>una altra vegada</b>, per tenir-ne dues.' : ''));
+  }));
 }
 
 function loop(now) {
@@ -6369,28 +6452,37 @@ function buildLevel9() {
     A.fence([[60, 28], [60, 34]]),
     A.label('Camp d\'instrucció', 18, 10, { kind: 'place', scale: 0.55 }), A.label('Les granges', 82, 4, { kind: 'place', scale: 0.5 })
   );
-  const st = { base: 0, amb: false, fin: false, noMic: true };   // 3D port (owner 2026-11-27): no voice until it is added; the orders go by the buttons
+  const st = { base: 0, amb: false, fin: false, noMic: false };   // 3D port (owner 2026-12-03): the voice is back, as in the web, and still optional
   window.L9noMic = () => { st.noMic = true; lastKey = ''; };               // sense micròfon: es pot completar el nivell amb els botons
   const ordOk = id => LASTORD.id === id && LASTORD.n > st.base && (LASTORD.voice || !voiceSupported() || st.noMic);
   const fired = () => !!(co.volley && co.volley.ok);
   const arm = () => st.noMic ? (co.arm === 'portez' ? 'Prem <b>Mosquet › Apprêtez</b>.' : co.arm === 'apprete' ? 'Prem <b>Joue</b>.' : co.arm === 'joue' ? 'Prem <b>Feu!</b>.' : 'Estan descarregats: <b>Mosquet › Chargez</b>.') : co.arm === 'portez' ? 'Digues <b>«Apprêtez – vos armes!»</b>.' : co.arm === 'apprete' ? 'Digues <b>«Joue!»</b>.' : co.arm === 'joue' ? 'Digues <b>«Feu!»</b>.' : 'Estan descarregats: <b>Mosquet → Chargez</b>.';
   const ALL = ['gir', 'mov', 'pace', 'parfile', 'bataille', 'align', 'obl', 'conv', 'tournez', 'ligne', 'form', 'repos', 'musket'];
   const steps = [
-    { title: 'Instrucció i sorpresa', pose: 'serios', hl: [], unlock: ALL, tag: 'Benvinguda', intro: true, btn: 'Endavant',
+    { title: 'Ordres amb veu', pose: 'serios', hl: [], unlock: ALL, tag: 'Benvinguda', intro: true, btn: 'Endavant',
       text: ['Respira, <b>chasseur</b>: els austríacs han fugit, de moment. Aprofitem la calma per <b>entrenar maniobres</b>.',
-        'Els oficials no apretaven botons: <b>cridaven les ordres</b>. Cada cop que en dones una, la veuràs escrita a la bombolla, tal com la cridaria un oficial.'],
+        'I avui t\'ensenyaré un truc de debò: <b>pots parlar-me</b>. Els oficials no apretaven botons: cridaven les ordres. Fes-ho tu també.'],
       done: () => TUT.intro },
-    { title: 'Preventiva i executiva', pose: 'serios', tag: 'Les ordres', hl: [], unlock: ALL, btn: 'Entesos', ack: true,
-      text: ['Una ordre té <b>dues parts</b>: la <b>preventiva</b> (<i>«En avant…»</i>), que avisa, i l\'<b>executiva</b> (<i>«…marche!»</i>), que fa moure la tropa. Fixa-t\'hi a les bombolles mentre practiquem quatre ordres.'],
-      done() { return !!this.acked; } },
+    { title: 'Activa la veu', pose: 'assenyala', unlock: ALL, hl: [], hlMic: true, mini: () => voiceSupported() ? 'Prem el botó <b>Veu</b> (el micròfon damunt del mapa, al costat de Centrar) i accepta el permís del micròfon. La primera vegada es fa una petita prova.<br><button type="button" class="btn-sec" style="margin-top:6px;padding:4px 10px" onclick="L9noMic()">No puc fer servir el micròfon</button>' : 'El teu navegador no admet la veu: practicarem amb els botons.',
+      done: () => VOICE.on || !voiceSupported() || st.noMic },
+    // 3D port (owner 2026-12-03): the Sala d'instrucció, optional. Le Jay records how the player says each order, so
+    // that an accent does not matter (voicetpl.js). Skipped without a microphone or when the voice is already recorded.
+    { title: 'La sala d\'instrucció', pose: 'pensa', tag: 'Opcional', hl: [], unlock: ALL, btn: 'Ara no', ack: true,
+      text: ['Abans de començar, si vols, <b>t\'escolto dir cada ordre</b> dues vegades i les guardo tal com les dius tu. Així t\'entendré <b>encara que el teu francès no sigui perfecte</b>: et compararé amb tu mateix, no amb un francès de París.',
+        'Començo per les ordres més útils i ho pots deixar quan vulguis: amb les deu primeres ja n\'hi ha prou, i el que no gravis ara ho aniré aprenent mentre jugues. Ho pots repetir a <b>Configuració › Veu › Calibrar la veu</b>.<br><button type="button" class="btn-main" style="margin-top:8px" onclick="L9sala()">Entrar a la sala d\'instrucció</button>'],
+      done() { return !!this.acked || st.noMic || !VOICE.on || !window.VTPL || VTPL.phrases().length >= 4; } },
+    { title: 'Preventiva i executiva', pose: 'serios', tag: 'La veu', hl: [], unlock: ALL, btn: 'Entesos', ack: true,
+      text: ['Una ordre té <b>dues parts</b>: la <b>preventiva</b> (<i>«En avant…»</i>), que avisa, i l\'<b>executiva</b> (<i>«…marche!»</i>), que fa moure la tropa. Digues la primera, fes una breu pausa i crida la segona.',
+        'Parla <b>en francès</b>, clar i fort. A sota veuràs què t\'ha entès el joc. Si no ho encerta del tot, no passa res: ell va aprenent com parles.'],
+      done() { return !!this.acked || st.noMic || !voiceSupported(); } },
     { title: 'En avant', pose: 'assenyala', unlock: ALL, hl: [], enter() { st.base = LASTORD.n; },
       mini: () => st.noMic ? 'Prem <b>En avant</b> a la rosa (o la tecla <b>W</b>).' : 'Digues en veu alta: <b>«En avant… marche!»</b>', done: () => ordOk('MA-01') },
     { title: 'Halte', pose: 'assenyala', unlock: ALL, hl: [], enter() { st.base = LASTORD.n; },
-      mini: () => st.noMic ? 'Ara atura\'ls: prem <b>HALTE</b>.' : 'Ara atura\'ls: prem <b>HALTE</b>.', done: () => ordOk('HALTE') && co.state === 'parat' },
+      mini: () => st.noMic ? 'Ara atura\'ls: prem <b>HALTE</b>.' : 'Ara atura\'ls: <b>«Halte!»</b>', done: () => ordOk('HALTE') && co.state === 'parat' },
     { title: 'Contremarche', pose: 'assenyala', unlock: ALL, hl: [], enter() { st.base = LASTORD.n; },
-      mini: () => co.state !== 'parat' || busy() ? 'Espera que acabin de moure\'s…' : (st.noMic ? 'Mitja volta de tota la unitat: <b>Formacions › Contremarche</b>.' : 'Mitja volta de tota la unitat: <b>Formacions › Contremarche</b>.'), done: () => ordOk('CD-06') && co.state === 'parat' && !busy() },
+      mini: () => co.state !== 'parat' || busy() ? 'Espera que acabin de moure\'s…' : (st.noMic ? 'Mitja volta de tota la unitat: <b>Formacions › Contremarche</b>.' : 'Mitja volta de tota la unitat: <b>«Contremarche!»</b>'), done: () => ordOk('CD-06') && co.state === 'parat' && !busy() },
     { title: 'Chargez', pose: 'assenyala', unlock: ALL, hl: [], enter() { st.base = LASTORD.n; },
-      mini: () => co.arm === 'charge' ? 'Carregant… espera que els rellotges es posin en <b>verd</b>.' : (st.noMic ? 'Carrega els mosquets: <b>Mosquet › Chargez</b>.' : 'Carrega els mosquets: <b>Mosquet › Chargez</b>.'), done: () => ordOk('LS-01') && co.loaded },
+      mini: () => co.arm === 'charge' ? 'Carregant… espera que els rellotges es posin en <b>verd</b>.' : (st.noMic ? 'Carrega els mosquets: <b>Mosquet › Chargez</b>.' : 'Carrega els mosquets: <b>«Chargez – vos armes!»</b>'), done: () => ordOk('LS-01') && co.loaded },
     { title: 'Ens han tornat a atacar!', pose: 'louis', unlock: ALL, hl: [],
       enter() {
         const c = unitCentre(), h = co.members[0].h; st.amb = true;
@@ -6398,13 +6490,14 @@ function buildLevel9() {
         e.reload = 40; ENEMY.push(e);
         reac('louis', '<b>Louis:</b> Chasseur, ens han tornat a atacar!', 5000);
       },
-      mini: () => co.chaos ? '…' : co.state !== 'parat' ? (st.noMic ? 'Atura\'t: prem <b>HALTE</b>.' : 'Atura\'t: <b>«Halte!»</b>') : arm(), resetStep: () => 5, done: () => fired() },
+      mini: () => co.chaos ? '…' : co.state !== 'parat' ? (st.noMic ? 'Atura\'t: prem <b>HALTE</b>.' : 'Atura\'t: <b>«Halte!»</b>') : arm(), resetStep: () => 7, done: () => fired() },
     { title: 'Han fugit', pose: 'aprova', unlock: ALL, hl: [], mini: 'Els austríacs tornen a fugir!', done: () => false }
   ];
+  window.L9sala = () => { steps[2].acked = true; TUT.dismissed = true; tutShow(); tutSnap(); openCalib(); };
   return {
     w: W, h: H, start: { x: 14, y: 40 }, obstacles: [], scene: MapKit.scene(sc), zone: null, musket: true, driftScale: 0.5, goalHeading: 0, minMen: 6,
     enemies: [],
-    tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 2 },
+    tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 4 },
     onReset() { st.amb = false; st.fin = false; },
     onMicFail() { st.noMic = true; },
     tick(dt) {
@@ -6412,11 +6505,12 @@ function buildLevel9() {
     },
     win: () => st.fin && performance.now() - co.volley.t > 5500,
     objectives: [
-      { t: 'Donar quatre ordres: En avant, Halte, Contremarche i Chargez', ok: () => TUT.step >= 6 },
+      { t: 'Activar el mode de veu', ok: () => TUT.step >= 2 },
+      { t: 'Dictar quatre ordres: En avant, Halte, Contremarche i Chargez', ok: () => TUT.step >= 8 },
       { t: 'Disparar contra els austríacs que tornen', ok: () => st.amb && fired() }
     ],
-    goalText: 'Dona quatre ordres i fes foc contra els austríacs quan tornin.',
-    endText: 'Molt bé, chasseur: has practicat les ordres i has rebutjat els austríacs quan han tornat. A partir d\'ara, el teu regiment t\'obeeix.'
+    goalText: 'Activa la veu, dicta quatre ordres i fes foc contra els austríacs quan tornin.',
+    endText: 'Molt bé, chasseur: has donat les ordres amb la teva veu i has rebutjat els austríacs. A partir d\'ara, el teu regiment t\'obeeix.'
   };
 }
 
@@ -7369,7 +7463,7 @@ LEVELS.push({ n: 5, title: 'Cansament i desordre', desc: 'Coneix el sergent-majo
 LEVELS.push({ n: 6, title: 'La guerra comença', desc: 'Carrega el mosquet, avança cap a una unitat austríaca i dispara-li.', build: buildLevel6 });
 LEVELS.push({ n: 7, title: 'Foc recte i foc oblic', desc: 'Dos regiments austríacs es giraran i et dispararan: dispara primer, en oblic i de cara, i cobreix-te amb els arbres.', build: buildLevel7 });
 LEVELS.push({ n: 8, title: 'Els tiradors', desc: 'Obre files i avança disparant per cobrir la columna francesa davant d\'un regiment austríac.', build: buildLevel8 });
-LEVELS.push({ n: 9, title: 'Instrucció i sorpresa', desc: 'Practica quatre ordres senzilles i fes foc quan els austríacs tornin.', build: buildLevel9 });   // 3D port: no voice yet
+LEVELS.push({ n: 9, title: 'Ordres amb veu', desc: 'Activa el mode de veu, dicta quatre ordres senzilles i fes foc quan els austríacs tornin.', build: buildLevel9 });
 LEVELS.push({ n: 10, title: 'Marxant a la guerra', desc: 'Mena una companyia del 9e al costat d\'una altra que actua sola, contra dos regiments austríacs. El capità Le Jay et fa recarregar més de pressa.', build: buildLevel10 });
 
 const FREE = { build: buildFree };
@@ -7735,14 +7829,15 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.9.13"></script>
-<script src="cadre.js?v=1.9.13"></script>
+<script src="drill.js?v=1.9.14"></script>
+<script src="cadre.js?v=1.9.14"></script>
+<script src="voicetpl.js?v=1.9.14"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.9.13"></script>   <!-- three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.9.14"></script>   <!-- three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.
