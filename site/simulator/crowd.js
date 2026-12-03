@@ -41,7 +41,17 @@ export async function loadCrowd(T, url) {
   const boneIndex = Object.fromEntries(bones.map((b, i) => [b.name, i]));
   const bind = skinned[0].bindMatrix.clone();
   const boneInverses = skel.boneInverses.map(m => m.clone());
-  return { clips, tex, NB, H, W0, rows, boneIndex, boneInverses, lods: skinned.map(s => s.geometry), material: skinned[0].material, bind, BAKE_FPS };
+  return { clips, tex, data, NB, H, W, W0, rows, boneIndex, boneInverses, lods: skinned.map(s => s.geometry), material: skinned[0].material, bind, BAKE_FPS };
+}
+
+// The skinning matrix of one bone in a clip at time t (armature space, as the shader reads it), for the game's own
+// pieces that follow a man's hands without being skinned (the fanion on the sergeant's musket).
+export function boneMatrix(T, C, bone, clip, t, loop, out = new T.Matrix4()) {
+  const c = C.clips[clip] || C.clips.garde, b = C.boneIndex[bone];
+  let f = Math.round(t * C.BAKE_FPS); f = loop ? ((f % c.frames) + c.frames) % c.frames : Math.max(0, Math.min(c.frames - 1, f));
+  const r = c.start + f, band = Math.floor(r / C.H), y = r % C.H, W = C.W;
+  const o = ((y * W) + band * C.W0 + b * 4) * 4;
+  return out.fromArray(C.data, o);
 }
 
 // One instanced layer (a LOD of the chasseur, or a prop rigid on one bone): geometry with skinIndex/skinWeight;
@@ -102,23 +112,4 @@ export function onBone(T, C, geo, bone, unitsPerMetre) {
   g.setAttribute('skinWeight', new T.Float32BufferAttribute(new Float32Array(n * 4).map((v, i) => i % 4 ? 0 : 1), 4));
   if (!g.index) g.setIndex([...Array(n).keys()]);
   return g;
-}
-
-// Another uniform on the same skeleton (models/austrian.glb, models/jager.glb: three LODs rigged by the same landmarks,
-// so their rest pose is the chasseur's): only the meshes are taken, and each vertex's bone numbers are turned into the
-// chasseur's by bone name, so that they play the clips baked in C.
-export async function loadSkinGeo(T, url, C) {
-  const { GLTFLoader } = await import('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/GLTFLoader.js');
-  const gltf = await new GLTFLoader().loadAsync(url);
-  const skinned = [];
-  gltf.scene.traverse(o => { if (o.isSkinnedMesh) skinned.push(o); });
-  skinned.sort((a, b) => b.geometry.index.count - a.geometry.index.count);
-  const lods = skinned.map(s => {
-    const g = s.geometry, map = s.skeleton.bones.map(b => C.boneIndex[b.name] ?? 0), si = g.attributes.skinIndex;
-    const out = new Uint16Array(si.count * 4);
-    for (let i = 0; i < si.count * 4; i++) out[i] = map[si.array[i]];
-    g.setAttribute('skinIndex', new T.Uint16BufferAttribute(out, 4));
-    return g;
-  });
-  return { lods, material: skinned[0].material };
 }

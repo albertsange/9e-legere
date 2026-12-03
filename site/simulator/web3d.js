@@ -1063,19 +1063,31 @@
   // and the sergeants with the spontoon, until each has its model, and for all men with Configuració → Gràfics → Soldats
   // → Simples. The simulation is untouched: each man's clip and time are chosen here from what the figure would show
   // (the musket's position, his walk, the web's loading progress, the way he falls).
-  const SKIN = { ready: false, keys: { fr: 'models/chasseur.glb', au: 'models/austrian.glb', jg: 'models/jager.glb' }, set: {}, gun: null, C: null };
+  const SKIN = { ready: false, keys: { fr: 'models/chasseur.glb', au: 'models/austrian.glb', jg: 'models/jager.glb' }, set: {}, Cs: {}, guns: {}, ins: null, C: null };
   const SKIN_K = 0.85, SKIN_MAX = 400, SKIN_LOD = [22, 60];                    // metres per model unit (author_drill SCALE); LOD distances
   (async () => {
     try {
       const ver = typeof GAME_VERSION === 'string' ? '?v=' + GAME_VERSION : '';
       const CR = await import('./crowd.js' + ver), C = await CR.loadCrowd(T3, SKIN.keys.fr + ver);
-      const geos = { fr: { lods: C.lods, material: C.material } };
-      for (const k of ['au', 'jg']) geos[k] = await CR.loadSkinGeo(T3, SKIN.keys[k] + ver, C);
-      for (const k in geos) SKIN.set[k] = geos[k].lods.map(g => { const L = CR.crowdLayer(T3, C, g, geos[k].material, SKIN_MAX); scene.add(L.mesh); return L; });
+      // each model has its own skeleton, fitted to its arms, and its own drill clips (owner 2026-12-03: with one
+      // shared skeleton the Austrians' and jägers' arms turned about joints outside them)
+      SKIN.Cs.fr = C;
+      for (const k of ['au', 'jg']) SKIN.Cs[k] = await CR.loadCrowd(T3, SKIN.keys[k] + ver);
       // the game's musket (musketGeo: butt at the origin, along +Y) on the Musket bone, whose origin is the trigger
       const mg = musketGeo.clone().translate(0, -0.37, 0);
-      SKIN.gun = CR.crowdLayer(T3, C, CR.onBone(T3, C, mg, 'Musket', 1 / SKIN_K), { color: new T3.Color('#ffffff') }, SKIN_MAX * 3);
-      SKIN.gun.mesh.material.vertexColors = true; scene.add(SKIN.gun.mesh);
+      for (const k in SKIN.Cs) {
+        const Ck = SKIN.Cs[k];
+        SKIN.set[k] = Ck.lods.map(g => { const L = CR.crowdLayer(T3, Ck, g, Ck.material, SKIN_MAX); scene.add(L.mesh); return L; });
+        const G = CR.crowdLayer(T3, Ck, CR.onBone(T3, Ck, mg, 'Musket', 1 / SKIN_K), { color: new T3.Color('#ffffff') }, SKIN_MAX);
+        G.mesh.material.vertexColors = true; scene.add(G.mesh); SKIN.guns[k] = G;
+      }
+      // sergent-major Louis (owner 2026-12-03): the chasseur in his own texture (models/louis.jpg: the silver band of the
+      // shako, silver threads in the epaulettes); his laces and chevrons, like every man's, are pieces on the arm's bones
+      const lt = await new T3.TextureLoader().loadAsync('models/louis.jpg' + ver);
+      lt.flipY = false; lt.colorSpace = T3.SRGBColorSpace;
+      SKIN.set.lo = C.lods.map(g => { const L = CR.crowdLayer(T3, C, g, { map: lt }, 8); scene.add(L.mesh); return L; });
+      SKIN.Cs.lo = C; SKIN.guns.lo = SKIN.guns.fr;
+      SKIN.ins = skInsignia(CR, C); SKIN.CR = CR;
       SKIN.C = C; SKIN.ready = true; window.V3D_SKIN = SKIN;
       console.info('web3d: modelled men ready (' + Object.keys(C.clips).length + ' clips)');
       // the officer (models/officer.glb: Captain Le Jay, his own skeleton with the Sabre bone on the right hand and the
@@ -1086,14 +1098,126 @@
       SKIN.of.sab.mesh.material.vertexColors = true; scene.add(SKIN.of.sab.mesh);
     } catch (e) { console.warn('web3d: the modelled men could not load (' + (e && e.message) + '); the figures are kept.'); }
   })();
-  const SK_POSE = { portez: 'garde', sergeant: 'garde', volonte: 'garde', bras: 'garde', epaule: 'garde', repose: 'reposez', charge: 'charge',
+  // Sleeve insignia on the modelled men (owner 2026-12-03: the corporals' and sergeants' laces were lost; then: "they
+  // do not follow the shape of the arm"): the laces and chevrons of the figures (section 3b) laid on the sleeve itself.
+  // In the frame of the forearm or upper-arm bone, every point of a lace or a chevron is cast onto the model's own
+  // surface from outside and lifted a hair above it, so the ribbon follows the sleeve's shape; the pieces are small
+  // skinned layers that play each man's clip.
+  function skInsignia(CR, C) {
+    const names = Object.keys(C.boneIndex), bn = (s) => names.find(n => n.replace(/^mixamorig:?/, '') === s);
+    const lod = C.lods[0], pos = lod.attributes.position, idx = lod.index, K = 1 / SKIN_K;   // model units per metre
+    const BI = (b) => C.boneInverses[C.boneIndex[b]], Y = new T3.Vector3(0, 1, 0);
+    const ray = new T3.Raycaster(), _o = new T3.Vector3(), _d = new T3.Vector3(), _n = new T3.Vector3();
+    function sleeve(b, child) {                  // the model's triangles round the bone, in the bone's frame (model units)
+      const T = new T3.Matrix4().copy(BI(b)).multiply(C.bind);
+      const len = new T3.Vector3().setFromMatrixPosition(new T3.Matrix4().copy(BI(child)).invert()).applyMatrix4(BI(b)).y;
+      const P = [], UV = [], q = [new T3.Vector3(), new T3.Vector3(), new T3.Vector3()], uv = lod.attributes.uv;
+      for (let i = 0; i < idx.count; i += 3) {
+        for (let j = 0; j < 3; j++) q[j].fromBufferAttribute(pos, idx.getX(i + j)).applyMatrix4(T);
+        const cy = (q[0].y + q[1].y + q[2].y) / 3, cr = Math.hypot((q[0].x + q[1].x + q[2].x) / 3, (q[0].z + q[1].z + q[2].z) / 3);
+        if (cy > -0.1 * len && cy < 1.1 * len && cr < 0.16) for (let j = 0; j < 3; j++) { P.push(q[j].x, q[j].y, q[j].z); UV.push(uv.getX(idx.getX(i + j)), uv.getY(idx.getX(i + j))); }
+      }
+      const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T3.Float32BufferAttribute(UV, 2));
+      const mesh = new T3.Mesh(g, new T3.MeshBasicMaterial({ side: T3.DoubleSide })); mesh.updateMatrixWorld();
+      return { len, mesh };
+    }
+    // the model's texture, read once: a point of the sleeve painted scarlet is the cuff's flap (the sardinette), which
+    // the laces must not cover (owner 2026-12-03)
+    const img = C.material.map && C.material.map.image, TW = img ? img.width : 0, TH = img ? img.height : 0;
+    let tex = null;
+    if (img) { const cv = document.createElement('canvas'); cv.width = TW; cv.height = TH; const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0); tex = cx.getImageData(0, 0, TW, TH).data; }
+    const scarlet = (uv) => {
+      if (!tex || !uv) return false;
+      const o = (Math.min(TH - 1, Math.max(0, Math.floor(uv.y * TH))) * TW + Math.min(TW - 1, Math.max(0, Math.floor(uv.x * TW)))) * 4;
+      return tex[o] > 100 && tex[o + 1] < 64 && tex[o + 2] < 77;
+    };
+    // the point of the sleeve at height y and angle th (about the bone, th = 0 along e1), lifted by `lift` units; .flap
+    // tells whether it lies on the flap
+    function onSleeve(S, e1, e2, th, y, lift) {
+      _d.copy(e1).multiplyScalar(Math.cos(th)).addScaledVector(e2, Math.sin(th));
+      _o.set(0, y, 0).addScaledVector(_d, 0.5); ray.set(_o, _n.copy(_d).negate()); ray.far = 0.5;
+      const h = ray.intersectObject(S.mesh, false)[0];
+      const p = h ? h.point.clone().addScaledVector(_d, lift) : new T3.Vector3(0, y, 0).addScaledVector(_d, 0.07 + lift);
+      p.flap = !!h && scarlet(h.uv); return p;
+    }
+    function ribbon(A, B, hex, closed, skip) {    // a strip between two rows of points (skip[i]: leave out the i-th quad)
+      const P = [], n = A.length, m = closed ? n : n - 1;
+      for (let i = 0; i < m; i++) { if (skip && skip[i]) continue; const j = (i + 1) % n; P.push(...A[i].toArray(), ...B[i].toArray(), ...A[j].toArray(), ...A[j].toArray(), ...B[i].toArray(), ...B[j].toArray()); }
+      const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
+      const c = new T3.Color(hex), cs = new Float32Array(P.length); for (let i = 0; i < cs.length; i += 3) { cs[i] = c.r; cs[i + 1] = c.g; cs[i + 2] = c.b; }
+      g.setAttribute('color', new T3.BufferAttribute(cs, 3)); return g;
+    }
+    const basis = (b, side) => {                  // e1: the arm's outer side, square to the bone; e2 completes the frame
+      const e1 = new T3.Vector3(side, 0, 0).transformDirection(BI(b)); e1.addScaledVector(Y, -e1.y).normalize();
+      return [e1, new T3.Vector3().crossVectors(Y, e1)];
+    };
+    // laces above the cuff (docs/PORT_AUDIT.md, the Godot port's insignia shader): 36 mm broad, a 5 mm red edge on each
+    // side, 10 mm apart, slanting (owner 2026-12-03: "the sergeants' and corporals' laces go diagonally"): the lace rises
+    // towards the back of the sleeve, 0.8 of the distance across the arm (the Godot shader's 0.3 read as level)
+    const lace = (b, child, side, n, hex, edge) => {
+      const S = sleeve(b, child), [e1, e2] = basis(b, side), N = 28, P = [], SLOPE = 0.8, FROM = 0.11;
+      const fr = new T3.Vector3(0, 0, 1).transformDirection(BI(b)); fr.addScaledVector(Y, -fr.y).normalize();   // the man's front
+      const row = (d0, lift) => Array.from({ length: N }, (_, i) => {   // the sleeve d0 m above the wrist, slanted
+        const th = i / N * 2 * Math.PI; let p = onSleeve(S, e1, e2, th, S.len - d0 * K, lift);
+        for (let it = 0; it < 2; it++) p = onSleeve(S, e1, e2, th, S.len - (d0 - SLOPE * (p.x * fr.x + p.z * fr.z) * SKIN_K) * K, lift);
+        return p;
+      });
+      // the lowest lace sits just above the cuff's flap (owner 2026-12-03: "a little higher"): from FROM upwards, the
+      // first height at which no point of the lace lies on the flap, plus a few millimetres
+      let lo = FROM;
+      const onFlap = (d) => [d, d + 0.012, d + 0.024, d + 0.036].some(x => row(x, 0).some(p => p.flap));
+      while (lo < 0.2 && onFlap(lo)) lo += 0.004;
+      lo += 0.006;
+      for (let k = 0; k < n; k++) {
+        const d0 = lo + k * 0.046, R = [row(d0, 0.005), row(d0 + 0.005, 0.005), row(d0 + 0.018, 0.004), row(d0 + 0.031, 0.005), row(d0 + 0.036, 0.005)];
+        // where the lace meets the flap it passes under it: those quads are left out across the whole lace
+        const skip = Array.from({ length: N }, (_, i) => R.some(r => r[i].flap || r[(i + 1) % N].flap));
+        if (edge) {
+          P.push(ribbon(R[0], R[1], edge, true, skip));
+          P.push(ribbon(R[1], R[3], hex, true, skip));
+          P.push(ribbon(R[3], R[4], edge, true, skip));
+        } else P.push(ribbon(R[0], R[4], hex, true, skip));
+      }
+      return merge(P);
+    };
+    const chev = (n, hex, edge) => {             // chevrons, point up, on the outer side of the left upper arm
+      const b = bn('LeftArm'), S = sleeve(b, bn('LeftForeArm')), [e1, e2] = basis(b, 1), r = onSleeve(S, e1, e2, 0, 0.5 * S.len, 0).setY(0).length();
+      const L = 0.075 * K, w = 0.02 * K, ang = 0.6, P = [];
+      // a bar from the apex (arc s = 0, height yA) down and out; points in (arc, height), cast onto the sleeve
+      const bar = (yA, sx, w0, w1, hexB, lift) => {
+        const dx = sx * Math.cos(ang), dy = Math.sin(ang), A = [], B = [];
+        for (let k = 0; k <= 6; k++) {
+          const t = k / 6 * L, s0 = dx * t, y = yA + dy * t;
+          A.push(onSleeve(S, e1, e2, (s0 - sx * dy * 0) / r, y + w0, lift)); B.push(onSleeve(S, e1, e2, s0 / r, y + w1, lift));
+        }
+        return ribbon(A, B, hexB, false);
+      };
+      for (let i = 0; i < n; i++) for (const sx of [-1, 1]) {
+        const yA = 0.42 * S.len + i * 0.036 * K;
+        P.push(bar(yA, sx, -w / 2, w / 2, hex, 0.004));
+        if (edge) P.push(bar(yA, sx, w / 2, w / 2 + 0.006 * K, edge, 0.005));
+      }
+      return [[b, merge(P)]];
+    };
+    const arms = (n, hex, edge) => [['LeftForeArm', 'LeftHand', 1], ['RightForeArm', 'RightHand', -1]].map(([b, c, sd]) => [bn(b), lace(bn(b), bn(c), sd, n, hex, edge)]);
+    const defs = { cpl: arms(2, '#f4f1e8', '#b3261e'), sg: arms(1, '#d9dde2', '#b3261e'), sgm: arms(2, '#d9dde2', '#b3261e'),
+      c1: chev(1, '#b3261e'), c2: chev(2, '#b3261e'), c3: chev(3, '#b3261e'), s3: chev(3, '#d9dde2', '#b3261e') };
+    const Ls = {};
+    for (const [k, list] of Object.entries(defs)) Ls[k] = list.map(([b, g]) => {
+      const lay = CR.crowdLayer(T3, C, CR.onBone(T3, C, g, b, 1), { color: new T3.Color('#ffffff') }, 64);
+      lay.mesh.material.vertexColors = true; lay.mesh.material.side = T3.DoubleSide; lay.mesh.castShadow = false; scene.add(lay.mesh); return lay;
+    });
+    return Ls;
+  }
+  const SK_POSE = { portez: 'garde', sergeant: 'sergent', volonte: 'garde', bras: 'garde', epaule: 'garde', repose: 'reposez', charge: 'charge',
     apprete: 'apprete', joue: 'joue', croise: 'croise' };
   // the 9e's other companies (al) and its sergeants (sg) wear the chasseur's coat: the same model for now
   const SK_ALIAS = { al: 'fr', sg: 'fr' }, skKey = (k) => SK_ALIAS[k] || k;
   // the officers with the sabre: Le Jay ('of') and the French regiments' officers wear the officer's model
   const skOff = (k, extra) => extra && extra.sabre && SKIN.of && (k === 'of' || skKey(k) === 'fr');
   const skOn = (k, extra) => SKIN.ready && gfx.men !== 'simple' && (skOff(k, extra) || SKIN.set[skKey(k)] && !(extra && (extra.sabre || extra.colour || extra.pike)));
-  const skLayers = () => SKIN.of ? [...Object.values(SKIN.set).flat(), SKIN.gun, ...SKIN.of.set, SKIN.of.sab] : [...Object.values(SKIN.set).flat(), SKIN.gun];
+  const skInsL = () => SKIN.ins ? Object.values(SKIN.ins).flat() : [];
+  const skLayers = () => SKIN.of ? [...Object.values(SKIN.set).flat(), ...Object.values(SKIN.guns), ...skInsL(), ...SKIN.of.set, SKIN.of.sab] : [...Object.values(SKIN.set).flat(), ...Object.values(SKIN.guns), ...skInsL()];
   function skBegin() { if (!SKIN.ready) return; for (const L of skLayers()) L.begin(); }
   function skEnd() {
     if (!SKIN.ready) return;
@@ -1103,6 +1227,7 @@
   function skLayer(k, x, y) { k = skKey(k); const d = Math.hypot(cam3.position.x - x, cam3.position.z - y); return SKIN.set[k][d < SKIN_LOD[0] ? 0 : d < SKIN_LOD[1] ? 1 : Math.min(2, SKIN.set[k].length - 1)]; }
   const skHead = (h) => Math.PI / 2 - h;                                       // web heading -> about Y (the model faces +Z)
   // a standing or walking man; a = his animation memory (anim), pose = POSE entry or null, ld = the web's loading 0..1
+  const _skm1 = new T3.Matrix4(), _skm2 = new T3.Matrix4();
   function skPut(k, m, x, y, h, a, pose, ld, extra, blob) {
     if (skOff(k, extra)) {                                                     // the officer: the sabre upright, standing or marching
       const O = SKIN.of, gy = hgt(x, y), hh = skHead(h), d = Math.hypot(cam3.position.x - x, cam3.position.z - y);
@@ -1113,9 +1238,13 @@
       if (blob && blob.n < MAXMEN * 3) BLOBS.setMatrixAt(blob.n++, _m4.compose(_v.set(x, gy + 0.03, y), _q.identity(), _s.set(1, 1, 1)));
       return;
     }
-    const C = SKIN.C, gy = hgt(x, y), rank1 = m && m.rank === 1;
+    if (extra && extra.lo && SKIN.set.lo) k = 'lo';                            // sergent-major Louis: his own texture
+    const C = SKIN.Cs[skKey(k)], gy = hgt(x, y), rank1 = m && m.rank === 1;
     let clip = pose ? SK_POSE[pose.name] || 'garde' : 'garde', t, loop = false;
-    if (a.amp > 0.35 && (clip === 'garde' || clip === 'reposez')) { clip = 'march'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.march.dur; loop = true; }
+    if (!C.clips[clip]) clip = 'garde';
+    if (a.amp > 0.35 && clip === 'sergent' && C.clips.march_sg) { clip = 'march_sg'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.march_sg.dur; loop = true; }
+    else if (clip === 'sergent') { t = SIM_T + a.seed * 4; loop = true; }
+    else if (a.amp > 0.35 && (clip === 'garde' || clip === 'reposez')) { clip = 'march'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.march.dur; loop = true; }
     else if (clip === 'charge') { if (rank1) clip = 'charge2'; t = Math.max(0, Math.min(1, ld)) * C.clips[clip].dur; }
     else if (clip === 'garde') { t = SIM_T + a.seed * 4; loop = true; }
     else {
@@ -1126,15 +1255,22 @@
     if (clip !== 'apprete' && clip !== 'joue' && clip !== 'joue2' && clip !== 'croise' && clip !== 'croise2' && clip !== 'reposez') a.skc = null;
     const hh = skHead(h);
     skLayer(k, x, y).put(x, gy, y, hh, clip, t, SKIN_K, loop);
-    SKIN.gun.put(x, gy, y, hh, clip, t, SKIN_K, loop);
+    SKIN.guns[skKey(k)].put(x, gy, y, hh, clip, t, SKIN_K, loop);
+    if (extra && extra.ins && SKIN.ins && C === SKIN.Cs.fr) for (const kind of extra.ins[0]) for (const L of SKIN.ins[kind] || []) L.put(x, gy, y, hh, clip, t, SKIN_K, loop);
+    if (clip === 'sergent' || clip === 'march_sg') {                            // the musket's frame, for the fanion at its muzzle
+      const B = SKIN.CR.boneMatrix(T3, C, 'Musket', clip, t, loop, _skm1), bi = C.boneInverses[C.boneIndex.Musket];
+      a.skMus = (a.skMus || new T3.Matrix4()).makeTranslation(x, gy, y).multiply(_skm2.makeRotationY(hh)).multiply(_skm2.makeScale(SKIN_K, SKIN_K, SKIN_K))
+        .multiply(B).multiply(_skm2.copy(bi).invert()).multiply(_skm2.makeScale(1 / SKIN_K, 1 / SKIN_K, 1 / SKIN_K)).multiply(_skm2.makeTranslation(0, -0.37, 0));
+      a.skMusT = SIM_T;
+    }
     if (blob && blob.n < MAXMEN * 3) BLOBS.setMatrixAt(blob.n++, _m4.compose(_v.set(x, gy + 0.03, y), _q.identity(), _s.set(1, 1, 1)));
   }
   // a fallen man: his death clip (die_knees ... die_sit, the same choice as the figures'), the musket on the ground
   function skDead(k, c) {
     if (!c.die) { c.die = DIE_KINDS[Math.floor(Math.random() * DIE_KINDS.length)]; c.dur = 2.2 + Math.random() * 0.8; }
-    const clip = 'die_' + c.die, D = SKIN.C.clips[clip] ? SKIN.C.clips[clip].dur : 2, u = Math.min(1, c.t / c.dur), h = c.a, gy = hgt(c.x, c.y);
+    const CK = SKIN.Cs[skKey(k)], clip = 'die_' + c.die, D = CK.clips[clip] ? CK.clips[clip].dur : 2, u = Math.min(1, c.t / c.dur), h = c.a, gy = hgt(c.x, c.y);
     skLayer(k, c.x, c.y).put(c.x, gy, c.y, skHead(h), clip, u * D, SKIN_K, false);
-    if (u < 0.08) SKIN.gun.put(c.x, gy, c.y, skHead(h), clip, u * D, SKIN_K, false);
+    if (u < 0.08) SKIN.guns[skKey(k)].put(c.x, gy, c.y, skHead(h), clip, u * D, SKIN_K, false);
     else {
       _q2.setFromAxisAngle(UPY, -h + 0.5).multiply(_mq.setFromEuler(_e.set(0, 0, -Math.PI / 2)));
       return _m5.compose(_v.set(c.x + Math.cos(h + 1.3) * 0.55 - Math.cos(h) * 0.2, gy + 0.04, c.y + Math.sin(h + 1.3) * 0.55 - Math.sin(h) * 0.2), _q2, _s.set(1, 1, 1));
@@ -1386,8 +1522,11 @@
     P.needsUpdate = true; C.cloth.geometry.computeVertexNormals(); C.staff.visible = C.cloth.visible = true;
   }
   function placeFanion(f, c, a) {
-    const base = _base.compose(_v.set(c.x, hgt(c.x, c.y), c.y), _q.setFromAxisAngle(UPY, -c.h), _s);
-    _m4.compose(a.pv, a.pq, _s); _m5.multiplyMatrices(base, _m4);                   // the musket's frame: the cloth at its muzzle
+    if (a.skMus && a.skMusT === SIM_T) _m5.copy(a.skMus);                       // a modelled sergeant: his musket's frame this frame
+    else {
+      const base = _base.compose(_v.set(c.x, hgt(c.x, c.y), c.y), _q.setFromAxisAngle(UPY, -c.h), _s);
+      _m4.compose(a.pv, a.pq, _s); _m5.multiplyMatrices(base, _m4);                 // the musket's frame: the cloth at its muzzle
+    }
     f.matrixAutoUpdate = false; f.matrix.copy(_m5).multiply(_m4.makeTranslation(0, 1.82, 0)).multiply(_m4.makeRotationY(Math.PI / 2 + 0.6 * Math.sin(SIM_T * 0.7)));
     f.matrixWorldNeedsUpdate = true;
     const P = f.geometry.attributes.position, B = f.userData.base, t = SIM_T;
@@ -2357,7 +2496,7 @@
     GUNS3.count = gi; GUNS3.instanceMatrix.needsUpdate = true; if (GUNS3.instanceColor) GUNS3.instanceColor.needsUpdate = true;
     let fi = 0;
     if (window.V3D_CADRE) for (const c of V3D_CADRE.list()) {
-      put(c.uni, c.ref, c.x, c.y, c.h, c.pose ? POSE[c.pose] : null, 0, 1, c.sabre ? { sabre: true } : c.role === 'gd' || c.role === 'gi' ? { ins: [['sg', 'c2'], ['sg']] } : c.role === 't' ? { ins: [['sgm', 's3'], ['sgm']] } : null, cadence(co));
+      put(c.uni, c.ref, c.x, c.y, c.h, c.pose ? POSE[c.pose] : null, 0, 1, c.sabre ? { sabre: true } : c.role === 'gd' || c.role === 'gi' ? { ins: [['sg', 'c2'], ['sg']] } : c.role === 't' ? { ins: [['sgm', 's3'], ['sgm']], lo: true } : null, cadence(co));
       if (c.fanion && fi < FANIONS.length) { const a = MEM.get(c.ref); if (a) placeFanion(FANIONS[fi++], c, a); }
     }
     // civilians (and idle soldiers) a level puts on the map (level.civils: [{ x, y, h, uni }]), with no weapon
