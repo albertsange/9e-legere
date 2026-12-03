@@ -170,3 +170,12 @@ window.WALK_ROUTES = [
     arrive: ['Ja hi som. Eixuga\'t com puguis.', 'Som a Châtelet. Plou a bots i barrals, i l\'exèrcit comença a passar el pont.'],
     qs: [['Qui és Saint-Just?', 'Un representant del Comitè de Salvació Pública. Té 26 anys, i amb ell no hi ha excuses: cal passar el Sambre.']] }
 ];
+
+// The open world of chapter I (campaign/c1-world.js builds its map, world.js its missions). Its entry is here, with the
+// other walks, so that interlude.js registers it at the start; the map itself is loaded with the walk pack (boot3d.js).
+window.WALK_ROUTES.push({
+  id: 'mon1', next: null, hours: [9, 9], title: 'Flandes i les Ardenes', tag: 'Món obert · 1792 – 1794', seed: 131,
+  desc: 'El món obert de la campanya: marxa lliurement pel país, ves on t\'envien les ordres, i recull pel camí les històries d\'en Biberon.',
+  from: 'El camp del 9e', village: 'Sautour', dest: { kind: 'town', name: 'Philippeville' }, guard: 'La guàrdia', river: true, wind: 1, water: true, world: true,
+  arrive: ['', '']
+});

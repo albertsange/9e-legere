@@ -173,8 +173,16 @@
     const s = Math.min(speed * dt * WALK.ahead(wrapA(a - c.h)), d);
     c.x += Math.cos(a) * s; c.y += Math.sin(a) * s; c.moving = s > 1e-4;
   }
-  function giveWay(c, men) {                                                      // a man walking into him: he steps aside
+  // A man walking into him: he steps aside. He turns to the way he steps and steps only as far as he faces it (he is
+  // never pushed sideways or backwards, owner, 3 December 2026); only a man closer than 0.25 m moves him at once, so
+  // nobody walks through him.
+  function giveWay(c, men, dt = 1 / 30) {
+    const x0 = c.x, y0 = c.y;
     for (const m of men) { const dx = c.x - m.x, dy = c.y - m.y, d = Math.hypot(dx, dy); if (d < RULES.cadreGap && d > 1e-6) { c.x = m.x + dx / d * RULES.cadreGap; c.y = m.y + dy / d * RULES.cadreGap; } }
+    const mx = c.x - x0, my = c.y - y0; if (Math.hypot(mx, my) < 1e-6 || c.h === undefined) return;
+    const dir = Math.atan2(my, mx), e = wrapA(dir - c.h); c.h += Math.sign(e) * Math.min(Math.abs(e), TURN * dt);
+    const k = WALK.ahead(wrapA(dir - c.h)); c.x = x0 + mx * k; c.y = y0 + my * k;
+    for (const m of men) { const dx = c.x - m.x, dy = c.y - m.y, d = Math.hypot(dx, dy); if (d < 0.25 && d > 1e-6) { c.x = m.x + dx / d * 0.25; c.y = m.y + dy / d * 0.25; } }
   }
 
   // ---- the cadre of every other regiment (view only: it neither fires nor falls, as the company's) ----
@@ -221,7 +229,7 @@
     let st = CAD.get(u);
     if (!st) { st = {}; for (const k in p) st[k] = { role: k, x: p[k].x, y: p[k].y, h: p[k].h }; CAD.set(u, st); }
     const live = u.men.filter(v => v.alive && !v.fl), sp = Math.max(RULES.cadreWalk, speed('reinforce') * 1.4);
-    for (const k in p) { walkCadre(st[k], p[k], p[k].h, live, u.h, sp, dt); giveWay(st[k], live); }
+    for (const k in p) { walkCadre(st[k], p[k], p[k].h, live, u.h, sp, dt); giveWay(st[k], live, dt); }
     return st;
   }
   // The units that carry a cadre: drilled foot of both sides that still stands.

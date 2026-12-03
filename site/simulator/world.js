@@ -1,0 +1,603 @@
+// 9e Simulator · web3d prototype: the open world of campaign chapter I (owner, 3 December 2026).
+//
+// The map is built by campaign/c1-world.js from the ten walks; the column is steered as on every walk (interlude.js,
+// W A S D). This file adds what makes it a world:
+// - Orders: a courier brings the order of the day (the next mission of chapter I that is not yet won); the compass,
+//   the minimap and the map point to its place. At the place, Halte before the guard and the mission opens (the level,
+//   with its context cinematic). A place whose mission is not yet due tells you so; a won mission may be played again.
+//   After a level, «Tornar al món obert» brings the company back: after a victory, to the start of the next walk, months
+//   later, with the next order; otherwise to the place it left.
+// - Time: a clock (an hour every 90 s, three times faster at the quick march), the light of the hour, and camp at night.
+// - The company's state: fatigue, morale, bread, shoes, flints and pay (sous). They tell a little in the missions
+//   (owner): fatigue and worn shoes lower the men's energy at the start, high or low morale steadies or loosens the ranks.
+// - The cantinière at every camp sells bread, brandy, shoes, flints and tobacco, and buys the enemy's buttons.
+// - Things to find: Biberon's histories (the walks' stops, ◆), the men's letters home, assignats on the roads, a trophy at
+//   every field we won, and the viewpoints (windmills and church towers): halt below one to climb it and the map of the
+//   country round it is drawn; from then on the company may travel to it.
+// - The map (M): the Ferraris map of the Austrian Netherlands, drawn from the world's own ground, with the fog where the
+//   company has not been. The company (P): its men with their names, stripes and wounds, and the honours of the fanion.
+// The texts are in Catalan; the English is in i18n/en.json.
+(() => {
+  'use strict';
+  const tr = s => (typeof i18nTr === 'function' ? i18nTr(s) : s);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const KEY = '9e_world_v1', ID = 'mon1';
+  const D = () => window.WALK_OPEN && window.WALK_OPEN[ID];
+  const IL = () => window.INTERLUDE;
+  const ST = () => IL().state;
+  const inWorld = () => !!(level && level.walk === ID && screen === 'game');
+  const FOG_C = 50;                                                         // the fog's cells (m)
+
+  // ---------- the saved state ----------
+  const def = () => ({ hour: 11, day: 0, hungerT: 0, found: {}, views: {}, items: {}, fog: [], stats: { fat: 10, mor: 65, pa: 6, sab: 90, ped: 24, sous: 20 },
+    men: null, pos: null, seenOrder: null, honours: [], from: null, spawn: null, chapter: null, trophies: {}, buttons: 0 });
+  let W = def();
+  try { W = Object.assign(def(), JSON.parse(localStorage.getItem(KEY) || '{}')); W.stats = Object.assign(def().stats, W.stats); } catch (e) { W = def(); }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(W)); } catch (e) { /* storage may be blocked */ } };
+
+  // ---------- the missions of chapter I ----------
+  const ORDERS = {
+    c1n1: ['Saint-Sauveur, lieutenant-colonel', 'La companyia del capità Le Jay es presentarà a la guàrdia de Philippeville. Demà a trenc d\'alba el general Gouvion surt a buscar farratge cap a Florennes, i el 9e cobrirà la columna.'],
+    c1n2: ['Per ordre del general Dumouriez', 'El 9e es presentarà al camp de la divisió Le Veneur, a l\'altra banda de Wommersom. Demà l\'exèrcit passa la Petite Gette: el batalló ha de prendre Overwinden.'],
+    c1n3: ['Le Veneur, general de divisió', 'Neerwinden s\'ha perdut. L\'exèrcit es retira cap a Lovaina; el 9e en farà la rereguarda. Presenteu-vos als piquets, a la creu del camí.'],
+    c1n4: ['Houchard, general en cap de l\'exèrcit del Nord', 'El 9e deixarà Cassel i s\'unirà al camp de l\'exèrcit davant de Rexpoëde. Abans de l\'alba travessareu el pantà per caure sobre el flanc dels hannoverians.'],
+    c1n5: ['Jourdan, general de divisió', 'Davant d\'Hondschoote. Presenteu-vos a la reserva de la divisió: a la tarda les columnes ataquen l\'estacada.'],
+    c1n6: ['Hédouville, general de brigada', 'Marxeu cap al Lys. Els piquets de l\'avantguarda us esperen davant de Wervicq: els holandesos tenen la vila.'],
+    c1n7: ['Balland, general de divisió', 'Maubeuge és assetjada. El 9e es presentarà al camp de la divisió, davant de Mont Dourlers.'],
+    c1n8: ['Gillet, representant del poble', 'El batalló es reunirà prop de Bouillon amb els voluntaris de Bas-Rhin i de l\'Ain. Presenteu-vos a la guàrdia del camp per a l\'amalgama.'],
+    c1n9: ['Marceau, general de brigada', 'La 9e demi-brigade marxa al Sambre. Presenteu-vos a la guàrdia de Philippeville: d\'allà, de nit, cap a les redoutes de Thuin.'],
+    c1n10: ['Per ordre del representant Saint-Just', 'L\'exèrcit torna a passar el Sambre. El 9e guardarà el pont de Châtelet fins que hagi passat tothom.']
+  };
+  const CH1 = ['c1n1', 'c1n2', 'c1n3', 'c1n4', 'c1n5', 'c1n6', 'c1n7', 'c1n8', 'c1n9', 'c1n10'];
+  const done = id => !!(typeof CAMP_PROG !== 'undefined' && CAMP_PROG[id]);
+  const active = () => CH1.find(id => !done(id) && typeof CAMP_BY_ID !== 'undefined' && CAMP_BY_ID[id]) || null;
+  const meta = id => { const L = window.CAMP_LEVELS || {}; for (const k in L) if (L[k].id === id) return Object.assign({ n: +k }, L[k]); return { n: 0, t: id, d: '', p: '' }; };
+  const postOf = id => D().posts.find(p => p.mission === id);
+  const blockOf = id => D().blocks.find(b => b.mission === id);
+
+  // ---------- the things to find ----------
+  // the letters home: the men of the company (their names: see MEN), each on a road of the world
+  const MEN = ['Louis Barrière (sergent)', 'Terry, dit Biberon', 'Lefon', 'Pierre Mathieu', 'Jacques Fournier', 'Antoine Girard', 'Étienne Roux', 'François Lambert', 'Nicolas Bonnet',
+    'Joseph Mercier', 'Claude Fontaine', 'Michel Chevalier', 'Jean-Baptiste Gauthier', 'Denis Perrin', 'Hubert Masson', 'Gilles Marchand', 'Augustin Dufour', 'Simon Blanc', 'Théodore Garnier', 'Benoît Faure'];
+  const LETTERS = [
+    [3, 'A la meva mare, a Sedan', 'Mare: no plori. Aquí mengem cada dia, que és més que a casa aquest hivern. El capità és un home just i el sergent Louis no ens deixa mai sols. Quan torni li portaré un mocador de Brussel·les.'],
+    [4, 'Al meu germà Jean, a Mézières', 'Germà: ja he vist el foc. No és com ens deien a la taverna. Es fa molt de soroll i després molt de silenci. Cuida el pare i no t\'apuntis encara.'],
+    [5, 'A la Marianne, a Givet', 'Marianne: guardo el teu ribet dins del shako, a sota de la cocarda. Els companys se\'n riuen, però quan plou és l\'únic que tinc sec. Espera\'m fins a la verema.'],
+    [6, 'Al senyor rector de Couvin', 'Senyor rector: em demanava si encara reso. Reso quan carreguem, que és quan més ho necessito. Digui a la meva tia que el seu nebot és viu i té sabates.'],
+    [7, 'A la meva dona, a Charleville', 'Estimada: t\'envio tres sous en assignats, que aquí no valen gaire i allà potser una mica més. El nen ja deu caminar. Explica-li que el seu pare és chasseur.'],
+    [8, 'Al meu pare, a Rocroi', 'Pare: m\'han fet caporal. No és gran cosa, però porto la paga a casa quan puc. Els austríacs tiren bé; nosaltres correm més.'],
+    [9, 'A la Jeanne, a Avesnes', 'Jeanne: hem passat per davant de casa teva sense poder aturar-nos. He vist la teva finestra i el geranio. Si llegeixes això, és que algú l\'ha trobada pel camí.'],
+    [10, 'Al meu cosí, a Dinant', 'Cosí: fes-me un favor, ven el meu vedell abans que se\'l mengin els requisadors. Aquí diuen que la guerra acabarà per Nadal. Ja ho deien l\'any passat.'],
+    [11, 'A la mare, a Namur', 'Mare: sóc belga i lluito amb els francesos, que diuen que ens portaran la llibertat. De moment ens porten la pluja. Resi per mi a Sant Aubin.'],
+    [12, 'Al mestre d\'escola de Bouillon', 'Mestre: vostè em va ensenyar a escriure i ara escric les cartes de mitja companyia. Ja no faig faltes, o gairebé. Gràcies.'],
+    [13, 'A la meva germana petita', 'Petita: el teu germà ha vist el mar a Dunkerque. És gris i no s\'acaba. Quan tornis a l\'escola, digues a la mestra que existeix.'],
+    [14, 'A la vídua Perrin, a Philippeville', 'Senyora: el seu fill Denis és viu i sa. Li escric jo perquè ell té la mà embenada; no és res, una esgarrapada de baioneta. Diu que vol coca de pomes.']
+  ];
+  const TROPHIES = {
+    c1n1: 'Botó d\'un jäger austríac', c1n2: 'Placa d\'un casc austríac', c1n3: 'Esperó d\'un hússar', c1n4: 'Botó d\'un hannoverià', c1n5: 'Botó del 33rd Foot',
+    c1n6: 'Cocarda taronja holandesa', c1n7: 'Placa de cartutxera austríaca', c1n8: 'Cinta tricolor del jurament', c1n9: 'Fragment de gabió de Thuin', c1n10: 'Botó mullat del pont de Châtelet'
+  };
+  let THINGS = null;                                                         // built once from the world: letters, assignats, viewpoints, shops
+  function things() {
+    if (THINGS) return THINGS;
+    const d = D(), R = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(4242), roads = d.roads.filter(r => r.kind === 'main' || r.kind === 'path');
+    const along = (k, side) => { const r = roads[Math.floor(R() * roads.length)], P = r.pts, i = 1 + Math.floor(R() * (P.length - 1)), a = P[i - 1], b = P[i], f = 0.2 + R() * 0.6;
+      const x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f, L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [x - (b[1] - a[1]) / L * side, y + (b[0] - a[0]) / L * side]; };
+    const ok = (x, y) => x > 20 && y > 20 && x < d.w - 20 && y < d.h - 20;
+    const out = { letters: [], money: [], views: [], shops: [] };
+    for (let i = 0; i < LETTERS.length; i++) { let p; for (let k = 0; k < 30; k++) { p = along(0, 4); if (ok(...p) && out.letters.every(q => Math.hypot(q.x - p[0], q.y - p[1]) > 150)) break; } out.letters.push({ id: 'L' + i, x: p[0], y: p[1], k: 'letter', i }); }
+    for (let i = 0; i < 26; i++) { let p; for (let k = 0; k < 30; k++) { p = along(0, 3); if (ok(...p) && out.money.concat(out.letters).every(q => Math.hypot(q.x - p[0], q.y - p[1]) > 70)) break; } out.money.push({ id: 'A' + i, x: p[0], y: p[1], k: 'money', v: 2 + Math.floor(R() * 4) }); }
+    d.mills.forEach((m, i) => { if (m.k === 'wind') out.views.push({ id: 'V' + i, x: m.x, y: m.y, k: 'view', name: 'El molí', what: 'mill' }); });
+    d.houses.forEach((h, i) => { if (h[4] === 'church') { const pl = d.places.filter(p => p.k === 'town').sort((a, b) => Math.hypot(a.x - h[0], a.y - h[1]) - Math.hypot(b.x - h[0], b.y - h[1]))[0];
+      if (pl && Math.hypot(pl.x - h[0], pl.y - h[1]) < 70) out.views.push({ id: 'C' + i, x: h[0], y: h[1], k: 'view', name: 'El campanar de ' + tr(pl.name), what: 'church' }); } });
+    d.camps.forEach((c, i) => out.shops.push({ id: 'S' + i, x: c.x, y: c.y, k: 'shop' }));
+    return THINGS = out;
+  }
+  const trophyPos = id => { const p = postOf(id); return p ? { x: p.x + 18, y: p.y - 14 } : null; };
+
+  // ---------- the company's men ----------
+  function men() {
+    if (!W.men) W.men = MEN.map((n, i) => ({ n, v: i < 3 ? 3 : 0, w: 0 }));
+    return W.men;
+  }
+
+  // ---------- the fog ----------
+  const FW = () => Math.ceil(D().w / FOG_C), FH = () => Math.ceil(D().h / FOG_C);
+  function reveal(x, y, r) {
+    const fw = FW(), fh = FH(); let ch = false;
+    for (let j = Math.max(0, Math.floor((y - r) / FOG_C)); j <= Math.min(fh - 1, Math.floor((y + r) / FOG_C)); j++)
+      for (let i = Math.max(0, Math.floor((x - r) / FOG_C)); i <= Math.min(fw - 1, Math.floor((x + r) / FOG_C)); i++) {
+        const cx = (i + 0.5) * FOG_C, cy = (j + 0.5) * FOG_C, k = j * fw + i;
+        if (!W.fog[k] && Math.hypot(cx - x, cy - y) < r + FOG_C * 0.5) { W.fog[k] = 1; ch = true; }
+      }
+    return ch;
+  }
+  const seenAt = (x, y) => !!W.fog[Math.floor(y / FOG_C) * FW() + Math.floor(x / FOG_C)];
+
+  // ---------- the interface ----------
+  const css = document.createElement('style');
+  css.textContent = `
+    #wHud{position:fixed;left:20px;top:calc(max(14px,env(safe-area-inset-top,0px)) + 64px);z-index:5;display:none;padding:10px 14px 12px;border-radius:14px;width:236px;box-sizing:border-box}
+    body.wrld #wHud{display:block} body.hud3off #wHud{display:none}
+    #wHud .dt{font:italic 600 17px/1.15 var(--ghead);color:var(--ga)} #wHud .hr{font:700 11px var(--glab);letter-spacing:.08em;text-transform:uppercase;color:var(--gtm);margin:2px 0 8px}
+    #wHud .ord{font:600 12.5px/1.3 var(--glab);color:var(--ga);margin:0 0 9px;padding:6px 8px;border-radius:8px;background:rgba(201,71,58,.16);border:1px solid rgba(226,104,90,.35)}
+    #wHud .ord b{color:#e2685a}
+    #wHud .st{display:grid;grid-template-columns:62px 1fr 30px;gap:3px 6px;align-items:center;font:600 11px var(--glab);color:var(--gtm)}
+    #wHud .bar{height:6px;border-radius:3px;background:rgba(127,127,127,.25);overflow:hidden} #wHud .bar i{display:block;height:100%;border-radius:3px}
+    #wHud .st em{font-style:normal;text-align:right;color:var(--ga)}
+    #wHud .kk{margin-top:8px;font:600 10.5px/1.5 var(--glab);color:var(--gtm)} #wHud kbd{font:700 10px var(--glab);padding:0 4px;border:1px solid var(--grule);border-radius:4px;color:var(--ga)}
+    #wIcons{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden;display:none} body.wrld #wIcons{display:block}
+    #wIcons i{position:absolute;left:0;top:0;font-style:normal;font-size:22px;line-height:1;color:#ffe9a6;text-shadow:0 0 6px rgba(255,210,90,.95),0 0 16px rgba(255,190,60,.7),0 1px 2px rgba(0,0,0,.7);animation:wglow 1.6s ease-in-out infinite}
+    #wIcons i.mis{font-size:26px;color:#ff8070;text-shadow:0 0 8px rgba(255,90,70,.9),0 1px 2px #000}
+    #wIcons i small{display:block;font:700 11px var(--glab,sans-serif);color:#fff;text-shadow:0 1px 3px #000;text-align:center;margin-top:3px;white-space:nowrap}
+    @keyframes wglow{0%,100%{transform:var(--t) scale(1)}50%{transform:var(--t) scale(1.18)}}
+    #wToast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:40;pointer-events:none;opacity:0;transition:opacity .45s;padding:9px 18px;border-radius:12px;font:600 15px var(--glab);color:var(--ga);white-space:nowrap}
+    #wToast.on{opacity:1} #wToast b{color:var(--ggold,#e3c172)}
+    #wCard{position:fixed;inset:0;z-index:97;display:none;align-items:center;justify-content:center;background:rgba(14,20,40,.45)}
+    #wCard.show{display:flex}
+    #wCard .card{background:#fbf7ec;color:#2a2620;border:1px solid var(--line,#999);border-top:4px solid var(--chasseur,#2f6b3a);border-radius:4px;padding:20px 24px;width:min(560px,calc(100vw - 32px));box-sizing:border-box;box-shadow:0 18px 50px rgba(0,0,0,.35);max-height:calc(100vh - 40px);overflow:auto}
+    #wCard .card.paper{background:#f3e7c8;border-top-color:#7b5a2a;font-family:var(--display,Georgia,serif)}
+    #wCard small.k{font:700 11px var(--glab,sans-serif);letter-spacing:.1em;text-transform:uppercase;color:var(--muted,#776)}
+    #wCard h3{font-family:var(--display,Georgia,serif);font-weight:400;font-size:1.9rem;line-height:1.05;color:var(--bleu,#1f3a78);margin:.2rem 0 .6rem}
+    #wCard .paper h3{color:#5b3a14}
+    #wCard p{margin:0 0 .7rem;font-size:1.03rem;line-height:1.5;color:#2a2620}
+    #wCard .sig{text-align:right;font-style:italic;color:#6b5a3a}
+    #wCard .row{display:flex;gap:.7rem;justify-content:flex-end;flex-wrap:wrap;margin-top:.6rem}
+    #wCard .row button{width:auto;padding:.5rem 1.2rem;font-size:.95rem}
+    #wCard .eff{font:600 13px/1.5 var(--glab,sans-serif);color:#5b4a2a;background:#efe6cc;border:1px solid #cdbb8d;border-radius:4px;padding:8px 10px;margin:.2rem 0 .7rem}
+    #wCard .shop{display:grid;grid-template-columns:1fr auto auto;gap:6px 12px;align-items:center;margin:.4rem 0 .8rem}
+    #wCard .shop span{font-size:1rem} #wCard .shop em{font-style:normal;color:var(--muted,#776);font-size:.9rem} #wCard .shop button{width:auto;padding:.3rem .8rem;font-size:.88rem}
+    #wCard table{width:100%;border-collapse:collapse;font-size:.95rem} #wCard td{padding:4px 6px;border-bottom:1px solid rgba(0,0,0,.08)} #wCard td.r{text-align:right;color:#776}
+    #wCard .hon{display:flex;flex-wrap:wrap;gap:6px;margin:.2rem 0 .8rem} #wCard .hon span{background:#2f6b3a;color:#f3e7c8;font:700 11px var(--glab,sans-serif);letter-spacing:.06em;text-transform:uppercase;padding:4px 8px;border-radius:3px}
+    #wMap{position:fixed;inset:0;z-index:98;display:none;background:#1d1a14}
+    #wMap.show{display:block} #wMap canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+    #wMap .hd{position:absolute;left:24px;top:18px;color:#5b3a14;font-family:var(--display,Georgia,serif);pointer-events:none}
+    #wMap .hd b{display:block;font-weight:400;font-size:2rem;letter-spacing:.06em} #wMap .hd small{font-style:italic;opacity:.8}
+    #wMap .lg{position:absolute;right:24px;top:18px;background:rgba(243,231,200,.92);border:1px solid #7b5a2a;border-radius:4px;padding:10px 14px;font:600 12.5px/1.7 var(--glab,sans-serif);color:#3a2a10}
+    #wMap .x{position:absolute;right:24px;bottom:20px;width:auto;padding:.5rem 1.2rem}
+    #wMap .tip{position:absolute;left:24px;bottom:20px;color:#5b3a14;font:600 13px var(--glab,sans-serif);opacity:.85}
+    #wFade{position:fixed;inset:0;z-index:99;background:#0d0f14;opacity:0;pointer-events:none;transition:opacity .8s;display:flex;align-items:center;justify-content:center;color:#f3e7c8;font:italic 400 1.8rem var(--display,Georgia,serif)}
+    #wFade.on{opacity:1}
+    #screenCamp #btnWorldGo{margin-left:auto;width:auto;padding:.55rem 1.3rem}
+    #endmsg #btnWorld{font-size:1rem;padding:.5rem 1.2rem}`;
+  document.head.appendChild(css);
+  const hud = document.createElement('div'); hud.id = 'wHud'; hud.className = 'g3';
+  const icons = document.createElement('div'); icons.id = 'wIcons';
+  const toast = document.createElement('div'); toast.id = 'wToast'; toast.className = 'g3';
+  const card = document.createElement('div'); card.id = 'wCard'; card.innerHTML = '<div class="card"></div>';
+  const map = document.createElement('div'); map.id = 'wMap';
+  map.innerHTML = '<canvas></canvas><div class="hd"><b>Carte des Pays-Bas</b><small>d\'après Ferraris, 1777 · el que ha vist el 9e</small></div><div class="lg"></div>' +
+    '<div class="tip">Arrossega per moure, roda per apropar. Clica un mirador descobert per anar-hi.</div><button class="btn-main x" type="button">Tancar (M)</button>';
+  const fade = document.createElement('div'); fade.id = 'wFade';
+  (document.getElementById('g3') || document.body).appendChild(hud);
+  document.body.append(icons, toast, card, map, fade);
+  let toastT = 0;
+  function say(html, ms = 3600) { toast.innerHTML = html; toast.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('on'), ms); }
+  const cardOn = () => card.classList.contains('show') || map.classList.contains('show');
+  function openCard(html, paper, onClose) {
+    const c = card.querySelector('.card'); c.className = 'card' + (paper ? ' paper' : ''); c.innerHTML = html; card.classList.add('show'); card._close = onClose || null;
+    paused = true;
+  }
+  function closeCard() { if (!card.classList.contains('show')) return; card.classList.remove('show'); paused = false; const f = card._close; card._close = null; if (f) f(); }
+  card.addEventListener('click', e => {
+    const b = e.target.closest('[data-a]'); if (!b) { if (e.target === card) closeCard(); return; }
+    const a = b.dataset.a; if (ACT[a]) ACT[a](b.dataset.v); });
+  const ACT = {};
+
+  // ---------- the order of the day ----------
+  function orderCard(then) {
+    const id = active();
+    if (!id) { openCard('<small class="k">' + tr('Fi del capítol I') + '</small><h3>' + tr('La campanya del 1794 continua') + '</h3><p>' + tr('El 9e ha passat el Sambre. El capítol II encara s\'està escrivint: mentrestant, el país és teu.') + '</p><div class="row"><button class="btn-main" data-a="close">' + tr('Continuar') + '</button></div>', false, then); return; }
+    const m = meta(id), [sig, txt] = ORDERS[id] || ['', ''];
+    W.seenOrder = id; save();
+    openCard('<small class="k">' + tr('Ordre del dia') + ' · ' + tr(m.d) + '</small><h3>' + tr(m.t) + '</h3><p>' + tr(txt) + '</p><p class="sig">' + tr(sig) + '</p>' +
+      '<div class="eff">★ ' + tr('Destinació') + ': <b>' + tr(m.p) + '</b> · ' + tr('missió') + ' ' + m.n + ' ' + tr('del capítol I') + '. ' + tr('L\'estrella vermella de la brúixola i del mapa (M) hi porta.') + '</div>' +
+      '<div class="row"><button class="btn-main" data-a="close">' + tr('A les ordres') + '</button></div>', true, then);
+    SFX.chime && SFX.chime();
+  }
+  ACT.close = () => closeCard();
+
+  // ---------- a mission place ----------
+  function missionCard(id) {
+    const m = meta(id), S = W.stats, again = done(id);
+    const eff = [];
+    if (S.fat > 60) eff.push(tr('La companyia arriba cansada: menys energia per marxar i carregar.'));
+    else if (S.fat < 20) eff.push(tr('Els homes arriben descansats.'));
+    if (S.sab < 25) eff.push(tr('Les sabates estan rebentades: els homes es cansen abans.'));
+    if (S.mor >= 75) eff.push(tr('La moral és alta: les files aguanten millor.'));
+    else if (S.mor < 35) eff.push(tr('La moral és baixa: les files es desordenen més.'));
+    if (S.ped < 6) eff.push(tr('Queden poques pedres de foguer: la cantinera en ven.'));
+    openCard('<small class="k">' + tr('Missió') + ' ' + m.n + ' · ' + tr(m.d) + ' · ' + tr(m.h || '') + '</small><h3>' + tr(m.t) + '</h3>' +
+      '<p>' + tr((CAMP_BY_ID[id] && CAMP_BY_ID[id].desc) || '') + '</p>' + (eff.length ? '<div class="eff">' + eff.join('<br>') + '</div>' : '') +
+      '<div class="row"><button class="btn-sec" data-a="close">' + tr('Encara no') + '</button><button class="btn-main" data-a="go" data-v="' + id + '">' + tr(again ? 'Tornar a jugar' : 'Començar la missió') + ' ▸</button></div>');
+  }
+  ACT.go = id => {
+    closeCard(); savePos();
+    W.from = { mission: id, prev: done(id) ? CAMP_PROG[id].at : null }; save();
+    startLevel(id);
+  };
+
+  // ---------- the cantinière ----------
+  const WARES = [
+    ['pa', 'Pa de munició (2 racions)', 3, S => { S.pa = Math.min(12, S.pa + 2); }],
+    ['ai', 'Aiguardent per a la companyia', 4, S => { S.mor = Math.min(100, S.mor + 8); }],
+    ['ta', 'Tabac', 2, S => { S.mor = Math.min(100, S.mor + 3); }],
+    ['sa', 'Sabates noves per a tothom', 12, S => { S.sab = 100; }],
+    ['pe', 'Pedres de foguer (10)', 2, S => { S.ped += 10; }]
+  ];
+  function shopCard() {
+    const S = W.stats;
+    openCard('<small class="k">' + tr('La cantinera') + '</small><h3>' + tr('La Mère Rigaud') + '</h3><p>' + tr('«Pa tou, aiguardent de Lille i sabates de Namur, chasseurs! Es paga en sous, no en assignats… bé, en assignats també, al doble.»') + '</p>' +
+      '<div class="shop">' + WARES.map(([k, n, p]) => '<span>' + tr(n) + '</span><em>' + p + ' sous</em><button class="btn-sec" data-a="buy" data-v="' + k + '"' + (S.sous < p ? ' disabled' : '') + '>' + tr('Comprar') + '</button>').join('') +
+      (W.buttons ? '<span>' + tr('Vendre els botons de l\'enemic') + ' (' + W.buttons + ')</span><em>+' + W.buttons * 2 + ' sous</em><button class="btn-sec" data-a="sell">' + tr('Vendre') + '</button>' : '') + '</div>' +
+      '<div class="eff">' + tr('A la bossa') + ': <b>' + S.sous + ' sous</b> · ' + tr('pa') + ' ' + S.pa + ' · ' + tr('pedres') + ' ' + S.ped + '</div><div class="row"><button class="btn-main" data-a="close">' + tr('Adéu, Mère Rigaud') + '</button></div>');
+  }
+  ACT.buy = k => { const w = WARES.find(q => q[0] === k), S = W.stats; if (!w || S.sous < w[2]) return; S.sous -= w[2]; w[3](S); save(); SFX.click && SFX.click(); shopCard(); };
+  ACT.sell = () => { W.stats.sous += W.buttons * 2; W.buttons = 0; save(); shopCard(); };
+
+  // ---------- the company ----------
+  function companyCard() {
+    const M = men(), S = W.stats;
+    const rows = M.map(m => '<tr><td>' + m.n + (m.v >= 6 ? ' <b title="' + tr('dos galons') + '">❮❮</b>' : m.v >= 3 ? ' <b title="' + tr('un galó') + '">❮</b>' : '') + '</td><td class="r">' +
+      (m.w > W.day ? tr('ferit, a l\'hospital') + ' (' + (m.w - W.day) + ' ' + tr('dies') + ')' : m.v + ' ' + tr('accions')) + '</td></tr>').join('');
+    const nh = Object.keys(W.found).filter(k => W.found[k]).length, nl = Object.keys(W.items).filter(k => k[0] === 'L').length, nv = Object.keys(W.views).length;
+    openCard('<small class="k">' + tr('La companyia') + ' · ' + tr('dia') + ' ' + (W.day + 1) + '</small><h3>' + tr('La companyia del capità Le Jay') + '</h3>' +
+      '<div class="eff">' + tr('Honors del fanió') + ':</div><div class="hon">' + (W.honours.length ? W.honours.map(h => '<span>' + tr(h) + '</span>').join('') : '<em>' + tr('Cap encara. Cada victòria s\'hi brodarà.') + '</em>') + '</div>' +
+      '<table>' + rows + '</table>' +
+      '<div class="eff" style="margin-top:.8rem">' + tr('Històries d\'en Biberon') + ': ' + nh + ' · ' + tr('cartes') + ': ' + nl + ' / ' + LETTERS.length + ' · ' + tr('miradors') + ': ' + nv + ' / ' + things().views.length +
+      ' · ' + tr('trofeus') + ': ' + Object.keys(W.trophies).length + ' / 10 · ' + S.sous + ' sous</div>' +
+      '<div class="row"><button class="btn-main" data-a="close">' + tr('Tancar') + ' (P)</button></div>');
+  }
+
+  // ---------- the HUD ----------
+  const BARS = [['fat', 'Fatiga', '#d0743c', 100], ['mor', 'Moral', '#5c9a4b', 100], ['pa', 'Pa', '#c9a227', 12], ['sab', 'Sabates', '#8a6a48', 100], ['ped', 'Pedres', '#8b8f96', 40]];
+  function hudSync() {
+    const S = W.stats, h = ((W.hour % 24) + 24) % 24, id = active(), m = id ? meta(id) : null, b = id ? blockOf(id) : null;
+    const t = ST().trail ? ST().trail.pts[ST().trail.pts.length - 1] : [0, 0], p = id ? postOf(id) : null;
+    const html = '<div class="dt">' + tr(b ? b.date : '1794') + '</div><div class="hr">' + String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0') + ' · ' + tr(D().blocks.find(q => q.box[0] <= t[0] && q.box[2] >= t[0] && q.box[1] <= t[1] && q.box[3] >= t[1])?.region || 'Flandes i les Ardenes') + '</div>' +
+      (m ? '<div class="ord">★ <b>' + tr(m.p) + '</b> · ' + tr(m.t) + (p ? ' · ' + Math.round(Math.hypot(p.x - t[0], p.y - t[1]) / 10) * 10 + ' m' : '') + '</div>' : '') +
+      '<div class="st">' + BARS.map(([k, l, c, mx]) => '<span>' + tr(l) + '</span><span class="bar"><i style="width:' + clamp(S[k] / mx * 100, 0, 100).toFixed(0) + '%;background:' + c + '"></i></span><em>' + Math.round(S[k]) + '</em>').join('') +
+      '<span>' + tr('Sous') + '</span><span></span><em>' + S.sous + '</em></div>' +
+      '<div class="kk"><kbd>M</kbd> ' + tr('mapa') + ' · <kbd>J</kbd> ' + tr('històries') + ' · <kbd>P</kbd> ' + tr('companyia') + ' · <kbd>E</kbd> ' + tr('acció') + ' · <kbd>K</kbd> ' + tr('acampar') + '</div>';
+    if (hud._h !== html) { hud._h = html; hud.innerHTML = html; }
+  }
+  function hudPlace() {                                                     // just below the unit's card, as wide
+    const u = document.getElementById('ucard'), ur = u && u.offsetParent ? u.getBoundingClientRect() : null;
+    if (ur && ur.height) { const t = Math.round(ur.bottom + 10) + 'px'; if (hud.style.top !== t) { hud.style.top = t; hud.style.left = Math.round(ur.left) + 'px'; hud.style.width = Math.round(ur.width) + 'px'; } }
+  }
+
+  // ---------- the world's tick ----------
+  let saveT = 0, sayT = -99, near = null, lockSaid = {}, tiredSaid = false, hungrySaid = false;
+  function head() { const T = ST().trail; return T ? T.pts[T.pts.length - 1] : [0, 0]; }
+  function savePos() { const T = ST().trail; if (!T || T.pts.length < 2) return; const n = T.pts.length, a = T.pts[Math.max(0, n - 12)], b = T.pts[n - 1]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 1) W.pos = [a.slice(), b.slice()]; save(); }
+  function nearest(t) {
+    // what is near the head: the mission places, the viewpoints and the cantinières
+    let best = null;
+    const consider = (o, r) => { const d = Math.hypot(o.x - t[0], o.y - t[1]); if (d < r && (!best || d < best.d)) best = Object.assign({ d }, o); };
+    for (const p of D().posts) consider({ k: 'post', x: p.x, y: p.y, id: p.mission }, 22);
+    for (const v of things().views) consider(v, 16);
+    for (const s of things().shops) consider(s, 24);
+    return best;
+  }
+  function tick(dt, h) {
+    const S = W.stats, c = ST().col, moving = c && c.mode !== 'halt' && c.v > 0, n = ST().fast && moving ? 3 : 1, rest = ST().rest;
+    // the clock and the state
+    const dh = dt * n / 90; W.hour += dh; W.hungerT += dh;
+    if (W.hour >= 24) { W.hour -= 24; W.day++; }
+    if (W.hungerT >= 10) { W.hungerT = 0; if (S.pa > 0) S.pa--; }
+    if (moving) { S.fat += dt * n * (c.mode === 'closed' ? 0.05 : 0.035) * (S.sab < 15 ? 1.5 : 1); S.sab -= dt * n * 0.012; }
+    else S.fat -= dt * (rest ? 0.3 : 0.05);
+    if (IL().songOn()) S.mor += dt * 0.03;
+    if (S.pa <= 0) S.mor -= dt * 0.02;
+    if (S.fat > 80) S.mor -= dt * 0.01;
+    S.fat = clamp(S.fat, 0, 100); S.sab = clamp(S.sab, 0, 100); S.mor = clamp(S.mor, 0, 100);
+    if (S.fat > 85 && ST().fast) { ST().fast = false; }
+    if (S.fat > 85 && !tiredSaid) { tiredSaid = true; IL().sayNow('biberon', 'Els homes no poden més, chasseur. Fes Halte – Repos (S i després R), o acampa (K).', 7000); }
+    if (S.fat < 60) tiredSaid = false;
+    if (S.pa <= 0 && !hungrySaid) { hungrySaid = true; IL().sayNow('biberon', 'No ens queda pa. La cantinera dels camps en ven; si no, la moral caurà.', 7000); }
+    if (S.pa > 0) hungrySaid = false;
+    // the fog, the found histories
+    reveal(h[0], h[1], 70);
+    // the things picked up on the way (letters, assignats, trophies)
+    const T = things();
+    for (const L of T.letters) if (!W.items[L.id] && Math.hypot(L.x - h[0], L.y - h[1]) < 6) { W.items[L.id] = 1; letterCard(L); save(); return; }
+    for (const A of T.money) if (!W.items[A.id] && Math.hypot(A.x - h[0], A.y - h[1]) < 6) { W.items[A.id] = 1; S.sous += A.v; SFX.ding && SFX.ding(); say('✦ ' + tr('Assignats trobats al camí') + ': <b>+' + A.v + ' sous</b>'); save(); }
+    for (const id of CH1) if (done(id) && !W.trophies[id]) { const q = trophyPos(id); if (q && Math.hypot(q.x - h[0], q.y - h[1]) < 7) { W.trophies[id] = 1; W.buttons++; SFX.ding && SFX.ding(); say('✦ ' + tr('Trofeu') + ': <b>' + tr(TROPHIES[id]) + '</b>', 5000); save(); } }
+    // the places near the head
+    near = nearest(h);
+    const halted = c && c.mode === 'halt' && c.v === 0;
+    if (near && near.k === 'post') {
+      const id = near.id, act = id === active();
+      if (!act && !done(id) && !lockSaid[id]) {
+        lockSaid[id] = true; const m = meta(id), a = active(), am = a ? meta(a) : null;
+        IL().sayNow('biberon_assenyala', tr('Aquí no hi tenim res a fer… encara.') + ' ' + tr(m.p) + ', ' + tr('missió') + ' ' + m.n + '. ' + (am ? tr('Les ordres diuen') + ': ' + tr(am.p) + '.' : ''), 7000);
+        say('🔒 ' + tr('Missió') + ' ' + m.n + ' · ' + tr(m.t) + ' — ' + tr('encara no'), 4500);
+      }
+      if (act && halted && near.d < 14 && !W._asked) { W._asked = true; missionCard(id); }
+    }
+    if (!near || near.k !== 'post') { W._asked = false; for (const k in lockSaid) if (!(near && near.id === k)) delete lockSaid[k]; }
+    // night
+    const hr = W.hour % 24;
+    if ((hr > 21.5 || hr < 5) && ST().t - sayT > 120) { sayT = ST().t; IL().sayNow('biberon', 'Ja és fosc. Quan vulguis, fem Halte i acampem (K): els homes descansen fins a l\'alba.', 7000); }
+    saveT += dt; if (saveT > 5) { saveT = 0; savePos(); }
+    hudSync();
+  }
+  function letterCard(L) {
+    const [man, to, txt] = LETTERS[L.i];
+    SFX.chime && SFX.chime();
+    openCard('<small class="k">' + tr('Una carta trobada al camí') + ' · ' + (Object.keys(W.items).filter(k => k[0] === 'L').length) + ' / ' + LETTERS.length + '</small><h3>' + tr(to) + '</h3><p>' + tr(txt) + '</p><p class="sig">' + MEN[man] + '</p>' +
+      '<div class="eff">' + tr('La tornaràs al seu amo. La moral de la companyia puja.') + '</div><div class="row"><button class="btn-main" data-a="close">' + tr('Desar-la') + '</button></div>', true);
+    W.stats.mor = Math.min(100, W.stats.mor + 4);
+  }
+
+  // ---------- E: the thing at hand; K: camp ----------
+  function act() {
+    const c = ST().col, halted = c && c.mode === 'halt' && c.v === 0;
+    if (!near) { IL().sayNow('biberon', 'Aquí no hi ha res a fer. Busca una guàrdia, un mirador (molí o campanar) o la cantinera d\'un camp.', 5000); return; }
+    if (!halted) { IL().sayNow('biberon', 'Primer, Halte (S).', 3000); return; }
+    if (near.k === 'post') { const id = near.id; if (id === active() || done(id)) missionCard(id); else IL().sayNow('biberon', 'Aquí encara no hi tenim res a fer.', 4000); }
+    else if (near.k === 'shop') shopCard();
+    else if (near.k === 'view') climb(near);
+  }
+  function climb(v) {
+    const first = !W.views[v.id];
+    W.views[v.id] = 1; reveal(v.x, v.y, 280); W.stats.mor = Math.min(100, W.stats.mor + (first ? 2 : 0)); save();
+    SFX.chime && SFX.chime();
+    // the view from the top: the camera rises and turns round the place, then comes back
+    const V = window.V3D_VIEW, t0 = performance.now(), tilt0 = V.tilt, z0 = zoomTarget;
+    follow = false; cam.x = v.x * M - canvas.width / 2; cam.y = v.y * M - canvas.height / 2;
+    const rot0 = rot;
+    const step = now => {
+      const k = Math.min(1, (now - t0) / 5200), e = Math.sin(k * Math.PI);
+      V.tilt = tilt0 + (1.25 - tilt0) * e; rot = rot0 + k * Math.PI * 0.9; zoomTarget = z0 * (1 - 0.55 * e);
+      if (k < 1) requestAnimationFrame(step); else { V.tilt = tilt0; zoomTarget = z0; follow = true; }
+    };
+    requestAnimationFrame(step);
+    say('👁 <b>' + tr(v.name) + '</b> · ' + (first ? tr('el mapa del voltant s\'ha dibuixat; ara hi pots viatjar des del mapa (M)') : tr('ja hi havíem pujat')), 5500);
+  }
+  function camp() {
+    const c = ST().col; if (!(c && c.mode === 'halt' && c.v === 0)) { IL().sayNow('biberon', 'Per acampar, primer Halte (S).', 3500); return; }
+    const t = head(), S = W.stats;
+    const town = D().places.some(p => p.k === 'town' && Math.hypot(p.x - t[0], p.y - t[1]) < p.r + 40) || things().shops.some(s => Math.hypot(s.x - t[0], s.y - t[1]) < 60);
+    fade.textContent = tr(town ? 'La companyia s\'allotja i dorm sota teulada…' : 'La companyia acampa al ras…'); fade.classList.add('on');
+    setTimeout(() => {
+      const hr = W.hour % 24, add = hr < 6 ? 6 - hr : 30 - hr; W.hour += add; if (W.hour >= 24) { W.hour -= 24; W.day++; }
+      S.fat = town ? 0 : 15; if (S.pa > 0) S.pa--; else S.mor -= 6; S.mor = clamp(S.mor + (town ? 6 : 2), 0, 100);
+      save(); fade.classList.remove('on');
+      IL().sayNow('biberon_somriu', town ? 'Bon dia, chasseur! Un llit de palla i un sostre: els homes estan com nous.' : 'Bon dia. Fred, però descansats.', 6000);
+    }, 1600);
+  }
+
+  // ---------- the map (M) ----------
+  const MV = { x: 0, y: 0, s: 0.5, drag: null };
+  function mapOpen() {
+    map.classList.add('show'); paused = true;
+    const t = head(); MV.x = t[0]; MV.y = t[1]; const cv = map.querySelector('canvas'); MV.s = Math.min(cv.clientWidth / D().w, cv.clientHeight / D().h) * 1.6;
+    map.querySelector('.lg').innerHTML = '<div style="color:#b3261e">★ ' + tr('les ordres') + '</div><div>⚔ ' + tr('missió per venir') + ' · ✓ ' + tr('guanyada') + '</div><div>👁 ' + tr('mirador') + ' · ? ' + tr('per descobrir') + '</div>' +
+      '<div>◆ ' + tr('història d\'en Biberon') + '</div><div>✉ ' + tr('carta') + ' · ⛺ ' + tr('cantinera') + '</div><div>▲ ' + tr('la companyia') + '</div>';
+    mapDraw();
+  }
+  function mapClose() { map.classList.remove('show'); paused = false; }
+  map.querySelector('.x').onclick = mapClose;
+  let paperCv = null;
+  function mapDraw() {
+    const cv = map.querySelector('canvas'), dpr = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, hh = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr); }
+    const g = cv.getContext('2d'), d = D(), B = window.V3D_MINI;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#d9c89e'; g.fillRect(0, 0, w, hh);
+    g.save(); g.translate(w / 2, hh / 2); g.scale(MV.s, MV.s); g.translate(-MV.x, -MV.y);
+    g.fillStyle = '#e9dcb8'; g.fillRect(0, 0, d.w, d.h);
+    g.save(); g.beginPath(); g.rect(0, 0, d.w, d.h); g.clip();                 // the sheet ends at the world's edge
+    if (B && B.L && B.L.walk === ID) { g.filter = 'sepia(.55) saturate(.8) contrast(1.05)'; g.drawImage(B.cv, -B.pad, -B.pad, B.cv.width / B.ppm, B.cv.height / B.ppm); g.filter = 'none'; }
+    // the fog: the paper where the 9e has not been, with a soft edge
+    const fw = FW(), fh = FH();
+    if (!paperCv) paperCv = document.createElement('canvas');
+    paperCv.width = fw * 8; paperCv.height = fh * 8;
+    const pg = paperCv.getContext('2d'); pg.fillStyle = '#e9dcb8'; pg.fillRect(0, 0, paperCv.width, paperCv.height);
+    pg.globalCompositeOperation = 'destination-out';
+    for (let j = 0; j < fh; j++) for (let i = 0; i < fw; i++) if (W.fog[j * fw + i]) { const gr = pg.createRadialGradient(i * 8 + 4, j * 8 + 4, 0, i * 8 + 4, j * 8 + 4, 9); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.6, 'rgba(0,0,0,.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); pg.fillStyle = gr; pg.fillRect(i * 8 - 6, j * 8 - 6, 20, 20); }
+    pg.globalCompositeOperation = 'source-over';
+    g.imageSmoothingEnabled = true; g.drawImage(paperCv, 0, 0, fw * FOG_C, fh * FOG_C);
+    g.restore();
+    // the border and the grid of a printed map
+    g.strokeStyle = '#5b3a14'; g.lineWidth = 3 / MV.s; g.strokeRect(0, 0, d.w, d.h);
+    g.strokeStyle = 'rgba(91,58,20,.18)'; g.lineWidth = 1 / MV.s; for (let x = 0; x <= d.w; x += 200) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, d.h); g.stroke(); } for (let y = 0; y <= d.h; y += 200) { g.beginPath(); g.moveTo(0, y); g.lineTo(d.w, y); g.stroke(); }
+    const ico = (x, y, ch, col, sz = 18, txt) => { g.save(); g.translate(x, y); g.scale(1 / MV.s, 1 / MV.s); g.font = '700 ' + sz + 'px Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.lineWidth = 4; g.strokeStyle = 'rgba(243,231,200,.95)'; g.strokeText(ch, 0, 0); g.fillStyle = col; g.fillText(ch, 0, 0);
+      if (txt) { g.font = 'italic 600 13px Georgia,serif'; g.strokeText(txt, 0, sz * 0.9); g.fillStyle = '#3a2a10'; g.fillText(txt, 0, sz * 0.9); } g.restore(); };
+    // the towns (named where seen)
+    for (const p of d.places) if (p.k === 'town' && seenAt(p.x, p.y)) { g.save(); g.translate(p.x, p.y); g.scale(1 / MV.s, 1 / MV.s); g.font = '700 15px Georgia,serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = 'rgba(243,231,200,.9)'; g.strokeText(tr(p.name).toUpperCase(), 0, -16); g.fillStyle = '#3a2a10'; g.fillText(tr(p.name).toUpperCase(), 0, -16); g.restore(); }
+    for (const q of d.pois) if (seenAt(q.x, q.y)) ico(q.x, q.y, '◆', W.found[q.id] ? '#9a8a6a' : '#c9962a', 14);
+    const T = things();
+    for (const v of T.views) ico(v.x, v.y, W.views[v.id] ? '👁' : '?', W.views[v.id] ? '#2f6b3a' : '#7b6a48', W.views[v.id] ? 17 : 15, W.views[v.id] ? '' : '');
+    for (const s of T.shops) if (seenAt(s.x, s.y)) ico(s.x, s.y, '⛺', '#5b3a14', 15);
+    for (const L of T.letters) if (W.items[L.id]) ico(L.x, L.y, '✉', '#5b3a14', 13);
+    const a = active();
+    for (const p of d.posts) { const m = meta(p.mission); ico(p.x, p.y, p.mission === a ? '★' : done(p.mission) ? '✓' : '⚔', p.mission === a ? '#b3261e' : done(p.mission) ? '#2f6b3a' : '#7b6a48', p.mission === a ? 28 : 18, p.mission === a || done(p.mission) ? tr(m.p) : ''); }
+    const t = head(); g.save(); g.translate(t[0], t[1]); g.rotate(ST().hd + Math.PI / 2); g.scale(1 / MV.s, 1 / MV.s); g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 4); g.lineTo(-8, 9); g.closePath(); g.fillStyle = '#1f3a78'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.fill(); g.stroke(); g.restore();
+    g.restore();
+    // the compass rose of the sheet
+    g.save(); g.translate(w - 70, hh - 110); g.strokeStyle = '#5b3a14'; g.fillStyle = '#5b3a14'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, 26, 0, 7); g.stroke();
+    g.beginPath(); g.moveTo(0, -34); g.lineTo(6, 0); g.lineTo(0, 34); g.lineTo(-6, 0); g.closePath(); g.fill(); g.font = '700 14px Georgia,serif'; g.textAlign = 'center'; g.fillText('N', 0, -40); g.restore();
+  }
+  const mcv = map.querySelector('canvas');
+  const m2w = (px, py) => { const r = mcv.getBoundingClientRect(); return [MV.x + (px - r.left - r.width / 2) / MV.s, MV.y + (py - r.top - r.height / 2) / MV.s]; };
+  mcv.addEventListener('pointerdown', e => { MV.drag = { x: e.clientX, y: e.clientY, mx: MV.x, my: MV.y, moved: false }; mcv.setPointerCapture(e.pointerId); });
+  mcv.addEventListener('pointermove', e => { const q = MV.drag; if (!q) return; const dx = e.clientX - q.x, dy = e.clientY - q.y; if (Math.hypot(dx, dy) > 4) q.moved = true; MV.x = q.mx - dx / MV.s; MV.y = q.my - dy / MV.s; mapDraw(); });
+  mcv.addEventListener('pointerup', e => {
+    const q = MV.drag; MV.drag = null; if (!q || q.moved) return;
+    const [x, y] = m2w(e.clientX, e.clientY), v = things().views.filter(o => W.views[o.id]).find(o => Math.hypot(o.x - x, o.y - y) < 18 / MV.s);
+    if (v) travel(v);
+  });
+  mcv.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = m2w(e.clientX, e.clientY); const k = Math.exp(-e.deltaY * 0.0015); MV.s = clamp(MV.s * k, 0.2, 4); const [x2, y2] = m2w(e.clientX, e.clientY); MV.x += x - x2; MV.y += y - y2; mapDraw(); }, { passive: false });
+  addEventListener('resize', () => { if (map.classList.contains('show')) mapDraw(); });
+
+  // the quick journey: to a viewpoint already climbed (the nearest road there), hours on the road
+  function travel(v) {
+    const d = D(); let best = null;
+    for (const r of d.roads) for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 14) continue;
+      for (let f = 0.25; f <= 0.75; f += 0.25) { const x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f, dd = Math.hypot(x - v.x, y - v.y); if (!best || dd < best.d) best = { d: dd, a, b, x, y, L }; } }
+    if (!best) return;
+    const ux = (best.b[0] - best.a[0]) / best.L, uy = (best.b[1] - best.a[1]) / best.L, t = head(), dist = Math.hypot(v.x - t[0], v.y - t[1]);
+    mapClose(); fade.textContent = tr('De marxa cap a') + ' ' + tr(v.name) + '…'; fade.classList.add('on');
+    setTimeout(() => {
+      IL().seat([[best.x - ux * 12, best.y - uy * 12], [best.x, best.y]]);
+      W.hour += dist / 1100 * 1.5; W.stats.fat = clamp(W.stats.fat + dist / 120, 0, 100); W.stats.sab = clamp(W.stats.sab - dist / 300, 0, 100);
+      if (W.hour >= 24) { W.day += Math.floor(W.hour / 24); W.hour %= 24; }
+      savePos(); if (typeof centreCam === 'function') centreCam();
+      fade.classList.remove('on');
+    }, 1300);
+  }
+
+  // ---------- the hooks the open walk calls (interlude.js) ----------
+  window.WORLD_HOOKS = {
+    reset(g) {
+      const S = ST(); S.found = W.found;
+      ALLY.length = 0;
+      const a = active(), p = a && postOf(a);
+      if (p) ALLY.push(Object.assign(buildEnemy({ name: tr('La guàrdia'), flag: 'fl', cx: p.guard[0], cy: p.guard[1], h: p.guard[2], nFiles: 8 }), { picket: true, shoots: false }));
+      // where the company stands: back from a level, its saved place, or the start of the order's walk
+      let pts = null;
+      if (W.spawn) { pts = W.spawn; W.spawn = null; }
+      else if (W.pos) pts = W.pos;
+      else { const b = blockOf(a || 'c1n1'); pts = b.start; W.chapter = b.first; }
+      IL().seat(pts); savePos();
+      document.body.classList.add('wrld');
+      hud._h = ''; hudSync();
+      // the panel: the journal is J, N opens the map
+      const pn = document.getElementById('intl3');
+      if (pn) { const j = pn.querySelector('[data-o="journal"] kbd'); if (j) j.textContent = 'J'; const sk = pn.querySelector('[data-o="skip"]'); if (sk) { sk.querySelector('.l').textContent = tr('Mapa'); sk.querySelector('kbd').textContent = 'M'; } }
+      // the order of the day, then the walk's opening history
+      setTimeout(() => {
+        if (!inWorld()) return;
+        const chap = () => { if (W.chapter && D().chapters[W.chapter]) { const c = W.chapter; W.chapter = null; W.found[c] = true; save(); IL().chapOpen(c, true); } };
+        if (W.seenOrder !== active()) orderCard(chap); else chap();
+      }, 1200);
+      if (typeof centreCam === 'function') setTimeout(() => { if (inWorld()) centreCam(); }, 50);
+    },
+    tick,
+    tod: () => ((W.hour % 24) + 24) % 24,
+    hint() {
+      const a = active(), p = a && postOf(a), t = head(), c = ST().col;
+      if (near && near.k === 'post' && near.id === a) return tr('Fes <b>Halte</b> (S) davant de la guàrdia per començar la missió.');
+      if (near && near.k === 'view') return tr('Un mirador: fes <b>Halte</b> i prem <b>E</b> per pujar-hi.');
+      if (near && near.k === 'shop') return tr('La cantinera: fes <b>Halte</b> i prem <b>E</b>.');
+      if (c && c.mode === 'halt') return tr('Marxa amb <b>W</b> · gira amb <b>A</b> i <b>D</b> · alto amb <b>S</b> · mapa <b>M</b>.');
+      return p ? '★ ' + tr(meta(a).p) + ': <b>' + Math.round(Math.hypot(p.x - t[0], p.y - t[1])) + ' m</b>' + (ST().fast ? ' · ' + tr('marxa ràpida ×3') : '') : tr('El país és teu.');
+    },
+    marks() {
+      const out = [], d = D(), a = active(), T = things();
+      for (const p of d.places) if (!p.quiet && p.k === 'town') out.push({ x: p.x, y: p.y, t: tr(p.name), k: 'town' });
+      for (const q of d.pois) if (!W.found[q.id]) out.push({ x: q.x, y: q.y, t: '', k: 'poi' });
+      for (const p of d.posts) out.push({ x: p.x, y: p.y, t: p.mission === a ? tr(meta(p.mission).p) : '', k: p.mission === a ? 'dest' : done(p.mission) ? 'done' : 'lock' });
+      for (const v of T.views) out.push({ x: v.x, y: v.y, t: '', k: W.views[v.id] ? 'view' : 'viewq' });
+      for (const s of T.shops) out.push({ x: s.x, y: s.y, t: '', k: 'shop' });
+      return out;
+    },
+    compass(t) {
+      const out = [], a = active(), p = a && postOf(a), d = D();
+      if (p) out.push(['x', '★ ' + tr(meta(a).p), Math.atan2(p.y - t[1], p.x - t[0]), Math.hypot(p.x - t[0], p.y - t[1])]);
+      for (const q of d.pois) { const dd = Math.hypot(q.x - t[0], q.y - t[1]); if (!W.found[q.id] && dd < 260) out.push(['p', '◆', Math.atan2(q.y - t[1], q.x - t[0]), dd]); }
+      for (const v of things().views) { const dd = Math.hypot(v.x - t[0], v.y - t[1]); if (!W.views[v.id] && dd < 220) out.push(['p', '?', Math.atan2(v.y - t[1], v.x - t[0]), dd]); }
+      return out;
+    },
+    order(k) {
+      if (k === 'journal' || k === 'skip') { mapOpen(); return true; }
+      if (k === 'jour') { IL().jourOpen(); return true; }
+      if (k === 'act') { act(); return true; }
+      if (k === 'camp') { camp(); return true; }
+      if (k === 'company') { companyCard(); return true; }
+      return false;
+    },
+    village() { W.stats.mor = Math.min(100, W.stats.mor + 1); }
+  };
+
+  // the keys of the world: M map, J journal, E the thing at hand, K camp, P the company (and Esc closes the cards)
+  addEventListener('keydown', e => {
+    if (!inWorld()) return;
+    const k = (e.key || '').toLowerCase();
+    if (map.classList.contains('show')) { if (k === 'm' || k === 'escape') { mapClose(); } e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (card.classList.contains('show')) { if (k === 'escape' || k === 'p' || ((k === ' ' || k === 'enter') && card.querySelectorAll('button').length === 1)) closeCard(); e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if (IL().chapOn && IL().chapOn()) return;
+    const map_ = { m: 'skip', j: 'jour', e: 'act', k: 'camp', p: 'company' }[k];
+    if (map_) { e.preventDefault(); e.stopImmediatePropagation(); IL().order(map_); }
+  }, true);
+
+  // the floating marks over the 3D view: the things near the company and the mission
+  function iconsTick() {
+    requestAnimationFrame(iconsTick);
+    if (document.body.classList.contains('wrld')) hudPlace();
+    const on = inWorld() && !paused && document.body.classList.contains('wrld');
+    if (!on) { if (icons.childElementCount) icons.innerHTML = ''; return; }
+    const V = window.V3D_VIEW, K = window.V3D_KIT, cv = document.getElementById('c3d'); if (!V || !K || !cv) return;
+    const t = head(), r = cv.getBoundingClientRect(), v = new K.T3.Vector3(), list = [], T = things(), a = active();
+    for (const L of T.letters) if (!W.items[L.id] && Math.hypot(L.x - t[0], L.y - t[1]) < 70) list.push([L.x, L.y, 1.2, '✉', '']);
+    for (const A of T.money) if (!W.items[A.id] && Math.hypot(A.x - t[0], A.y - t[1]) < 50) list.push([A.x, A.y, 0.8, '✦', '']);
+    for (const id of CH1) if (done(id) && !W.trophies[id]) { const q = trophyPos(id); if (q && Math.hypot(q.x - t[0], q.y - t[1]) < 70) list.push([q.x, q.y, 1, '✪', '']); }
+    for (const w of T.views) if (Math.hypot(w.x - t[0], w.y - t[1]) < 90) list.push([w.x, w.y, w.what === 'mill' ? 14 : 12, W.views[w.id] ? '👁' : '?', W.views[w.id] ? '' : tr('mirador')]);
+    for (const s of T.shops) if (Math.hypot(s.x - t[0], s.y - t[1]) < 90) list.push([s.x, s.y, 4, '⛺', tr('cantinera')]);
+    const p = a && postOf(a); if (p && Math.hypot(p.x - t[0], p.y - t[1]) < 160) list.push([p.x, p.y, 5, '★', tr('ordres'), 'mis']);
+    let html = '';
+    for (const [x, y, hgt, ch, lab, cls] of list) {
+      v.set(x, K.hgt(x, y) + hgt, y).project(V.cam3); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue;
+      const px = r.left + (v.x + 1) / 2 * r.width, py = r.top + (1 - v.y) / 2 * r.height, tt = 'translate(' + px.toFixed(0) + 'px,' + py.toFixed(0) + 'px) translate(-50%,-100%)';
+      html += '<i class="' + (cls || '') + '" style="--t:' + tt + ';transform:' + tt + '">' + ch + (lab ? '<small>' + lab + '</small>' : '') + '</i>';
+    }
+    if (icons._h !== html) { icons._h = html; icons.innerHTML = html; }
+  }
+  requestAnimationFrame(iconsTick);
+
+  // ---------- into a mission and back ----------
+  const _start = startLevel;
+  startLevel = function (i) {
+    const r = _start.apply(this, arguments);
+    document.body.classList.toggle('wrld', inWorld());
+    if (!inWorld()) { map.classList.remove('show'); card.classList.remove('show'); }
+    if (typeof i === 'string' && W.from && W.from.mission === i && level && co) {   // the company's state tells a little in the mission (owner)
+      const S = W.stats;
+      co.cansament = clamp(100 - S.fat * 0.5 - (S.sab < 25 ? 10 : 0), 35, 100);
+      level.driftScale = (level.driftScale || 1) * (S.mor >= 75 ? 0.85 : S.mor < 35 ? 1.2 : 1);
+    }
+    return r;
+  };
+  const _show = showScreen;
+  showScreen = function (name) { if (name !== 'game') { document.body.classList.remove('wrld'); map.classList.remove('show'); card.classList.remove('show'); } return _show.apply(this, arguments); };
+  // the end card of a mission entered from the world: «Tornar al món obert»
+  const bw = document.createElement('button'); bw.id = 'btnWorld'; bw.className = 'btn-main'; bw.type = 'button'; bw.style.display = 'none';
+  const nextBtn = document.getElementById('btnNext'); if (nextBtn) nextBtn.parentNode.insertBefore(bw, nextBtn);
+  const _check = checkLevel;
+  checkLevel = function () {
+    const was = document.getElementById('endmsg').classList.contains('show'), r = _check.apply(this, arguments);
+    if (!was && document.getElementById('endmsg').classList.contains('show')) {
+      const on = !!(W.from && curLevel === W.from.mission);
+      bw.style.display = on ? '' : 'none';
+      if (on) { bw.textContent = tr('Tornar al món obert') + ' ▸'; const wk = document.getElementById('btnWalk'); if (wk) wk.style.display = 'none'; if (nextBtn) nextBtn.className = 'btn-sec'; }
+    }
+    return r;
+  };
+  bw.onclick = () => back();
+  function back() {
+    const F = W.from; if (!F) return startLevel(ID);
+    const id = F.mission, won = done(id) && CAMP_PROG[id].at !== F.prev, S = W.stats;
+    W.from = null;
+    if (won) {
+      const lost = co && co.members ? co.members.filter(m => m.alive === false).length / Math.max(1, co.members.length) : 0.2;
+      S.sous += 15; S.mor = clamp(S.mor + 10, 0, 100); S.fat = 30; S.ped = Math.max(0, S.ped - 4); S.pa = Math.max(0, S.pa - 1);
+      const m = meta(id); if (!W.honours.includes(m.p)) W.honours.push(m.p);
+      const M = men(), nW = Math.round(lost * 10);                             // the wounded go to the hospital and come back (owner); the others gain a campaign
+      for (const q of M) if (q.w <= W.day) q.v++;
+      for (let k = 0; k < nW; k++) { const q = M[3 + Math.floor(Math.random() * (M.length - 3))]; q.w = W.day + 2 + Math.floor(Math.random() * 4); }
+      const nx = active(), b = nx && blockOf(nx);
+      if (b) { W.spawn = b.start; W.pos = null; W.hour = ((b.hours || [9])[0]) % 24; W.day += 30; W.chapter = b.first; }
+    } else { S.mor = clamp(S.mor - 5, 0, 100); S.fat = clamp(S.fat + 10, 0, 100); }
+    save(); startLevel(ID);
+  }
+  window.WORLD = { state: () => W, save, back, active, reveal, things, travel, mapOpen, enter: () => startLevel(ID) };
+
+  // the campaign screen: «Món obert»
+  const head_ = document.querySelector('#screenCamp .lvl-head');
+  if (head_) { const b = document.createElement('button'); b.id = 'btnWorldGo'; b.className = 'btn-main'; b.type = 'button'; b.textContent = tr('Món obert') + ' ▸'; b.onclick = () => startLevel(ID); head_.appendChild(b); }
+  // «#mon» in the address opens the world at once (for the checks)
+  if (/#mon\b/.test(location.hash)) setTimeout(() => startLevel(ID), 300);
+})();

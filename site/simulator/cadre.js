@@ -134,7 +134,7 @@
       if ((R(c) === 'gd' || (R(c) === 'cp' && !C.cpMark && !C.ahead)) && co.arm === 'charge' && !C.fire) hT -= Math.PI / 2;   // the captain and the guide face along the company while it loads (EdP 21)
       // owner 2026-12-01: he walks facing the way and round the company, never through it (drill.js)
       DRILL.walkCadre(c, p, hT, co.members, facing(), co.state === 'marxa' || co.state === 'conv' ? Math.min(GUIDE_RUN, Math.max(GUIDE_WALK, curSpeed() * 1.25)) : GUIDE_WALK, dt, avoid);
-      DRILL.giveWay(c, avoid);
+      DRILL.giveWay(c, avoid, dt);
     }
   }
 

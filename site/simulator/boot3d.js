@@ -12,8 +12,8 @@
 // (WALK_PACK) are not loaded at the start: they are fetched when a walk is started, and in the background once a
 // campaign level has been opened, so that the walk that follows starts at once.
 const VIEW = ['web3d.js', 'country.js', 'lowpoly-kit.js', 'flora.js', 'ui.js', 'minimap.js', 'campaign/cap01.js', 'campaign/cap01-levels.js', 'campaign/cap01-walks.js',
-  'campmap.js', 'cinema.js', 'context.js', 'interlude.js', 'files.js', 'config.js', 'bench.js'];
-const WALK_PACK = ['campaign/cap01-int1.js', 'campaign/cap01-open.js', 'histmap.js'];
+  'campmap.js', 'cinema.js', 'context.js', 'interlude.js', 'world.js', 'files.js', 'config.js', 'bench.js'];
+const WALK_PACK = ['campaign/cap01-int1.js', 'campaign/cap01-open.js', 'campaign/c1-world.js', 'histmap.js'];   // c1-world.js builds the open world from the walks
 const VER = typeof GAME_VERSION === 'string' ? '?v=' + GAME_VERSION : '';
 // three.js is pinned in the import map of index.html (r180), so that boot3d.js and the add-ons share one copy.
 // The add-ons (2026-12-03): ambient occlusion (GTAO), bloom and depth of field (TSL post-processing nodes) and the

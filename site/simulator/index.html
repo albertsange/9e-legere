@@ -577,7 +577,7 @@
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.9.14';
+const GAME_VERSION = '1.9.15';
 /* =====================================================================
    MapKit — llibreria d'assets cartogràfics per a 9e Simulator
    Estil: full topogràfic anglès de 6 polzades (Ordnance Survey, c. 1880–1900):
@@ -2896,15 +2896,32 @@ function aiDis(u, d) {                          // desordre visual d'una unitat 
 // each other. tg[i]: the place of u.men[i]. True once all are there.
 const AI_WAIT = 1.5;                             // s a man waits for the way to clear before he steps by anyway
 function aiWalkMen(u, tg, sp, dt) {
-  let all = true; const live = [];
+  let all = true; const live = [], swaps = [];
   for (const v of u.men) if (v.alive) live.push(v);
   u.men.forEach((v, i) => { if (!v.alive || !tg[i]) return; if (v.h === undefined) v.h = u.h;
     const x0 = v.x, y0 = v.y, there = walkRound(v, tg[i].x, tg[i].y, sp * dt, TURN_TURN, dt, u.h, live);
-    // he waits while the next step would take him into a man (who may still be turning), at most WAIT s
-    const into = live.some(w => w !== v && Math.hypot(v.x - w.x, v.y - w.y) < WALK.gap + 0.03 && Math.hypot(v.x - w.x, v.y - w.y) < Math.hypot(x0 - w.x, y0 - w.y));
-    if (into && (v.wt = (v.wt || 0) + dt) < AI_WAIT) { v.x = x0; v.y = y0; all = false; return; }
-    if (!into) v.wt = 0;
+    // he waits while the next step would take him into a man (who may still be turning)
+    const into = live.find(w => w !== v && Math.hypot(v.x - w.x, v.y - w.y) < WALK.gap + 0.03 && Math.hypot(v.x - w.x, v.y - w.y) < Math.hypot(x0 - w.x, y0 - w.y));
+    if (into) { v.wt = (v.wt || 0) + dt; v.free = 0; } else if ((v.free = (v.free || 0) + dt) > 1 || there) v.wt = 0;   // the wait ends once his way has stayed clear 1 s
+    // owner, 3 December 2026 (nobody passes through another): after AI_WAIT s, if the two would walk less with their
+    // places exchanged, they exchange them, so the one in the way walks on and the other follows into his place; only
+    // a man still held after three times as long steps round him, keeping his distance (the web: every man stepped
+    // through after AI_WAIT)
+    if (into && v.wt < 3 * AI_WAIT) {
+      v.x = x0; v.y = y0; all = false;
+      if (v.wt >= AI_WAIT) { const j = u.men.indexOf(into); if (j >= 0 && tg[j]) swaps.push([i, j]); }
+      return;
+    }
+    if (into) { let sx = v.x - x0, sy = v.y - y0; const nx = x0 - into.x, ny = y0 - into.y, nd = Math.hypot(nx, ny) || 1, k = (sx * nx + sy * ny) / nd;
+      if (k < 0) { sx -= k * nx / nd; sy -= k * ny / nd; }
+      const sl = Math.hypot(sx, sy), a = Math.atan2(sy, sx);                       // he faces the way he steps round
+      if (sl > 1e-6) { const e = wrapA(a - v.h); v.h += Math.sign(e) * Math.min(Math.abs(e), TURN_TURN * dt); const q = WALK.ahead(wrapA(a - v.h)); sx *= q; sy *= q; }
+      v.x = x0 + sx; v.y = y0 + sy; }
     if (there) delete v.h; else all = false; });
+  const D = (m, t) => Math.hypot(t.x - m.x, t.y - m.y);
+  for (const [i, j] of swaps) { const a = u.men[i], b = u.men[j];
+    if (D(a, tg[j]) + D(b, tg[i]) >= D(a, tg[i]) + D(b, tg[j]) - 0.05) continue;
+    u.men[i] = b; u.men[j] = a; const r = a.rank; a.rank = b.rank; b.rank = r; a.wt = b.wt = 0; a.h ??= u.h; b.h ??= u.h; }
   keepApart(live);
   return all;
 }
@@ -7317,7 +7334,7 @@ function buildCampaign5() {
   sc.push(A.label('Estacada anglo-hannoveriana', SX, 6, { kind: 'place', scale: 0.55 }), A.label('Línia francesa', 8, 8, { kind: 'place', scale: 0.5 }));
   const inGap = y => GAPS.some(([a, b]) => y > a && y < b);
   const mudK = () => { const c = unitCentre(); return Math.abs(c.x - SX) < 1.4 && !inGap(c.y) ? 0.08 : 1; };            // fora de les obertures, les estaques frenen la unitat
-  const st = { t: 0, crossed: false, cap: 0, done: false, res: false, allyN: 0 };
+  const st = { t: 0, crossed: false, cap: 0, done: false, res: false, allyN: 0, han: -1, hanN: 0, hanSide: 1, unmask: false };
   const REDF = { cf: '#c8352b', cs: '#6e1410' }, HESF = { cf: '#f7f5ee', cs: '#c2262d' };   // HESF: the Hungarians (owner 2026-12-01: Prinz Karl are Hungarians, white with red facings)
   const U = (name, flag, x, y, nf, extra) => Object.assign({ name, flag, cx: x, cy: y, h: Math.PI, nFiles: nf, shoots: true, ai: true, stay: true, noRetreat: true, hold: 30, off: 0 }, flag[0] === 'h' ? HESF : REDF, extra || {});
   const resAlive = () => ENEMY.filter(e => e.reserve && enAlive(e) > 0).length;
@@ -7327,7 +7344,7 @@ function buildCampaign5() {
       text: ['«Avui som <b>quaranta</b>, chasseur: dues seccions. La teva, i la del <b>sergent-major Louis</b>.»',
         '«Darrere l\'estacada tenen més fusells que nosaltres. No et paris a carregar: <b>busca l\'obertura</b>.»',
         '«Passa, <b>pren la zona</b> i aguanta-la fins que arribi la línia.»',
-        'Entra per les <b>obertures</b> de l\'estacada: fora d\'elles, les estaques t\'aturen sota el foc. A dins hi ha la <b>zona protegida</b>: entra-hi i <b>mantén-t\'hi un minut</b> contra el contraatac de la reserva enemiga.'],
+        'L\'estacada té <b>tres obertures</b>: fora d\'elles, les estaques t\'aturen sota el foc. Tria per on entres. A dins hi ha la <b>zona protegida</b>: <b>mantén-t\'hi un minut</b>. Els canons no seran on te\'ls esperes, i la reserva hannoveriana no es quedarà quieta.'],
       done: () => TUT.intro },
     { title: 'Separar la tropa', pose: 'assenyala', hl: [], unlock: UNL, tag: 'Esquadres', hlSq: true, btn: 'Entesos',
       text: ['«Abans d\'atacar, una cosa nova: pots <b>separar la tropa en dues esquadres</b>. La meitat esquerra és la 2a secció: la comanda el sergent-major Louis, que fa de tinent, i actua <b>sola</b>, amb les mateixes ordres que tu. Quan vulguis, la <b>reagrupes</b>.»',
@@ -7340,12 +7357,13 @@ function buildCampaign5() {
       mini: () => 'Ara prem <b>Reagrupar les esquadres</b>: la Première escouade torna caminant al seu lloc.', resetStep: () => 1,
       done: () => !SQ },
     { title: 'Captura la zona protegida', pose: 'assenyala', hl: [], unlock: UNL,
-      mini: () => !st.crossed ? 'Avança fins a l\'estacada i travessa-la per una <b>obertura</b>.' : st.cap > 0 ? 'Captura: <b>' + Math.floor(st.cap) + ' / ' + CAP + ' s</b>.' : 'Entra a la <b>zona protegida</b> i mantén-t\'hi ' + CAP + ' s.',
+      mini: () => !st.crossed ? 'Busca una manera d\'entrar a l\'<b>estacada</b>.' : st.cap > 0 ? 'Zona protegida: <b>' + Math.floor(st.cap) + ' / ' + CAP + ' s</b>.' : 'Fes-te amo de la <b>zona protegida</b> (' + CAP + ' s).',
       resetStep: () => 4, done: () => false }
   ];
   return {
     w: W, h: H, pad: 36, files: 20, split: true, allyGuns: true, sqIdle: () => TUT.step < 4, freeStab: true, localStab: true, start: { x: 14, y: 55 }, obstacles: [], scene: MapKit.scene(sc), zone: null, musket: true, skirm: true, driftScale: 0.5, goalHeading: 0, minMen: 12, cover, mudK,
-    guns: [42].map((y, i) => ({ x: SX + 5, y, h: Math.PI, name: 'Canó anglès ' + (i + 1), crew: 5, adv: true, half: true, range: 95, vis: 62, cone: 1.0, can: 25, rt: 14, rot: 0.3 })),
+    // owner, 3 December 2026: a second gun, masked behind fascines on the 14th's other flank, opens only when we come close
+    guns: [42, 68].map((y, i) => ({ x: SX + 5, y, h: Math.PI, name: 'Canó anglès ' + (i + 1), crew: 5, adv: true, half: true, range: 95, vis: 62, cone: 1.0, can: 25, rt: 14, rot: 0.3, masked: i === 1 })),
     enemies: [                                                                                             // 7 regiments: 3 de línia, 1 guarnició dins de l'estacada i 3 reserves (els francesos en tenen 6)
       U('33rd Regiment of Foot', 'b33', SX + 5, 30, 20), U('14th Regiment of Foot', 'b14', SX + 5, 55, 20), U('Regiment hongarès', 'hun', SX + 5, 80, 20),
       U('Guarnició britànica (33rd)', 'b33', ZN.x + 22, 42, 16, { garrison: true }),
@@ -7365,7 +7383,7 @@ function buildCampaign5() {
       ctx.restore();
     },
     onReset() {
-      st.t = 0; st.crossed = false; st.cap = 0; st.done = false; st.res = false;
+      st.t = 0; st.crossed = false; st.cap = 0; st.done = false; st.res = false; st.han = -1; st.hanN = 0; st.hanSide = Math.random() < 0.5 ? 1 : -1; st.unmask = false;
       for (const e of ENEMY.filter(e => e.ai)) { e.reload = 12 + Math.random() * 10; e.supp = 0; e.state = ''; e.n0 = e.men.length; e.last = null; e.helped = false; e.taken = false; e.retTo = null; }
       [['22e demi-brigade de ligne', 'f22', 22, 12, 0], ['28e demi-brigade de ligne', 'f28', 55, 4, 0], ['40e demi-brigade de ligne', 'f40', 88, 12, 0], ['Reserva francesa (22e)', 'f22', 38, -2, 1], ['Reserva francesa (40e)', 'f40', 72, -2, 1], ['Reserva francesa (28e)', 'f28', 55, -2, 1]].forEach(([nm, fl, y, x, rs]) => {
         const u = Object.assign(buildEnemy({ name: nm, flag: fl, cx: x, cy: y, h: 0, nFiles: 14 }), { ai: true, hold: 26, reload: 12 + Math.random() * 10, supp: 0, state: '', off: 0, last: { x: SX, y }, noRetreat: true, reserve: !!rs, stay: !!rs, helped: false });
@@ -7380,8 +7398,20 @@ function buildCampaign5() {
       const c = unitCentre();
       if (c.x > SX + 2) st.crossed = true;
       if (!st.res && (c.x > SX + 4 || Math.hypot(c.x - ZN.x, c.y - ZN.y) < 30)) {                              // la reserva contraataca quan entres a l'estacada
-        st.res = true; for (const e of ENEMY) if (e.garrison && !e.routed) { e.stay = false; e.onlyPlayer = true; e.hold = 16; e.ph = 'move'; }
+        st.res = true; st.han = 0; for (const e of ENEMY) if (e.garrison && !e.routed) { e.stay = false; e.onlyPlayer = true; e.hold = 16; e.ph = 'move'; }
         reac('alerta', '<b>Louis:</b> La reserva surt! Ens contraataquen!', 5000);
+      }
+      // owner, 3 December 2026: the masked gun opens when we come within 40 m of it; the Hanoverian reserve counter-attacks
+      // from one flank as we enter the palisade, and from the other 35 s later
+      for (const g of GUNS) if (g.masked && !st.unmask) { if (Math.hypot(c.x - g.x, c.y - g.y) < 40) { st.unmask = true; reac('alerta', '<b>Louis:</b> Un altre canó, amagat darrere les feixines!', 4500); } else g.reload = Math.max(g.reload, 3); }
+      if (st.han >= 0) {
+        st.han += dt;
+        if (st.hanN < 2 && st.han >= st.hanN * 35) {
+          const side = st.hanN ? -st.hanSide : st.hanSide, y = side > 0 ? 6 : H - 6;
+          const u = Object.assign(buildEnemy(Object.assign({ name: (st.hanN ? '2n' : '1r') + ' batalló hannoverià', flag: 'hlg', cx: W - 6, cy: y, h: Math.atan2(55 - y, ZN.x - W), nFiles: 14, shoots: true, ai: true, hold: 24, off: 0 }, REDF)), { reload: 6, supp: 0, state: '', onlyPlayer: true, noRetreat: false, last: { x: ZN.x, y: ZN.y } });
+          u.n0 = u.men.length; ENEMY.push(u); st.hanN++;
+          reac('alerta', '<b>Louis:</b> Hannoverians pel ' + (side > 0 ? 'nord' : 'sud') + '! Ens volen agafar de flanc!', 5000);
+        }
       }
       const sendRes = (list, lossMin, who) => {                                                          // un regiment que perd molts homes rep una reserva que hi va i s'hi ajunta
         for (const u of list) { if (u.helped && !list.some(q => q.mergeTo === u && enAlive(q) > 0)) u.helped = false; }          // la reserva que hi anava ha caigut o ja s'ha fusionat: pot demanar-ne una altra
@@ -7829,15 +7859,15 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.9.14"></script>
-<script src="cadre.js?v=1.9.14"></script>
-<script src="voicetpl.js?v=1.9.14"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
+<script src="drill.js?v=1.9.15"></script>
+<script src="cadre.js?v=1.9.15"></script>
+<script src="voicetpl.js?v=1.9.15"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.9.14"></script>   <!-- three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.9.15"></script>   <!-- three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.

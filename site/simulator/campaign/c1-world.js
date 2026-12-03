@@ -1,0 +1,174 @@
+// 9e Simulator · web3d prototype: the open world of campaign chapter I (owner, 3 December 2026).
+//
+// One continuous map of the theatre of 1792-1794 (Flanders, Brabant, Hainaut, the Sambre and the Ardennes), the real
+// geography compressed. The ten walks of chapter I (campaign/cap01-int1.js, campaign/cap01-open.js) are its blocks:
+// each is set down at its own place, turned a quarter or a half where its way must come from another side, and the
+// country between them is joined by the high roads, the coast, the Meuse, the forests and the towns of this file.
+// Where a walk ended (its post and guard) is the entry of its mission: the level opens there (world.js).
+//
+// This file only builds the data: WALK_OPEN.mon1 in the keys of genOpen (interlude.js), with WALK_ROUTES' entry for
+// it. world.js adds the missions, the collectables, the company's state and the map.
+(() => {
+  const O = window.WALK_OPEN || {}, P = Math.PI;
+  const W = 2200, H = 1750;
+  // Philippeville, where the first walk and the walk from Bouillon meet
+  const PH = [1500, 1150];
+
+  // The blocks: walk id, its anchor (a point of the walk) set at a world point, and the turn (degrees, clockwise on the
+  // map: 90 turns the walk's east to the south). Later blocks place no houses, woods, camps or props inside the box of
+  // an earlier one (the roads go on and meet). drop: place ids of the walk not to repeat (the town is already there).
+  const BLOCKS = [
+    { id: 'int1', anchor: [356, 98], at: PH, turn: 180, mission: 'c1n1' },
+    { id: 'w9', anchor: [345, 80], at: PH, turn: -90, mission: 'c1n9', drop: ['philippeville'], noFort: true },
+    { id: 'w10', anchor: [0, 0], at: [1080, 730], turn: 0, mission: 'c1n10' },
+    { id: 'w8', anchor: [0, 0], at: [1700, 1420], turn: 0, mission: 'c1n8' },
+    { id: 'w7', anchor: [0, 0], at: [640, 960], turn: 0, mission: 'c1n7' },
+    { id: 'w4', anchor: [0, 0], at: [40, 430], turn: 0, mission: 'c1n4' },
+    { id: 'w5', anchor: [0, 0], at: [450, 170], turn: 0, mission: 'c1n5' },
+    { id: 'w6', anchor: [0, 0], at: [870, 330], turn: 0, mission: 'c1n6' },
+    { id: 'w3', anchor: [0, 0], at: [1700, 80], turn: 0, mission: 'c1n3' },
+    { id: 'w2', anchor: [0, 0], at: [1700, 340], turn: 0, mission: 'c1n2' }
+  ];
+
+  // The country between the blocks. Towns with no mission are streets of houses with a church (and walls where the
+  // town was a fortress); the high roads join the blocks' roads at their ends (found below, see `link`).
+  const TOWNS = [
+    { id: 'dunkerque', name: 'Dunkerque', x: 300, y: 165, len: 46, h: 0.15, fort: 34, port: true },
+    { id: 'ypres', name: 'Ieper', x: 640, y: 560, len: 40, h: -0.2 },
+    { id: 'lille', name: 'Lille', x: 760, y: 760, len: 52, h: 0.1, fort: 38 },
+    { id: 'tournai', name: 'Tournai', x: 1120, y: 600, len: 38, h: 0.3 },
+    { id: 'mons', name: 'Mons', x: 1320, y: 620, len: 42, h: -0.1, fort: 30 },
+    { id: 'maubeuge', name: 'Maubeuge', x: 1080, y: 1010, len: 40, h: 0.4, fort: 32 },
+    { id: 'charleroi', name: 'Charleroi', x: 1640, y: 840, len: 40, h: 0.0, fort: 28 },
+    { id: 'namur', name: 'Namur', x: 2050, y: 960, len: 44, h: -0.4, fort: 34 },
+    { id: 'bruxelles', name: 'Brussel·les', x: 1480, y: 330, len: 56, h: 0.2 },
+    { id: 'givet', name: 'Givet', x: 1960, y: 1240, len: 30, h: 1.3 }
+  ];
+  const SEA = [[-80, -80], [1000, -80], [930, 10], [780, 60], [600, 92], [420, 112], [300, 128], [200, 160], [100, 230], [-80, 320]];
+  const RIVERS = [
+    { name: 'El Meuse', pts: [[2150, 1830], [2130, 1560], [2160, 1380], [2120, 1180], [2070, 1010], [2100, 880], [2180, 760], [2280, 700]], width: 9 },
+    { name: 'L\'Escaut', pts: [[1000, 1830], [1010, 1400], [1025, 1200], [1035, 950], [1045, 800], [1070, 700], [1180, 660], [1270, 590], [1300, 420], [1320, 200], [1330, -60]], width: 7 }
+  ];
+  const WOODS = [   // [cx, cy, rx, ry, 'con' for conifers]
+    [540, 870, 80, 44], [470, 940, 50, 30],                                  // the forest of Mormal
+    [1520, 1640, 130, 60, 'con'], [1880, 1300, 70, 40, 'con'], [2140, 1460, 60, 70, 'con'], [1330, 1560, 70, 40, 'con'], [1640, 1290, 40, 26, 'con'],   // the Ardennes
+    [1560, 250, 60, 30], [1420, 180, 40, 24],                                // the forest of Soignes
+    [900, 1300, 70, 34], [1260, 1450, 60, 34], [300, 760, 60, 30], [180, 1100, 90, 50], [620, 1400, 120, 60], [1000, 1560, 90, 50],
+    [1280, 520, 30, 20], [1900, 700, 50, 30], [2050, 600, 40, 26], [1820, 980, 40, 24], [400, 1300, 60, 30], [800, 1560, 50, 30]
+  ];
+  const HILLS = [[1500, 1580, 60, 6], [1950, 1550, 50, 6.5], [700, 1450, 40, 4], [2000, 1150, 40, 5]];
+  const MARSH = [[[190, 230], [380, 205], [440, 260], [430, 360], [300, 390], [200, 330]]];
+  // the high roads between towns and blocks (world points; the ends near a block's road are joined to it)
+  const ROADS = [
+    [[300, 165], [420, 240], [470, 300]],                                     // Dunkerque to the marsh and Hondschoote
+    [[300, 165], [220, 300], [120, 450], [60, 560]],                          // Dunkerque to Cassel
+    [[440, 555], [560, 560], [640, 560], [760, 600], [872, 559]],             // Houchard's camp, Ieper, the Lys
+    [[640, 560], [700, 680], [760, 760], [840, 900], [900, 960], [840, 1218]],   // Ieper, Lille, Avesnes
+    [[760, 760], [940, 690], [1120, 600], [1320, 620], [1480, 700], [1640, 840]],   // Lille, Tournai, Mons, Charleroi
+    [[1250, 560], [1250, 420], [1120, 600]],                                   // Wervicq to Tournai
+    [[1320, 620], [1380, 480], [1480, 330], [1620, 330], [1702, 460]],          // Mons, Brussel·les, Tirlemont
+    [[1480, 330], [1560, 200], [1700, 196]],                                   // Brussel·les to Louvain
+    [[1000, 1090], [1080, 1010], [1300, 980], [1480, 880], [1640, 840]],        // Dourlers, Maubeuge, the Sambre
+    [[1640, 840], [1800, 900], [2050, 960]],                                   // Charleroi to Namur
+    [[2050, 960], [2080, 1100], [1960, 1240], [1900, 1340], [1702, 1550]],      // Namur, Givet, the Ardennes
+    [[2080, 1550], [2150, 1420], [2120, 1180], [2050, 960]],                    // Bouillon to the Meuse
+    [[1460, 880], [1500, 960], [1500, 1000]],                                  // Châtelet to Philippeville
+    [[2045, 460], [2060, 620], [2050, 960]],                                   // Neerwinden to Namur
+    [[1080, 880], [1080, 1010]]                                                // Thuin to Maubeuge
+  ];
+
+  // ---- the turn of a point of a block ----
+  function mover(B, D) {
+    const a = B.turn * P / 180, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a)), [ax, ay] = B.anchor, [wx, wy] = B.at;
+    const pt = (x, y) => [wx + c * (x - ax) - s * (y - ay), wy + s * (x - ax) + c * (y - ay)];
+    const corners = [[0, 0], [D.w, 0], [D.w, D.h], [0, D.h]].map(([x, y]) => pt(x, y));
+    const box = [Math.min(...corners.map(q => q[0])), Math.min(...corners.map(q => q[1])), Math.max(...corners.map(q => q[0])), Math.max(...corners.map(q => q[1]))];
+    return { pt, a, swap: Math.abs(s) === 1, box };
+  }
+  const inBox = (b, x, y, m = 0) => x > b[0] - m && x < b[2] + m && y > b[1] - m && y < b[3] + m;
+
+  function build() {
+    const out = {
+      w: W, h: H, world: true, hours: [9, 9], date: '1792 – 1794', region: 'Flandes i les Ardenes',
+      start: null, roads: [], waters: [], marsh: [], streets: [], narrows: [], houses: [], forts: [], camps: [], fires: [], props: [], civils: [], hills: [], mills: [],
+      woods: [], hedges: [], pastures: [], places: [], pois: [], signs: [], chapters: {}, posts: [], regions: [], blocks: [], tentList: [], yard: null
+    };
+    const taken = [];                                                         // the boxes of the blocks already set down
+    for (const B of BLOCKS) {
+      const D = O[B.id]; if (!D) continue;
+      const m = mover(B, D), T = m.pt, free = (x, y) => !taken.some(b => inBox(b, x, y, 2)), pre = B.id + ':';
+      const ln = pts => pts.map(([x, y]) => T(x, y));
+      for (const r of D.roads) out.roads.push({ kind: r.kind, pts: ln(r.pts), block: B.id });
+      for (const w of D.waters || []) {
+        let pts = w.pts;
+        if (w.sine) { const S = w.sine; pts = []; for (let y = -20; y <= D.h + 20; y += 3) pts.push([S.x + S.amp * Math.sin(y / S.per + S.ph), y]); }
+        out.waters.push({ pts: ln(pts), width: w.width, canal: w.canal, bridges: w.bridges && ln(w.bridges), fords: w.fords && ln(w.fords), block: B.id });
+      }
+      for (const Pm of D.marsh || []) out.marsh.push(ln(Pm));
+      for (const S of D.streets || []) out.streets.push(Object.assign({}, S, { pts: ln(S.pts) }));
+      if (D.street) out.narrows.push({ pts: ln(D.street.pts), hw: D.street.hw, say: D.street.say });
+      const dropAt = (B.drop || []).map(id => D.places.find(p => p.id === id)).filter(Boolean).map(p => T(p.x, p.y).concat(p.r));
+      const dropped = (x, y) => dropAt.some(([px, py, r]) => Math.hypot(x - px, y - py) < r);
+      for (const [x, y, w, h, kind, r = 0] of D.houses || []) { const [X, Y] = T(x, y); if (free(X, Y) && !dropped(X, Y)) out.houses.push([X, Y, w, h, kind, r + m.a]); }
+      if (D.fort && !B.noFort) { const [X, Y] = T(D.fort.x, D.fort.y); out.forts.push({ x: X, y: Y, r: D.fort.r, gate: D.fort.gate, rot: m.a }); }
+      for (const C of D.camps || []) { const [X, Y] = T(C.x, C.y); if (free(X, Y)) out.camps.push(Object.assign({}, C, { x: X, y: Y, h: (C.h || 0) + m.a })); }
+      if (D.tents) { const T0 = D.tents; for (const y of T0.rows) for (let x = T0.x0; x <= T0.x1; x += 4.4) { const [X, Y] = T(x, y); out.tentList.push([X, Y, P / 2 + m.a]); } }
+      for (const [x, y] of D.fires || []) { const [X, Y] = T(x, y); if (free(X, Y)) out.fires.push([X, Y]); }
+      for (const [k, x, y, r = 0, b] of D.props || []) { const [X, Y] = T(x, y); if (free(X, Y)) out.props.push([k, X, Y, r + m.a, b]); }
+      for (const [x, y, h, u] of D.civils || []) { const [X, Y] = T(x, y); if (free(X, Y)) out.civils.push([X, Y, h + m.a, u]); }
+      if (D.yard) { const Y0 = T(D.yard.hx, D.yard.hy); out.yard = Object.assign({}, D.yard, { pts: ln(D.yard.pts), hx: Y0[0], hy: Y0[1] }); }
+      for (const [x, y, r, h] of D.hills || []) { const [X, Y] = T(x, y); if (free(X, Y)) out.hills.push([X, Y, r, h]); }
+      for (const q of D.mills || []) { const [X, Y] = T(q.x, q.y); if (free(X, Y)) out.mills.push(Object.assign({}, q, { x: X, y: Y, h: (q.h || 0) + m.a, block: B.id })); }
+      const con = (window.WALK_ROUTES || []).some(R => R.id === B.id && R.conifer);
+      for (const [cx, cy, rx, ry] of D.woods || []) { const [X, Y] = T(cx, cy); if (free(X, Y)) out.woods.push([X, Y, m.swap ? ry : rx, m.swap ? rx : ry, con ? 'con' : '']); }
+      for (const Hd of D.hedges || []) out.hedges.push(ln(Hd));
+      for (const [k, x, y, n] of D.pastures || []) { const [X, Y] = T(x, y); if (free(X, Y)) out.pastures.push([k, X, Y, n]); }
+      for (const p of D.places) {
+        if ((B.drop || []).includes(p.id)) continue;
+        const [X, Y] = T(p.x, p.y), L = p.lx != null ? T(p.lx, p.ly) : null;
+        out.places.push(Object.assign({}, p, { id: pre + p.id, x: X, y: Y, lx: L ? L[0] : undefined, ly: L ? L[1] : undefined, block: B.id }));
+      }
+      for (const q of D.pois) { const [X, Y] = T(q.x, q.y); out.pois.push(Object.assign({}, q, { id: pre + q.id, at: pre + q.at, x: X, y: Y, block: B.id, prop: q.prop ? (pp => [q.prop[0], pp[0] - X, pp[1] - Y, (q.prop[3] || 0) + m.a])(T(q.x + q.prop[1], q.y + q.prop[2])) : undefined })); }
+      for (const [id, C] of Object.entries(D.chapters || {})) out.chapters[pre + id] = Object.assign({ block: B.id }, C);
+      for (const s of D.signs || []) { const [X, Y] = T(s.x, s.y); out.signs.push({ x: X, y: Y, to: s.to.filter(id => !(B.drop || []).includes(id)).map(id => pre + id) }); }
+      const post = T(D.post[0], D.post[1]), guard = T(D.guard[0], D.guard[1]);
+      out.posts.push({ block: B.id, mission: B.mission, x: post[0], y: post[1], guard: [guard[0], guard[1], D.guard[2] + m.a], dest: pre + D.dest });
+      const st = ln(D.start);
+      out.blocks.push({ id: B.id, mission: B.mission, box: m.box, start: st, date: D.date, region: D.region, hours: D.hours, first: pre + Object.keys(D.chapters || {})[0] });
+      out.regions.push({ box: m.box, bocage: !!D.bocage, crops: D.crops, region: D.region });
+      taken.push(m.box);
+    }
+    // the country between: towns (a street, a church, walls for a fortress), the coast, rivers, woods, hills
+    const free = (x, y, m = 6) => !taken.some(b => inBox(b, x, y, m));
+    for (const t of TOWNS) {
+      const c = Math.cos(t.h), s = Math.sin(t.h), a = [t.x - c * t.len / 2, t.y - s * t.len / 2], b = [t.x + c * t.len / 2, t.y + s * t.len / 2];
+      out.streets.push({ pts: [a, b] }); out.narrows.push({ pts: [a, b], hw: 6.5, say: 'El carrer de ' + t.name + ' és estret. Per una vila es passa amb les files serrades: Serrez vos rangs – Marche!' });
+      out.roads.push({ kind: 'main', pts: [[a[0] - c * 20, a[1] - s * 20], a, b, [b[0] + c * 20, b[1] + s * 20]] });
+      out.houses.push([t.x - s * 13, t.y + c * 13, 4, 9, 'church', t.h + P / 2]);
+      if (t.fort) out.forts.push({ x: t.x, y: t.y, r: t.fort, gate: 8, rot: t.h, gates2: true });
+      out.places.push({ id: t.id, name: t.name, x: t.x, y: t.y, r: (t.fort || 26) + 8, k: 'town', ly: t.y - 18, lx: t.x });
+    }
+    out.waters.push({ pts: SEA.slice(), sea: true, width: 0 });
+    for (const R of RIVERS) out.waters.push({ pts: R.pts, width: R.width, name: R.name });
+    for (const [cx, cy, rx, ry, k] of WOODS) if (free(cx, cy, 10)) out.woods.push([cx, cy, rx, ry, k || '']);
+    for (const h of HILLS) if (free(h[0], h[1])) out.hills.push(h);
+    for (const Pm of MARSH) out.marsh.push(Pm);
+    for (const r of ROADS) out.roads.push({ kind: 'main', pts: r.map(p => p.slice()) });
+    // each high road's end goes on to the nearest end of a block's road within 60 m (so the ways meet)
+    const ends = []; for (const r of out.roads) if (r.block) { ends.push(r.pts[0], r.pts[r.pts.length - 1]); }
+    for (const r of out.roads) if (!r.block) for (const k of [0, r.pts.length - 1]) {
+      const p = r.pts[k]; let best = null, bd = 60;
+      for (const e of ends) { const d = Math.hypot(e[0] - p[0], e[1] - p[1]); if (d < bd) { bd = d; best = e; } }
+      if (best && bd > 1) { if (k === 0) r.pts.unshift(best.slice()); else r.pts.push(best.slice()); }
+    }
+    // the start: the first block's start (world.js moves the company to its own place)
+    out.start = out.blocks[0].start;
+    out.post = [out.posts[0].x, out.posts[0].y]; out.guard = out.posts[0].guard; out.dest = out.posts[0].dest;
+    return out;
+  }
+
+  O.mon1 = build();
+  window.WALK_OPEN = O;
+  // its entry in WALK_ROUTES is in campaign/cap01-walks.js, which loads at the start (this file loads with the walks)
+  window.WORLD_LAYOUT = { BLOCKS, TOWNS, W, H };
+})();

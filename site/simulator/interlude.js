@@ -414,7 +414,9 @@
     const roadDir = (x, y) => { let best = 9, h = 0; for (const r of roads) for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], d = segD(x, y, a, b); if (d < best) { best = d; h = Math.atan2(b[1] - a[1], b[0] - a[0]); } } return h; };
     const roadNear = (x, y) => { let b = 1e9; for (const r of roads) b = Math.min(b, lineD(x, y, r.pts)); return b; };
     // the waters: each a line (or a sine across the map), crossed only at its bridges and fords
-    const waters = (D.waters || []).map(w => {
+    const seas = (D.waters || []).filter(w => w.sea);                        // the open world's coast: a polygon of water
+    for (const w of seas) poly(w.pts, 2);
+    const waters = (D.waters || []).filter(w => !w.sea).map(w => {
       let pts; if (w.sine) { const S = w.sine; pts = []; for (let y = -60; y <= H + 60; y += 2) pts.push([S.x + S.amp * Math.sin(y / S.per + S.ph), y]); } else pts = smooth(w.pts);
       if (!w.bridges && !w.fords) {            // where a road crosses the water: a bridge on a main road, a ford on a path
         w = Object.assign({}, w, { bridges: [], fords: [] });
@@ -451,6 +453,14 @@
       D._wall = [[wx, F.y - F.gate / 2], V(216), V(288), V(0), V(72), V(144), [wx, F.y + F.gate / 2]];
       line(D._wall, 1.8, 3);
     }
+    const walls = [];                                                          // the open world: walls turned with the block, a gate west (and east)
+    for (const F of D.forts || []) {
+      const c = Math.cos(F.rot || 0), sn = Math.sin(F.rot || 0), T = (u, v) => [F.x + c * u - sn * v, F.y + sn * u + c * v];
+      const V = a => T(F.r * Math.cos(a * Math.PI / 180), F.r * Math.sin(a * Math.PI / 180)), rc = F.r * Math.cos(Math.PI / 6), g = F.gate / 2;
+      const L = F.gates2 ? [[T(rc, -g), V(330), V(270), V(210), T(-rc, -g)], [T(rc, g), V(30), V(90), V(150), T(-rc, g)]]
+        : [[T(-rc, -g), V(210), V(270), V(330), V(30), V(90), V(150), T(-rc, g)]];
+      for (const Wl of L) { walls.push(Wl); line(Wl, 1.8, 3); }
+    }
     for (const b of houses) rect(b.x, b.y, b.w, b.h, b.rot, 1.2, 3);
     // the camps: rows of tents by the road, a fire with its kettle and three men between every two rows
     const camp = (x, y, h, cols, rows) => {
@@ -463,6 +473,7 @@
       for (let k = 0; k < 3; k++) { const a = rnd() * TAU, r = 1.4 + rnd() * 0.3; civils.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, h: a + Math.PI, uni: 'fr' }); } };
     for (const C of D.camps || []) camp(C.x, C.y, C.h || 0, C.cols, C.rows);
     if (D.tents) { const T0 = D.tents; for (const y of T0.rows) for (let x = T0.x0; x <= T0.x1; x += 4.4) { sc.push(a_.tent(x, y, { w: 2.3, rot: Math.PI / 2 })); disk(x, y, 2.4, 6); } }
+    for (const [x, y, r] of D.tentList || []) { sc.push(a_.tent(x, y, { w: 2.3, rot: r })); disk(x, y, 2.4, 6); }
     for (const [x, y] of D.fires || []) fire(x, y);
     for (const [k, x, y, r = 0, b = 1.4] of D.props || []) { props.push([k, x, y, r]); if (b) disk(x, y, b, 6); }
     // the stops' own marks (a calvary at a crossroads...) and the fingerposts
@@ -476,10 +487,11 @@
     const onHill = (x, y, m = 2) => (D.hills || []).some(([hx, hy, hr]) => Math.hypot(x - hx, y - hy) < hr + m);
     // woods (ellipses, a little ragged); hedges
     const gaps = []; for (const r of roads) for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2); for (let k = 0; k < n; k++) gaps.push({ x: a[0] + (b[0] - a[0]) * k / n, y: a[1] + (b[1] - a[1]) * k / n, r: 4.6 }); }
-    const woods = (D.woods || []).map(([cx, cy, rx, ry]) => { const P = []; for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, k = 0.82 + rnd() * 0.3; P.push([cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]); } return P; });
+    const woodCon = [];
+    const woods = (D.woods || []).map(([cx, cy, rx, ry, k]) => { const P = [], n = Math.max(11, Math.round((rx + ry) / 9)); for (let i = 0; i < n; i++) { const a = i / n * TAU, kk = 0.82 + rnd() * 0.3; P.push([cx + Math.cos(a) * rx * kk, cy + Math.sin(a) * ry * kk]); } woodCon.push(k === 'con'); return P; });
     woods.forEach((P, n) => {                // a road through a wood keeps its way clear
       const [x0, y0, x1, y1] = box(P), gp = gaps.filter(g => g.x > x0 - 6 && g.x < x1 + 6 && g.y > y0 - 6 && g.y < y1 + 6);
-      sc.push(a_.wood(P, Object.assign({ seed: 21 + n * 7, gaps: gp }, R.conifer ? { kind: 'con' } : {})));
+      sc.push(a_.wood(P, Object.assign({ seed: 21 + n * 7, gaps: gp }, R.conifer || woodCon[n] ? { kind: 'con' } : {})));
       mark(x0, y0, x1, y1, (x, y) => inPoly(x, y, P) && (!gp.length || roadNear(x, y) > 4.2), 4);
     });
     for (const P of D.hedges || []) { sc.push(a_.hedge(P, { seed: 30 + (P[0][0] | 0) })); line(P, 1.0, 5); }
@@ -497,17 +509,20 @@
       const P = [corner(-hw, -hh2), corner(hw, -hh2), corner(hw, hh2), corner(-hw, hh2)];
       const ok = P.concat([[cx, cyy], corner(0, -hh2), corner(0, hh2)]).every(([x, y]) => { const i = Math.floor(y) * W + Math.floor(x); return x > 2 && y > 2 && x < W - 2 && y < H - 2 && (!grid[i] || grid[i] === 1) && !near[i] && wetNear(x, y) > 6 && !onHill(x, y); });
       if (!ok || rnd() < 0.22) continue;
-      if (D.bocage) {
+      const reg = D.regions ? D.regions.find(q => cx > q.box[0] && cx < q.box[2] && cyy > q.box[1] && cyy < q.box[3]) : null, crops = (reg && reg.crops) || D.crops;
+      if (reg ? reg.bocage : D.bocage) {
         sc.push(a_.field(P, { kind: 'meadow', seed: 3 + nf }));
         const g0 = Math.floor(rnd() * 4), Pk = i => P[(g0 + i) % 4], lerp = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
         const Hd = [lerp(Pk(0), Pk(1), 0.6), Pk(1), Pk(2), Pk(3), Pk(0), lerp(Pk(0), Pk(1), 0.25)];
         sc.push(a_.hedge(Hd, { seed: 40 + nf })); line(Hd, 1.0, 5);
         if (rnd() < 0.5) for (let i = 0; i < 3; i++) animals.push({ k: 'cow', x: cx + (rnd() - 0.5) * hw, y: cyy + (rnd() - 0.5) * hh2, h: rnd() * TAU, r: 3 });
       }
-      else if (rnd() < 0.8) sc.push(a_.field(P, { kind: 'arable', seed: 3 + nf, crop: pick(D.crops || ['rye', 'flax', 'green', 'plain', 'rye']) })); else sc.push(a_.field(P, { kind: 'orchard', seed: 5 + nf }));
+      else if (rnd() < 0.8) sc.push(a_.field(P, { kind: 'arable', seed: 3 + nf, crop: pick(crops || ['rye', 'flax', 'green', 'plain', 'rye']) })); else sc.push(a_.field(P, { kind: 'orchard', seed: 5 + nf }));
       nf++;
     }
     sc.unshift(a_.field([[-70, -70], [W + 70, -70], [W + 70, H + 70], [-70, H + 70]], { kind: 'meadow' }));
+    for (const w of seas) sc.push(a_.pond(smooth(w.pts, 2)));
+    for (const Wl of walls) sc.push(a_.wall(Wl));
     for (const P of D.marsh || []) sc.push(a_.field(P, { kind: 'marsh', seed: 9 }));
     for (const w of waters) {
       sc.push(a_.river(w.P, { width: w.width, arrow: false, water: true, seed: R.seed }));
@@ -557,6 +572,7 @@
     ST.trail = N; const a = N.pts[N.pts.length - 2], b = N.pts[N.pts.length - 1]; ST.hd = Math.atan2(b[1] - a[1], b[0] - a[0]);
     placeOpen(c);
   }
+  const WH = () => window.WORLD_HOOKS || null;   // world.js: the open world's missions, collectables and state (campaign/c1-world.js)
   function buildOpen(id) {
     const R = ROUTES[id], D = OPEN[id], gen = genOpen(R, D);
     const g = { R, D, open: true, PATH: null, L: 0, grid: gen.grid, roads: gen.roads, W: D.w, H: D.h };
@@ -569,24 +585,25 @@
       w: D.w, h: D.h, pad: 16, open: true, files: 10, start: { x: st[0] - 3, y: st[1] }, obstacles: [], scene: MapKit.scene(gen.sc), zone: null, musket: true, goalHeading: 0,
       driftScale: 0, interlude: true, walk: id, props: gen.props, civils: gen.civils, walkers: gen.walkers, mills: gen.mills, animals: gen.animals, mounds: gen.mounds,
       rain: !!R.rain, riders: [], wagon: () => null,
-      tod: () => { const c = ST.col; if (!c || !ST.trail) return D.hours[0]; const t = ST.trail.pts[ST.trail.pts.length - 1], k = clamp(1 - Math.hypot(D.post[0] - t[0], D.post[1] - t[1]) / g.d0, 0, 1);
+      tod: () => { if (D.world && WH()) return WH().tod(); const c = ST.col; if (!c || !ST.trail) return D.hours[0]; const t = ST.trail.pts[ST.trail.pts.length - 1], k = clamp(1 - Math.hypot(D.post[0] - t[0], D.post[1] - t[1]) / g.d0, 0, 1);
         return D.hours[0] + (D.hours[1] - D.hours[0]) * k; },
       miniMarks: () => {
+        if (D.world && WH()) return WH().marks();
         const out = D.places.filter(p => !p.quiet).map(p => ({ x: p.x, y: p.y, t: tr(p.name), k: p.id === D.dest ? 'dest' : p.k }));
         for (const p of D.pois) out.push({ x: p.x, y: p.y, t: '', k: ST.found && ST.found[p.id] ? 'seen' : 'poi' });
         return out;
       },
       tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 0 },
-      goalText: tr('Arribar a') + ' ' + tr(R.dest.name),
+      goalText: D.world ? tr('Seguir l\'ordre del dia: l\'estrella vermella (★) de la brúixola i del mapa (M).') : tr('Arribar a') + ' ' + tr(R.dest.name),
       endText: R.arrive[1],
-      objectives: [
+      objectives: D.world ? null : [                          // the world has no checklist: the order of the day leads (world.js)
         { t: tr('Passar per') + ' ' + R.village + ' ' + tr('amb les files serrades'), ok: () => ST.village },
         { t: tr(poiN === 3 ? 'Escoltar les tres històries d\'en Biberon (◆ al mapa)' : 'Escoltar les quatre històries d\'en Biberon (◆ al mapa)'), ok: () => ST.found && D.pois.every(p => ST.found[p.id]) },
         { t: tr('Fer alto davant de') + ' ' + tr(R.guard).toLowerCase(), ok: () => ST.done }
       ],
       win: () => false,
       over(ctx, M, mini) {
-        if (mini || G !== g) return;
+        if (mini || G !== g || D.world) return;
         ctx.save(); ctx.setLineDash([8, 6]); ctx.lineWidth = 2.2;
         if (!ST.done) { ctx.strokeStyle = 'rgba(179,38,30,.85)'; ctx.beginPath(); ctx.arc(D.post[0] * M, D.post[1] * M, 5 * M, 0, TAU); ctx.stroke(); }
         ctx.strokeStyle = 'rgba(227,176,60,.95)';
@@ -605,7 +622,8 @@
         placeOpen(col);
         for (const m of co.members) { m.dx = 0; m.dy = 0; m._j = (Math.random() - 0.5) * 0.7; }
         co.atencio = true; co.arm = 'portez';
-        ALLY.push(Object.assign(buildEnemy({ name: R.guard, flag: 'fl', cx: D.guard[0], cy: D.guard[1], h: D.guard[2], nFiles: 8 }), { picket: true, shoots: false }));
+        if (!D.world) ALLY.push(Object.assign(buildEnemy({ name: R.guard, flag: 'fl', cx: D.guard[0], cy: D.guard[1], h: D.guard[2], nFiles: 8 }), { picket: true, shoots: false }));
+        if (D.world && WH()) WH().reset(g);
         labelsBuild(); panelSync();
       },
       tick(dt) { openTick(dt); }
@@ -646,10 +664,13 @@
   }
 
   // the narrow street of the village (D.street: { pts: [a, b], hw, say }): a band hw metres each side of the line a–b
-  function inStreet(x, y) {
-    const S = O && O.D.street; if (!S) return false;
-    const [a, b] = S.pts, dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), u = ((x - a[0]) * dx + (y - a[1]) * dy) / L, v = Math.abs((x - a[0]) * dy - (y - a[1]) * dx) / L;
-    return u >= 0 && u <= L && v < S.hw;
+  function inStreet(x, y) {                     // the open world has many (D.narrows): the street the point is in, or false
+    const N = O && (O.D.narrows || (O.D.street ? [O.D.street] : null)); if (!N) return false;
+    for (const S of N) {
+      const [a, b] = S.pts, dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), u = ((x - a[0]) * dx + (y - a[1]) * dy) / L, v = Math.abs((x - a[0]) * dy - (y - a[1]) * dx) / L;
+      if (u >= 0 && u <= L && v < S.hw) return S;
+    }
+    return false;
   }
   function openStep(dt) {
     const c = ST.col, D = O.D, T = ST.trail;
@@ -662,11 +683,13 @@
     // Marquez le pas (never an order): in the narrow street of the village the head marks time until the files are closed
     const head = T.pts[T.pts.length - 1], vz = inStreet(head[0], head[1]);
     ST.blocked = c.mode === 'route' && vz;
-    if (ST.blocked && !ST.warned) { ST.warned = true; SFX.chime(); sayNow('biberon_assenyala', D.street.say, 7000); }
+    if (ST.blocked && !ST.warned) { ST.warned = true; SFX.chime(); sayNow('biberon_assenyala', vz.say || D.street.say, 7000); }
+    if (D.world && !vz && !co.members.some(m => inStreet(m.x, m.y))) ST.warned = false;
     let tight = true; for (let i = 1; i < c.s.length; i++) if (c.s[i - 1] - c.s[i] > DRILL.RULES.road.closedGap + 0.15) { tight = false; break; }
     ST.closing = c.mode === 'closed' && !tight && vz;
     if (vz && c.mode === 'closed' && tight) ST.inVillage = true;
-    if (ST.inVillage && !ST.village && !vz && co.members.every(m => !inStreet(m.x, m.y))) { ST.village = true; sayNow('biberon_somriu', 'Ben fet. Fora del poble ja podem tornar a obrir les files: Pas de route – Marche.', 6000); }
+    if (ST.inVillage && !ST.village && !vz && co.members.every(m => !inStreet(m.x, m.y))) { ST.village = true; sayNow('biberon_somriu', 'Ben fet. Fora del poble ja podem tornar a obrir les files: Pas de route – Marche.', 6000);
+      if (D.world) { ST.village = false; ST.inVillage = false; if (WH()) WH().village && WH().village(); } }
     ST.code = code;
     c.hold = !!code || ST.blocked || ST.closing;
     const s0 = c.s[0];
@@ -679,11 +702,12 @@
     trailTrim(T, c.s[c.s.length - 1] - 6);
   }
 
+  const D0w = () => !!(O && O.D.world);
   function openTick(dt) {
     const c = ST.col, g = O; if (!c || !g || G !== g || screen !== 'game' || paused || tutOpen() || chapOn()) return;
     ST.t += dt;
     co.state = 'parat'; co.cansament = 100;
-    if (!ST.chapter0 && ST.t > 1.2) { ST.chapter0 = true; chapOpen(chOrder()[0], true); return; }
+    if (!ST.chapter0 && ST.t > 1.2 && !D0w()) { ST.chapter0 = true; chapOpen(chOrder()[0], true); return; }
     const n = ST.fast && c.mode !== 'halt' ? 3 : 1;
     for (let k = 0; k < n; k++) openStep(dt);
     const D = g.D, head = ST.trail.pts[ST.trail.pts.length - 1];
@@ -707,6 +731,7 @@
     // the camera turns slowly behind the column, unless the player turns it (← →)
     if (keysDown.has('ArrowLeft') || keysDown.has('ArrowRight')) ST.userRotT = 8; else ST.userRotT = Math.max(0, ST.userRotT - dt);
     if (follow && !ST.userRotT && c.v > 0) { const want = Math.atan2(-Math.cos(ST.hd), -Math.sin(ST.hd)); rot = wrapA_(rot + wrapA_(want - rot) * Math.min(1, dt * 0.6)); }
+    if (D.world) { if (WH()) WH().tick(dt, head); panelSync(); return; }
     // the end: the company halts before the guard
     if (!ST.done && c.mode === 'halt' && c.v === 0 && Math.hypot(head[0] - D.post[0], head[1] - D.post[1]) < 10) {
       ST.done = true; songStop(); SFX.ding(); sayNow('biberon_somriu', g.R.arrive[0], 5000);
@@ -759,8 +784,11 @@
     const D = O.D, fwd = Math.atan2(-Math.cos(rot), -Math.sin(rot)), c0 = { x: (cam.x + canvas.width / 2) / M, y: (cam.y + canvas.height / 2) / M }, span = Math.PI * 1.1;
     const t = ST.trail ? ST.trail.pts[ST.trail.pts.length - 1] : [c0.x, c0.y];
     const marks = [['N', -Math.PI / 2], ['E', 0], ['S', Math.PI / 2], ['O', Math.PI], ['NE', -Math.PI / 4], ['SE', Math.PI / 4], ['SO', Math.PI * 3 / 4], ['NO', -Math.PI * 3 / 4]].map(([l, a]) => ['d', l, a]);
-    for (const p of D.pois) if (!(ST.found && ST.found[p.id])) marks.push(['p', '◆', Math.atan2(p.y - t[1], p.x - t[0]), Math.hypot(p.x - t[0], p.y - t[1])]);
-    { const p = D.places.find(q => q.id === D.dest); marks.push(['x', '★ ' + tr(p.name), Math.atan2(D.post[1] - t[1], D.post[0] - t[0]), Math.hypot(D.post[0] - t[0], D.post[1] - t[1])]); }
+    if (D.world && WH()) for (const q of WH().compass(t)) marks.push(q);
+    else {
+      for (const p of D.pois) if (!(ST.found && ST.found[p.id])) marks.push(['p', '◆', Math.atan2(p.y - t[1], p.x - t[0]), Math.hypot(p.x - t[0], p.y - t[1])]);
+      const p = D.places.find(q => q.id === D.dest); marks.push(['x', '★ ' + tr(p.name), Math.atan2(D.post[1] - t[1], D.post[0] - t[0]), Math.hypot(D.post[0] - t[0], D.post[1] - t[1])]);
+    }
     let html = '';
     for (const [k, l, a, d] of marks) {
       const rel = wrapA_(a - fwd); if (Math.abs(rel) > span / 2) continue;
@@ -912,6 +940,7 @@
     const R = G.R;
     if (G.open) {
       const D = G.D, t = ST.trail.pts[ST.trail.pts.length - 1], nf = D.pois.filter(p => ST.found[p.id]).length;
+      if (D.world && WH() && !ST.blocked && !ST.closing && !ST.code) return WH().hint();
       if (ST.done) return tr('Hem arribat a') + ' ' + tr(R.dest.name) + '.';
       if (ST.blocked) return tr('El carrer és estret: ordena <b>Serrez vos rangs – Marche</b> (2).');
       if (ST.closing) return tr('La columna marca el pas mentre les files de darrere serren.');
@@ -1096,7 +1125,7 @@
   const ask = document.createElement('div'); ask.id = 'ask3'; ask.className = 'g3';
   (document.getElementById('g3') || document.body).append(panel, ask);
   // W, A, S, D steer the column (the arrow keys keep the camera); A and D are held, the others are orders
-  const KEYS = { w: 'march', '1': 'route', '2': 'closed', ' ': 'halt', s: 'halt', r: 'rest', '3': 'portez', '4': 'bras', '5': 'epaule', '6': 'volonte', c: 'sing', b: 'ask', f: 'fast', m: 'journal', n: 'skip', x: 'about' };
+  const KEYS = { w: 'march', '1': 'route', '2': 'closed', ' ': 'halt', s: 'halt', r: 'rest', '3': 'portez', '4': 'bras', '5': 'epaule', '6': 'volonte', c: 'sing', b: 'ask', f: 'fast', m: 'journal', n: 'skip', x: 'about', j: 'jour', e: 'act', k: 'camp', p: 'company' };   // j e k p: the open world only (world.js)
 
   const end = document.createElement('div'); end.id = 'intlEnd';
   end.innerHTML = '<div class="card"><img alt="Biberon"><h3></h3><p></p><div class="row"><button class="btn-sec" type="button" data-go="map">Mapa de la campanya</button><button class="btn-main" type="button" data-go="next"></button></div></div>';
@@ -1107,6 +1136,7 @@
   const levelN = id => { const c = CAMP_BY_ID[id]; return (c && c.n) || (typeof CAMP !== 'undefined' ? CAMP.findIndex(x => x.id === id) + 1 : ''); };
   function order(k) {
     const c = ST.col; if (!c || !G || paused || tutOpen() || ST.done) return;
+    if (G.D && G.D.world && WH() && WH().order(k)) return;
     const inVillage = G.open ? co.members.some(m => inStreet(m.x, m.y)) && c.mode === 'closed' : c.s[0] >= G.sV0 - 4 && c.s[c.s.length - 1] <= G.sV1, moving = c.mode !== 'halt';
     const no = t => { sayNow('biberon', t, 4000); };
     if (k === 'march') { if (moving && !ST.rest) return; k = inVillage ? 'closed' : 'route'; }
@@ -1174,7 +1204,7 @@
       if (k === ' ' || k === 'enter' || k === 'escape') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) chapClose(); }
       return;
     }
-    if (jour.classList.contains('show') && (k === 'escape' || k === 'm')) { jourClose(); panelSync(); e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (jour.classList.contains('show') && (k === 'escape' || k === 'm' || k === 'j')) { jourClose(); panelSync(); e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (k === 'escape' && ask.classList.contains('show')) { askClose(); e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (k === 'v' || k === 'h' || k === 'escape' || k === '?' || /^f\d+$/.test(k) || k.startsWith('arrow')) return;   // Centrar, the interface, the menu and the camera keep their keys
     e.preventDefault(); e.stopImmediatePropagation();
@@ -1203,7 +1233,12 @@
     CAMP_BY_ID[R.id] = { id: R.id, n: 0, title: R.title, desc: R.desc, walk: true, build: () => (OPEN[R.id] ? buildOpen : buildWalk)(R.id) };
     CAMP_WALK[R.next] = R.id;
   }
-  window.INTERLUDE = { state: ST, get g() { return G; }, order, songStart, songStop, key: KEY, chapClose };   // for the checks
+  window.INTERLUDE = { state: ST, get g() { return G; }, order, songStart, songStop, key: KEY, chapClose,   // for the checks, and for world.js
+    chapOpen, chapOn, sayNow, say, trailNew, placeOpen, panelSync, banner, inStreet, jourOpen, jourClose, openAbout, songOn: () => !!ST.sing, FILES,
+    seat(pts) {                                  // the open world: the column stands anew on a trail (its head at the last point)
+      const c = ST.col; ST.trail = trailNew(pts); ST.hd = Math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0]);
+      for (let i = 0; i < c.s.length; i++) c.s[i] = ST.trail.len - i * c.gap; c.mode = 'halt'; c.v = 0; placeOpen(c);
+    } };
 
   // "Caminar fins a …" on the end card of a campaign level, when a walk leads to the next one
   const walkBtn = document.createElement('button'); walkBtn.id = 'btnWalk'; walkBtn.className = 'btn-main'; walkBtn.type = 'button'; walkBtn.style.display = 'none';

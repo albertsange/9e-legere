@@ -1375,7 +1375,8 @@
 
   // ---------- 8. The level: ground texture painted from the web map items, and the props in 3D ----------
   const PAD = 40; let GPX = 12;                 // ground texture: 40 m of country around the map, 12 px per metre (fewer on a large map: see buildWorld)
-  const OVPX = 6;                               // overlay texture (orders' marks): px per metre
+  let OVPX = 6;                                 // overlay texture (orders' marks): px per metre (fewer on a large map)
+  const TILE_G = 128, TPX = 8, TILE_NEAR = 80, TILE_FAR = 190, SEE_FAR = 430;   // a large map: ground tiles, their fine texture (px per metre), when a tile takes it and lets it go; trees and houses drawn within SEE_FAR
   let world = null, builtFor = null;
   // Ground height, for the eye only: a gentle swell inside the map (±0.5 m) and hills rising outside it.
   // A level may raise mounds (level.mounds: [{x, y, r, h}], e.g. the tumulus of Middelwinden); for the eye only too.
@@ -1442,22 +1443,27 @@
     return (x, y) => { const i = Math.floor(x - X0), j = Math.floor(y - Y0); if (i < 0 || j < 0 || i >= cw || j >= ch) return 'meadow';
       const k = (j * cw + i) * 4, w = px[k]; return px[k + 2] > 100 ? 'bank' : px[k + 1] > 100 ? 'verge' : w > 150 ? 'wood' : w > 45 ? 'edge' : 'meadow'; };
   }
-  function buildClutter(L, gcv, root, items, trees) {
-    clutter = { grass: new T3.Group(), stones: new T3.Group() }; clutter.grass.visible = gfx.grass; clutter.stones.visible = gfx.stones; root.add(clutter.grass, clutter.stones);
-    const SC = 2, sw = Math.round(gcv.width / GPX * SC), sh = Math.round(gcv.height / GPX * SC), sm = document.createElement('canvas');
+  // rc / ppm: the part of the ground the canvas gcv covers (see paintGround); a tile of a large map adds its own groups
+  // (into: { grass, stones }) and keeps them, to drop them when it is let go; dens thins the tufts.
+  function buildClutter(L, gcv, root, items, trees, rc, ppm, into, dens = 1) {
+    rc = rc || { x0: -PAD, y0: -PAD, w: L.w + 2 * PAD, h: L.h + 2 * PAD }; ppm = ppm || GPX;
+    if (!into) { clutter = { grass: new T3.Group(), stones: new T3.Group() }; clutter.grass.visible = gfx.grass; clutter.stones.visible = gfx.stones; root.add(clutter.grass, clutter.stones); }
+    const grp0 = into || clutter;
+    const SC = 2, sw = Math.round(gcv.width / ppm * SC), sh = Math.round(gcv.height / ppm * SC), sm = document.createElement('canvas');
     sm.width = sw; sm.height = sh; const sg = sm.getContext('2d'); sg.drawImage(gcv, 0, 0, sw, sh);
     const px = sg.getImageData(0, 0, sw, sh).data;
-    const grass = (x, y) => { const i = (Math.floor((y + PAD) * SC) * sw + Math.floor((x + PAD) * SC)) * 4; if (x < -PAD || y < -PAD || i < 0 || i >= px.length) return false;
+    const grass = (x, y) => { const i = (Math.floor((y - rc.y0) * SC) * sw + Math.floor((x - rc.x0) * SC)) * 4; if (x < rc.x0 || y < rc.y0 || x >= rc.x0 + rc.w || i < 0 || i >= px.length) return false;
       const r = px[i], g = px[i + 1], b = px[i + 2]; return g > r + 22 && g > b + 55 && g > 95 && g < 215; };
-    const R = seeded(211), X0 = -PAD, Y0 = -PAD, W = L.w + 2 * PAD, H = L.h + 2 * PAD, area = W * H, M4 = new T3.Matrix4(), Q = new T3.Quaternion(), E = new T3.Euler(), S = new T3.Vector3(), V = new T3.Vector3(), C = new T3.Color();
-    const FLO = KIT.flora, rich = gfx.flora !== 'plain' && !!FLO, RZ = seeded(223), kind = rich ? groundKinds(L, items, trees, X0, Y0, W, H) : () => 'meadow', PL = rich ? FLO.plants() : null;
+    const sd = Math.abs(Math.round((rc.x0 + PAD) * 3 + (rc.y0 + PAD) * 5));   // 0 for the whole map, as before; each tile of a large map its own
+    const R = seeded(211 + sd), X0 = rc.x0, Y0 = rc.y0, W = rc.w, H = rc.h, area = W * H * dens, M4 = new T3.Matrix4(), Q = new T3.Quaternion(), E = new T3.Euler(), S = new T3.Vector3(), V = new T3.Vector3(), C = new T3.Color();
+    const FLO = KIT.flora, rich = gfx.flora !== 'plain' && !!FLO, RZ = seeded(223 + sd), kind = rich ? groundKinds(L, items, trees, X0, Y0, W, H) : () => 'meadow', PL = rich ? FLO.plants() : null;
     // Frustum culling (2026-12-02): each kind may be cut into square tiles of TILE metres, one instanced mesh per tile
     // with its own bounds, so that the tiles out of the view are skipped. The benchmark (docs/WEB3D_PERFORMANCE.md)
     // found the extra draw calls cost more than the culling saves, so by default each kind stays one mesh (bounds over
     // the whole map, always drawn); «?tile» in the address turns the 48 m tiles on for further tests. make() collects
     // the instances, done() builds the meshes. The wind moves a blade by a few centimetres, inside the bounds' margin.
     const TILE = /[?&]tile\b/.test(location.search) ? 48 : 1e6, TW = Math.ceil(W / TILE), sets = [];
-    const make = (geo, mat, n, grp = clutter.grass) => { const m = { count: 0, M: [], C: [], setMatrixAt(i, M4) { this.M[i] = M4.clone(); }, setColorAt(i, c) { this.C[i] = c.clone(); },
+    const make = (geo, mat, n, grp = grp0.grass) => { const m = { count: 0, M: [], C: [], setMatrixAt(i, M4) { this.M[i] = M4.clone(); }, setColorAt(i, c) { this.C[i] = c.clone(); },
       done() { const T = new Map();
         for (let i = 0; i < this.count; i++) { const e = this.M[i].elements, k = Math.floor((e[12] - X0) / TILE) + TW * Math.floor((e[14] - Y0) / TILE); (T.get(k) || T.set(k, []).get(k)).push(i); }
         for (const ids of T.values()) { const q = new T3.InstancedMesh(geo, mat, ids.length); q.renderOrder = mat.depthWrite ? 0 : 1; q.castShadow = false; q.receiveShadow = true;
@@ -1480,8 +1486,8 @@
       }
     }
     // stones: alone or in twos and threes, half sunk (rich: mossy stones in the woods, more and smaller by the roads)
-    const NS = Math.round(area / 140), stones = make(rich ? PL.rock : merge([piece(ico(1, 0), '#ffffff')]), MAT_TINT, NS * 3, clutter.stones);   // rich: the kit's rock (0.5 m round, its colours baked in)
-    const mossy = rich ? make(PL.moss, MAT_TINT, NS, clutter.stones) : null;
+    const NS = Math.round(area / 140), stones = make(rich ? PL.rock : merge([piece(ico(1, 0), '#ffffff')]), MAT_TINT, NS * 3, grp0.stones);   // rich: the kit's rock (0.5 m round, its colours baked in)
+    const mossy = rich ? make(PL.moss, MAT_TINT, NS, grp0.stones) : null;
     for (let n = 0, tries = 0; n < NS && tries < NS * 20; tries++) {
       const cx = X0 + R() * W, cy = Y0 + R() * H; if (!grass(cx, cy)) continue; n++;
       const z = kind(cx, cy), wood = rich && (z === 'wood' || (z === 'edge' && RZ() < 0.4));
@@ -1532,20 +1538,24 @@
   function seeded(s) { return () => (s = (s * 16807) % 2147483647) / 2147483647; }
   function flatItems(sc) { const out = []; const walk = (it) => { if (!it) return; if (Array.isArray(it)) { it.forEach(walk); return; } out.push(it); if (it.items) it.items.forEach(walk); }; walk(sc.items || []); return out; }
 
-  function paintGround(L, items) {
-    const W = L.w + 2 * PAD, H = L.h + 2 * PAD, cv = document.createElement('canvas');
-    cv.width = Math.round(W * GPX); cv.height = Math.round(H * GPX);
-    const g = cv.getContext('2d'), R = seeded(77);
-    g.setTransform(GPX, 0, 0, GPX, PAD * GPX, PAD * GPX);
-    g.fillStyle = '#86b052'; g.fillRect(-PAD, -PAD, W, H);                                     // clean flat grass: the facets of the ground mesh give the variety
-    for (let i = 0; i < W * H / 60; i++) {                                                      // a few broad, very soft patches
-      const x = -PAD + R() * W, y = -PAD + R() * H, r = 4 + R() * 8, gr = g.createRadialGradient(x, y, 0, x, y, r), dark = R() < 0.5;
+  // rc: the part of the ground to paint ({ x0, y0, w, h } in metres; the whole map and its margin by default) and ppm its
+  // pixels per metre. A large map (level.world) is painted once coarsely for the far ground and the minimap, and again
+  // in tiles near the camera (tileTick); a tile is given only the items that reach it.
+  function paintGround(L, items, rc, ppm) {
+    rc = rc || { x0: -PAD, y0: -PAD, w: L.w + 2 * PAD, h: L.h + 2 * PAD }; ppm = ppm || GPX;
+    const W = rc.w, H = rc.h, cv = document.createElement('canvas');
+    cv.width = Math.round(W * ppm); cv.height = Math.round(H * ppm);
+    const g = cv.getContext('2d'), R = seeded(77 + Math.abs(Math.round((rc.x0 + PAD) * 7 + (rc.y0 + PAD) * 13)));   // 77 for the whole map, as before
+    g.setTransform(ppm, 0, 0, ppm, -rc.x0 * ppm, -rc.y0 * ppm);
+    g.fillStyle = '#86b052'; g.fillRect(rc.x0, rc.y0, W, H);                                   // clean flat grass: the facets of the ground mesh give the variety
+    for (let i = 0; i < W * H / 60 && ppm > 3; i++) {                                           // a few broad, very soft patches
+      const x = rc.x0 + R() * W, y = rc.y0 + R() * H, r = 4 + R() * 8, gr = g.createRadialGradient(x, y, 0, x, y, r), dark = R() < 0.5;
       gr.addColorStop(0, dark ? 'rgba(90,140,50,.12)' : 'rgba(180,210,110,.12)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
     }
     if (KIT.paint) KIT.paint(g, L, items, 'under');                                             // fields, the country round the map, water, the square, camp earth
     for (const it of items) {                                                                   // soft darker floor under the woods (contact shade)
-      if (it._k !== 'wood') continue;
+      if (it._k !== 'wood' || ppm < 3) continue;
       for (const t of it.trees) { const r = 3 * t.r, gr = g.createRadialGradient(t.x, t.y, 0, t.x, t.y, r); gr.addColorStop(0, 'rgba(60,100,40,.32)'); gr.addColorStop(1, 'rgba(60,100,40,0)'); g.fillStyle = gr; g.fillRect(t.x - r, t.y - r, 2 * r, 2 * r); }
     }
     for (const it of items) {                                                                   // roads
@@ -1673,10 +1683,33 @@
     }
     const gGeo = new T3.BufferGeometry();
     gGeo.setAttribute('position', new T3.Float32BufferAttribute(P, 3)); gGeo.setAttribute('uv', new T3.Float32BufferAttribute(UV, 2)); gGeo.setAttribute('color', new T3.Float32BufferAttribute(C, 3));
-    gGeo.computeVertexNormals();
-    const ground = new T3.Mesh(gGeo, new T3.MeshLambertMaterial({ map: gTex, vertexColors: true, flatShading: true }));
-    ground.receiveShadow = true; root.add(ground); TERRAIN.setGround(ground, gTex);
+    let tiles = null;
+    if (L.world) {
+      // A large map (the open world, 2026-12-03): the ground is cut into tiles of TILE_G metres (each triangle goes to the
+      // tile of its centre), each its own mesh. All share the coarse texture of the whole map; the tiles near the camera
+      // take a finer texture of their own and their tufts and stones (tileTick).
+      const gm = new T3.MeshLambertMaterial({ map: gTex, vertexColors: true, flatShading: true }), B = new Map();
+      for (let t = 0; t < P.length / 9; t++) {
+        const cx = (P[t * 9] + P[t * 9 + 3] + P[t * 9 + 6]) / 3, cz = (P[t * 9 + 2] + P[t * 9 + 5] + P[t * 9 + 8]) / 3;
+        const i = Math.floor((cx - X0) / TILE_G), j = Math.floor((cz - Z0) / TILE_G), k = i + ',' + j;
+        let b = B.get(k); if (!b) B.set(k, b = { i, j, P: [], UV: [], C: [] });
+        for (let q = 0; q < 9; q++) { b.P.push(P[t * 9 + q]); b.C.push(C[t * 9 + q]); } for (let q = 0; q < 6; q++) b.UV.push(UV[t * 6 + q]);
+      }
+      tiles = [];
+      for (const b of B.values()) {
+        const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(b.P, 3)); g.setAttribute('uv', new T3.Float32BufferAttribute(b.UV, 2)); g.setAttribute('color', new T3.Float32BufferAttribute(b.C, 3));
+        g.computeVertexNormals();
+        const mesh = new T3.Mesh(g, gm); mesh.receiveShadow = true; root.add(mesh);
+        tiles.push({ x0: X0 + b.i * TILE_G, z0: Z0 + b.j * TILE_G, mesh, gm, hi: null });
+      }
+      clutter = { grass: new T3.Group(), stones: new T3.Group() }; clutter.grass.visible = gfx.grass; clutter.stones.visible = gfx.stones; root.add(clutter.grass, clutter.stones);
+    } else {                                                                     // (the ground textures of TERRAIN: not on a large map)
+      gGeo.computeVertexNormals();
+      const ground = new T3.Mesh(gGeo, new T3.MeshLambertMaterial({ map: gTex, vertexColors: true, flatShading: true }));
+      ground.receiveShadow = true; root.add(ground); TERRAIN.setGround(ground, gTex);
+    }
     // overlay for the web's map marks (turn lines, fire strips, reload clocks of the AI units, hover), laid on the same facets
+    OVPX = Math.min(6, 4096 / Math.max(L.w + 2 * PAD, L.h + 2 * PAD));
     const ov = document.createElement('canvas'); ov.width = Math.round((L.w + 2 * PAD) * OVPX); ov.height = Math.round((L.h + 2 * PAD) * OVPX);
     const ovTex = new T3.CanvasTexture(ov); ovTex.colorSpace = T3.SRGBColorSpace;
     const oGeo = new T3.BufferGeometry(); oGeo.setAttribute('position', new T3.Float32BufferAttribute(P.map((v, i) => i % 3 === 1 ? v + 0.04 : v), 3)); oGeo.setAttribute('uv', gGeo.attributes.uv);
@@ -1824,7 +1857,7 @@
       if (RH() < 0.6) { const ex = (RH() < 0.5 ? -1 : 1) * (Lx / 2 + 0.3);                                    // a woodpile against a gable
         for (let r = 0; r < 3; r++) for (let i = 0; i < 5 - r; i++) parts.push(piece(cyl(0.12, 0.12, 0.9, 6), i % 2 ? '#8a6239' : '#9b7144', ex, 0.47 + r * 0.21, (i - (4 - r) / 2) * 0.25 - Lz * 0.15, Math.PI / 2, 0, 0)); }
     }
-    const ROOFS = ['#b4523a', '#a6472f', '#c0613f', '#8f4b34'], WALLS = ['#f1e6cc', '#ecdcbc', '#f4ecd8'];
+    const ROOFS = ['#b4523a', '#a6472f', '#c0613f', '#8f4b34'], WALLS = ['#f1e6cc', '#ecdcbc', '#f4ecd8'], houses3 = [];
     for (const it of items) if (it._k === 'building') {
       const o = it._a[0].poly ? rectOf(it._a[0].poly) : it._a[0], kind = it._a[0].kind || 'house';   // owner: the church (Philippeville) is drawn as a farmhouse
       if (kind === 'tent') continue;
@@ -1860,13 +1893,13 @@
       }
       const hm = new T3.Mesh(merge(parts), MAT);
       hm.position.set(o.x, hgt(o.x, o.y) - 0.35, o.y); hm.rotation.y = -(o.rot || 0) - (along ? 0 : Math.PI / 2);
-      hm.castShadow = hm.receiveShadow = true; root.add(hm);
+      hm.castShadow = hm.receiveShadow = true; root.add(hm); houses3.push(hm);
     }
-    buildClutter(L, gTex.image, root, items, trees);
+    if (!L.world) buildClutter(L, gTex.image, root, items, trees);
     buildCountry(L, items, root);
     scene.add(root);
     { // the minimap's ground (owner 2026-12-02, minimap.js): the painted ground with the woods, hedges and houses over it
-      const MPX = 3, mc = document.createElement('canvas'); mc.width = Math.round(TW * MPX); mc.height = Math.round(TH * MPX);
+      const MPX = Math.min(3, 4096 / Math.max(TW, TH)), mc = document.createElement('canvas'); mc.width = Math.round(TW * MPX); mc.height = Math.round(TH * MPX);
       const g = mc.getContext('2d'); g.drawImage(gTex.image, 0, 0, mc.width, mc.height);
       g.setTransform(MPX, 0, 0, MPX, PAD * MPX, PAD * MPX);
       g.fillStyle = 'rgba(52,96,40,.55)'; for (const t of trees) { g.beginPath(); g.arc(t.x, t.y, Math.max(1.1, t.r * 1.3), 0, 7); g.fill(); }
@@ -1875,7 +1908,8 @@
       for (const it of items) if (it._k === 'building' && it.poly) { g.beginPath(); it.poly.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.fill(); g.stroke(); }
       window.V3D_MINI = { cv: mc, pad: PAD, ppm: MPX, L };
     }
-    world = { root, ov, ovCtx: ov.getContext('2d'), ovTex, L, trees, trunkCells, ghost, ghosted: new Set(), tset: { trunks, crowns, far, lod: -1, at: 0 } };
+    world = { root, ov, ovCtx: ov.getContext('2d'), ovTex, L, trees, trunkCells, ghost, ghosted: new Set(), tset: { trunks, crowns, far, lod: -1, at: 0 },
+      tiles, items, houses: houses3, at: null };
     floraBuilt = { trees: gfx.trees, flora: gfx.flora };
     layoutTrees();
     builtFor = L;
@@ -1957,7 +1991,7 @@
       const c = cam3.position, uc = unitCentre(); let rad = 0;
       for (const m of men) rad = Math.max(rad, Math.hypot(m.x - uc.x, m.y - uc.y));
       const sx = uc.x - c.x, sz = uc.y - c.z, sl = sx * sx + sz * sz || 1;
-      const near = world.trees.filter(t => {                                     // trees near the line from the camera to the unit
+      const near = (world.live || world.trees).filter(t => {                                     // trees near the line from the camera to the unit
         const u = Math.max(0, Math.min(1, ((t.x - c.x) * sx + (t.y - c.z) * sz) / sl)), qx = c.x + sx * u - t.x, qz = c.z + sz * u - t.y;
         const r = rad + (t.rx || 0) + 1; return qx * qx + qz * qz < r * r;
       });
@@ -1987,7 +2021,7 @@
   function layoutTrees() {
     const T = world.tset, { trunks, crowns, far } = T, ghosted = world.ghosted;
     trunks.count = 0; for (const k in crowns) crowns[k].count = 0; for (const k in far) far[k].count = 0;
-    for (const t of world.trees) {
+    for (const t of world.live || world.trees) {                               // a large map: only the trees within SEE_FAR (streamTick)
       if (ghosted.has(t)) continue;                                              // drawn by the ghost copies only
       if (t.far && far[t.fk]) { const m = far[t.fk]; m.setMatrixAt(m.count, t.fm); m.setColorAt(m.count++, t.col); continue; }
       if (t.tm) trunks.setMatrixAt(trunks.count++, t.tm);
@@ -2006,7 +2040,7 @@
     if (now - T.at < 250 && T.lod === gfx.treeLod) return;
     const D = LOD_D[gfx.treeLod] || 0, k = Math.tan(cam3.fov * Math.PI / 360) / Math.tan(FOV0 * Math.PI / 360), c = cam3.position;
     let changed = T.lod !== gfx.treeLod; T.at = now; T.lod = gfx.treeLod;
-    for (const t of world.trees) {
+    for (const t of world.live || world.trees) {
       const d = D ? Math.hypot(t.x - c.x, t.cy - c.y, t.y - c.z) * k : 0, f = D > 0 && !world.ghosted.has(t) && (t.far ? d > D - 6 : d > D + 6);
       if (f !== !!t.far) { t.far = f; changed = true; }
     }
@@ -2014,6 +2048,7 @@
   }
 
   // ---------- 9. Camera: the web camera (cam, zoom, rot) seen from the tilt ----------
+  const VIEW_T = { x: 0, z: 0 };                                              // the ground point the camera looks at
   const ray = new T3.Raycaster(), PLANE = new T3.Plane(new T3.Vector3(0, 1, 0), 0), _hit = new T3.Vector3(), _ndc = new T3.Vector2();
   function placeCamera() {
     const W = canvas.width, H = canvas.height;
@@ -2024,7 +2059,7 @@
     if (CI && CI.on && CI.cam) {                                        // the cinematic's own camera
       const q = CI.cam; cam3.fov = q.fov;
       cam3.position.set(q.px, hgt(q.px, q.pz) + q.ph, q.pz); cam3.up.set(0, 1, 0); cam3.lookAt(q.ax, hgt(q.ax, q.az) + q.ah, q.az);
-      cam3.near = 0.3; cam3.far = 900; cam3.updateProjectionMatrix(); cam3.updateMatrixWorld();
+      cam3.near = 0.3; cam3.far = 900; cam3.updateProjectionMatrix(); cam3.updateMatrixWorld(); VIEW_T.x = q.ax; VIEW_T.z = q.az;
       scene.fog.near = 45; scene.fog.far = 280;
       if (CI !== window.V3D_BENCH || CI.dof) CINE.focus = Math.hypot(q.ax - q.px, hgt(q.ax, q.az) + q.ah - hgt(q.px, q.pz) - q.ph, q.az - q.pz);   // depth of field: on the point looked at
       sun.position.set(q.ax + SUN_DIR.x * 120, SUN_DIR.y * 120, q.az + SUN_DIR.z * 120); sun.target.position.set(q.ax, 0, q.az);
@@ -2037,7 +2072,9 @@
     cam3.position.set(tx - fx * d * Math.cos(tilt), d * Math.sin(tilt), tz - fz * d * Math.cos(tilt));
     cam3.up.set(0, 1, 0); cam3.lookAt(tx, 0, tz);
     cam3.near = Math.max(0.3, d * 0.02); cam3.far = d * 12 + 400; cam3.updateProjectionMatrix(); cam3.updateMatrixWorld();
+    VIEW_T.x = tx; VIEW_T.z = tz;
     const fk = ATM ? ATM.fog : [1, 1]; scene.fog.near = d * 1.0 * fk[0]; scene.fog.far = (d * 3.4 + 50) * fk[1];
+    if (world && world.tiles) { scene.fog.far = Math.min(scene.fog.far, SEE_FAR - 30); scene.fog.near = Math.min(scene.fog.near, scene.fog.far * 0.45); }   // a large map: the haze closes before the trees and houses end
     const S = Math.min(140, Math.max(40, d * 1.1));                     // the shadow box follows the view
     sun.position.set(tx + SUN_DIR.x * 120, SUN_DIR.y * 120, tz + SUN_DIR.z * 120); sun.target.position.set(tx, 0, tz);
     Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 320 }); sun.shadow.camera.updateProjectionMatrix();
@@ -2103,6 +2140,64 @@
     RAIN.m.geometry.attributes.position.needsUpdate = true;
   }
 
+  // ---------- 9a. A large map (level.world): the ground tiles, the trees and houses near the camera ----------
+  function bbOf(it) {                                                         // the box of an item (its points, with a margin)
+    if (it._bb) return it._bb;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, n = 0;
+    const pt = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
+    const scan = (v, d) => {
+      if (!v || d > 5 || n++ > 20000) return;
+      if (Array.isArray(v)) {
+        if (typeof v[0] === 'number' && typeof v[1] === 'number') { pt(v[0], v[1]); return; }
+        if (typeof v[0] === 'string' && typeof v[1] === 'number' && typeof v[2] === 'number') pt(v[1], v[2]);
+        for (const e of v) if (e && typeof e === 'object') scan(e, d + 1);
+        return;
+      }
+      if (typeof v === 'object') { if (typeof v.x === 'number' && typeof v.y === 'number') pt(v.x, v.y); for (const k of ['pts', 'poly', 'trees']) if (v[k]) scan(v[k], d + 1); }
+    };
+    scan(it._a, 0); if (it.trees) scan(it.trees, 0); if (it.poly) scan(it.poly, 0);
+    const m = 24; return it._bb = x0 === Infinity ? [-1e9, -1e9, 1e9, 1e9] : [x0 - m, y0 - m, x1 + m, y1 + m];
+  }
+  function tileLoad(T) {
+    const L = world.L, mg = 3, rc = { x0: T.x0 - mg, y0: T.z0 - mg, w: TILE_G + 2 * mg, h: TILE_G + 2 * mg };
+    const its = world.items.filter(it => { const b = bbOf(it); return b[2] >= rc.x0 && b[0] <= rc.x0 + rc.w && b[3] >= rc.y0 && b[1] <= rc.y0 + rc.h; });
+    const tex = paintGround(L, its, rc, TPX), TW = L.w + 2 * PAD, TH = L.h + 2 * PAD;
+    tex.repeat.set(TW / rc.w, TH / rc.h); tex.offset.set(-(PAD + rc.x0) / rc.w, 1 - TH / rc.h + (PAD + rc.y0) / rc.h);   // the mesh keeps the whole map's uv
+    const mat = new T3.MeshLambertMaterial({ map: tex, vertexColors: true, flatShading: true });
+    T.mesh.material = mat;
+    const cl = { grass: new T3.Group(), stones: new T3.Group() };
+    buildClutter(L, tex.image, null, its, world.trees.filter(t => t.x > rc.x0 - 12 && t.x < rc.x0 + rc.w + 12 && t.y > rc.y0 - 12 && t.y < rc.y0 + rc.h + 12), rc, TPX, cl, 0.55);
+    clutter.grass.add(cl.grass); clutter.stones.add(cl.stones);
+    T.hi = { tex, mat, cl };
+  }
+  function tileDrop(T) {
+    if (!T.hi) return;
+    T.mesh.material = T.gm; T.hi.tex.dispose(); T.hi.mat.dispose();
+    for (const g of [T.hi.cl.grass, T.hi.cl.stones]) { if (g.parent) g.parent.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); }
+    T.hi = null;
+  }
+  function tileTick(tx, tz) {
+    let load = null, best = TILE_NEAR;
+    for (const T of world.tiles) {
+      const dx = Math.max(T.x0 - tx, 0, tx - T.x0 - TILE_G), dz = Math.max(T.z0 - tz, 0, tz - T.z0 - TILE_G), d = Math.hypot(dx, dz);
+      if (T.hi && d > TILE_FAR) tileDrop(T);
+      else if (!T.hi && d < best) { best = d; load = T; }
+    }
+    if (load) tileLoad(load);                                                  // one a frame
+  }
+  // the trees within SEE_FAR of the view's centre are packed at the front of the instanced meshes (again after every
+  // 40 m); the others are not drawn. The houses farther than SEE_FAR are hidden.
+  function streamTick(tx, tz) {
+    const a = world.at; if (a && Math.hypot(a[0] - tx, a[1] - tz) < 40) return;
+    world.at = [tx, tz];
+    const G = world.ghost, R2 = SEE_FAR * SEE_FAR;
+    for (const k in G) { G[k].gm.count = G[k].sm.count = 0; G[k].gm.visible = G[k].sm.visible = false; }
+    world.ghosted = new Set();
+    world.live = world.trees.filter(t => { const dx = t.x - tx, dz = t.y - tz; return dx * dx + dz * dz <= R2; });
+    layoutTrees();
+    for (const h of world.houses) h.visible = Math.hypot(h.position.x - tx, h.position.z - tz) < SEE_FAR + 20;
+  }
+
   // ---------- 10. Each frame ----------
   function armOf(m, u = co) { return u.sk ? (m.rl ? 'charge' : 'apprete') : u.reloading && m.rl ? 'charge' : u.arm === 'volonte' ? ((m.file * 7 + m.rank * 3) % 4 ? 'volonte' : 'portez') : u.arm; }   // at will: most slope it, a few keep it on the left shoulder
   let lastT = performance.now(), lastSim = 0;
@@ -2114,6 +2209,7 @@
     if (builtFor !== level || floraBuilt.trees !== gfx.trees || floraBuilt.flora !== gfx.flora) buildWorld(level);
     glc.style.display = 'block';
     placeCamera();
+    if (world.tiles) { tileTick(VIEW_T.x, VIEW_T.z); streamTick(VIEW_T.x, VIEW_T.z); }
     if (FOGP.on && co.members.length) { const c = unitCentre(); FOGP.c.set(c.x, c.y); }
     rainTick();
     ghostTrees();
