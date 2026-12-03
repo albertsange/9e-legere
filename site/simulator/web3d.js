@@ -1078,24 +1078,41 @@
       SKIN.gun.mesh.material.vertexColors = true; scene.add(SKIN.gun.mesh);
       SKIN.C = C; SKIN.ready = true; window.V3D_SKIN = SKIN;
       console.info('web3d: modelled men ready (' + Object.keys(C.clips).length + ' clips)');
+      // the officer (models/officer.glb: Captain Le Jay, his own skeleton with the Sabre bone on the right hand and the
+      // drill clips authored with the sabre held upright, author_drill.py GUN=sabre); the game's sabre on that bone
+      const O = await CR.loadCrowd(T3, 'models/officer.glb' + ver);
+      SKIN.of = { C: O, set: O.lods.map(g => { const L = CR.crowdLayer(T3, O, g, O.material, 60); scene.add(L.mesh); return L; }),
+        sab: CR.crowdLayer(T3, O, CR.onBone(T3, O, sabreGeo, 'Sabre', 1 / SKIN_K), { color: new T3.Color('#ffffff') }, 60) };
+      SKIN.of.sab.mesh.material.vertexColors = true; scene.add(SKIN.of.sab.mesh);
     } catch (e) { console.warn('web3d: the modelled men could not load (' + (e && e.message) + '); the figures are kept.'); }
   })();
   const SK_POSE = { portez: 'garde', sergeant: 'garde', volonte: 'garde', bras: 'garde', epaule: 'garde', repose: 'reposez', charge: 'charge',
     apprete: 'apprete', joue: 'joue', croise: 'croise' };
   // the 9e's other companies (al) and its sergeants (sg) wear the chasseur's coat: the same model for now
   const SK_ALIAS = { al: 'fr', sg: 'fr' }, skKey = (k) => SK_ALIAS[k] || k;
-  const skOn = (k, extra) => SKIN.ready && gfx.men !== 'simple' && SKIN.set[skKey(k)] && !(extra && (extra.sabre || extra.colour || extra.pike));
-  function skBegin() { if (!SKIN.ready) return; for (const k in SKIN.set) for (const L of SKIN.set[k]) L.begin(); SKIN.gun.begin(); }
+  // the officers with the sabre: Le Jay ('of') and the French regiments' officers wear the officer's model
+  const skOff = (k, extra) => extra && extra.sabre && SKIN.of && (k === 'of' || skKey(k) === 'fr');
+  const skOn = (k, extra) => SKIN.ready && gfx.men !== 'simple' && (skOff(k, extra) || SKIN.set[skKey(k)] && !(extra && (extra.sabre || extra.colour || extra.pike)));
+  const skLayers = () => SKIN.of ? [...Object.values(SKIN.set).flat(), SKIN.gun, ...SKIN.of.set, SKIN.of.sab] : [...Object.values(SKIN.set).flat(), SKIN.gun];
+  function skBegin() { if (!SKIN.ready) return; for (const L of skLayers()) L.begin(); }
   function skEnd() {
     if (!SKIN.ready) return;
     const on = gfx.men !== 'simple';
-    for (const k in SKIN.set) for (const L of SKIN.set[k]) { if (!on) L.begin(); L.end(); L.mesh.visible = on; }
-    if (!on) SKIN.gun.begin(); SKIN.gun.end(); SKIN.gun.mesh.visible = on;
+    for (const L of skLayers()) { if (!on) L.begin(); L.end(); L.mesh.visible = on; }
   }
   function skLayer(k, x, y) { k = skKey(k); const d = Math.hypot(cam3.position.x - x, cam3.position.z - y); return SKIN.set[k][d < SKIN_LOD[0] ? 0 : d < SKIN_LOD[1] ? 1 : Math.min(2, SKIN.set[k].length - 1)]; }
   const skHead = (h) => Math.PI / 2 - h;                                       // web heading -> about Y (the model faces +Z)
   // a standing or walking man; a = his animation memory (anim), pose = POSE entry or null, ld = the web's loading 0..1
   function skPut(k, m, x, y, h, a, pose, ld, extra, blob) {
+    if (skOff(k, extra)) {                                                     // the officer: the sabre upright, standing or marching
+      const O = SKIN.of, gy = hgt(x, y), hh = skHead(h), d = Math.hypot(cam3.position.x - x, cam3.position.z - y);
+      const L = O.set[d < SKIN_LOD[0] ? 0 : d < SKIN_LOD[1] ? 1 : O.set.length - 1];
+      let clip = 'garde', t = SIM_T + a.seed * 4;
+      if (a.amp > 0.35) { clip = 'march'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * O.C.clips.march.dur; }
+      L.put(x, gy, y, hh, clip, t, SKIN_K, true); O.sab.put(x, gy, y, hh, clip, t, SKIN_K, true);
+      if (blob && blob.n < MAXMEN * 3) BLOBS.setMatrixAt(blob.n++, _m4.compose(_v.set(x, gy + 0.03, y), _q.identity(), _s.set(1, 1, 1)));
+      return;
+    }
     const C = SKIN.C, gy = hgt(x, y), rank1 = m && m.rank === 1;
     let clip = pose ? SK_POSE[pose.name] || 'garde' : 'garde', t, loop = false;
     if (a.amp > 0.35 && (clip === 'garde' || clip === 'reposez')) { clip = 'march'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.march.dur; loop = true; }
