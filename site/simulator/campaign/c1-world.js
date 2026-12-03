@@ -42,7 +42,7 @@
     { id: 'charleroi', name: 'Charleroi', x: 1640, y: 840, len: 40, h: 0.0, fort: 28 },
     { id: 'namur', name: 'Namur', x: 2050, y: 960, len: 44, h: -0.4, fort: 34 },
     { id: 'bruxelles', name: 'Brussel·les', x: 1480, y: 330, len: 56, h: 0.2 },
-    { id: 'givet', name: 'Givet', x: 1960, y: 1240, len: 30, h: 1.3 }
+    { id: 'givet', name: 'Givet', x: 1960, y: 1240, len: 30, h: 2.25 }   // along the high road through it (visual audit, 3 December 2026)
   ];
   const SEA = [[-80, -80], [1000, -80], [930, 10], [780, 60], [600, 92], [420, 112], [300, 128], [200, 160], [100, 230], [-80, 320]];
   const RIVERS = [
@@ -56,7 +56,9 @@
     [900, 1300, 70, 34], [1260, 1450, 60, 34], [300, 760, 60, 30], [180, 1100, 90, 50], [620, 1400, 120, 60], [1000, 1560, 90, 50],
     [1280, 520, 30, 20], [1900, 700, 50, 30], [2050, 600, 40, 26], [1820, 980, 40, 24], [400, 1300, 60, 30], [800, 1560, 50, 30]
   ];
-  const HILLS = [[1500, 1580, 60, 6], [1950, 1550, 50, 6.5], [700, 1450, 40, 4], [2000, 1150, 40, 5]];
+  const HILLS = [[1500, 1580, 60, 6], [1950, 1550, 50, 6.5], [700, 1450, 40, 4], [2000, 1150, 40, 5],
+    // the heights of the Ardennes (visual audit, 3 December 2026): kept clear of the rivers (see build)
+    [1620, 1700, 90, 9], [1790, 1560, 70, 8], [1980, 1700, 75, 9], [1250, 1660, 70, 7], [1420, 1470, 55, 6], [1860, 1660, 60, 7], [1120, 1700, 60, 6]];
   const MARSH = [[[190, 230], [380, 205], [440, 260], [430, 360], [300, 390], [200, 330]]];
   // the high roads between towns and blocks (world points; the ends near a block's road are joined to it)
   const ROADS = [
@@ -77,6 +79,24 @@
     [[1080, 880], [1080, 1010]]                                                // Thuin to Maubeuge
   ];
 
+  // The regions of the country (biomes; docs/OPEN_WORLD_IMMERSION.md, phase 2): view only. Each region has centres
+  // [x, y, reach in metres]; the valleys of the Sambre and the Meuse are bands along their course [x, y] with their
+  // half width; the marsh is the polygon above (and the walks' own marsh fields). biome.js blends them softly.
+  const BIOMES = {
+    anchors: {
+      marsh: [[300, 290, 170], [150, 400, 150], [470, 200, 120]],
+      flanders: [[640, 560, 260], [760, 760, 240], [360, 700, 260], [180, 1050, 260], [900, 420, 240], [520, 1150, 220]],
+      bocage: [[1120, 640, 240], [1320, 640, 220], [1080, 1010, 260], [880, 1260, 260], [600, 1450, 280], [1200, 1300, 220], [300, 1450, 260]],
+      brabant: [[1480, 330, 280], [1720, 220, 260], [1720, 470, 240], [1960, 520, 260], [2100, 300, 240], [1300, 200, 200]],
+      valley: [],
+      ardennes: [[1520, 1600, 300], [1880, 1400, 260], [2130, 1560, 260], [1330, 1540, 220], [1700, 1300, 220], [1980, 1700, 260], [1200, 1700, 220]]
+    },
+    valleys: [
+      { hw: 80, pts: [[1080, 1010], [1300, 980], [1480, 880], [1640, 840], [1800, 900], [2050, 960]] },   // the Sambre
+      { hw: 70, pts: RIVERS[0].pts.slice() }                                                               // the Meuse
+    ]
+  };
+
   // ---- the turn of a point of a block ----
   function mover(B, D) {
     const a = B.turn * P / 180, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a)), [ax, ay] = B.anchor, [wx, wy] = B.at;
@@ -86,11 +106,27 @@
     return { pt, a, swap: Math.abs(s) === 1, box };
   }
   const inBox = (b, x, y, m = 0) => x > b[0] - m && x < b[2] + m && y > b[1] - m && y < b[3] + m;
+  // A river's line made to wind (visual audit, 3 December 2026): points every 20 m, pushed sideways by two waves along
+  // its length, the swing fading near a town so that its houses and bridges stay where they were.
+  function meander(pts, width) {
+    const out = []; let s0 = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L, n = Math.max(1, Math.round(L / 20));
+      for (let k = i === 1 ? 0 : 1; k <= n; k++) {
+        const x = a[0] + (b[0] - a[0]) * k / n, y = a[1] + (b[1] - a[1]) * k / n, sl = s0 + L * k / n;
+        const town = Math.min(1, ...TOWNS.map(t => Math.max(0, Math.hypot(t.x - x, t.y - y) - 40) / 90));
+        const end = Math.min(1, sl / 60), o = (1.4 * width + 4) * (Math.sin(sl / 70) + 0.45 * Math.sin(sl / 29 + 1.3)) * town * end;
+        out.push([x + nx * o, y + ny * o]);
+      }
+      s0 += L;
+    }
+    return out;
+  }
 
   function build() {
     const out = {
-      w: W, h: H, world: true, hours: [9, 9], date: '1792 – 1794', region: 'Flandes i les Ardenes',
-      start: null, roads: [], waters: [], marsh: [], streets: [], narrows: [], houses: [], forts: [], camps: [], fires: [], props: [], civils: [], hills: [], mills: [],
+      w: W, h: H, world: true, biomes: BIOMES, hours: [9, 9], date: '1792 – 1794', region: 'Flandes i les Ardenes',
+      start: null, roads: [], waters: [], marsh: [], squares: [], streets: [], narrows: [], houses: [], forts: [], camps: [], fires: [], props: [], civils: [], hills: [], mills: [],
       woods: [], hedges: [], pastures: [], places: [], pois: [], signs: [], chapters: {}, posts: [], regions: [], blocks: [], tentList: [], yard: null
     };
     const taken = [];                                                         // the boxes of the blocks already set down
@@ -141,17 +177,25 @@
     // the country between: towns (a street, a church, walls for a fortress), the coast, rivers, woods, hills
     const free = (x, y, m = 6) => !taken.some(b => inBox(b, x, y, m));
     for (const t of TOWNS) {
-      const c = Math.cos(t.h), s = Math.sin(t.h), a = [t.x - c * t.len / 2, t.y - s * t.len / 2], b = [t.x + c * t.len / 2, t.y + s * t.len / 2];
+      // a town (visual audit, 3 December 2026): the high street, longer than before, two back streets of houses behind
+      // its rows, the church on one side and the market square on the other, with its stalls, carts and barrels
+      const c = Math.cos(t.h), s = Math.sin(t.h), L0 = t.len * 1.5, a = [t.x - c * L0 / 2, t.y - s * L0 / 2], b = [t.x + c * L0 / 2, t.y + s * L0 / 2];
       out.streets.push({ pts: [a, b] }); out.narrows.push({ pts: [a, b], hw: 6.5, say: 'El carrer de ' + t.name + ' és estret. Per una vila es passa amb les files serrades: Serrez vos rangs – Marche!' });
       out.roads.push({ kind: 'main', pts: [[a[0] - c * 20, a[1] - s * 20], a, b, [b[0] + c * 20, b[1] + s * 20]] });
+      for (const side of [-1, 1]) { const L1 = t.len * (side < 0 ? 0.9 : 1.1), o = 19 * side, mx = t.x - s * o, my = t.y + c * o;
+        out.streets.push({ pts: [[mx - c * L1 / 2, my - s * L1 / 2], [mx + c * L1 / 2, my + s * L1 / 2]], back: true }); }
       out.houses.push([t.x - s * 13, t.y + c * 13, 4, 9, 'church', t.h + P / 2]);
+      const qx = t.x + s * 12, qy = t.y - c * 12; out.squares.push({ x: qx, y: qy, r: 9.5 });
+      const SQ = [['stall', 0, -5, 0], ['stall', 4.5, -2, 0.9], ['stall', -4.6, -1.5, -0.9], ['cart', 5.5, 4, 0.4], ['barrels', -5.5, 3.5, 0.2], ['crates', -2.5, 5.5, 0.6], ['hay', 2, 6, 1.2], ['sack', 0.8, -3.2, 0]];
+      for (const [k, u, v, r] of SQ) out.props.push([k, qx + c * u - s * v, qy + s * u + c * v, t.h + r, 1.2]);
       if (t.fort) out.forts.push({ x: t.x, y: t.y, r: t.fort, gate: 8, rot: t.h, gates2: true });
       out.places.push({ id: t.id, name: t.name, x: t.x, y: t.y, r: (t.fort || 26) + 8, k: 'town', ly: t.y - 18, lx: t.x });
     }
     out.waters.push({ pts: SEA.slice(), sea: true, width: 0 });
-    for (const R of RIVERS) out.waters.push({ pts: R.pts, width: R.width, name: R.name });
+    for (const R of RIVERS) out.waters.push({ pts: meander(R.pts, R.width), width: R.width, name: R.name });
     for (const [cx, cy, rx, ry, k] of WOODS) if (free(cx, cy, 10)) out.woods.push([cx, cy, rx, ry, k || '']);
-    for (const h of HILLS) if (free(h[0], h[1])) out.hills.push(h);
+    const riverD = (x, y) => { let d = 1e9; for (const w of out.waters) if (!w.sea) for (let i = 1; i < w.pts.length; i++) { const a = w.pts[i - 1], b = w.pts[i], dx = b[0] - a[0], dy = b[1] - a[1], k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); d = Math.min(d, Math.hypot(x - a[0] - dx * k, y - a[1] - dy * k)); } return d; };
+    for (const h of HILLS) if (free(h[0], h[1]) && riverD(h[0], h[1]) > h[2] + 25 && !TOWNS.some(t => Math.hypot(t.x - h[0], t.y - h[1]) < h[2] + 40)) out.hills.push(h);
     for (const Pm of MARSH) out.marsh.push(Pm);
     for (const r of ROADS) out.roads.push({ kind: 'main', pts: r.map(p => p.slice()) });
     // each high road's end goes on to the nearest end of a block's road within 60 m (so the ways meet)

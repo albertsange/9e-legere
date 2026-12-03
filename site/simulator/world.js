@@ -232,12 +232,38 @@
       (W.buttons ? '<span>' + tr('Vendre els botons de l\'enemic') + ' (' + W.buttons + ')</span><em>+' + W.buttons * 2 + ' sous</em><button class="btn-sec" data-a="sell">' + tr('Vendre') + '</button>' : '') + '</div>' +
       '<div class="eff">' + tr('A la bossa') + ': <b>' + S.sous + ' sous</b> · ' + tr('pa') + ' ' + S.pa + ' · ' + tr('pedres') + ' ' + S.ped + '</div><div class="row"><button class="btn-main" data-a="close">' + tr('Adéu, Mère Rigaud') + '</button></div>');
   }
-  ACT.buy = k => { const w = WARES.find(q => q[0] === k), S = W.stats; if (!w || S.sous < w[2]) return; S.sous -= w[2]; w[3](S); save(); SFX.click && SFX.click(); shopCard(); };
+  ACT.buy = k => { const w = WARES.find(q => q[0] === k); if (!w || !buy({ id: w[0], name: w[1], price: w[2], fx: w[3], shop: 'cantiniere' })) return; SFX.click && SFX.click(); shopCard(); };
+
+  // ---------- every purchase (the cantinière, the shops of the towns: shops.js) ----------
+  // One door for the company's money, so that the per-man inventory can later send each thing to the men who need it.
+  // item: { id, name, price, fx, shop, town }; fx is either a function of the stats (the cantinière's wares) or the
+  // amounts to add to them ({ sab: 35, mor: 2 }), kept within their bounds. Returns false when the purse is too light.
+  const CAPS = { fat: [0, 100], mor: [0, 100], pa: [0, 12], sab: [0, 100], ped: [0, 60] };
+  function buy(item) {
+    const S = W.stats, p = Math.max(0, Math.round(item.price || 0));
+    if (S.sous < p) return false;
+    S.sous -= p;
+    if (typeof item.fx === 'function') item.fx(S);
+    else for (const k in item.fx || {}) { const c = CAPS[k]; S[k] = c ? clamp(S[k] + item.fx[k], c[0], c[1]) : S[k] + item.fx[k]; }
+    save(); return true;
+  }
+
+  // ---------- other things at hand (people.js: the country people; shops.js: the shops of the towns) ----------
+  // A spot provider: { near(t) -> { x, y, d, ... } | null, act(o), hint(o), icons(t) -> [[x, y, height, char, label, cls]],
+  // marks() -> minimap marks, compass(t) -> compass marks, map(ico, seenAt) draws on the map (M), legend: html }.
+  const SPOTS = [];
   ACT.sell = () => { W.stats.sous += W.buttons * 2; W.buttons = 0; save(); shopCard(); };
 
   // ---------- the company ----------
   function companyCard() {
     const M = men(), S = W.stats;
+    if (window.COMPANY) {                                                     // phase 4: the company screen of the men (company.js), with the honours and the finds
+      const nh = Object.keys(W.found).filter(k => W.found[k]).length, nl = Object.keys(W.items).filter(k => k[0] === 'L').length, nv = Object.keys(W.views).length;
+      COMPANY.open('<div class="eff">' + tr('Honors del fanió') + ':</div><div class="hon">' + (W.honours.length ? W.honours.map(h => '<span>' + tr(h) + '</span>').join('') : '<em>' + tr('Cap encara. Cada victòria s\'hi brodarà.') + '</em>') + '</div>' +
+        '<div class="eff">' + tr('Històries d\'en Biberon') + ': ' + nh + ' · ' + tr('cartes') + ': ' + nl + ' / ' + LETTERS.length + ' · ' + tr('miradors') + ': ' + nv + ' / ' + things().views.length +
+        ' · ' + tr('trofeus') + ': ' + Object.keys(W.trophies).length + ' / 10</div>');
+      return;
+    }
     const rows = M.map(m => '<tr><td>' + m.n + (m.v >= 6 ? ' <b title="' + tr('dos galons') + '">❮❮</b>' : m.v >= 3 ? ' <b title="' + tr('un galó') + '">❮</b>' : '') + '</td><td class="r">' +
       (m.w > W.day ? tr('ferit, a l\'hospital') + ' (' + (m.w - W.day) + ' ' + tr('dies') + ')' : m.v + ' ' + tr('accions')) + '</td></tr>').join('');
     const nh = Object.keys(W.found).filter(k => W.found[k]).length, nl = Object.keys(W.items).filter(k => k[0] === 'L').length, nv = Object.keys(W.views).length;
@@ -277,6 +303,7 @@
     for (const p of D().posts) consider({ k: 'post', x: p.x, y: p.y, id: p.mission }, 22);
     for (const v of things().views) consider(v, 16);
     for (const s of things().shops) consider(s, 24);
+    for (const P of SPOTS) { const o = P.near && P.near(t); if (o && (!best || o.d < best.d)) best = Object.assign({ prov: P }, o); }
     return best;
   }
   function tick(dt, h) {
@@ -291,6 +318,7 @@
     if (S.pa <= 0) S.mor -= dt * 0.02;
     if (S.fat > 80) S.mor -= dt * 0.01;
     S.fat = clamp(S.fat, 0, 100); S.sab = clamp(S.sab, 0, 100); S.mor = clamp(S.mor, 0, 100);
+    if (window.COMPANY) COMPANY.tick(dt);                                      // phase 4: the men share out these changes (company.js)
     if (S.fat > 85 && ST().fast) { ST().fast = false; }
     if (S.fat > 85 && !tiredSaid) { tiredSaid = true; IL().sayNow('biberon', 'Els homes no poden més, chasseur. Fes Halte – Repos (S i després R), o acampa (K).', 7000); }
     if (S.fat < 60) tiredSaid = false;
@@ -318,7 +346,8 @@
     if (!near || near.k !== 'post') { W._asked = false; for (const k in lockSaid) if (!(near && near.id === k)) delete lockSaid[k]; }
     // night
     const hr = W.hour % 24;
-    if ((hr > 21.5 || hr < 5) && ST().t - sayT > 120) { sayT = ST().t; IL().sayNow('biberon', 'Ja és fosc. Quan vulguis, fem Halte i acampem (K): els homes descansen fins a l\'alba.', 7000); }
+    // (phase 4: not while the bivouac stands, bivouac.js)
+    if ((hr > 21.5 || hr < 5) && ST().t - sayT > 120 && !(window.BIVOUAC && BIVOUAC.active())) { sayT = ST().t; IL().sayNow('biberon', 'Ja és fosc. Quan vulguis, fem Halte i acampem (K): els homes descansen fins a l\'alba.', 7000); }
     saveT += dt; if (saveT > 5) { saveT = 0; savePos(); }
     hudSync();
   }
@@ -333,11 +362,12 @@
   // ---------- E: the thing at hand; K: camp ----------
   function act() {
     const c = ST().col, halted = c && c.mode === 'halt' && c.v === 0;
-    if (!near) { IL().sayNow('biberon', 'Aquí no hi ha res a fer. Busca una guàrdia, un mirador (molí o campanar) o la cantinera d\'un camp.', 5000); return; }
+    if (!near) { IL().sayNow('biberon', 'Aquí no hi ha res a fer. Busca una guàrdia, un mirador (molí o campanar), la cantinera d\'un camp, una botiga o algú amb qui parlar.', 5000); return; }
     if (!halted) { IL().sayNow('biberon', 'Primer, Halte (S).', 3000); return; }
     if (near.k === 'post') { const id = near.id; if (id === active() || done(id)) missionCard(id); else IL().sayNow('biberon', 'Aquí encara no hi tenim res a fer.', 4000); }
     else if (near.k === 'shop') shopCard();
     else if (near.k === 'view') climb(near);
+    else if (near.prov) near.prov.act(near);
   }
   function climb(v) {
     const first = !W.views[v.id];
@@ -356,13 +386,16 @@
     say('👁 <b>' + tr(v.name) + '</b> · ' + (first ? tr('el mapa del voltant s\'ha dibuixat; ara hi pots viatjar des del mapa (M)') : tr('ja hi havíem pujat')), 5500);
   }
   function camp() {
+    if (window.BIVOUAC && BIVOUAC.active()) { IL().sayNow('biberon', 'Ja som acampats, chasseur.', 3000); return; }
     const c = ST().col; if (!(c && c.mode === 'halt' && c.v === 0)) { IL().sayNow('biberon', 'Per acampar, primer Halte (S).', 3500); return; }
     const t = head(), S = W.stats;
     const town = D().places.some(p => p.k === 'town' && Math.hypot(p.x - t[0], p.y - t[1]) < p.r + 40) || things().shops.some(s => Math.hypot(s.x - t[0], s.y - t[1]) < 60);
+    if (!town && window.BIVOUAC && BIVOUAC.start()) return;                   // phase 4: the bivouac built in front of the player (bivouac.js)
     fade.textContent = tr(town ? 'La companyia s\'allotja i dorm sota teulada…' : 'La companyia acampa al ras…'); fade.classList.add('on');
     setTimeout(() => {
       const hr = W.hour % 24, add = hr < 6 ? 6 - hr : 30 - hr; W.hour += add; if (W.hour >= 24) { W.hour -= 24; W.day++; }
-      S.fat = town ? 0 : 15; if (S.pa > 0) S.pa--; else S.mor -= 6; S.mor = clamp(S.mor + (town ? 6 : 2), 0, 100);
+      if (window.COMPANY) COMPANY.rest({ town }); else { S.fat = town ? 0 : 15; S.mor = clamp(S.mor + (town ? 6 : 2), 0, 100); }   // phase 4: each man rests (company.js)
+      if (S.pa > 0) S.pa--; else S.mor = clamp(S.mor - 6, 0, 100);
       save(); fade.classList.remove('on');
       IL().sayNow('biberon_somriu', town ? 'Bon dia, chasseur! Un llit de palla i un sostre: els homes estan com nous.' : 'Bon dia. Fred, però descansats.', 6000);
     }, 1600);
@@ -374,7 +407,7 @@
     map.classList.add('show'); paused = true;
     const t = head(); MV.x = t[0]; MV.y = t[1]; const cv = map.querySelector('canvas'); MV.s = Math.min(cv.clientWidth / D().w, cv.clientHeight / D().h) * 1.6;
     map.querySelector('.lg').innerHTML = '<div style="color:#b3261e">★ ' + tr('les ordres') + '</div><div>⚔ ' + tr('missió per venir') + ' · ✓ ' + tr('guanyada') + '</div><div>👁 ' + tr('mirador') + ' · ? ' + tr('per descobrir') + '</div>' +
-      '<div>◆ ' + tr('història d\'en Biberon') + '</div><div>✉ ' + tr('carta') + ' · ⛺ ' + tr('cantinera') + '</div><div>▲ ' + tr('la companyia') + '</div>';
+      '<div>◆ ' + tr('història d\'en Biberon') + '</div><div>✉ ' + tr('carta') + ' · ⛺ ' + tr('cantinera') + '</div>' + SPOTS.map(P => P.legend ? '<div>' + P.legend() + '</div>' : '').join('') + '<div>▲ ' + tr('la companyia') + '</div>';
     mapDraw();
   }
   function mapClose() { map.classList.remove('show'); paused = false; }
@@ -412,6 +445,7 @@
     for (const v of T.views) ico(v.x, v.y, W.views[v.id] ? '👁' : '?', W.views[v.id] ? '#2f6b3a' : '#7b6a48', W.views[v.id] ? 17 : 15, W.views[v.id] ? '' : '');
     for (const s of T.shops) if (seenAt(s.x, s.y)) ico(s.x, s.y, '⛺', '#5b3a14', 15);
     for (const L of T.letters) if (W.items[L.id]) ico(L.x, L.y, '✉', '#5b3a14', 13);
+    for (const P of SPOTS) if (P.map) P.map(ico, seenAt);
     const a = active();
     for (const p of d.posts) { const m = meta(p.mission); ico(p.x, p.y, p.mission === a ? '★' : done(p.mission) ? '✓' : '⚔', p.mission === a ? '#b3261e' : done(p.mission) ? '#2f6b3a' : '#7b6a48', p.mission === a ? 28 : 18, p.mission === a || done(p.mission) ? tr(m.p) : ''); }
     const t = head(); g.save(); g.translate(t[0], t[1]); g.rotate(ST().hd + Math.PI / 2); g.scale(1 / MV.s, 1 / MV.s); g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 4); g.lineTo(-8, 9); g.closePath(); g.fillStyle = '#1f3a78'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.fill(); g.stroke(); g.restore();
@@ -482,6 +516,7 @@
       if (near && near.k === 'post' && near.id === a) return tr('Fes <b>Halte</b> (S) davant de la guàrdia per començar la missió.');
       if (near && near.k === 'view') return tr('Un mirador: fes <b>Halte</b> i prem <b>E</b> per pujar-hi.');
       if (near && near.k === 'shop') return tr('La cantinera: fes <b>Halte</b> i prem <b>E</b>.');
+      if (near && near.prov && near.prov.hint) return near.prov.hint(near);
       if (c && c.mode === 'halt') return tr('Marxa amb <b>W</b> · gira amb <b>A</b> i <b>D</b> · alto amb <b>S</b> · mapa <b>M</b>.');
       return p ? '★ ' + tr(meta(a).p) + ': <b>' + Math.round(Math.hypot(p.x - t[0], p.y - t[1])) + ' m</b>' + (ST().fast ? ' · ' + tr('marxa ràpida ×3') : '') : tr('El país és teu.');
     },
@@ -492,6 +527,7 @@
       for (const p of d.posts) out.push({ x: p.x, y: p.y, t: p.mission === a ? tr(meta(p.mission).p) : '', k: p.mission === a ? 'dest' : done(p.mission) ? 'done' : 'lock' });
       for (const v of T.views) out.push({ x: v.x, y: v.y, t: '', k: W.views[v.id] ? 'view' : 'viewq' });
       for (const s of T.shops) out.push({ x: s.x, y: s.y, t: '', k: 'shop' });
+      for (const P of SPOTS) if (P.marks) for (const q of P.marks()) out.push(q);
       return out;
     },
     compass(t) {
@@ -499,9 +535,11 @@
       if (p) out.push(['x', '★ ' + tr(meta(a).p), Math.atan2(p.y - t[1], p.x - t[0]), Math.hypot(p.x - t[0], p.y - t[1])]);
       for (const q of d.pois) { const dd = Math.hypot(q.x - t[0], q.y - t[1]); if (!W.found[q.id] && dd < 260) out.push(['p', '◆', Math.atan2(q.y - t[1], q.x - t[0]), dd]); }
       for (const v of things().views) { const dd = Math.hypot(v.x - t[0], v.y - t[1]); if (!W.views[v.id] && dd < 220) out.push(['p', '?', Math.atan2(v.y - t[1], v.x - t[0]), dd]); }
+      for (const P of SPOTS) if (P.compass) for (const q of P.compass(t)) out.push(q);
       return out;
     },
     order(k) {
+      if (window.BIVOUAC && BIVOUAC.active() && BIVOUAC.order(k)) return true;   // phase 4: the camp holds the column; the march strikes it (bivouac.js)
       if (k === 'journal' || k === 'skip') { mapOpen(); return true; }
       if (k === 'jour') { IL().jourOpen(); return true; }
       if (k === 'act') { act(); return true; }
@@ -516,6 +554,7 @@
   addEventListener('keydown', e => {
     if (!inWorld()) return;
     const k = (e.key || '').toLowerCase();
+    if (window.COMPANY && COMPANY.isOpen()) { if (k === 'p' || k === 'escape') COMPANY.close(); e.preventDefault(); e.stopImmediatePropagation(); return; }   // phase 4 (company.js)
     if (map.classList.contains('show')) { if (k === 'm' || k === 'escape') { mapClose(); } e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (card.classList.contains('show')) { if (k === 'escape' || k === 'p' || ((k === ' ' || k === 'enter') && card.querySelectorAll('button').length === 1)) closeCard(); e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
@@ -538,6 +577,7 @@
     for (const w of T.views) if (Math.hypot(w.x - t[0], w.y - t[1]) < 90) list.push([w.x, w.y, w.what === 'mill' ? 14 : 12, W.views[w.id] ? '👁' : '?', W.views[w.id] ? '' : tr('mirador')]);
     for (const s of T.shops) if (Math.hypot(s.x - t[0], s.y - t[1]) < 90) list.push([s.x, s.y, 4, '⛺', tr('cantinera')]);
     const p = a && postOf(a); if (p && Math.hypot(p.x - t[0], p.y - t[1]) < 160) list.push([p.x, p.y, 5, '★', tr('ordres'), 'mis']);
+    for (const P of SPOTS) if (P.icons) for (const q of P.icons(t)) list.push(q);
     let html = '';
     for (const [x, y, hgt, ch, lab, cls] of list) {
       v.set(x, K.hgt(x, y) + hgt, y).project(V.cam3); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue;
@@ -555,9 +595,10 @@
     document.body.classList.toggle('wrld', inWorld());
     if (!inWorld()) { map.classList.remove('show'); card.classList.remove('show'); }
     if (typeof i === 'string' && W.from && W.from.mission === i && level && co) {   // the company's state tells a little in the mission (owner)
-      const S = W.stats;
-      co.cansament = clamp(100 - S.fat * 0.5 - (S.sab < 25 ? 10 : 0), 35, 100);
-      level.driftScale = (level.driftScale || 1) * (S.mor >= 75 ? 0.85 : S.mor < 35 ? 1.2 : 1);
+      const S = W.stats, A = window.COMPANY ? COMPANY.agg() : null;          // phase 4: the aggregates of the men present (company.js)
+      const fat = A ? A.fat : S.fat, worn = A ? A.badShoes > 0.25 : S.sab < 25, mor = A ? A.mor : S.mor, sick = A ? A.sick > 0.2 : false;
+      co.cansament = clamp(100 - fat * 0.5 - (worn ? 10 : 0) - (sick ? 5 : 0), 35, 100);
+      level.driftScale = (level.driftScale || 1) * (mor >= 75 ? 0.85 : mor < 35 ? 1.2 : 1);
     }
     return r;
   };
@@ -593,7 +634,10 @@
     } else { S.mor = clamp(S.mor - 5, 0, 100); S.fat = clamp(S.fat + 10, 0, 100); }
     save(); startLevel(ID);
   }
-  window.WORLD = { state: () => W, save, back, active, reveal, things, travel, mapOpen, enter: () => startLevel(ID) };
+  window.WORLD = { state: () => W, save, back, active, reveal, things, travel, mapOpen, men, enter: () => startLevel(ID),
+    // for people.js and shops.js (the life of the towns and roads)
+    buy, spot: P => { SPOTS.push(P); }, card: openCard, closeCard, act: ACT, toast: say, head, inWorld, cardOn,
+    dest: () => { const a = active(), p = a && postOf(a); return p ? { x: p.x, y: p.y, name: meta(a).p } : null; } };
 
   // the campaign screen: «Món obert»
   const head_ = document.querySelector('#screenCamp .lvl-head');

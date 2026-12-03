@@ -109,6 +109,8 @@
     }
   };
 
+  K.PROPS = P;                                                              // other scripts may add props of their own (shops.js: the shopfronts)
+
   // ---------- level 1: the camp (port of camp_layout.gd) ----------
   const TROOP_HALF = 1.67, STREET = 3.4;
   const isCamp = (items) => items.some(it => it._k === 'label' && it._a[0] === 'Camp du 9e Léger');
@@ -153,34 +155,43 @@
   const MARSH = new WeakMap();
   const area = pts => { let a = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };
   const inside = (pts, x, y) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  // Each swamp's pools and plants are drawn once, from its own seed, and kept with its polygon (SWAMP): the open world
+  // paints and builds its tiles from different lists of items, and the pools must lie in the same place in each.
+  const SWAMP = new WeakMap();
   function marsh(items) {
     if (MARSH.has(items)) return MARSH.get(items);
-    const R = seeded(311), swamps = [], deep = [], pools = [], reeds = [], tufts = [], willows = [];
+    const swamps = [], deep = [], pools = [], reeds = [], tufts = [], willows = [];
     for (const it of items) if (it._k === 'field' && (it._a[1] || {}).kind === 'marsh') (area(it._a[0]) < 600 ? deep : swamps).push(it._a[0]);
     const inDeep = (x, y) => deep.some(p => inside(p, x, y));
     for (const sw of swamps) {
+      if (SWAMP.has(sw)) { const q = SWAMP.get(sw); pools.push(...q.pools); reeds.push(...q.reeds); tufts.push(...q.tufts); willows.push(...q.willows); continue; }
+      const R = seeded(311 + Math.abs(Math.round(sw[0][0] * 7 + sw[0][1] * 13)) % 100000), p0 = pools.length, r0 = reeds.length, t0 = tufts.length, w0 = willows.length;
       let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of sw) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
       const n = Math.round(area(sw) / 110);
       for (let k = 0, tries = 0; k < n && tries < n * 6; tries++) {
-        const x = x0 + R() * (x1 - x0), y = y0 + R() * (y1 - y0), r = 1.1 + R() * 2.6;
+        const x = x0 + R() * (x1 - x0), y = y0 + R() * (y1 - y0), r = WIDE ? 0.8 + R() * R() * 5.5 : 1.1 + R() * 2.6;
         if (!inside(sw, x, y) || inDeep(x, y) || pools.some(p => Math.hypot(p.x - x, p.y - y) < p.r + r + 1.2)) continue;
-        const pts = []; for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, kk = 0.7 + R() * 0.45; pts.push([x + Math.cos(a) * r * kk * 1.25, y + Math.sin(a) * r * kk * 0.85]); }
+        const pts = [];
+        if (WIDE) { const nv = 9 + Math.floor(R() * 6), el = 1 + R() * 1.4, rot = R() * TAU, ca = Math.cos(rot), sa = Math.sin(rot);   // the open world: pools of every size and shape (visual audit, 3 December 2026)
+          for (let i = 0; i < nv; i++) { const a = i / nv * TAU, kk = 0.55 + R() * 0.6, u = Math.cos(a) * r * kk * el, v = Math.sin(a) * r * kk / Math.sqrt(el); pts.push([x + u * ca - v * sa, y + u * sa + v * ca]); } }
+        else for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, kk = 0.7 + R() * 0.45; pts.push([x + Math.cos(a) * r * kk * 1.25, y + Math.sin(a) * r * kk * 0.85]); }
         pools.push({ x, y, r, pts }); k++;
         for (let i = 0; i < 2 + Math.floor(R() * 3); i++) { const a = R() * TAU, d = r * (0.95 + R() * 0.4); reeds.push([x + Math.cos(a) * d * 1.2, y + Math.sin(a) * d * 0.85, R() < 0.55]); }
       }
       for (let i = 0; i < area(sw) / 32; i++) { const x = x0 + R() * (x1 - x0), y = y0 + R() * (y1 - y0); if (!inside(sw, x, y) || pools.some(p => Math.hypot(p.x - x, p.y - y) < p.r)) continue; (R() < 0.55 ? reeds : tufts).push([x, y, R() < 0.3]); }
       for (let i = 0; i < area(sw) / 650; i++) { const x = x0 + R() * (x1 - x0), y = y0 + R() * (y1 - y0); if (inside(sw, x, y) && !pools.some(p => Math.hypot(p.x - x, p.y - y) < p.r + 1)) willows.push([x, y, R()]); }
+      SWAMP.set(sw, { pools: pools.slice(p0), reeds: reeds.slice(r0), tufts: tufts.slice(t0), willows: willows.slice(w0) });
     }
     const out = { swamps, deep, pools, reeds, tufts, willows }; MARSH.set(items, out); return out;
   }
-  function paintMarsh(g, items) {
+  function paintMarsh(g, items, L) {
     const M = marsh(items), R = seeded(312);
     for (const sw of M.swamps) {
-      g.save(); poly(g, sw); g.fillStyle = '#76703f'; g.fill(); g.clip();
+      g.save(); poly(g, sw); g.fillStyle = (L && L.world) ? '#6a7444' : '#76703f'; g.fill(); g.clip();
       const bx = Math.min(...sw.map(q => q[0])), by = Math.min(...sw.map(q => q[1])), bw = Math.max(...sw.map(q => q[0])) - bx, bh = Math.max(...sw.map(q => q[1])) - by;
       for (let i = 0; i < area(sw) / 14; i++) {                               // mottled mud, peat and wet grass
         const x = bx + R() * bw, y = by + R() * bh, r = 1 + R() * 3, gr = g.createRadialGradient(x, y, 0, x, y, r);
-        const c = R() < 0.5 ? '88,80,46' : R() < 0.5 ? '120,128,70' : '64,58,36'; gr.addColorStop(0, 'rgba(' + c + ',.45)'); gr.addColorStop(1, 'rgba(' + c + ',0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+        const c = (L && L.world) ? (R() < 0.45 ? '78,92,48' : R() < 0.5 ? '112,130,72' : '56,64,40') : R() < 0.5 ? '88,80,46' : R() < 0.5 ? '120,128,70' : '64,58,36'; gr.addColorStop(0, 'rgba(' + c + ',.45)'); gr.addColorStop(1, 'rgba(' + c + ',0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
       g.restore();
     }
     for (const d of M.deep) { g.save(); poly(g, d); g.fillStyle = 'rgba(58,46,30,.82)'; g.fill(); g.clip(); const cx = d.reduce((a, q) => a + q[0], 0) / d.length, cy = d.reduce((a, q) => a + q[1], 0) / d.length; for (let i = 0; i < 30; i++) { const x = cx + (R() - 0.5) * 14, y = cy + (R() - 0.5) * 11; g.fillStyle = R() < 0.5 ? 'rgba(40,32,22,.5)' : 'rgba(96,86,70,.35)'; g.beginPath(); g.ellipse(x, y, 0.6 + R() * 1.6, 0.4 + R(), R() * 3, 0, TAU); g.fill(); } g.restore(); }
@@ -214,9 +225,13 @@
       at(out, parts, x, y, s * TAU);
     }
   }
-  const MARSH_WATER = new T3.MeshPhongMaterial({ color: '#7d8f95', specular: '#dfe6e6', shininess: 60, flatShading: true, side: T3.DoubleSide });
+  // the marsh's still pools (phase 2, 3 December 2026): dark peaty water that mirrors the sky in a sharp glint
+  // (before: a pale grey sheet that read as flat paint)
+  const MARSH_WATER = new T3.MeshPhongMaterial({ color: '#45534f', specular: '#eef3f2', shininess: 110, flatShading: true, side: T3.DoubleSide });
 
+  let WIDE = false;                                                         // the open world is being drawn (its own marsh pools)
   K.paint = function (g, L, items, pass) {
+    WIDE = !!(L && L.world);
     const R = seeded(311);
     if (pass === 'over') {
       for (const it of items) if (it._k === 'benchmark' || it._k === 'mark') {
@@ -242,10 +257,12 @@
     // fields of the map
     for (const it of items) if (it._k === 'field') {
       const [pts, o = {}] = it._a;
-      if (o.kind === 'arable') { g.save(); poly(g, pts); g.fillStyle = o.crop === 'rye' ? 'rgba(196,170,92,.5)' : o.crop === 'flax' ? 'rgba(112,140,150,.42)' : o.crop === 'green' ? 'rgba(120,150,70,.4)' : 'rgba(176,160,96,.38)'; g.fill(); g.clip(); g.strokeStyle = 'rgba(120,96,56,.3)'; g.lineWidth = 0.25;
+      if (o.kind === 'arable') { g.save(); poly(g, pts); g.fillStyle = o.crop === 'wheat' ? 'rgba(214,178,80,.55)' : o.crop === 'rye' ? 'rgba(196,170,92,.5)' : o.crop === 'flax' ? 'rgba(112,140,150,.42)' : o.crop === 'green' ? 'rgba(120,150,70,.4)' : 'rgba(176,160,96,.38)'; g.fill();
+        if (L && L.world) { g.lineJoin = 'round'; for (const w of [2.2, 1.2]) { g.lineWidth = w; g.globalAlpha = 0.35; g.strokeStyle = g.fillStyle; g.stroke(); } g.globalAlpha = 1; }   // the open world: soft field edges (visual audit, 3 December 2026)
+        g.clip(); g.strokeStyle = 'rgba(120,96,56,.3)'; g.lineWidth = 0.25;
         for (let k = -200; k < 400; k += 1.8) { g.beginPath(); g.moveTo(k, -50); g.lineTo(k + 0.15 * 400, 350); g.stroke(); } g.restore(); }
     }
-    paintMarsh(g, items);
+    paintMarsh(g, items, L);
     for (const it of items) if (it._k === 'boundary') { const [pts, o = {}] = it._a; g.strokeStyle = 'rgba(80,110,50,.35)'; g.lineWidth = 0.3; poly(g, pts, !!o.close); g.stroke(); }
     // the drill square: trodden earth, octagonal as on the web map
     for (const it of items) if (it._k === 'plaza') {
@@ -266,7 +283,7 @@
   };
 
   // ---------- 3D ----------
-  const WATER = new T3.MeshPhongNodeMaterial({ color: '#79b0c2', specular: '#fff3d8', shininess: 70, flatShading: true, transparent: true, opacity: 0.92, side: T3.DoubleSide });
+  const WATER = new T3.MeshPhongNodeMaterial({ color: '#5f9db2', specular: '#fff3d8', shininess: 70, flatShading: true, transparent: true, opacity: 0.92, side: T3.DoubleSide });
   // Moving water (owner 2026-12-01, view only): the surface is cut into small triangles whose shade and normal rock to
   // and fro, so faceted glints drift over rivers and ponds. Off (uWater 0) it is the still water of before.
   // Node material (TSL, three.js r180): the former onBeforeCompile shader, term by term.
@@ -295,16 +312,24 @@
       const lap = smoothstep(0.1, 0.22, shore).mul(smoothstep(0.42, 0.24, shore)).mul(sin(uTime.mul(1.3).add(wc.x.mul(0.9)).add(wc.y.mul(0.6))).mul(0.3).add(0.7));
       return { w1, fres, refl: mix(mix(sky, bankC.mul(0.6), bank), vec3(0.3, 0.5, 0.56), 0.3), shallow: smoothstep(0, 0.45, shore), lap };
     };
+    // The current (phase 2 of docs/OPEN_WORLD_IMMERSION.md, 3 December 2026): on a river ('flow', metres downstream;
+    // -1 on a pond, which stays still) pale streaks of foam and brighter facets drift downstream, thicker in mid-stream
+    // and broken by the triangles; with Aigua off (uWater 0) the river is still, as before.
+    const flow = attribute('flow', 'float');
+    const current = () => { const wc = wCell(), run = step(0, flow), ph = flow.mul(0.55).sub(uTime.mul(1.5)).add(wc.x.mul(0.37)).add(wc.y.mul(0.23));
+      const streak = smoothstep(0.9, 0.995, sin(ph)).mul(smoothstep(0.35, 0.95, sin(ph.mul(0.37).add(wc.y.mul(0.9)).add(1.3)).mul(0.5).add(0.5)));
+      return streak.mul(smoothstep(0.3, 0.9, shore)).mul(run).mul(uWater); };
     WATER.colorNode = Fn(() => {
       const L = look(), wv = L.w1;
-      const c = materialColor.mul(uWater.mul(0.035).mul(wv).add(1)).add(vec3(0.16, 0.15, 0.12).mul(uWater.mul(smoothstep(1.86, 1.98, wv))));   // facets a shade lighter or darker, and now and then a glint
+      const c = materialColor.mul(uWater.mul(0.035).mul(wv).add(1)).add(vec3(0.16, 0.15, 0.12).mul(uWater.mul(smoothstep(1.86, 1.98, wv)))).add(vec3(0.07, 0.075, 0.07).mul(current()));   // facets a shade lighter or darker, now and then a glint, and the current's foam
       const body = mix(mix(c, vec3(0.2, 0.4, 0.3), 0.4), c.mul(0.85), L.shallow).mul(float(1).sub(L.fres.mul(0.65)));
       return mix(c, body, uRefl);
     })();
-    WATER.emissiveNode = Fn(() => { const L = look(); return L.refl.mul(L.fres.mul(0.85)).add(K.SKY.hor.mul(L.lap.mul(0.3))).mul(uRefl); })();
+    WATER.emissiveNode = Fn(() => { const L = look(); return L.refl.mul(L.fres.mul(0.85)).add(K.SKY.hor.mul(L.lap.mul(0.3))).mul(uRefl).add(vec3(0.2, 0.21, 0.2).mul(current())); })();
     WATER.opacityNode = float(0.92).mul(mix(1, smoothstep(0, 0.45, shore), uRefl));
   }
   const GLOW = new T3.MeshBasicMaterial({ vertexColors: true });
+  const FOAM = new T3.MeshLambertMaterial({ color: '#f4f6f2', transparent: true, opacity: 0.85, flatShading: true, depthWrite: false });
   function ribbon(line, w, lift) {                                          // a faceted strip following the ground
     const pts = [];
     for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.6)); for (let k = 0; k < n; k++) pts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
@@ -313,8 +338,10 @@
     const rows = pts.map((p, i) => { const q = pts[Math.min(pts.length - 1, i + 1)], r = pts[Math.max(0, i - 1)], dx = q[0] - r[0], dy = q[1] - r[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
       return across.map(k => { const x = p[0] + nx * w * k, y = p[1] + ny * w * k; return [x, Math.max(hgt(x, y), hgt(p[0], p[1])) + lift * (Math.abs(k) > 0.4 ? 0.6 : 1) + (wob() - 0.5) * 0.04, y]; }); });
     const S = [], sh = across.map(k => Math.abs(k) > 0.4 ? 0 : 1);           // the shore: 0 on the edges, 1 on the inner rows
-    for (let i = 1; i < rows.length; i++) for (let j = 1; j < across.length; j++) { const a = rows[i - 1][j - 1], b = rows[i - 1][j], c = rows[i][j - 1], d = rows[i][j]; V.push(...a, ...c, ...b, ...b, ...c, ...d); S.push(sh[j - 1], sh[j - 1], sh[j], sh[j], sh[j - 1], sh[j]); }
-    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(V, 3)); g.setAttribute('shore', new T3.Float32BufferAttribute(S, 1)); g.computeVertexNormals(); return g;
+    const F = [], along = [0]; for (let i = 1; i < pts.length; i++) along.push(along[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));   // the flow: metres downstream
+    for (let i = 1; i < rows.length; i++) for (let j = 1; j < across.length; j++) { const a = rows[i - 1][j - 1], b = rows[i - 1][j], c = rows[i][j - 1], d = rows[i][j]; V.push(...a, ...c, ...b, ...b, ...c, ...d); S.push(sh[j - 1], sh[j - 1], sh[j], sh[j], sh[j - 1], sh[j]);
+      const u = along[i - 1], v = along[i]; F.push(u, v, u, u, v, v); }
+    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(V, 3)); g.setAttribute('shore', new T3.Float32BufferAttribute(S, 1)); g.setAttribute('flow', new T3.Float32BufferAttribute(F, 1)); g.computeVertexNormals(); return g;
   }
   // Bank stones (3 December 2026, after the low-poly kit's LPK.rock, docs/LOWPOLY_KIT.md): a squashed icosphere moved
   // by a smooth field, with two or three planar cuts so it reads as broken stone and a flattened, buried base; per
@@ -366,9 +393,10 @@
     for (let i = 0; i < s.length; i++) { const j = (i + 1) % s.length; put(s[i], 0); put(s[j], 0); put(inner[i], 1); put(inner[i], 1); put(s[j], 0); put(inner[j], 1); }
     const tri = T3.ShapeUtils.triangulateShape(inner.map(p => new T3.Vector2(p[0], p[1])), []);
     for (const t of tri) for (const k of t) put(inner[k], 1);
-    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(V, 3)); g.setAttribute('shore', new T3.Float32BufferAttribute(S, 1)); g.computeVertexNormals(); return g;
+    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(V, 3)); g.setAttribute('shore', new T3.Float32BufferAttribute(S, 1)); g.setAttribute('flow', new T3.Float32BufferAttribute(new Float32Array(S.length).fill(-1), 1)); g.computeVertexNormals(); return g;
   }
   K.build = function (L, items, root) {
+    WIDE = !!(L && L.world);
     const R = seeded(97), RS = seeded(211), parts = [], glow = [];   // RS: the bank stones, apart so the rest keeps its layout
     const crossings = items.filter(it => it._k === 'bridge' || it._k === 'ford').map(it => [it._a[0], it._a[1], it._k === 'bridge' ? (it._a[3] || {}).width / 2 + 2 || 4 : 3]);
     const clearBank = (x, y) => !crossings.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r + 1.5);
@@ -513,6 +541,11 @@
     for (const m of L.mills || []) {
       const o = m.k === 'water' ? watermill() : windmill();
       o.G.position.set(m.x, hgt(m.x, m.y), m.y); o.G.rotation.y = -(m.h || 0); root.add(o.G); LIVE.mills.push(o);
+      if (m.k === 'water') {                                                 // white water where the paddles strike (phase 2): puffs that swell and fade in turn
+        const RF = seeded(83), F = new T3.Group(); F.position.set(0, 0, 0); o.G.add(F); o.foam = [];
+        for (let i = 0; i < 9; i++) { const g = new T3.IcosahedronGeometry(0.3 + RF() * 0.25, 0); g.scale(1.3, 0.35, 1); const f = new T3.Mesh(g, FOAM);
+          f.position.set((RF() - 0.5) * 2.4, -0.55, (RF() - 0.5) * 1.6); F.add(f); o.foam.push({ f, ph: RF() * TAU, sp: 1.5 + RF() * 1.5 }); }
+      }
     }
     const R = seeded(71);
     for (const a of L.animals || []) {
@@ -523,7 +556,9 @@
     }
   };
   K.tick = function (dt, t) {
-    for (const o of LIVE.mills) if (o.axis === 'z') o.spin.rotation.z += o.rate * dt; else o.spin.rotation.x += o.rate * dt;
+    for (const o of LIVE.mills) { if (o.axis === 'z') o.spin.rotation.z += o.rate * dt; else o.spin.rotation.x += o.rate * dt;
+      if (o.foam) for (const q of o.foam) { const k = (t * q.sp * 0.25 + q.ph) % 1; q.f.scale.setScalar(0.5 + k * 0.9); q.f.position.y = -0.55 + 0.08 * Math.sin(t * q.sp + q.ph); q.f.material.opacity = 0.85; } }
+    const W = K.watch;                                                       // the column's centre (web3d.js): a beast near it stops grazing and looks
     for (const B of LIVE.beasts) {
       const a = B.a, R = B.R;
       if (a.wait > 0) { a.wait -= dt; a.gr += dt; }
@@ -535,8 +570,14 @@
         if (d < 0.05) { a.tx = null; a.wait = 3 + R() * 9; }
       }
       B.G.position.set(a.x, hgt(a.x, a.y), a.y); B.G.rotation.y = -a.h;
-      const graze = a.wait > 0 ? 0.5 + 0.5 * Math.sin(a.gr * (a.k === 'hen' ? 5 : 0.7)) : 0;   // grazing (pecking): the head goes down while it stands
-      B.Hd.rotation.z = -graze * (a.k === 'hen' ? 1.0 : 0.95);
+      // phase 2 (3 December 2026): when the column passes within 26 m, a cow or a sheep standing still raises its head
+      // and turns it towards the men (as far as the neck allows), and goes back to grazing once they have gone by
+      const dw = W ? Math.hypot(W.x - a.x, W.y - a.y) : 1e9, look = a.k !== 'hen' && a.wait > 0 && dw < 26;
+      B.lk = Math.max(0, Math.min(1, (B.lk || 0) + (look ? dt * 1.5 : -dt))); if (look) a.wait = Math.max(a.wait, 1.5);
+      const want = look ? Math.max(-1.1, Math.min(1.1, Math.atan2(Math.sin(Math.atan2(W.y - a.y, W.x - a.x) - a.h), Math.cos(Math.atan2(W.y - a.y, W.x - a.x) - a.h)))) : 0;
+      B.yaw = (B.yaw || 0) + (want - (B.yaw || 0)) * Math.min(1, dt * 2.5);
+      const graze = (a.wait > 0 ? 0.5 + 0.5 * Math.sin(a.gr * (a.k === 'hen' ? 5 : 0.7)) : 0) * (1 - B.lk);   // grazing (pecking): the head goes down while it stands
+      B.Hd.rotation.z = -graze * (a.k === 'hen' ? 1.0 : 0.95) + B.lk * 0.15; B.Hd.rotation.y = -B.yaw;
     }
   };
 

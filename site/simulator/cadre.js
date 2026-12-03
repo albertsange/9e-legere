@@ -110,6 +110,7 @@
   const section2 = () => typeof SQ !== 'undefined' && SQ && SQ.mode !== 'regroup' && SQ.G && SQ.G.members && SQ.G.members.length >= 2 ? SQ.G : null;   // regrouping, they go back to their places at once, before the files close in
   function update(dt) {
     if (!co || !co.members || SWAPPED) return;                // the 2nd section's own updateCo (withCo) is not ours
+    if (level && level.interlude) dt *= DRILL.time();         // a walk at ×3: his frame is three of the walk's (drill.js)
     const G = section2(), ours = co.members;
     for (const c of C.list) {
       if (G && (c.role === 't' || c.role === 'gi')) { c.duty = c.role === 't' ? 'cp' : 'gd'; withCo(G, () => withFlags(C2, () => { prep(); step(c, dt, ours); })); c.duty = null; }

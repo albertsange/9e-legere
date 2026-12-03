@@ -594,7 +594,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.9.19';
+const GAME_VERSION = '1.9.20';
 /* =====================================================================
    MapKit — llibreria d'assets cartogràfics per a 9e Simulator
    Estil: full topogràfic anglès de 6 polzades (Ordnance Survey, c. 1880–1900):
@@ -1566,6 +1566,9 @@ const SFX = (() => {
   function ambientStop() { if (amb) { try { amb.src.stop(); amb.lfo.stop(); } catch (e) {} amb = null; } clearTimeout(ambTimer); }
   return {
     S, save, ensure, ambientStart, ambientStop,
+    // 3D port (ambience.js, 2026-12-03): the audio context and the sound effects' master gain, so that the walks'
+    // footsteps and the country's ambience go through the same volume and switch; null while the sound is off.
+    graph() { return ready() ? { ac, master, noise: noiseBuf } : null; },
     setVol(v) { S.sfxVol = v; save(); if (master) master.gain.setTargetAtTime(0.7 * v, ac.currentTime, 0.05); },
     click() { if (!ready()) return; tone(ac.currentTime, 1100, 700, 0.05, 0.06, 'triangle'); },
     step(n, accent) {
@@ -7889,15 +7892,15 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.9.19"></script>
-<script src="cadre.js?v=1.9.19"></script>
-<script src="voicetpl.js?v=1.9.19"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
+<script src="drill.js?v=1.9.20"></script>
+<script src="cadre.js?v=1.9.20"></script>
+<script src="voicetpl.js?v=1.9.20"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.9.19"></script>   <!-- three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js"></script>   <!-- three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.

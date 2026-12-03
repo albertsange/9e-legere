@@ -23,6 +23,14 @@
   canvas.parentNode.insertBefore(glc, canvas);
   R3.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   R3.shadowMap.enabled = true; R3.shadowMap.type = T3.VSMShadowMap;                        // soft, blurred shadows
+  // three r180: a bind group can be first built while its texture node has no value yet (the open world's ground tiles
+  // drawn in a nested pass the frame they arrive); its texture is then undefined and WebGPU stopped drawing for good
+  // ("Invalid value used as weak map key", 3 December 2026). Such a texture is skipped: the binding's own update puts
+  // the real one in on the next frame.
+  if (R3._textures && R3._textures.updateTexture) { const TX = R3._textures, upd = TX.updateTexture.bind(TX); TX.updateTexture = (t, o) => { if (t) upd(t, o); }; }
+  // and an object whose bindings fail to build is skipped for that frame only (they are built again on the next), so
+  // that one bad object never stops the whole drawing
+  if (R3.renderObject) { const ro = R3.renderObject.bind(R3); let warned = 0; R3.renderObject = function (...a) { try { return ro(...a); } catch (e) { if (!warned++) console.warn('web3d: an object was skipped this frame:', e && e.message); } }; }
   R3.toneMapping = T3.ACESFilmicToneMapping; R3.toneMappingExposure = 1.05;
   const scene = new T3.Scene();
   const HAZE = new T3.Color('#f4dcc2');                                                     // warm late-afternoon haze
@@ -672,6 +680,14 @@
       P.push(piece(box(0.03, 0.08, 0.048), '#c9a23a', -0.06 + 0.36 * Math.sin(a), 0.52 - 0.36 * Math.cos(a), -0.25, 0, 0, a));
     }
     if (U.sash) P.push(piece(loft(8, [[0.905, 0.425, 0.265], [0.975, 0.425, 0.265]]), U.sash));
+    // the country people (people.js): a long skirt over the legs, an apron in front of it, the smith's leather apron,
+    // the priest's white bands, the woman's linen cap and the round hat
+    if (U.skirt) P.push(piece(loft(8, [[0.12, 0.6, 0.52], [0.55, 0.52, 0.42], [0.99, 0.44, 0.29]]), U.skirt));
+    if (U.apron) P.push(piece(flat(0.34, 0.66, 'x', 0.75), U.apron, 0.238, 0.6, 0, 0, 0, 0.16));
+    if (U.bib) P.push(piece(flat(0.3, 0.92, 'x', 0.85), U.bib, fx(0.95) + 0.03, 0.88, 0, 0, 0, 0.05));
+    if (U.bands) P.push(piece(flat(0.05, 0.08, 'x'), U.bands, 0.1, 1.5, 0, 0, 0, -0.2));
+    if (U.hat === 'cap') P.push(piece(loft(8, [[1.6, 0.225, 0.235, -0.015], [1.7, 0.245, 0.25, -0.015], [1.8, 0.23, 0.235, -0.02], [1.86, 0.15, 0.16, -0.025]], 'top'), U.hatc));
+    if (U.hat === 'round') { P.push(piece(prism(10, 0.24, 0.24, 0.02, 1, 1, 'both'), U.hatc, 0, 1.765, 0)); P.push(piece(prism(8, 0.1, 0.11, 0.13, 1, 1, 'top'), U.hatc, 0, 1.84, 0)); }
     return merge(P);
   }
   function legGeo(U) {                                                                          // the thigh, from the hip (origin) to the knee at -0.44
@@ -775,6 +791,17 @@
     hat: 'bicorne', hatc: '#2a2420', hair: '#4a3222', trou: '#8a7a5e', gait: '#6a5a46' };
   UNIFORM.cvb = { ...CIV, coat: '#4b6a8f', turn: '#4b6a8f', collar: '#4b6a8f', cuff: '#4b6a8f', pipe: '#4b6a8f', belt: '#4b6a8f',
     hat: null, hair: '#3a2a1a', trou: '#a89a7a', gait: '#b9ab8a' };
+  // The open world's country people (people.js, December 2026): two women (a bodice, a long skirt and an apron, a white
+  // linen cap and a kerchief at the throat), the priest in his black cassock and round hat with its white bands, and the
+  // smith in his shirt sleeves with a long leather apron. Children are the same figures drawn smaller (level.civils sc).
+  UNIFORM.cvw = { ...CIV, coat: '#7a3b2e', turn: '#7a3b2e', collar: '#efe8d6', cuff: '#7a3b2e', pipe: '#7a3b2e', belt: '#7a3b2e', skirt: '#5b3326', apron: '#e6dfcc',
+    hat: 'cap', hatc: '#f1ece0', hair: '#5a3b22', trou: '#5b3326', gait: '#8a8478', shoe: '#2a1d16' };
+  UNIFORM.cvx = { ...CIV, coat: '#5e5a4a', turn: '#5e5a4a', collar: '#e9dcc0', cuff: '#5e5a4a', pipe: '#5e5a4a', belt: '#5e5a4a', skirt: '#3f5873', apron: '#d8cdb2',
+    hat: 'cap', hatc: '#ece6d8', hair: '#3a2a1a', trou: '#3f5873', gait: '#6a6458', shoe: '#2a1d16' };
+  UNIFORM.cvp = { ...CIV, coat: '#1c1b1e', turn: '#1c1b1e', collar: '#1c1b1e', cuff: '#1c1b1e', pipe: '#1c1b1e', belt: '#1c1b1e', skirt: '#1c1b1e', bands: '#f2efe6',
+    hat: 'round', hatc: '#151417', hair: '#8a8478', trou: '#1c1b1e', gait: '#1c1b1e', shoe: '#141416', btnRow: '#2c2a30' };
+  UNIFORM.cvs = { ...CIV, coat: '#e4dccb', turn: '#e4dccb', collar: '#e4dccb', cuff: '#e4dccb', pipe: '#e4dccb', belt: '#e4dccb', bib: '#4e3423',
+    hat: null, hair: '#2a2018', trou: '#4a4038', gait: '#6a5a46', skin: '#d9a07a' };
   // Campaign 1, levels 6 and 8 (December 2026): the volunteer of 1792-1794 (the short blue «carmagnole» coat with red
   // collar and cuffs, white waistcoat and breeches, a bicorne with the tricolour cockade), mixed into the 9e after the
   // amalgame; and the Dutch (States) infantry of the Prince of Orange: dark blue coat, white facings and breeches, bicorne.
@@ -935,7 +962,9 @@
     _q.setFromAxisAngle(UPY, -h);
     if (fall > 0) { const e = fall < 1 ? 1 - Math.pow(1 - fall, 3) : 1; _q2.setFromEuler(_e.set(0, 0, e * Math.PI / 2)); _q.multiply(_q2); }
     else if (lean) _q.multiply(_q2.setFromEuler(_e.set(0, 0, -lean)));
-    const base = _base.compose(_v.set(x, gy + (fall > 0 ? 0.14 * fall : -drop), y), _q, _s);
+    const sc = extra && extra.sc; if (sc) _s.setScalar(sc);                                     // a child (people.js): the same figure, smaller
+    const base = _base.compose(_v.set(x, gy + (fall > 0 ? 0.14 * fall : -drop * (sc || 1)), y), _q, _s);
+    if (sc) _s.set(1, 1, 1);
     set.body.setMatrixAt(idx.b++, base);
     for (const s of [-1, 1]) {
       const c = Math.cos(legPh(s)), knee = c > 0 ? 1.05 * mv * c * c : 0.06 * mv;
@@ -1595,6 +1624,104 @@
     birdBody.count = wingL.count = wingR.count = n;
     for (const m of [birdBody, wingL, wingR]) m.instanceMatrix.needsUpdate = true;
   }
+  // ---------- 7c. The open world's beasts and mists (phase 2 of docs/OPEN_WORLD_IMMERSION.md, 3 December 2026) ----------
+  // View only, in the open world (biome.js): beasts that live round the view and react to the column, and the mists.
+  // Crows peck in the fields and the ducks and herons stand in the marsh; deer browse at the edges of the woods. When
+  // the column comes near, the birds fly up and away and the deer bound off; they are let go far from the view and
+  // others appear elsewhere (a few dozen at most, every kind one instanced mesh). Morning (and evening) mist lies over
+  // the marsh, and in the forests of the Ardennes pale shafts of light fall between the trees. The beasts follow
+  // Gràfics → Ocells (gfx.birds); the mist follows Aigua (gfx.water); the shafts follow Flora «Rica».
+  const FAUNA = (() => {
+    const W = '#ffffff', NBIRD = 60, NHERON = 12, NDEER = 16;
+    const body = inst(merge([piece(new T3.OctahedronGeometry(0.1, 0).scale(1.6, 0.5, 0.55), W), piece(new T3.ConeGeometry(0.035, 0.1, 4), '#e0c060', 0.19, 0.01, 0, 0, 0, -Math.PI / 2),
+      piece(new T3.OctahedronGeometry(0.05, 0), W, 0.13, 0.05, 0), flatTris([[[-0.12, 0, 0], [-0.3, 0, 0.08], [-0.3, 0, -0.08]]], W)]), NBIRD, MAT_TINT, false);
+    const wl = inst(flatTris([[[0.06, 0, 0.02], [-0.1, 0, 0.02], [-0.16, 0, 0.38]]], W), NBIRD, MAT_TINT, false), wr = inst(flatTris([[[0.06, 0, -0.02], [-0.16, 0, -0.38], [-0.1, 0, -0.02]]], W), NBIRD, MAT_TINT, false);
+    const heron = inst(merge([piece(cyl(0.015, 0.015, 0.75, 4), '#8a7a5a', 0.02, 0.37, 0.05), piece(cyl(0.015, 0.015, 0.75, 4), '#8a7a5a', -0.02, 0.37, -0.05),
+      piece(new T3.OctahedronGeometry(0.2, 0).scale(1.6, 0.8, 0.7), '#9aa3a8', 0, 0.85, 0, 0, 0, 0.35), piece(cyl(0.03, 0.04, 0.45, 4), '#c9cfd2', 0.26, 1.1, 0, 0, 0, -0.5),
+      piece(new T3.OctahedronGeometry(0.06, 0).scale(1.3, 1, 1), '#e6e8e8', 0.38, 1.3, 0), piece(new T3.ConeGeometry(0.02, 0.2, 4), '#d9a032', 0.5, 1.29, 0, 0, 0, -Math.PI / 2)]), NHERON, MAT, true);
+    const DC = '#8a5a36', deer = inst(merge([piece(box(1.0, 0.42, 0.34), DC, 0, 0.92, 0), piece(box(0.18, 0.16, 0.2), '#efe6d6', -0.52, 0.98, 0), piece(box(0.16, 0.42, 0.14), DC, 0.5, 1.2, 0, 0, 0, -0.45),
+      piece(box(0.3, 0.16, 0.15), DC, 0.66, 1.42, 0), piece(box(0.05, 0.14, 0.05), '#5a3a22', 0.58, 1.56, 0.06), piece(box(0.05, 0.14, 0.05), '#5a3a22', 0.58, 1.56, -0.06),
+      ...[[0.38, 0.11], [0.38, -0.11], [-0.38, 0.11], [-0.38, -0.11]].map(([x, z]) => piece(box(0.07, 0.72, 0.07), DC, x, 0.36, z))]), NDEER, MAT, true);
+    const TINT = { crow: col('#2b2a2e'), duck: col('#7a6448'), heron: col('#a3abb0') }, SC = { crow: 1.25, duck: 1.35, heron: 2.7 };
+    const FLUSH = { crow: 26, duck: 22, heron: 34, deer: 42 };
+    const shaftTex = (() => { const c = document.createElement('canvas'); c.width = 16; c.height = 64; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64);
+      gr.addColorStop(0, 'rgba(255,240,200,0)'); gr.addColorStop(0.3, 'rgba(255,240,200,.9)'); gr.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = gr; g.fillRect(0, 0, 16, 64);
+      const h = g.createLinearGradient(0, 0, 16, 0); h.addColorStop(0, 'rgba(0,0,0,1)'); h.addColorStop(0.5, 'rgba(0,0,0,0)'); h.addColorStop(1, 'rgba(0,0,0,1)'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = h; g.fillRect(0, 0, 16, 64);
+      const t = new T3.CanvasTexture(c); t.colorSpace = T3.SRGBColorSpace; return t; })();
+    const mistMat = new T3.MeshBasicMaterial({ map: TEX_SMOKE, color: '#eef0ec', transparent: true, opacity: 0, depthWrite: false, fog: false });
+    const shaftMat = new T3.MeshBasicMaterial({ map: shaftTex, transparent: true, opacity: 0.1, depthWrite: false, blending: T3.AdditiveBlending, side: T3.DoubleSide });
+    const mistG = new T3.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shaftG = new T3.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+    const mist = inst(mistG, 90, mistMat, false), shafts = inst(shaftG, 60, shaftMat, false); mist.renderOrder = shafts.renderOrder = 7; mist.receiveShadow = shafts.receiveShadow = false;
+    let S = null, next = 0;
+    const _m = new T3.Matrix4(), _w = new T3.Matrix4(), _q2 = new T3.Quaternion(), _e2 = new T3.Euler(), _v2 = new T3.Vector3(), _s2 = new T3.Vector3();
+    function reset() {
+      const BIO = window.V3D_BIOMES, R = seeded(509);
+      S = { L: world.L, list: [], R, mist: BIO.sample('marsh', 70, R, 0.55).map(([x, y]) => ({ x, y, s: 16 + R() * 22, h: 0.6 + R() * 1.8, ph: R() * 6.28 })),
+        shafts: world.trees.filter(t => t.w && BIO.at(t.x, t.y) === BIO.IDX.ardennes && R() < 0.04).slice(0, 400).map(t => ({ x: t.x + (R() - 0.5) * 4, y: t.y + (R() - 0.5) * 4, w: 1.2 + R() * 1.6, h: 9 + R() * 6, ph: R() * 6.28 })) };
+    }
+    const edgeOfWood = (x, y) => { let near = false; for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const L = world.trunkCells.get((Math.floor(x / 4) + i) + ',' + (Math.floor(y / 4) + j)); if (!L) continue;
+      for (const t of L) { const d = Math.hypot(t.x - x, t.y - y); if (d < 4) return false; if (d < 11) near = true; } } return near; };
+    function spawn(cx, cz, col) {
+      const BIO = window.V3D_BIOMES, R = S.R;
+      for (let tries = 0; tries < 6; tries++) {
+        const a = R() * 6.28, d = 50 + R() * 130, x = cx + Math.cos(a) * d, y = cz + Math.sin(a) * d;
+        if (x < 0 || y < 0 || x > MAPW || y > MAPH || (col && Math.hypot(col.x - x, col.y - y) < 60)) continue;
+        const b = BIO.NAMES[BIO.at(x, y)], add = (k, n, sp) => { for (let i = 0; i < n; i++) S.list.push({ k, x: x + (R() - 0.5) * sp, y: y + (R() - 0.5) * sp, h: R() * 6.28, st: 0, t: R() * 9, z: 0, vx: 0, vy: 0, ph: R() * 6.28 }); };
+        if (edgeOfWood(x, y)) { if (b === 'ardennes' || b === 'bocage' || R() < 0.4) add('deer', 1 + Math.floor(R() * 3), 6); return; }
+        if (b === 'marsh') { if (R() < 0.35) add('heron', 1, 0); else add('duck', 3 + Math.floor(R() * 4), 3); return; }
+        if (world.trunkCells.get(Math.floor(x / 4) + ',' + Math.floor(y / 4))) continue;
+        add('crow', 4 + Math.floor(R() * 5), 7); return;
+      }
+    }
+    function tick(t, dt) {
+      const on = gfx.birds && world && world.L.world && window.V3D_BIOMES && V3D_BIOMES.active();
+      if (!on) { body.count = wl.count = wr.count = heron.count = deer.count = mist.count = shafts.count = 0; S = null; return; }
+      if (!S || S.L !== world.L) reset();
+      const cx = VIEW_T.x, cz = VIEW_T.z, col = co.members.length ? unitCentre() : null;
+      if (t > next) { next = t + 1.2; if (S.list.length < 46) spawn(cx, cz, col); }
+      S.list = S.list.filter(c => Math.hypot(c.x - cx, c.y - cz) < 240 && c.st < 2);
+      let nb = 0, nh = 0, nd = 0;
+      for (const c of S.list) {
+        const bird = c.k !== 'deer';
+        if (!c.st && col && Math.hypot(col.x - c.x, col.y - c.y) < FLUSH[c.k]) {   // the column is near: away they go
+          const a = Math.atan2(c.y - col.y, c.x - col.x) + (Math.random() - 0.5) * 0.8, v = bird ? (c.k === 'heron' ? 5 : 8) : 7;
+          c.st = 1; c.t = 0; c.vx = Math.cos(a) * v; c.vy = Math.sin(a) * v; c.h = a;
+        }
+        let y0 = hgt(c.x, c.y), pitch = 0, flap = 0;
+        if (c.st) { c.t += dt; c.x += c.vx * dt; c.y += c.vy * dt;
+          if (bird) { c.z = Math.min(16, c.z + dt * (c.k === 'heron' ? 2 : 4)); flap = 0.7 * Math.sin(t * (c.k === 'heron' ? 6 : 13) + c.ph); }
+          else c.z = Math.abs(Math.sin(c.t * 7 + c.ph)) * 0.55;
+          if (c.t > (bird ? 9 : 7)) c.st = 2;
+        } else { c.t += dt;
+          if (c.k === 'crow' && Math.sin(c.t * 2.3 + c.ph) > 0.3) pitch = 0.5;                     // pecking
+          if (c.k === 'crow' && Math.sin(c.t * 0.21 + c.ph) > 0.97) c.h += dt * 2;
+          if (c.k === 'duck') c.z = 0.03 * Math.sin(c.t * 1.7 + c.ph);
+          if (c.k === 'deer') pitch = Math.sin(c.t * 0.3 + c.ph) > 0 ? 0.42 : 0;                    // browsing
+        }
+        if (c.k === 'heron' && !c.st) { if (nh >= NHERON) continue; heron.setMatrixAt(nh++, _m.compose(_v2.set(c.x, y0, c.y), _q2.setFromAxisAngle(UPY, -c.h), _s2.set(1, 1, 1))); continue; }
+        if (c.k === 'deer') { if (nd >= NDEER) continue; deer.setMatrixAt(nd++, _m.compose(_v2.set(c.x, y0 + c.z, c.y), _q2.setFromEuler(_e2.set(0, -c.h, -pitch, 'YXZ')), _s2.set(1, 1, 1))); continue; }
+        if (nb >= NBIRD) continue;
+        const sc = SC[c.k], fold = c.st ? 0 : 1.35;
+        _m.compose(_v2.set(c.x, y0 + 0.12 * sc + c.z, c.y), _q2.setFromEuler(_e2.set(0, -c.h, -pitch, 'YXZ')), _s2.set(sc, sc, sc));
+        body.setMatrixAt(nb, _m); wl.setMatrixAt(nb, _w.makeRotationX(-flap - fold).premultiply(_m)); wr.setMatrixAt(nb, _w.makeRotationX(flap + fold).premultiply(_m));
+        for (const m of [body, wl, wr]) m.setColorAt(nb, TINT[c.k]);
+        nb++;
+      }
+      body.count = wl.count = wr.count = nb; heron.count = nh; deer.count = nd;
+      for (const m of [body, wl, wr, heron, deer]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+      // the mist: thick at dawn, gone by late morning, back at dusk (the hour of the day, todTick)
+      const h = todH, md = h == null ? 0 : h < 4 ? 0.55 : h < 8.5 ? 1 : h < 11 ? (11 - h) / 2.5 : h > 21 ? 0.6 : h > 19 ? (h - 19) / 3.3 : 0;
+      let nm = 0;
+      if (gfx.water && md > 0.01) for (const M of S.mist) { if (Math.hypot(M.x - cx, M.y - cz) > 320 || nm >= 90) continue;
+        mist.setMatrixAt(nm++, _m.compose(_v2.set(M.x + 3 * Math.sin(t * 0.05 + M.ph), hgt(M.x, M.y) + M.h, M.y + 2 * Math.cos(t * 0.04 + M.ph)), _q2.identity(), _s2.set(M.s * 1.6, 1, M.s))); }
+      mist.count = nm; mistMat.opacity = 0.32 * md; mist.instanceMatrix.needsUpdate = true;
+      let ns = 0; const yaw = Math.atan2(cam3.position.x - cx, cam3.position.z - cz), lean = Math.atan2(SUN_DIR.x, SUN_DIR.y) * 0.25;
+      if (gfx.flora === 'rich' && h != null && h > 6 && h < 19) for (const L of S.shafts) { if (ns >= 60 || Math.hypot(L.x - cx, L.y - cz) > 160) continue;
+        shafts.setMatrixAt(ns++, _m.compose(_v2.set(L.x, hgt(L.x, L.y), L.y), _q2.setFromEuler(_e2.set(0, yaw, lean, 'YXZ')), _s2.set(L.w * (0.85 + 0.15 * Math.sin(t * 0.3 + L.ph)), L.h, 1))); }
+      shafts.count = ns; shafts.instanceMatrix.needsUpdate = true;
+    }
+    return { tick };
+  })();
   const capGlow = new T3.Sprite(new T3.SpriteMaterial({ map: TEX_FLASH, transparent: true, depthWrite: false, blending: T3.AdditiveBlending, opacity: 0.55 }));
   capG.add(capGlow); capGlow.scale.set(2.6, 2.6, 1);
 
@@ -1668,17 +1795,27 @@
     return (x, y) => { const i = Math.floor(x - X0), j = Math.floor(y - Y0); if (i < 0 || j < 0 || i >= cw || j >= ch) return 'meadow';
       const k = (j * cw + i) * 4, w = px[k]; return px[k + 2] > 100 ? 'bank' : px[k + 1] > 100 ? 'verge' : w > 150 ? 'wood' : w > 45 ? 'edge' : 'meadow'; };
   }
+  // a clump of reeds and bulrushes (the marsh and the valleys' banks of the open world): thin blades and a few brown
+  // heads, tinted by the region (biome.js); made for each tile (a tile's geometries are freed with it)
+  function reedGeo() {
+    const R = seeded(401), P = [];
+    for (let i = 0; i < 9; i++) { const h = 0.8 + R() * 0.9, a = R() * 6.28, d = R() * 0.3, lx = (R() - 0.5) * 0.3, lz = (R() - 0.5) * 0.3;
+      P.push(piece(new T3.ConeGeometry(0.03, h, 3), R() < 0.5 ? '#a9b468' : '#c0b974', Math.cos(a) * d, h / 2, Math.sin(a) * d, lx, R() * 6.28, lz));
+      if (i % 3 === 0) P.push(piece(cyl(0.04, 0.04, 0.18, 5), '#86583a', Math.cos(a) * d - lz * h * 0.45, h * 0.9, Math.sin(a) * d + lx * h * 0.45)); }
+    return merge(P);
+  }
   // rc / ppm: the part of the ground the canvas gcv covers (see paintGround); a tile of a large map adds its own groups
   // (into: { grass, stones }) and keeps them, to drop them when it is let go; dens thins the tufts.
   function buildClutter(L, gcv, root, items, trees, rc, ppm, into, dens = 1) {
     rc = rc || { x0: -PAD, y0: -PAD, w: L.w + 2 * PAD, h: L.h + 2 * PAD }; ppm = ppm || GPX;
     if (!into) { clutter = { grass: new T3.Group(), stones: new T3.Group() }; clutter.grass.visible = gfx.grass; clutter.stones.visible = gfx.stones; root.add(clutter.grass, clutter.stones); }
     const grp0 = into || clutter;
+    const gr0 = L.world && window.V3D_BIOMES && V3D_BIOMES.active() ? 10 : 22;   // the open world's olive grass of the marsh is grass too (biome.js)
     const SC = 2, sw = Math.round(gcv.width / ppm * SC), sh = Math.round(gcv.height / ppm * SC), sm = document.createElement('canvas');
     sm.width = sw; sm.height = sh; const sg = sm.getContext('2d'); sg.drawImage(gcv, 0, 0, sw, sh);
     const px = sg.getImageData(0, 0, sw, sh).data;
     const grass = (x, y) => { const i = (Math.floor((y - rc.y0) * SC) * sw + Math.floor((x - rc.x0) * SC)) * 4; if (x < rc.x0 || y < rc.y0 || x >= rc.x0 + rc.w || i < 0 || i >= px.length) return false;
-      const r = px[i], g = px[i + 1], b = px[i + 2]; return g > r + 22 && g > b + 55 && g > 95 && g < 215; };
+      const r = px[i], g = px[i + 1], b = px[i + 2]; return g > r + gr0 && g > b + 55 && g > 95 && g < 215; };
     const sd = Math.abs(Math.round((rc.x0 + PAD) * 3 + (rc.y0 + PAD) * 5));   // 0 for the whole map, as before; each tile of a large map its own
     const R = seeded(211 + sd), X0 = rc.x0, Y0 = rc.y0, W = rc.w, H = rc.h, area = W * H * dens, M4 = new T3.Matrix4(), Q = new T3.Quaternion(), E = new T3.Euler(), S = new T3.Vector3(), V = new T3.Vector3(), C = new T3.Color();
     const FLO = KIT.flora, rich = gfx.flora !== 'plain' && !!FLO, RZ = seeded(223 + sd), kind = rich ? groundKinds(L, items, trees, X0, Y0, W, H) : () => 'meadow', PL = rich ? FLO.plants() : null;
@@ -1697,17 +1834,25 @@
       sets.push(m); return m; };
     const put = (m, x, y, sx, sy, sz, ry, rx = 0, dy = 0) => { M4.compose(V.set(x, hgt(x, y) + dy, y), Q.setFromEuler(E.set(rx, ry, 0)), S.set(sx, sy, sz)); m.setMatrixAt(m.count++, M4); };
     // tufts: clumps of 2 to 6 (rich: tall grass on the verges and banks and now and then in the meadow, ferns in the woods)
+    const BIO = L.world && rich && window.V3D_BIOMES && V3D_BIOMES.active() ? V3D_BIOMES : null, BI = BIO ? BIO.IDX : {};   // the open world's regions (biome.js)
     const NT = Math.min(20000, Math.round(area / 3)), tufts = make(bladeGeo(), CL_TINT, NT);
-    const tall = rich ? make(PL.tall, CL_TINT, Math.round(NT * 0.5)) : null, ferns = rich ? make(PL.fern, CL_TINT, Math.round(NT * 0.3)) : null;
+    const tall = rich ? make(PL.tall, CL_TINT, Math.round(NT * 0.5)) : null, ferns = rich ? make(PL.fern, CL_TINT, Math.round(NT * (BIO ? 0.5 : 0.3))) : null;
+    // the open world's regions (biome.js): reeds and bulrushes in the marsh, ferns in the Ardennes, each region's tint
+    const reeds = BIO ? make(reedGeo(), CL_TINT, Math.round(NT * 0.4)) : null;
     for (let tries = 0, nt = 0; nt < NT - 6 && tries < NT * 6; tries++) {
       const cx = X0 + R() * W, cy = Y0 + R() * H; if (!grass(cx, cy)) continue;
-      const z = kind(cx, cy), u = RZ(), alt = !rich ? null : (z === 'wood' && u < 0.6) || (z === 'edge' && u < 0.3) ? ferns : (z === 'verge' && u < 0.65) || (z === 'bank' && u < 0.75) || (z === 'meadow' && u < 0.16) ? tall : null;
+      const z = kind(cx, cy), u = RZ(); let alt = !rich ? null : (z === 'wood' && u < 0.6) || (z === 'edge' && u < 0.3) ? ferns : (z === 'verge' && u < 0.65) || (z === 'bank' && u < 0.75) || (z === 'meadow' && u < 0.16) ? tall : null;
+      const bi = BIO ? BIO.at(cx, cy, RZ()) : 0, tt = BIO ? BIO.TUFT[bi] : null;
+      if (BIO) { const v = RZ();
+        if (bi === BI.marsh && z !== 'wood') alt = v < (z === 'bank' ? 0.8 : 0.45) ? reeds : v < 0.75 ? tall : alt;
+        else if (bi === BI.ardennes && (z === 'meadow' || z === 'edge') && v < 0.35) alt = ferns;
+        else if (bi === BI.valley && z === 'bank' && v < 0.5) alt = reeds; }
       for (let k = 3 + Math.floor(R() * 6); k > 0; k--) {
         const x = cx + (R() - 0.5) * 1.2, y = cy + (R() - 0.5) * 1.2; if (!grass(x, y)) continue;
         const s = 0.8 + R() * 0.7, sy = s * (0.8 + R() * 0.5), ry = R() * 6.28, c0 = 0.88 + R() * 0.22, c1 = 0.9 + R() * 0.15, c2 = 0.75 + R() * 0.2;
         const m = alt || tufts; nt++;
-        if (m === ferns) put(m, x, y, s * 0.9, s * (0.8 + RZ() * 0.4), s * 0.9, ry); else put(m, x, y, s, sy, s, ry);
-        m.setColorAt(m.count - 1, C.setRGB(c0, c1, c2));
+        if (m === ferns) put(m, x, y, s * 0.9, s * (0.8 + RZ() * 0.4), s * 0.9, ry); else if (m === reeds) put(m, x, y, s * 0.8, s * (0.85 + RZ() * 0.5), s * 0.8, ry); else put(m, x, y, s, sy, s, ry);
+        m.setColorAt(m.count - 1, tt ? C.setRGB(c0 * tt[0], c1 * tt[1], c2 * tt[2]) : C.setRGB(c0, c1, c2));
       }
     }
     // stones: alone or in twos and threes, half sunk (rich: mossy stones in the woods, more and smaller by the roads)
@@ -1715,12 +1860,39 @@
     const mossy = rich ? make(PL.moss, MAT_TINT, NS, grp0.stones) : null;
     for (let n = 0, tries = 0; n < NS && tries < NS * 20; tries++) {
       const cx = X0 + R() * W, cy = Y0 + R() * H; if (!grass(cx, cy)) continue; n++;
-      const z = kind(cx, cy), wood = rich && (z === 'wood' || (z === 'edge' && RZ() < 0.4));
+      const z = kind(cx, cy), wood = rich && (z === 'wood' || (z === 'edge' && RZ() < 0.4) || (BIO && BIO.at(cx, cy) === BI.ardennes && RZ() < 0.55));   // the Ardennes: mossy rocks in the open too
       for (let k = 1 + Math.floor(R() * R() * 3); k > 0; k--) {
         const x = cx + (R() - 0.5) * 0.9, y = cy + (R() - 0.5) * 0.9, s = 0.12 + R() * R() * 0.35, a = s * (1 + R() * 0.5), b = s * (0.5 + R() * 0.3), ry = R() * 6.28, rx = (R() - 0.5) * 0.4, g = 0.55 + R() * 0.2;
         if (wood) { const f = 2 * (1.6 + RZ() * 0.8); put(mossy, x, y, a * f, s * f, s * f, ry, rx * 0.5, -0.04 * f); mossy.setColorAt(mossy.count - 1, C.setRGB(0.85 + g * 0.25, 0.85 + g * 0.25, 0.85 + g * 0.25)); continue; }
         if (rich) { put(stones, x, y, a * 2, s * 2, s * 2, ry, rx * 0.5, -0.02); stones.setColorAt(stones.count - 1, C.setRGB(0.82 + g * 0.25, 0.82 + g * 0.25, 0.82 + g * 0.24)); continue; }
         put(stones, x, y, a, b, s, ry, rx, -0.03); stones.setColorAt(stones.count - 1, C.setRGB(g, g * 0.97, g * 0.9));
+      }
+    }
+    if (BIO && PL.bush) {                                                        // the open world's woods (visual audit, 3 December 2026): bushes
+      const NB = Math.round(area / 55), bush = make(PL.bush, MAT_TINT, NB, grp0.stones), logs = make(PL.log, MAT_TINT, Math.round(NB / 6), grp0.stones);   // at the edges and under the trees, fallen logs
+      for (let n = 0, tries = 0; n < NB && tries < NB * 25; tries++) {
+        const x = X0 + RZ() * W, y = Y0 + RZ() * H, z = kind(x, y); if (z !== 'edge' && z !== 'wood') continue;
+        if (!grass(x, y) || (z === 'wood' && RZ() < 0.45)) continue; n++;
+        if (z === 'wood' && RZ() < 0.16) { const s = 0.8 + RZ() * 0.5; put(logs, x, y, s, s, s, RZ() * 6.28, 0, -0.06); const g = 0.85 + RZ() * 0.2; logs.setColorAt(logs.count - 1, C.setRGB(g, g, g)); continue; }
+        const s = (z === 'edge' ? 1.1 : 0.85) * (0.7 + RZ() * 0.8); put(bush, x, y, s, s * (0.8 + RZ() * 0.4), s, RZ() * 6.28, 0, -0.05);
+        const tt = BIO.TREE[BIO.at(x, y)], g = 0.85 + RZ() * 0.25; bush.setColorAt(bush.count - 1, C.setRGB(g * tt[0], g * tt[1], g * tt[2]));
+      }
+    }
+    if (BIO && PL.stalks) {                                                      // the open world's crops stand in rows (visual audit, 3 December 2026)
+      const CROP = { rye: [1.02, 0.9, 0.62], wheat: [1.08, 0.92, 0.55], green: [0.62, 0.86, 0.45], flax: [0.6, 0.72, 0.85], plain: [0.98, 0.86, 0.6] };
+      const fields = items.filter(it => it._k === 'field' && (it._a[1] || {}).kind === 'arable'), stalks = make(PL.stalks, CL_TINT, Math.min(60000, fields.length * 420));
+      for (const it of fields) {
+        const P = it._a[0], o = it._a[1] || {}, tint = CROP[o.crop] || CROP.plain, ph = o.crop === 'green' || o.crop === 'flax' ? 0.6 : 1;
+        const a = Math.atan2(P[1][1] - P[0][1], P[1][0] - P[0][0]), ca = Math.cos(a), sa = Math.sin(a);
+        let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of P) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+        if (x1 < X0 || y1 < Y0 || x0 > X0 + W || y0 > Y0 + H) continue;
+        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rr = Math.hypot(x1 - x0, y1 - y0) / 2;
+        for (let v = -rr; v < rr; v += 1.05) for (let u = -rr; u < rr; u += 0.75) {
+          const x = cx + u * ca - v * sa + (RZ() - 0.5) * 0.3, y = cy + u * sa + v * ca + (RZ() - 0.5) * 0.3;
+          if (x < X0 || y < Y0 || x >= X0 + W || y >= Y0 + H || !inPolyXY(x, y, P) || kind(x, y) === 'verge') continue;
+          const s = (0.85 + RZ() * 0.3) * ph; put(stalks, x, y, s, s * (0.9 + RZ() * 0.2), s, RZ() * 6.28);
+          const g = 0.9 + RZ() * 0.18; stalks.setColorAt(stalks.count - 1, C.setRGB(g * tint[0], g * tint[1], g * tint[2]));
+        }
       }
     }
     if (rich) for (let n = 0, tries = 0; n < NS && tries < NS * 30; tries++) {   // pebbles along the roads
@@ -1732,6 +1904,7 @@
     }
     // wild flowers: patches of one kind (daisies, buttercups, poppies, cornflowers, mallows); rich: in the woods white
     // anemones and bluebells, on the verges daisies and buttercups, none on the banks
+    const BFL = BIO ? { [BI.brabant]: ['#d8442f', '#d8442f', '#c8362a', '#5f83d6'], [BI.marsh]: ['#e8c93a', '#f4f1e6', '#c27ad0'], [BI.ardennes]: ['#7d86e8', '#f4f1e6'] } : {};
     const FL = ['#f4f1e6', '#f2c94c', '#d8442f', '#5f83d6', '#c27ad0'], FLZ = { wood: ['#f4f1e6', '#7d86e8'], edge: ['#f4f1e6', '#7d86e8', '#f2c94c'], verge: ['#f4f1e6', '#f2c94c', '#f2c94c'] }, NP = Math.round(area / 90);
     const stems = make(merge([piece(box(0.025, 0.3, 0.025), '#5b8a35', 0, 0.15, 0), piece(box(0.12, 0.012, 0.05), '#5b8a35', 0.04, 0.1, 0, 0, 0, 0.5)]), CL_MAT, NP * 10);
     const heads = make(merge([piece(new T3.OctahedronGeometry(0.06, 0), '#ffffff', 0, 0.31, 0)]), CL_TINT, NP * 10);
@@ -1739,6 +1912,7 @@
       const cx = X0 + R() * W, cy = Y0 + R() * H; if (!grass(cx, cy)) continue; n++;
       C.set(FL[Math.floor(R() * FL.length)]);
       const z = kind(cx, cy); if (rich && FLZ[z]) C.set(FLZ[z][Math.floor(RZ() * FLZ[z].length)]);
+      if (BIO && (z === 'meadow' || z === 'verge')) { const bi = BIO.at(cx, cy, RZ()), F = BFL[bi]; if (F) C.set(F[Math.floor(RZ() * F.length)]); }   // poppies and cornflowers in Brabant, yellow flags in the marsh
       const skip = rich && z === 'bank', low = rich && (z === 'wood' || z === 'edge') ? 0.6 : 1;
       for (let k = 4 + Math.floor(R() * 7); k > 0; k--) {
         const x = cx + (R() - 0.5) * 1.6, y = cy + (R() - 0.5) * 1.6; if (!grass(x, y)) continue;
@@ -1751,7 +1925,7 @@
       const umbels = make(PL.umbel, CL_MAT, NP * 4), spikes = make(PL.spike, CL_MAT, NP * 3), toads = make(PL.toad, MAT, NP * 3);
       for (let n = 0, tries = 0; n < NP * 1.5 && tries < NP * 40; tries++) {
         const cx = X0 + RZ() * W, cy = Y0 + RZ() * H, z = kind(cx, cy); if (z === 'meadow' || !grass(cx, cy)) continue;
-        const m = z === 'verge' ? umbels : z === 'wood' ? (RZ() < 0.45 ? toads : null) : z === 'bank' || RZ() < 0.3 ? spikes : null; if (!m) continue; n++;
+        const m = z === 'verge' ? umbels : z === 'wood' ? (RZ() < 0.45 ? toads : BIO && BIO.at(cx, cy) === BI.ardennes ? spikes : null) : z === 'bank' || RZ() < 0.3 ? spikes : null; if (!m) continue; n++;
         for (let k = 2 + Math.floor(RZ() * (m === toads ? 5 : 4)); k > 0; k--) {
           const x = cx + (RZ() - 0.5) * (m === toads ? 0.8 : 1.4), y = cy + (RZ() - 0.5) * (m === toads ? 0.8 : 1.4); if (!grass(x, y)) continue;
           const s = m === toads ? 0.7 + RZ() * 0.7 : 0.75 + RZ() * 0.5; put(m, x, y, s, s * (0.85 + RZ() * 0.3), s, RZ() * 6.28, (RZ() - 0.5) * 0.15);
@@ -1766,6 +1940,7 @@
   // rc: the part of the ground to paint ({ x0, y0, w, h } in metres; the whole map and its margin by default) and ppm its
   // pixels per metre. A large map (level.world) is painted once coarsely for the far ground and the minimap, and again
   // in tiles near the camera (tileTick); a tile is given only the items that reach it.
+  const inPolyXY = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
   function paintGround(L, items, rc, ppm) {
     rc = rc || { x0: -PAD, y0: -PAD, w: L.w + 2 * PAD, h: L.h + 2 * PAD }; ppm = ppm || GPX;
     const W = rc.w, H = rc.h, cv = document.createElement('canvas');
@@ -1773,6 +1948,7 @@
     const g = cv.getContext('2d'), R = seeded(77 + Math.abs(Math.round((rc.x0 + PAD) * 7 + (rc.y0 + PAD) * 13)));   // 77 for the whole map, as before
     g.setTransform(ppm, 0, 0, ppm, -rc.x0 * ppm, -rc.y0 * ppm);
     g.fillStyle = '#86b052'; g.fillRect(rc.x0, rc.y0, W, H);                                   // clean flat grass: the facets of the ground mesh give the variety
+    const BIO = L.world && window.V3D_BIOMES; if (BIO) BIO.paint(g, rc);                        // the open world: each region its own grass, blended (biome.js)
     for (let i = 0; i < W * H / 60 && ppm > 3; i++) {                                           // a few broad, very soft patches
       const x = rc.x0 + R() * W, y = rc.y0 + R() * H, r = 4 + R() * 8, gr = g.createRadialGradient(x, y, 0, x, y, r), dark = R() < 0.5;
       gr.addColorStop(0, dark ? 'rgba(90,140,50,.12)' : 'rgba(180,210,110,.12)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
@@ -1782,6 +1958,26 @@
     for (const it of items) {                                                                   // soft darker floor under the woods (contact shade)
       if (it._k !== 'wood' || ppm < 3) continue;
       for (const t of it.trees) { const r = 3 * t.r, gr = g.createRadialGradient(t.x, t.y, 0, t.x, t.y, r); gr.addColorStop(0, 'rgba(60,100,40,.32)'); gr.addColorStop(1, 'rgba(60,100,40,0)'); g.fillStyle = gr; g.fillRect(t.x - r, t.y - r, 2 * r, 2 * r); }
+    }
+    // the open world (phase 2, deeper woods): under every tree of a wood a dark floor of leaf litter and shade, so
+    // that a wood reads as a forest from the road; also under the forest beside the Ardennes roads (biome.js)
+    if (BIO && ppm >= 3) for (const it of items) {                                              // the woods' floor (visual audit, 3 December 2026): darker, with leaf litter
+      if (it._k !== 'wood' || !it.poly) continue;
+      const P = it.poly, RL = seeded(401 + Math.round(P[0][0] * 3 + P[0][1] * 7));
+      g.save(); g.fillStyle = g.strokeStyle = 'rgba(54,80,32,.32)'; g.lineJoin = 'round';
+      g.beginPath(); P.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.fill(); g.fill(); for (const w of [5, 2.5]) { g.lineWidth = w; g.stroke(); } g.restore();   // soft at the edge
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of P) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+      if (x1 < rc.x0 || y1 < rc.y0 || x0 > rc.x0 + W || y0 > rc.y0 + H) continue;
+      x0 = Math.max(x0, rc.x0); y0 = Math.max(y0, rc.y0); x1 = Math.min(x1, rc.x0 + W); y1 = Math.min(y1, rc.y0 + H);   // only this tile's part
+      const LIT = ['rgba(122,92,48,.55)', 'rgba(140,108,58,.5)', 'rgba(96,74,40,.55)', 'rgba(150,126,70,.45)'];
+      for (let n = Math.min(6000, Math.round((x1 - x0) * (y1 - y0) / 3)); n > 0; n--) {
+        const x = x0 + RL() * (x1 - x0), y = y0 + RL() * (y1 - y0); if (x < rc.x0 || y < rc.y0 || x > rc.x0 + W || y > rc.y0 + H || !inPolyXY(x, y, P)) continue;
+        g.fillStyle = LIT[Math.floor(RL() * LIT.length)]; g.fillRect(x, y, 0.25 + RL() * 0.35, 0.18 + RL() * 0.25);
+      }
+    }
+    if (BIO && ppm >= 3 && world && world.L === L) for (const t of world.trees) {
+      if (!t.w || t.x < rc.x0 - 8 || t.y < rc.y0 - 8 || t.x > rc.x0 + W + 8 || t.y > rc.y0 + H + 8) continue;
+      const r = 3.4 * t.r, gr = g.createRadialGradient(t.x, t.y, 0, t.x, t.y, r); gr.addColorStop(0, 'rgba(58,72,34,.34)'); gr.addColorStop(1, 'rgba(58,72,34,0)'); g.fillStyle = gr; g.fillRect(t.x - r, t.y - r, 2 * r, 2 * r);
     }
     for (const it of items) {                                                                   // roads
       if (it._k !== 'road') continue;
@@ -1887,6 +2083,7 @@
   function buildWorld(L) {
     if (world) { scene.remove(world.root); world.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== MAT && o.material !== MAT_TINT && o.material !== CL_TINT && o.material !== CL_MAT && !WINDY.has(o.material)) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
     const root = new T3.Group(), items = flatItems(L.scene), R = seeded(13);
+    if (window.V3D_BIOMES) V3D_BIOMES.set(L, items, PAD);                                       // the regions of the open world (biome.js), before the ground is painted
     ATM = L.night ? ATMOS.night : L.rain ? ATMOS.rain : L.fogR ? ATMOS.mist : null; todH = null; FOGP.on = !!L.fogR; FOGP.r = L.fogR || 24; applyGfx();
     // ground
     MAPW = L.w; MAPH = L.h; MOUNDS = L.mounds || []; OPEN = L.open ? 60 : 0;
@@ -1950,6 +2147,14 @@
       if (it._k === 'treeLine') { /* not used by any level */ }
     }
     if (KIT.farTrees) for (const t of KIT.farTrees(L, items, gfx.trees !== 'simple')) trees.push(t);   // with Arbres «Detallats», large woods too   // woods and copses out in the country
+    const BIO = L.world && window.V3D_BIOMES && V3D_BIOMES.active() ? V3D_BIOMES : null, RB = seeded(131);   // the regions of the open world (biome.js): their own draws
+    if (BIO && gfx.trees !== 'simple') for (const t of BIO.forest(L, items, RB)) trees.push(t);   // the forest beside the Ardennes roads, the willows of the polders
+    if (L.world) {                                                              // the open world: no tree stands in a river (its woods were drawn before its rivers, 3 December 2026)
+      const segD = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, k = q ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / q)) : 0; return Math.hypot(x - a[0] - k * dx, y - a[1] - k * dy); };
+      const rv = items.filter(it => it._k === 'river' && it.line).map(it => { const l = it.line.map(p => Array.isArray(p) ? p : [p.x, p.y]), m = (it.width || 4) / 2 + 2.5; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of l) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return { l, m, bb: [x0 - m - 3, y0 - m - 3, x1 + m + 3, y1 + m + 3] }; });
+      const wet = t => rv.some(R => t.x > R.bb[0] && t.x < R.bb[2] && t.y > R.bb[1] && t.y < R.bb[3] && R.l.some((p, i) => i && segD(t.x, t.y, R.l[i - 1], p) < R.m + (t.r || 1.2)));
+      for (let i = trees.length - 1; i >= 0; i--) if (wet(trees[i])) trees.splice(i, 1);
+    }
     const broad = trees.filter(t => t.k !== 'con'), con = trees.filter(t => t.k === 'con');
     // Item 6 of the owner's visual list (3 December 2026), in the style of the low-poly kit (lowpoly-kit.js, flora.js):
     // with Arbres «Detallats» (gfx.trees 'rich') every tree is one of the kit's trees (oaks and umbrella trees for the
@@ -1957,7 +2162,7 @@
     // «Simples» keeps the trunk, single crown and cone of before. Beyond a distance (gfx.treeLod) a tree is drawn as
     // its far shape (layoutTrees). The random draws of before are kept in their order (the same sizes and greens);
     // the new choices take their own sequence.
-    const FLO = KIT.flora, KT = gfx.trees !== 'simple' && FLO ? FLO.kitTrees() : null, rich = !!KT, RV = seeded(97);
+    const FLO = KIT.flora, KT = gfx.trees !== 'simple' && FLO ? FLO.kitTrees(!!BIO) : null, rich = !!KT, RV = seeded(97);
     const trunkG = merge([piece(cyl(0.13, 0.2, 2.0, 6), '#7a5638', 0, 1.0, 0)]);
     const CG = {}, VAR = {};
     if (rich) for (const v of KT.variants) { CG[v.key] = v.geo; VAR[v.key] = v; }
@@ -1966,16 +2171,27 @@
     const pick = (kind) => { const vs = KT.variants.filter(v => v.kind === kind); return vs[Math.floor(RV() * vs.length)].key; };
     for (const t of broad) { const u = RV(); t.v = rich ? pick(!t.w && u < 0.3 ? 'umbrella' : 'oak') : 'ball'; }   // umbrella trees stand alone or in copses, not in the woods
     for (const t of con) t.v = rich ? pick('pine') : 'cone';
+    if (rich && BIO) {   // the trees of each region: willows and alders in the marsh, beeches in the Ardennes, walnuts alone in Brabant, alders in the valleys
+      const pickB = (kind) => { const vs = KT.variants.filter(v => v.kind === kind); return vs[Math.floor(RB() * vs.length)].key; };
+      for (const t of broad) {
+        const b = BIO.NAMES[BIO.at(t.x, t.y, RB())], u = RB();
+        const k = b === 'marsh' ? (u < 0.6 ? 'willow' : 'alder') : b === 'ardennes' ? (u < 0.62 ? 'beech' : u < 0.7 ? 'birch' : null) : b === 'brabant' ? (!t.w && u < 0.65 ? 'walnut' : t.w && u < 0.2 ? 'beech' : null) : b === 'valley' ? (u < 0.3 ? 'alder' : t.w && u < 0.42 ? 'birch' : null) : null;
+        // the woods of the other regions mix their kinds (visual audit, 3 December 2026): oaks with beeches, birches and alders
+        const k2 = !k && t.w ? (u < 0.22 ? 'beech' : u < 0.36 ? 'birch' : u < 0.44 ? 'alder' : null) : k;
+        if (t.sp || k2) t.v = pickB(t.sp || k2);
+      }
+    }
     const nOf = (v) => trees.filter(t => t.v === v).length, KEYS = Object.keys(CG).filter(v => nOf(v));
     const trunks = new T3.InstancedMesh(trunkG, MAT, Math.max(1, rich ? 1 : trees.length)), crowns = {};
     for (const v of KEYS) crowns[v] = new T3.InstancedMesh(CG[v], rich ? W_TREE : v === 'cone' ? W_CONE : W_CROWN, nOf(v));
     for (const m of [trunks, ...Object.values(crowns)]) { m.castShadow = true; m.receiveShadow = true; m.count = 0; root.add(m); }
+    const RT = seeded(307);                                                     // the open world: trees of every age (visual audit, 3 December 2026)
     trees.forEach((t) => {
-      const s = 0.85 + R() * 0.4, rot = R() * 6.28;
+      const s = 0.85 + R() * 0.4, rot = R() * 6.28, age = BIO ? 0.72 + RT() * 0.6 : 1;
       const sy = t.k === 'con' ? 0.7 * s : s * (0.9 + t.r * 0.3), g = hgt(t.x, t.y) - 0.1;
       if (rich) {   // the kit's tree, as tall as the tree of before (5.8 m, the pine 6.3 m, for the web's r of 1.2), its
         // crown narrowed where it would be much wider than before (2.3 times r in a wood, 2.8 alone)
-        const V0 = VAR[t.v], top = V0.cy + V0.ry, kh = t.r / 1.2 * (t.k === 'con' ? 6.3 : 5.8) / top * (0.9 + s * 0.15);
+        const V0 = VAR[t.v], top = V0.cy + V0.ry, kh = age * t.r / 1.2 * (t.k === 'con' ? 6.3 : 5.8) / top * (0.9 + s * 0.15) * (V0.hk || 1) * (BIO && t.k === 'con' && BIO.at(t.x, t.y) === BIO.IDX.ardennes ? 1.35 : 1);   // the spruces of the Ardennes stand taller
         const k = Math.min(kh, t.r * (t.k === 'con' ? 1.5 : t.w ? 2.3 : 2.8) / V0.rx), ky = kh * (0.95 + (sy / s - 1) * 0.25);
         _m4.compose(_v.set(t.x, g + 0.08, t.y), _q.setFromAxisAngle(UPY, rot), _s.set(k, ky, k));
         Object.assign(t, { cm: _m4.clone(), fm: _m4.clone(), fk: V0.kind, base: g, top: g + V0.low * ky, cy: g + V0.cy * ky, rx: V0.rx * k * 0.85, ry: V0.ry * ky * 0.9 });
@@ -1989,7 +2205,7 @@
     broad.forEach((t) => {
       const rr = t.r * (1.45 + R() * 0.3), hh = 2.0 * (0.9 + t.r * 0.3) + rr * 0.7;
       const ry = rr * (0.85 + R() * 0.25), E = _e.set(R() * 0.6, R() * 6.28, R() * 0.6), c = col(GREENS[Math.floor(R() * GREENS.length)]);
-      if (rich) { t.col = _cv.setRGB(0.94 + c.r * 0.2, 0.94 + c.g * 0.12, 0.94 + c.b * 0.2).clone(); return; }   // the kit's colours, varied a little
+      if (rich) { t.col = _cv.setRGB(0.94 + c.r * 0.2, 0.94 + c.g * 0.12, 0.94 + c.b * 0.2).clone(); if (BIO) { const q = BIO.TREE[BIO.at(t.x, t.y)]; t.col.r *= q[0]; t.col.g *= q[1]; t.col.b *= q[2]; } return; }   // the kit's colours, varied a little (and by region)
       _m4.compose(_v.set(t.x, hgt(t.x, t.y) + hh, t.y), _q.setFromEuler(E), _s.set(rr, ry, rr));
       t.col = c.clone();
       Object.assign(t, { cm: _m4.clone(), fm: _m4.clone(), fk: 'broad', cy: hgt(t.x, t.y) + hh, rx: rr * 0.9, ry: ry * 0.9 });
@@ -1997,7 +2213,7 @@
     con.forEach((t) => {
       const rr = t.r * (1.2 + R() * 0.3);
       const sy = rr * (1.6 + R() * 0.5), a = R() * 6.28, c = col(CON_G[Math.floor(R() * CON_G.length)]);
-      if (rich) { t.col = _cv.setRGB(0.94 + c.r * 0.2, 0.94 + c.g * 0.12, 0.94 + c.b * 0.2).clone(); return; }
+      if (rich) { t.col = _cv.setRGB(0.94 + c.r * 0.2, 0.94 + c.g * 0.12, 0.94 + c.b * 0.2).clone(); if (BIO) { const q = BIO.TREE[BIO.at(t.x, t.y)]; t.col.r *= q[0]; t.col.g *= q[1]; t.col.b *= q[2]; } return; }
       _m4.compose(_v.set(t.x, hgt(t.x, t.y) + 0.9, t.y), _q.setFromAxisAngle(UPY, a), _s.set(rr * 0.95, sy, rr * 0.95));
       t.col = c.clone();
       Object.assign(t, { cm: _m4.clone(), fm: _m4.clone(), fk: 'con', cy: hgt(t.x, t.y) + 0.9 + 0.9 * sy, rx: rr * 0.75, ry: 1.3 * sy });
@@ -2119,6 +2335,8 @@
       const hm = new T3.Mesh(merge(parts), MAT);
       hm.position.set(o.x, hgt(o.x, o.y) - 0.35, o.y); hm.rotation.y = -(o.rot || 0) - (along ? 0 : Math.PI / 2);
       hm.castShadow = hm.receiveShadow = true; root.add(hm); houses3.push(hm);
+      if (!ruin && L.world) { const lx = Lx * 0.28, lz = -Lz * 0.12, a = hm.rotation.y;   // the chimney's top (the open world's smoke, visual audit, 3 December 2026)
+        hm.userData.chim = [o.x + lx * Math.cos(a) + lz * Math.sin(a), o.y - lx * Math.sin(a) + lz * Math.cos(a), top + rh * 0.7 + 0.5]; }
     }
     if (!L.world) buildClutter(L, gTex.image, root, items, trees);
     buildCountry(L, items, root);
@@ -2395,13 +2613,26 @@
     clutter.grass.add(cl.grass); clutter.stones.add(cl.stones);
     T.hi = { tex, mat, cl };
   }
+  // A dropped tile's texture, material and clutter are disposed a few frames later, not at once: the renderer's
+  // nested passes (shadows, reflections) may still hold the old material for the frame, and a texture disposed under
+  // them made WebGPU stop drawing ("Invalid value used as weak map key", 3 December 2026).
+  const TILE_BIN = [];
   function tileDrop(T) {
     if (!T.hi) return;
-    T.mesh.material = T.gm; T.hi.tex.dispose(); T.hi.mat.dispose();
-    for (const g of [T.hi.cl.grass, T.hi.cl.stones]) { if (g.parent) g.parent.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); }
-    T.hi = null;
+    T.mesh.material = T.gm;
+    for (const g of [T.hi.cl.grass, T.hi.cl.stones]) if (g.parent) g.parent.remove(g);
+    TILE_BIN.push({ hi: T.hi, n: 4 }); T.hi = null;
+  }
+  function tileBin() {
+    for (let i = TILE_BIN.length - 1; i >= 0; i--) {
+      const b = TILE_BIN[i]; if (--b.n > 0) continue;
+      b.hi.tex.dispose(); b.hi.mat.dispose();
+      for (const g of [b.hi.cl.grass, b.hi.cl.stones]) g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
+      TILE_BIN.splice(i, 1);
+    }
   }
   function tileTick(tx, tz) {
+    tileBin();
     let load = null, best = TILE_NEAR;
     for (const T of world.tiles) {
       const dx = Math.max(T.x0 - tx, 0, tx - T.x0 - TILE_G), dz = Math.max(T.z0 - tz, 0, tz - T.z0 - TILE_G), d = Math.hypot(dx, dz);
@@ -2409,6 +2640,19 @@
       else if (!T.hi && d < best) { best = d; load = T; }
     }
     if (load) tileLoad(load);                                                  // one a frame
+  }
+  // The open world's chimneys smoke (visual audit, 3 December 2026): a slow puff now and then from the houses near the
+  // view, more at the hours of the fire (morning and evening), little in the heat of the day, none deep in the night.
+  let chimAt = 0;
+  function chimneyTick(now) {
+    if (now - chimAt < 350 || !world.houses.length) return; chimAt = now;
+    const h = level && level.tod ? level.tod() : 12, rate = h < 5 || h > 23 ? 0 : h < 9 || h > 17 ? 1 : 0.45;
+    if (!rate || FX.length > 400) return;
+    for (const m of world.houses) {
+      const c = m.userData.chim; if (!c || !m.visible || Math.abs(c[0] - VIEW_T.x) > 130 || Math.abs(c[1] - VIEW_T.z) > 130) continue;
+      if (Math.random() > 0.07 * rate) continue;
+      FX.push({ k: 'smoke', x: c[0] + (Math.random() - 0.5) * 0.2, y: c[1] + (Math.random() - 0.5) * 0.2, h: c[2], vx: 0, vy: 0, r0: 0.08, g: 0.5, up: 3.5, t: 0, life: 3.5 + Math.random() * 1.5 });
+    }
   }
   // the trees within SEE_FAR of the view's centre are packed at the front of the instanced meshes (again after every
   // 40 m); the others are not drawn. The houses farther than SEE_FAR are hidden.
@@ -2435,11 +2679,13 @@
     glc.style.display = 'block';
     placeCamera();
     if (world.tiles) { tileTick(VIEW_T.x, VIEW_T.z); streamTick(VIEW_T.x, VIEW_T.z); }
+    if (world.tiles) chimneyTick(now);
     if (FOGP.on && co.members.length) { const c = unitCentre(); FOGP.c.set(c.x, c.y); }
     rainTick();
     ghostTrees();
     treeLodTick(now);
     todTick(); skyTick(FRAME_DT);
+    KIT.watch = co.members.length ? unitCentre() : null;                                        // the beasts of country.js look at the column
     if (KIT.tick) KIT.tick(FRAME_DT, SIM_T);                                                    // the mills and the beasts (country.js)
 
     // the men: our company, the AI units (allies of the 9e and the Austrians), the cadre, the dead
@@ -2500,7 +2746,7 @@
       if (c.fanion && fi < FANIONS.length) { const a = MEM.get(c.ref); if (a) placeFanion(FANIONS[fi++], c, a); }
     }
     // civilians (and idle soldiers) a level puts on the map (level.civils: [{ x, y, h, uni }]), with no weapon
-    { const CV = (level && level.civils) || window.V3D_CIVILS; if (CV) for (const c of CV) put(c.uni || 'cvl', c.ref || c, c.x, c.y, c.h, null, 0, 1, null); }
+    { const CV = (level && level.civils) || window.V3D_CIVILS; if (CV) for (const c of CV) put(c.uni || 'cvl', c.ref || c, c.x, c.y, c.h, null, 0, 1, c.sc ? (c._ex || (c._ex = { sc: c.sc })) : null); }
     for (let i = fi; i < FANIONS.length; i++) FANIONS[i].visible = false;
     // the cadre of every other regiment (drill.js): captain and lieutenant with the sabre, the guides and the colour's
     // sergeants with the musket upright (the British and Austrian one with the spontoon), the French right guide with the
@@ -2559,11 +2805,11 @@
     for (const f of FX) {
       if (f.k === 'smoke') {                                                                    // faceted puffs that grow, rise, drift with the wind and shrink away
         let o = PUFF_SEED.get(f); if (!o) { o = [0, 1, 2].map(() => [(Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 0.9, 0.6 + Math.random() * 0.5, Math.random() * 6]); PUFF_SEED.set(f, o); }
-        const q = f.t / f.life, r0 = (f.r0 + 1.9 * Math.sqrt(q)) * Math.min(1, f.t / 0.08) * (1 - q * q);
+        const q = f.t / f.life, r0 = (f.r0 + (f.g || 1.9) * Math.sqrt(q)) * Math.min(1, f.t / 0.08) * (1 - q * q);
         for (const [ox, oz, k, rr] of o) {
           if (pi >= MAXPUFF) break;
           const x = f.x + ox * r0 + WIND[0] * f.t, z = f.y + oz * r0 + WIND[1] * f.t, r = r0 * k * 0.75;
-          PUFFS.setMatrixAt(pi, _m4.compose(_v.set(x, hgt(f.x, f.y) + 1.25 + q * 1.4 + k * 0.3, z), _q.setFromEuler(_e.set(rr, rr * 2, 0)), _s.set(r, r * 0.85, r)));
+          PUFFS.setMatrixAt(pi, _m4.compose(_v.set(x, hgt(f.x, f.y) + (f.h || 1.25) + q * (f.up || 1.4) + k * 0.3, z), _q.setFromEuler(_e.set(rr, rr * 2, 0)), _s.set(r, r * 0.85, r)));
           PUFFS.setColorAt(pi++, _pc.setScalar(0.92 + 0.08 * k));
         }
         _s.set(1, 1, 1);
@@ -2594,7 +2840,7 @@
     } finally { ctx = sCtx; M = sM; }
     world.ovTex.needsUpdate = true;
 
-    ANIM.uTime.value = now / 1000; animBirds(now / 1000);
+    ANIM.uTime.value = now / 1000; animBirds(now / 1000); FAUNA.tick(now / 1000, FRAME_DT);
     render();
 
     // screen marks: speech bubbles, alignment pick, reload clocks above the heads, the captain's name

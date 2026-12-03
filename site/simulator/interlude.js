@@ -177,7 +177,7 @@
         const x = p.x + Math.cos(d) * t - Math.sin(d) * m, y = p.y + Math.sin(d) * t + Math.cos(d) * m;
         if (x > -24 && x < W + 24 && y > -24 && y < H + 24) pts.push([x, y]);
       }
-      RIV = { pts, w, d, p };
+      RIV = { pts, w, d, p }; G.RIV = RIV;          // (also for the walks' ambience, ambience.js)
       sc.push(A().river(pts, { width: w, arrow: false, water: true, seed: R.seed }));
       sc.push(A().bridge(p.x, p.y, p.h, { span: w + 2, width: 4.4, stone: true }));
       for (const q of pts) keep.push([q[0], q[1], w / 2 + 2]);
@@ -442,7 +442,7 @@
           const w = 5 + rnd() * 3, h = 4 + rnd() * 0.8, off = 5.3 + h / 2 + rnd() * 0.8, sm = s + w / 2;
           if (sm + w / 2 > L) break;
           const x = a[0] + ux * sm - uy * off * side, y = a[1] + uy * sm + ux * off * side;
-          const ok = roadNear(x, y) > off - 0.6 && wetNear(x, y) > h + 3 && x > 4 && y > 4 && x < W - 4 && y < H - 4 && !houses.some(q => Math.hypot(q.x - x, q.y - y) < (q.w + w) / 2 + 0.5);
+          const ok = roadNear(x, y) > off - 0.6 && wetNear(x, y) > h + 3 && x > 4 && y > 4 && x < W - 4 && y < H - 4 && !(D.squares || []).some(q => Math.hypot(q.x - x, q.y - y) < q.r) && !houses.some(q => Math.hypot(q.x - x, q.y - y) < (q.w + w) / 2 + 0.5);
           if (ok) { houses.push({ x, y, w, h, kind: S.kind || 'house', rot }); if (rnd() < 0.35) { const d = off - h / 2 - 1.2; civils.push({ x: a[0] + ux * sm - uy * d * side, y: a[1] + uy * sm + ux * d * side, h: rot + side * Math.PI / 2 + Math.PI, uni: pick(['cvl', 'cvb']) }); } }
           s += w + 1 + rnd() * 2.2;
         }
@@ -509,8 +509,13 @@
       const P = [corner(-hw, -hh2), corner(hw, -hh2), corner(hw, hh2), corner(-hw, hh2)];
       const ok = P.concat([[cx, cyy], corner(0, -hh2), corner(0, hh2)]).every(([x, y]) => { const i = Math.floor(y) * W + Math.floor(x); return x > 2 && y > 2 && x < W - 2 && y < H - 2 && (!grid[i] || grid[i] === 1) && !near[i] && wetNear(x, y) > 6 && !onHill(x, y); });
       if (!ok || rnd() < 0.22) continue;
-      const reg = D.regions ? D.regions.find(q => cx > q.box[0] && cx < q.box[2] && cyy > q.box[1] && cyy < q.box[3]) : null, crops = (reg && reg.crops) || D.crops;
-      if (reg ? reg.bocage : D.bocage) {
+      const reg = D.regions ? D.regions.find(q => cx > q.box[0] && cx < q.box[2] && cyy > q.box[1] && cyy < q.box[3]) : null;
+      // the open world's country between the walks (visual audit, 3 December 2026): its fields follow the region
+      // (biome.js): hedged meadows in the bocage, open crops in Brabant, wet meadows by the marsh, few in the forest
+      const zone = !reg && D.biomes && window.V3D_BIOMES ? V3D_BIOMES.regionOf(D.biomes, D.marsh, cx, cyy) : null;
+      if (zone === 'marsh' || (zone === 'ardennes' && rnd() < 0.6)) { nf++; continue; }
+      const crops = (reg && reg.crops) || (zone === 'brabant' ? ['rye', 'rye', 'wheat', 'green', 'flax'] : null) || D.crops;
+      if (reg ? reg.bocage : zone ? zone === 'bocage' || (zone === 'flanders' && rnd() < 0.3) || (zone === 'ardennes' && rnd() < 0.7) : D.bocage) {
         sc.push(a_.field(P, { kind: 'meadow', seed: 3 + nf }));
         const g0 = Math.floor(rnd() * 4), Pk = i => P[(g0 + i) % 4], lerp = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
         const Hd = [lerp(Pk(0), Pk(1), 0.6), Pk(1), Pk(2), Pk(3), Pk(0), lerp(Pk(0), Pk(1), 0.25)];
@@ -583,7 +588,7 @@
     const poiN = D.pois.length;
     return {
       w: D.w, h: D.h, pad: 16, open: true, files: 10, start: { x: st[0] - 3, y: st[1] }, obstacles: [], scene: MapKit.scene(gen.sc), zone: null, musket: true, goalHeading: 0,
-      driftScale: 0, interlude: true, walk: id, props: gen.props, civils: gen.civils, walkers: gen.walkers, mills: gen.mills, animals: gen.animals, mounds: gen.mounds,
+      driftScale: 0, interlude: true, walk: id, world: !!D.world, region: D.region, biomes: D.biomes, props: gen.props, civils: gen.civils, walkers: gen.walkers, mills: gen.mills, animals: gen.animals, mounds: gen.mounds,
       rain: !!R.rain, riders: [], wagon: () => null,
       tod: () => { if (D.world && WH()) return WH().tod(); const c = ST.col; if (!c || !ST.trail) return D.hours[0]; const t = ST.trail.pts[ST.trail.pts.length - 1], k = clamp(1 - Math.hypot(D.post[0] - t[0], D.post[1] - t[1]) / g.d0, 0, 1);
         return D.hours[0] + (D.hours[1] - D.hours[0]) * k; },
@@ -704,18 +709,21 @@
 
   const D0w = () => !!(O && O.D.world);
   function openTick(dt) {
+    DRILL.time(1);
     const c = ST.col, g = O; if (!c || !g || G !== g || screen !== 'game' || paused || tutOpen() || chapOn()) return;
     ST.t += dt;
     co.state = 'parat'; co.cansament = 100;
     if (!ST.chapter0 && ST.t > 1.2 && !D0w()) { ST.chapter0 = true; chapOpen(chOrder()[0], true); return; }
     const n = ST.fast && c.mode !== 'halt' ? 3 : 1;
+    DRILL.time(n);                                            // the cadre lives in the walk's time as well (drill.js)
     for (let k = 0; k < n; k++) openStep(dt);
     const D = g.D, head = ST.trail.pts[ST.trail.pts.length - 1];
     // a blocked head: Biberon says why, once in a while
     if (c.mode !== 'halt' && ST.code) { ST.blockT += dt; if (ST.blockT > 0.6 && ST.t - ST.blockSaid > 9) { ST.blockSaid = ST.t; sayNow('biberon_assenyala', BLOCK[ST.code] || BLOCK[1], 5000); } } else ST.blockT = 0;
     ST.restK = clamp(ST.restK + (ST.rest ? dt / 2 : -dt), 0, 1);
     if (ST.restK > 0) for (const m of co.members) m.h += (m._j || 0) * ST.restK;
-    if (c.mode === 'closed' && c.v > 0 && !c.hold) { ST.stepT += dt; if (ST.stepT >= 60 / PACES.ordinari.cad) { ST.stepT = 0; SFX.step(co.members.length, false); } } else ST.stepT = 0;
+    // the footsteps of every pace, on the ground under each file, are ambience.js's (the web's SFX.step without it)
+    if (!window.AMB && c.mode === 'closed' && c.v > 0 && !c.hold) { ST.stepT += dt; if (ST.stepT >= 60 / PACES.ordinari.cad) { ST.stepT = 0; SFX.step(co.members.length, false); } } else ST.stepT = 0;
     // the places: a banner the first time the head enters one
     for (const p of D.places) if (!ST.seen[p.id] && Math.hypot(head[0] - p.x, head[1] - p.y) < p.r) { ST.seen[p.id] = true; banner(p); }
     // the fingerposts
@@ -961,6 +969,7 @@
   }
 
   function roadTick(dt) {
+    DRILL.time(1);
     const c = ST.col, g = G; if (!c || !g || screen !== 'game' || paused || tutOpen()) return;
     ST.t += dt;
     co.state = 'parat'; co.cansament = 100;                   // the web's own march is not used here: the column moves on the road
@@ -973,13 +982,14 @@
     let tight = true; for (let i = 1; i < c.s.length; i++) if (c.s[i - 1] - c.s[i] > DRILL.RULES.road.closedGap + 0.15) { tight = false; break; }
     ST.closing = c.mode === 'closed' && !tight && head >= g.sV0 - 4 && head < g.sV0 + 1;
     c.hold = ST.blocked || ST.closing;
-    for (let k = ST.fast && c.mode !== 'halt' ? 3 : 1; k > 0; k--) DRILL.roadStep(c, g.PATH, dt);
+    DRILL.time(ST.fast && c.mode !== 'halt' ? 3 : 1);          // the cadre lives in the walk's time as well (drill.js)
+    for (let k = DRILL.time(); k > 0; k--) DRILL.roadStep(c, g.PATH, dt);
     DRILL.roadPlace(c, g.PATH, ST.files);
     // at a halt with Repos the men ground arms and turn a little where they stand
     ST.restK = clamp(ST.restK + (ST.rest ? dt / 2 : -dt), 0, 1);
     if (ST.restK > 0) for (const m of co.members) m.h += (m._j || 0) * ST.restK;
     ST.atEnd = c.s[0] >= g.L - 0.01;
-    if (c.mode === 'closed' && c.v > 0 && !ST.blocked && !ST.closing) { ST.stepT += dt; if (ST.stepT >= 60 / PACES.ordinari.cad) { ST.stepT = 0; SFX.step(co.members.length, false); } } else ST.stepT = 0;
+    if (!window.AMB && c.mode === 'closed' && c.v > 0 && !ST.blocked && !ST.closing) { ST.stepT += dt; if (ST.stepT >= 60 / PACES.ordinari.cad) { ST.stepT = 0; SFX.step(co.members.length, false); } } else ST.stepT = 0;
     // Biberon along the road, by the country and in the quiet stretches
     while (ST.said < R.lines.length && head / g.L >= R.lines[ST.said][0]) { const [, pose, text] = R.lines[ST.said++]; say(pose, text, 9000); }
     speechTick(dt);

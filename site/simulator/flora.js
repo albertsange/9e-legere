@@ -74,7 +74,18 @@
     if (trunk) L.bakeAO(trunk, { spheres: cs, ground: 0, groundReach: 0.5, strength: 0.5, min: 0.45 });
     return { parts: trunk ? [trunk, Lv] : [Lv], leaves: Lv };
   }
-  function kitTrees() {
+  // The trees of the regions (biome.js; built only for the open world, extra): pollarded willows (a short thick trunk
+  // under a round silvery crown) and alders (narrow and dark) in the marsh and by the water, tall beeches with a grey
+  // bark in the Ardennes, and walnut trees (broad and low) standing alone in the fields of Brabant. hk: the height
+  // against the oak's (web3d.js scales each tree to the web's tree).
+  const EXTRA = {
+    willow: { seeds: [31, 33], o: { style: 'umbrella', height: 4.4, spread: 2.7, trunkR: 0.46, gnarl: 0.95, leaf: ['#6c7a63', '#84927a', '#aab49c'], bark: ['#5f5446', '#7d7262'] }, hk: 0.78 },
+    alder: { seeds: [35, 37], o: { style: 'oak', height: 7.0, spread: 2.2, gnarl: 0.3, leaf: ['#4c5f40', '#5c7049', '#7b8c5d'], bark: ['#4f4a44', '#6c665e'] }, hk: 1.12 },
+    beech: { seeds: [41, 43], o: { style: 'oak', height: 8.6, spread: 3.6, gnarl: 0.25, trunkR: 0.34, leaf: ['#587440', '#6a874c', '#93a866'], bark: ['#7d7a72', '#a39f95'] }, hk: 1.42 },
+    birch: { seeds: [51, 53], o: { style: 'oak', height: 7.6, spread: 1.7, gnarl: 0.2, trunkR: 0.17, leaf: ['#7f9a4e', '#93ad5a', '#b6c878'], bark: ['#d9d6cc', '#b9b5aa'] }, hk: 1.05 },   // the woods' edges and clearings (visual audit, 3 December 2026)
+    walnut: { seeds: [45, 47], o: { style: 'umbrella', height: 6.0, spread: 3.9, gnarl: 0.6, leaf: ['#687848', '#7a8a52', '#9fa96e'], bark: ['#5e5248', '#857868'] }, hk: 1.0 }
+  };
+  function kitTrees(extra) {
     const L = window.LPK; if (!L) return null;
     const out = [], far = {};
     const fit = (k, i, built, geo) => {                            // the crown's bounds, for the trees that hide our men
@@ -85,14 +96,17 @@
     OAK.forEach((s, i) => { const t = L.branchTree({ seed: s, style: 'oak', height: 6.2, leaf: SAGE }); fit('oak', i, t, L.geometry(t.parts, { seed: s })); if (!i) far.oak = t; });
     UMB.forEach((s, i) => { const t = L.branchTree({ seed: s, style: 'umbrella', height: 6.4, leaf: SAGE }); fit('umbrella', i, t, L.geometry(t.parts, { seed: s })); if (!i) far.umbrella = t; });
     PIN.forEach((s, i) => { const t = conifer(L, s, 7.5); fit('pine', i, t, L.geometry(t.parts, { seed: s })); });
+    const xfar = {};
+    if (extra) for (const [k, E] of Object.entries(EXTRA)) E.seeds.forEach((s, i) => { const t = L.branchTree(Object.assign({ seed: s }, E.o)); fit(k, i, t, L.geometry(t.parts, { seed: s })); out[out.length - 1].hk = E.hk; if (!i) xfar[k] = [t, s, E.o.leaf]; });
     // far shapes: the first variant of each kind, reduced
-    const farOf = (t, seed) => {
+    const farOf = (t, seed, pal = SAGE) => {
       const R = L.rng(seed), b = t.blobs.slice().sort((a, c) => c.r - a.r).slice(0, 3), top = Math.min(...b.map(q => q.c[1] - q.r * 0.3));
       const trunk = L.tube([[0, -0.15, 0], [0, top, 0]], [0.3, 0.16], 4, { capEnd: true, col: BARK[0], colEnd: BARK[1] });
-      const pads = b.map((q, i) => { const P = L.padBlob(q.c, q.r, q.r * 0.68, { seed: L.hashSeed(seed, i), sides: 5 }); leafColour(L, P, q.c, q.r, SAGE, R); return P; });
+      const pads = b.map((q, i) => { const P = L.padBlob(q.c, q.r, q.r * 0.68, { seed: L.hashSeed(seed, i), sides: 5 }); leafColour(L, P, q.c, q.r, pal, R); return P; });
       return L.geometry([trunk, L.combine(pads)], { seed });
     };
     const fg = { oak: farOf(far.oak, 2), umbrella: farOf(far.umbrella, 4), pine: L.geometry(conifer(L, 5, 7.5, true).parts, { seed: 5 }) };
+    for (const [k, [t, s, pal]] of Object.entries(xfar)) fg[k] = farOf(t, s, pal);
     return { variants: out, far: fg };
   }
 
@@ -138,6 +152,15 @@
     const Lk = window.LPK, rock = (o) => Lk ? Lk.geometry(Lk.rock(Object.assign({ size: 0.5, detail: 0 }, o)), { seed: o.seed }) : merge([piece(new T3.IcosahedronGeometry(0.5, 0), '#9a968c')]);
     return {
       tall: blades(7, 0.32, 0.55, 0.14, 0.035, '#5a8a33', '#c2d67a', 17),                     // tall grass of the verges and banks
+      // the woods (visual audit, 3 December 2026): a low bush of a few faceted clumps for the edges and the
+      // undergrowth, and a fallen log with moss on its back and a stump at one end
+      bush: merge([piece(new T3.IcosahedronGeometry(0.55, 0), '#4f7a38', 0, 0.38, 0), piece(new T3.IcosahedronGeometry(0.42, 0), '#5f8a42', 0.45, 0.3, 0.12),
+        piece(new T3.IcosahedronGeometry(0.38, 0), '#456c31', -0.36, 0.28, -0.2), piece(new T3.IcosahedronGeometry(0.3, 0), '#6b9548', 0.1, 0.62, -0.1)]),
+      log: merge([piece(new T3.CylinderGeometry(0.2, 0.24, 2.6, 7), '#6a4b33', 0, 0.2, 0, 0, 0, Math.PI / 2), piece(new T3.BoxGeometry(1.7, 0.06, 0.24), '#6f8f45', -0.2, 0.42, 0),
+        piece(new T3.CylinderGeometry(0.205, 0.205, 0.02, 7), '#c9a274', 1.3, 0.2, 0, 0, 0, Math.PI / 2), piece(new T3.CylinderGeometry(0.06, 0.08, 0.5, 5), '#5c412c', 0.5, 0.35, 0.18, 0.6, 0, 0)]),
+      // a clump of corn stalks with their ears (the open world's fields, visual audit, 3 December 2026), white: tinted per crop
+      stalks: merge([[-0.08, 0.02, 0.86], [0.06, -0.05, 0.8], [0.01, 0.08, 0.92], [0.1, 0.06, 0.74], [-0.04, -0.09, 0.78]].flatMap(([x, z, h]) => [
+        piece(box(0.018, h, 0.018), '#e4dcc0', x, h / 2, z), piece(box(0.045, 0.13, 0.045), '#ffffff', x, h + 0.04, z)])),
       fern: fern(), umbel, spike, toad, rock: rock({ seed: 3 }), moss: rock({ seed: 7, moss: 1, col2: '#a9a796' })
     };
   }

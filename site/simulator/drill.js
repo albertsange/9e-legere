@@ -239,6 +239,14 @@
     return out;
   }
 
+  // ---- the walks' quick march (×3, interlude.js) ----
+  // On a walk the player may let the time run three times as fast: the column then takes three steps of dt in a
+  // frame. The company's officers and sergeants live in the same time (cadre.js): their frame lasts time() × dt, at
+  // their own paces and turning rate (never a faster pace in the walk's own time), so they keep their places beside the
+  // column instead of falling behind it. The walk sets the factor on every tick; it is 1 everywhere else.
+  let timeK = 1;
+  function time(k) { if (k !== undefined) timeK = k > 1 ? k : 1; return timeK; }
+
   // ---- the column on the road (RULES.road): col = { s: [arc length of each file], v, gap, wide, mode, t, hold } ----
   // mode: 'halt', 'route' (pas de route) or 'closed' (Serrez vos rangs, marching at the ordinaire). The head file walks
   // at the mode's cadence; every other file walks to its distance behind the file ahead, never backwards and never
@@ -281,5 +289,5 @@
     });
   }
 
-  window.DRILL = { RULES, nation, speed, reload, relayout, turnTo, march, cadreOf, drilled, walkCadre, giveWay, route, clearWay, ABOUT_T, roadStep, roadAt, roadPath, roadPlace };
+  window.DRILL = { RULES, nation, speed, reload, relayout, turnTo, march, cadreOf, drilled, walkCadre, giveWay, route, clearWay, ABOUT_T, roadStep, roadAt, roadPath, roadPlace, time };
 })();
