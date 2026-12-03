@@ -84,6 +84,16 @@
     return Gm.lights[i] || null;
   }
 
+  let GLOW_TEX = null;
+  function glowDisc(x, y, r) {                                              // an additive disc, orange at the middle, fading out
+    const Gm = geo(), T3 = Gm.T3;
+    if (!GLOW_TEX) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      gr.addColorStop(0, 'rgba(255,180,100,1)'); gr.addColorStop(0.3, 'rgba(240,140,70,.45)'); gr.addColorStop(0.7, 'rgba(200,110,50,.12)'); gr.addColorStop(1, 'rgba(180,100,40,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+      GLOW_TEX = new T3.CanvasTexture(c); GLOW_TEX.colorSpace = T3.SRGBColorSpace; }
+    const m = new T3.Mesh(new T3.PlaneGeometry(2 * r, 2 * r), new T3.MeshBasicMaterial({ map: GLOW_TEX, transparent: true, depthWrite: false, blending: T3.AdditiveBlending, opacity: 0 }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, Gm.K.hgt(x, y) + 0.08, y); m.renderOrder = 4; m.visible = false;
+    window.V3D_VIEW.scene.add(m); B.meshes.push(m); return m;
+  }
   // ---------- the camp ----------
   let B = null;
   const say = (pose, t, ms) => { if (IL()) IL().sayNow(pose, t, ms); };
@@ -362,6 +372,8 @@
     B.smokeT -= dt;
     B.fires.forEach((F, i) => {
       if (F.lit) { F.fire.visible = true; const fl = (F.k || 1) * (0.88 + 0.14 * Math.sin(B.t * 11 + i) + 0.06 * Math.sin(B.t * 27 + i * 2)); F.flame.scale.set(fl, fl * (1 + 0.1 * Math.sin(B.t * 17 + i)), fl); }
+      if (!F.glow) F.glow = glowDisc(F.x, F.y, 6 + 2 * (F.k || 1));       // a warm pool of light on the ground round each fire (visual audit, 3 December 2026)
+      F.glow.visible = !!F.lit; F.glow.material.opacity = F.lit ? (0.03 + 0.3 * nk) * (0.9 + 0.1 * Math.sin(B.t * 9 + i * 3)) : 0;
       const L = light(i); if (L) { L.position.set(F.x, geo().K.hgt(F.x, F.y) + 1.1, F.y); L.intensity = F.lit ? (3 + 22 * nk) * (F.k || 1) * (0.9 + 0.1 * Math.sin(B.t * 13 + i)) : 0; }
       if (F.lit && B.smokeT <= 0 && typeof FX !== 'undefined') FX.push({ k: 'smoke', x: F.x + (Math.random() - 0.5) * 0.3, y: F.y + (Math.random() - 0.5) * 0.3, vx: 0, vy: 0, r0: 0.05, t: 0, life: 1.8 + Math.random() * 0.6 });
     });

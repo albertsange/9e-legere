@@ -163,6 +163,10 @@
     const swamps = [], deep = [], pools = [], reeds = [], tufts = [], willows = [];
     for (const it of items) if (it._k === 'field' && (it._a[1] || {}).kind === 'marsh') (area(it._a[0]) < 600 ? deep : swamps).push(it._a[0]);
     const inDeep = (x, y) => deep.some(p => inside(p, x, y));
+    // nothing of the marsh on a road (owner, 3 December 2026: pools lay across the high road): the roads' segments, binned
+    const RS = []; for (const it of items) if (it._k === 'road') { const P = it._a[0]; for (let i = 1; i < P.length; i++) RS.push([P[i - 1], P[i]]); }
+    const onRoad = (x, y, m) => RS.some(([a, b]) => { if (Math.min(a[0], b[0]) > x + m + 4 || Math.max(a[0], b[0]) < x - m - 4 || Math.min(a[1], b[1]) > y + m + 4 || Math.max(a[1], b[1]) < y - m - 4) return false;
+      const dx = b[0] - a[0], dy = b[1] - a[1], k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - a[0] - dx * k, y - a[1] - dy * k) < 3.4 + m; });
     for (const sw of swamps) {
       if (SWAMP.has(sw)) { const q = SWAMP.get(sw); pools.push(...q.pools); reeds.push(...q.reeds); tufts.push(...q.tufts); willows.push(...q.willows); continue; }
       const R = seeded(311 + Math.abs(Math.round(sw[0][0] * 7 + sw[0][1] * 13)) % 100000), p0 = pools.length, r0 = reeds.length, t0 = tufts.length, w0 = willows.length;
@@ -170,24 +174,51 @@
       const n = Math.round(area(sw) / 110);
       for (let k = 0, tries = 0; k < n && tries < n * 6; tries++) {
         const x = x0 + R() * (x1 - x0), y = y0 + R() * (y1 - y0), r = WIDE ? 0.8 + R() * R() * 5.5 : 1.1 + R() * 2.6;
-        if (!inside(sw, x, y) || inDeep(x, y) || pools.some(p => Math.hypot(p.x - x, p.y - y) < p.r + r + 1.2)) continue;
+        if (!inside(sw, x, y) || inDeep(x, y) || onRoad(x, y, r * 1.6 + 1) || pools.some(p => Math.hypot(p.x - x, p.y - y) < p.r + r + 1.2)) continue;
         const pts = [];
         if (WIDE) { const nv = 9 + Math.floor(R() * 6), el = 1 + R() * 1.4, rot = R() * TAU, ca = Math.cos(rot), sa = Math.sin(rot);   // the open world: pools of every size and shape (visual audit, 3 December 2026)
           for (let i = 0; i < nv; i++) { const a = i / nv * TAU, kk = 0.55 + R() * 0.6, u = Math.cos(a) * r * kk * el, v = Math.sin(a) * r * kk / Math.sqrt(el); pts.push([x + u * ca - v * sa, y + u * sa + v * ca]); } }
         else for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, kk = 0.7 + R() * 0.45; pts.push([x + Math.cos(a) * r * kk * 1.25, y + Math.sin(a) * r * kk * 0.85]); }
         pools.push({ x, y, r, pts }); k++;
-        for (let i = 0; i < 2 + Math.floor(R() * 3); i++) { const a = R() * TAU, d = r * (0.95 + R() * 0.4); reeds.push([x + Math.cos(a) * d * 1.2, y + Math.sin(a) * d * 0.85, R() < 0.55]); }
+        for (let i = 0; i < 2 + Math.floor(R() * 3); i++) { const a = R() * TAU, d = r * (0.95 + R() * 0.4); const rx = x + Math.cos(a) * d * 1.2, ry = y + Math.sin(a) * d * 0.85; if (!onRoad(rx, ry, 0.8)) reeds.push([rx, ry, R() < 0.55]); }
       }
-      for (let i = 0; i < area(sw) / 32; i++) { const x = x0 + R() * (x1 - x0), y = y0 + R() * (y1 - y0); if (!inside(sw, x, y) || pools.some(p => Math.hypot(p.x - x, p.y - y) < p.r)) continue; (R() < 0.55 ? reeds : tufts).push([x, y, R() < 0.3]); }
-      for (let i = 0; i < area(sw) / 650; i++) { const x = x0 + R() * (x1 - x0), y = y0 + R() * (y1 - y0); if (inside(sw, x, y) && !pools.some(p => Math.hypot(p.x - x, p.y - y) < p.r + 1)) willows.push([x, y, R()]); }
+      for (let i = 0; i < area(sw) / 32; i++) { const x = x0 + R() * (x1 - x0), y = y0 + R() * (y1 - y0); if (!inside(sw, x, y) || onRoad(x, y, 0.8) || pools.some(p => Math.hypot(p.x - x, p.y - y) < p.r)) continue; (R() < 0.55 ? reeds : tufts).push([x, y, R() < 0.3]); }
+      for (let i = 0; i < area(sw) / 650; i++) { const x = x0 + R() * (x1 - x0), y = y0 + R() * (y1 - y0); if (inside(sw, x, y) && !onRoad(x, y, 2) && !pools.some(p => Math.hypot(p.x - x, p.y - y) < p.r + 1)) willows.push([x, y, R()]); }
       SWAMP.set(sw, { pools: pools.slice(p0), reeds: reeds.slice(r0), tufts: tufts.slice(t0), willows: willows.slice(w0) });
+    }
+    // the open world: the marsh does not stop at a line (the transitions of the concept pictures, 3 December 2026): in a
+    // band of 45 m round each swamp, ever fewer small pools, reed clumps, tussocks and willows, so that the meadow turns
+    // wet patch by patch
+    if (WIDE) for (const sw of swamps) {
+      const R = seeded(911 + Math.abs(Math.round(sw[0][0] * 3 + sw[0][1] * 5)) % 100000), B = 45;
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of sw) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+      const edgeD = (x, y) => { let d = 1e9; for (let i = 0; i < sw.length; i++) { const a = sw[i], b = sw[(i + 1) % sw.length], dx = b[0] - a[0], dy = b[1] - a[1], k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); d = Math.min(d, Math.hypot(x - a[0] - dx * k, y - a[1] - dy * k)); } return d; };
+      const n = ((x1 - x0 + 2 * B) * (y1 - y0 + 2 * B)) / 18;
+      for (let i = 0; i < n; i++) {
+        const x = x0 - B + R() * (x1 - x0 + 2 * B), y = y0 - B + R() * (y1 - y0 + 2 * B); if (inside(sw, x, y) || swamps.some(o => o !== sw && inside(o, x, y))) continue;
+        const d = edgeD(x, y); if (d > B) continue; const k = 1 - d / B, u = R();
+        if (u > k * k * 0.9 || onRoad(x, y, 1)) continue;
+        const v = R();
+        if (v < 0.12 && !pools.some(p => Math.hypot(p.x - x, p.y - y) < p.r + 2.5)) { const r = 0.6 + R() * 1.6 * k, pts = []; for (let j = 0; j < 9; j++) { const a = j / 9 * TAU, kk = 0.6 + R() * 0.5; pts.push([x + Math.cos(a) * r * kk * 1.2, y + Math.sin(a) * r * kk * 0.8]); } pools.push({ x, y, r, pts, fringe: true }); }
+        else if (v < 0.55) reeds.push([x, y, R() < 0.25]);
+        else if (v < 0.96) tufts.push([x, y]);
+        else willows.push([x, y, R(), true]);
+      }
     }
     const out = { swamps, deep, pools, reeds, tufts, willows }; MARSH.set(items, out); return out;
   }
   function paintMarsh(g, items, L) {
     const M = marsh(items), R = seeded(312);
     for (const sw of M.swamps) {
-      g.save(); poly(g, sw); g.fillStyle = (L && L.world) ? '#6a7444' : '#76703f'; g.fill(); g.clip();
+      if (L && L.world) {                                                     // a wandering outline, feathered over some 30 m
+        const W = []; for (let i = 0; i < sw.length; i++) { const a = sw[i], b = sw[(i + 1) % sw.length], d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(d / 5));
+          for (let k = 0; k < n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, y = a[1] + (b[1] - a[1]) * k / n, o = 7 * Math.sin(x * 0.083 + y * 0.051) + 4 * Math.sin(x * 0.19 - y * 0.23 + 1.7);
+            W.push([x + o * (b[1] - a[1]) / (d || 1), y - o * (b[0] - a[0]) / (d || 1)]); } }
+        g.save(); g.lineJoin = 'round'; poly(g, W);
+        for (const [lw, al] of [[34, 0.1], [22, 0.14], [12, 0.2], [5, 0.3]]) { g.lineWidth = lw; g.strokeStyle = 'rgba(106,116,68,' + al + ')'; g.stroke(); }
+        g.fillStyle = 'rgba(106,116,68,.72)'; g.fill(); g.restore();
+        g.save(); poly(g, W); g.clip();
+      } else { g.save(); poly(g, sw); g.fillStyle = '#76703f'; g.fill(); g.clip(); }
       const bx = Math.min(...sw.map(q => q[0])), by = Math.min(...sw.map(q => q[1])), bw = Math.max(...sw.map(q => q[0])) - bx, bh = Math.max(...sw.map(q => q[1])) - by;
       for (let i = 0; i < area(sw) / 14; i++) {                               // mottled mud, peat and wet grass
         const x = bx + R() * bw, y = by + R() * bh, r = 1 + R() * 3, gr = g.createRadialGradient(x, y, 0, x, y, r);
@@ -196,6 +227,25 @@
     }
     for (const d of M.deep) { g.save(); poly(g, d); g.fillStyle = 'rgba(58,46,30,.82)'; g.fill(); g.clip(); const cx = d.reduce((a, q) => a + q[0], 0) / d.length, cy = d.reduce((a, q) => a + q[1], 0) / d.length; for (let i = 0; i < 30; i++) { const x = cx + (R() - 0.5) * 14, y = cy + (R() - 0.5) * 11; g.fillStyle = R() < 0.5 ? 'rgba(40,32,22,.5)' : 'rgba(96,86,70,.35)'; g.beginPath(); g.ellipse(x, y, 0.6 + R() * 1.6, 0.4 + R(), R() * 3, 0, TAU); g.fill(); } g.restore(); }
     for (const p of M.pools) { g.fillStyle = 'rgba(60,54,32,.75)'; g.lineWidth = 0.9; g.strokeStyle = 'rgba(60,54,32,.6)'; poly(g, p.pts); g.stroke(); g.fill(); }
+  }
+  // the road across the marsh becomes a raised causeway of planks (the meadow-marsh concept picture, 3 December 2026):
+  // planks across the way, a beam on each side, posts now and then
+  function causeways(items, parts) {
+    const M = marsh(items); if (!M.swamps.length) return; const R = seeded(517);
+    for (const it of items) if (it._k === 'road') {
+      const P = it._a[0];
+      for (let i = 1; i < P.length; i++) {
+        const a = P[i - 1], b = P[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = Math.atan2(b[1] - a[1], b[0] - a[0]), n = Math.round(d / 0.42);
+        for (let k = 0; k < n; k++) {
+          const t = (k + 0.5) / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t;
+          if (!M.swamps.some(sw => inside(sw, x, y))) continue;
+          const y0 = 0.32, sh = R();                                           // at() sets the piece on the ground
+          at([piece(box(0.36, 0.08, 4.4 + (sh - 0.5) * 0.3), sh < 0.4 ? '#7d6c55' : sh < 0.8 ? '#6f5f4a' : '#86775e', 0, y0, (sh - 0.5) * 0.12, 0, (R() - 0.5) * 0.06, (R() - 0.5) * 0.04)], parts, x, y, ang);
+          if (k % 3 === 0) for (const sz of [-1, 1]) at([piece(box(1.3, 0.12, 0.16), '#5e4f3d', 0, y0 - 0.1, sz * 2.25)], parts, x, y, ang);
+          if (k % 9 === 0) for (const sz of [-1, 1]) at([piece(box(0.14, 0.7, 0.14), '#5d4430', 0, y0 - 0.3, sz * 2.3)], parts, x, y, ang);
+        }
+      }
+    }
   }
   function buildMarsh(items, root, parts) {
     const M = marsh(items); if (!M.swamps.length) return;
@@ -216,12 +266,15 @@
     for (const [x, y, cat] of M.reeds) reed(x, y, cat);
     for (const [x, y] of M.tufts) { const gg = new T3.IcosahedronGeometry(0.45 + R() * 0.3, 0); gg.scale(1, 0.45, 1); parts.push(piece(gg, R() < 0.5 ? '#7c8a46' : '#6b7a3c', x, hgt(x, y) + 0.08, y));
       for (let i = 0; i < 4; i++) parts.push(piece(new T3.ConeGeometry(0.06, 0.5, 3), '#94985a', x + (R() - 0.5) * 0.5, hgt(x, y) + 0.3, y + (R() - 0.5) * 0.5, (R() - 0.5) * 0.7, 0, (R() - 0.5) * 0.7)); }
-    for (const [x, y, s] of M.willows) {                                        // a dead pollard willow: a thick trunk, a knuckle and bare limbs
+    for (const [x, y, s, fringe] of M.willows) {                                // a pollard willow: a thick trunk, a knuckle and limbs; in the open world most are alive, with a crown of shoots
+      const live = WIDE && (fringe || s < 0.7);
       const gy = hgt(x, y), h = 2.2 + s * 1.2, out = [];
       out.push(piece(cyl(0.2, 0.32, h, 6), '#5f5446', 0, h / 2, 0), piece(new T3.IcosahedronGeometry(0.36, 0), '#564b3e', 0, h, 0));
       for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + s * 3, l = 1.2 + R() * 1.4, el = 0.6 + R() * 0.5, tip = [Math.cos(a) * Math.cos(el) * l, h + Math.sin(el) * l, Math.sin(a) * Math.cos(el) * l];
         out.push(rod(0.06, '#665a4a', [0, h + 0.1, 0], tip, 4));
-        out.push(rod(0.03, '#6d6151', tip, [tip[0] + Math.cos(a + 0.8) * 0.6, tip[1] + 0.4, tip[2] + Math.sin(a + 0.8) * 0.6], 3)); }
+        out.push(rod(0.03, '#6d6151', tip, [tip[0] + Math.cos(a + 0.8) * 0.6, tip[1] + 0.4, tip[2] + Math.sin(a + 0.8) * 0.6], 3));
+        if (live) { const cg = new T3.IcosahedronGeometry(0.75 + R() * 0.35, 0); cg.scale(1, 0.75, 1); out.push(piece(cg, R() < 0.5 ? '#8a9a52' : '#7a8c4a', tip[0] * 0.85, tip[1] + 0.15, tip[2] * 0.85)); } }
+      if (live) { const cg = new T3.IcosahedronGeometry(1.05, 0); cg.scale(1.2, 0.8, 1.2); out.push(piece(cg, '#8d9d56', 0, h + 0.9, 0)); }
       at(out, parts, x, y, s * TAU);
     }
   }
@@ -321,7 +374,7 @@
       return streak.mul(smoothstep(0.3, 0.9, shore)).mul(run).mul(uWater); };
     WATER.colorNode = Fn(() => {
       const L = look(), wv = L.w1;
-      const c = materialColor.mul(uWater.mul(0.035).mul(wv).add(1)).add(vec3(0.16, 0.15, 0.12).mul(uWater.mul(smoothstep(1.86, 1.98, wv)))).add(vec3(0.07, 0.075, 0.07).mul(current()));   // facets a shade lighter or darker, now and then a glint, and the current's foam
+      const c = materialColor.mul(uWater.mul(0.035).mul(wv).add(1)).add(vec3(0.05, 0.05, 0.045).mul(uWater.mul(smoothstep(1.93, 1.995, wv)))).add(vec3(0.07, 0.075, 0.07).mul(current()));   // facets a shade lighter or darker, now and then a faint glint (owner, 3 December 2026: the white triangles read as a fault), and the current's foam
       const body = mix(mix(c, vec3(0.2, 0.4, 0.3), 0.4), c.mul(0.85), L.shallow).mul(float(1).sub(L.fres.mul(0.65)));
       return mix(c, body, uRefl);
     })();
@@ -472,6 +525,9 @@
     if (camp) for (const [k, x, y, door] of campProps()) at(P[k](), k === 'flame' ? glow : parts, x, y, door);
     // any level may list props of its own (level.props: [kind, x, y, heading]), e.g. the first interlude's camp and cart
     for (const [k, x, y, door] of L.props || []) if (P[k]) at(P[k](), k === 'flame' ? glow : parts, x, y, door || 0);
+    // the open world's boulders (campaign/c1-world.js): on the Ardennes heights, by the walls, in the fields
+    if (L && L.world && window.WALK_OPEN && WALK_OPEN.mon1) { const RR = seeded(401); for (const [x, y, sz] of WALK_OPEN.mon1.rocks || []) parts.push(bankRock(RR, x, y, sz)); }
+    if (L && L.world) causeways(items, parts);
     buildMarsh(items, root, parts);
     if (parts.length) { const m = new T3.Mesh(merge(parts), MAT); m.castShadow = m.receiveShadow = true; root.add(m); }
     if (glow.length) root.add(new T3.Mesh(merge(glow), GLOW));

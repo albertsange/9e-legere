@@ -82,7 +82,7 @@
   const DIRS = ['l\'est', 'el sud-est', 'el sud', 'el sud-oest', 'l\'oest', 'el nord-oest', 'el nord', 'el nord-est'];
   const dirName = (dx, dy) => DIRS[((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8];
   const metres = d => d < 120 ? Math.round(d / 10) * 10 : d < 1000 ? Math.round(d / 50) * 50 : Math.round(d / 100) * 100;
-  const way = (t, x, y) => tr('a uns') + ' ' + metres(Math.hypot(x - t[0], y - t[1])) + ' m ' + tr('cap a') + ' ' + tr(dirName(x - t[0], y - t[1]));
+  const way = (t, x, y) => (tr('a uns') + ' ' + metres(Math.hypot(x - t[0], y - t[1])) + ' m ' + tr('cap a') + ' ' + tr(dirName(x - t[0], y - t[1]))).replace(/\bcap a el /, 'cap al ');
   function nearestShop(kind, t) {
     let best = null; for (const S of D().shops || []) if (S.kind === kind) { const d = Math.hypot(S.x - t[0], S.y - t[1]); if (!best || d < best.d) best = { S, d }; }
     return best && best.S;

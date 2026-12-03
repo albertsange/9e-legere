@@ -495,6 +495,9 @@
       mark(x0, y0, x1, y1, (x, y) => inPoly(x, y, P) && (!gp.length || roadNear(x, y) > 4.2), 4);
     });
     for (const P of D.hedges || []) { sc.push(a_.hedge(P, { seed: 30 + (P[0][0] | 0) })); line(P, 1.0, 5); }
+    // the open world's walls and fences along the high roads (campaign/c1-world.js, owner 3 December 2026)
+    for (const P of D.roadWalls || []) { sc.push(a_.wall(P)); line(P, 0.8, 5); }
+    for (const P of D.roadFences || []) { sc.push(a_.fence(P)); line(P, 0.6, 5); }
     // the beasts at pasture
     for (const [k, x, y, n] of D.pastures || []) {
       for (let i = 0; i < n; i++) animals.push({ k, x: x + (rnd() - 0.5) * (k === 'sheep' ? 9 : 7), y: y + (rnd() - 0.5) * 6, h: rnd() * TAU, r: k === 'sheep' ? 3.5 : 4 });
@@ -512,13 +515,16 @@
       const reg = D.regions ? D.regions.find(q => cx > q.box[0] && cx < q.box[2] && cyy > q.box[1] && cyy < q.box[3]) : null;
       // the open world's country between the walks (visual audit, 3 December 2026): its fields follow the region
       // (biome.js): hedged meadows in the bocage, open crops in Brabant, wet meadows by the marsh, few in the forest
-      const zone = !reg && D.biomes && window.V3D_BIOMES ? V3D_BIOMES.regionOf(D.biomes, D.marsh, cx, cyy) : null;
+      const zone = !reg && D.biomes && window.V3D_BIOMES ? V3D_BIOMES.mixOf(D.biomes, D.marsh, cx, cyy, rnd()) : null;   // drawn by the weights: the borders mix
       if (zone === 'marsh' || (zone === 'ardennes' && rnd() < 0.6)) { nf++; continue; }
       const crops = (reg && reg.crops) || (zone === 'brabant' ? ['rye', 'rye', 'wheat', 'green', 'flax'] : null) || D.crops;
       if (reg ? reg.bocage : zone ? zone === 'bocage' || (zone === 'flanders' && rnd() < 0.3) || (zone === 'ardennes' && rnd() < 0.7) : D.bocage) {
         sc.push(a_.field(P, { kind: 'meadow', seed: 3 + nf }));
         const g0 = Math.floor(rnd() * 4), Pk = i => P[(g0 + i) % 4], lerp = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
-        const Hd = [lerp(Pk(0), Pk(1), 0.6), Pk(1), Pk(2), Pk(3), Pk(0), lerp(Pk(0), Pk(1), 0.25)];
+        // each corner held by two points close to it, so that the hedge's smoothing keeps the field square (owner, 3
+        // December 2026: the bocage's hedges looped like snakes)
+        const cnr = (i) => [lerp(Pk(i), Pk(i - 1 < 0 ? 3 : i - 1), 0.07), Pk(i), lerp(Pk(i), Pk((i + 1) % 4), 0.07)];
+        const Hd = [lerp(Pk(0), Pk(1), 0.6), ...cnr(1), ...cnr(2), ...cnr(3), ...cnr(0), lerp(Pk(0), Pk(1), 0.25)];
         sc.push(a_.hedge(Hd, { seed: 40 + nf })); line(Hd, 1.0, 5);
         if (rnd() < 0.5) for (let i = 0; i < 3; i++) animals.push({ k: 'cow', x: cx + (rnd() - 0.5) * hw, y: cyy + (rnd() - 0.5) * hh2, h: rnd() * TAU, r: 3 });
       }
@@ -1135,7 +1141,7 @@
   const ask = document.createElement('div'); ask.id = 'ask3'; ask.className = 'g3';
   (document.getElementById('g3') || document.body).append(panel, ask);
   // W, A, S, D steer the column (the arrow keys keep the camera); A and D are held, the others are orders
-  const KEYS = { w: 'march', '1': 'route', '2': 'closed', ' ': 'halt', s: 'halt', r: 'rest', '3': 'portez', '4': 'bras', '5': 'epaule', '6': 'volonte', c: 'sing', b: 'ask', f: 'fast', m: 'journal', n: 'skip', x: 'about', j: 'jour', e: 'act', k: 'camp', p: 'company' };   // j e k p: the open world only (world.js)
+  const KEYS = { w: 'march', '1': 'route', '2': 'closed', ' ': 'halt', s: 'halt', r: 'rest', '3': 'portez', '4': 'bras', '5': 'epaule', '6': 'volonte', c: 'sing', b: 'ask', f: 'fast', m: 'journal', n: 'skip', x: 'about', j: 'jour', e: 'act', k: 'camp', p: 'company', l: 'diary', i: 'stores', o: 'finds' };   // j e k p l i o: the open world only (world.js, journal.js)
 
   const end = document.createElement('div'); end.id = 'intlEnd';
   end.innerHTML = '<div class="card"><img alt="Biberon"><h3></h3><p></p><div class="row"><button class="btn-sec" type="button" data-go="map">Mapa de la campanya</button><button class="btn-main" type="button" data-go="next"></button></div></div>';

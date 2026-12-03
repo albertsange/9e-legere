@@ -149,6 +149,10 @@
   // the region at a point straight from a level's data (before the level is drawn: interlude.js lays out its fields by it)
   const _w = new Float32Array(N);
   function regionOf(B, marshPolys, x, y) { weigh(B, marshPolys || [], x, y, _w); let b = 0; for (let n = 1; n < N; n++) if (_w[n] > _w[b]) b = n; return NAMES[b]; }
-  window.V3D_BIOMES = { NAMES, IDX, GROUND, TREE, TUFT, set, at, weight, paint, forest, sample, name, regionOf, active: () => !!(cur && cur.W) };
+  // the region drawn by the weights (u, 0..1): near a border the two regions' fields, hedges and trees mix in patches
+  // (the transitions of the concept pictures, 3 December 2026: "a band where the two biomes live side by side")
+  function mixOf(B, marshPolys, x, y, u) { weigh(B, marshPolys || [], x, y, _w); let s = 0; for (let n = 0; n < N; n++) { s += _w[n]; if (u < s) return NAMES[n]; } return NAMES[0]; }
+  const weightsOf = (B, marshPolys, x, y) => Array.from(weigh(B, marshPolys || [], x, y, _w));
+  window.V3D_BIOMES = { NAMES, IDX, GROUND, TREE, TUFT, set, at, weight, paint, forest, sample, name, regionOf, mixOf, weightsOf, active: () => !!(cur && cur.W) };
   window.V3D_BIOME = name;
 })();

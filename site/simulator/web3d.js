@@ -1732,10 +1732,23 @@
   let world = null, builtFor = null;
   // Ground height, for the eye only: a gentle swell inside the map (±0.5 m) and hills rising outside it.
   // A level may raise mounds (level.mounds: [{x, y, r, h}], e.g. the tumulus of Middelwinden); for the eye only too.
-  let MAPW = 100, MAPH = 100, MOUNDS = [], OPEN = 0; const GPAD = 110;
+  let MAPW = 100, MAPH = 100, MOUNDS = [], OPEN = 0, RELIEF = null, MGRID = null; const GPAD = 110;
+  // the open world (campaign/c1-world.js): its relief grid (the swell, the valleys, the Ardennes plateau, 20 m cells,
+  // read bilinearly) and, for its many hills, a grid of 100 m cells listing the hills that reach each one
+  function moundGrid(list) {
+    if (list.length < 24) return null; const G = new Map();
+    for (const m of list) for (let i = Math.floor((m.x - m.r) / 100); i <= Math.floor((m.x + m.r) / 100); i++) for (let j = Math.floor((m.y - m.r) / 100); j <= Math.floor((m.y + m.r) / 100); j++) { const k = i * 4096 + j; if (!G.has(k)) G.set(k, []); G.get(k).push(m); }
+    return G;
+  }
+  const NOMOUNDS = [];
+  function relief(x, z) {
+    const R = RELIEF, u = Math.max(0, Math.min(R.nx - 1.001, x / R.c)), v = Math.max(0, Math.min(R.ny - 1.001, z / R.c)), i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, g = R.g, n = R.nx;
+    return (g[j * n + i] * (1 - fu) + g[j * n + i + 1] * fu) * (1 - fv) + (g[(j + 1) * n + i] * (1 - fu) + g[(j + 1) * n + i + 1] * fu) * fv;
+  }
   function hgt(x, z) {
     let h = 0.42 * Math.sin(x * 0.09 + 1.3) * Math.sin(z * 0.11 + 0.4) + 0.25 * Math.sin(x * 0.043 - z * 0.061 + 2);
-    for (const m of MOUNDS) { const d = Math.hypot(x - m.x, z - m.y); if (d < m.r) { const k = 1 - d / m.r; h += m.h * k * k * (3 - 2 * k); } }
+    for (const m of MGRID ? MGRID.get(Math.floor(x / 100) * 4096 + Math.floor(z / 100)) || NOMOUNDS : MOUNDS) { const d = Math.hypot(x - m.x, z - m.y); if (d < m.r) { const k = 1 - d / m.r; h += m.h * k * k * (3 - 2 * k); } }
+    if (RELIEF) h += relief(x, z);
     const d = Math.max(0, -x, x - MAPW, -z, z - MAPH) - OPEN;          // an open map (level.open, the walks) keeps the hills far off
     if (d > 0) { const k = Math.min(1, d / 30), s = k * k * (3 - 2 * k); h += s * (5 + 3 * Math.sin(x * 0.05 + 0.7) * Math.cos(z * 0.06)); }
     return h;
@@ -2086,7 +2099,7 @@
     if (window.V3D_BIOMES) V3D_BIOMES.set(L, items, PAD);                                       // the regions of the open world (biome.js), before the ground is painted
     ATM = L.night ? ATMOS.night : L.rain ? ATMOS.rain : L.fogR ? ATMOS.mist : null; todH = null; FOGP.on = !!L.fogR; FOGP.r = L.fogR || 24; applyGfx();
     // ground
-    MAPW = L.w; MAPH = L.h; MOUNDS = L.mounds || []; OPEN = L.open ? 60 : 0;
+    MAPW = L.w; MAPH = L.h; MOUNDS = L.mounds || []; MGRID = moundGrid(MOUNDS); RELIEF = L.world && window.WALK_OPEN && WALK_OPEN.mon1 && WALK_OPEN.mon1.relief || null; OPEN = L.open ? 60 : 0;
     GPX = Math.min(12, 4096 / Math.max(L.w + 2 * PAD, L.h + 2 * PAD));                         // the texture stays within 4096 px a side
     const gTex = paintGround(L, items);
     // ground: a faceted low-poly mesh (jittered triangles, flat shading) with gentle relief that is only for the
@@ -2146,6 +2159,26 @@
         trees.push({ x, y, r: o.r || 1.2, k: o.kind || 'broad' }); }
       if (it._k === 'treeLine') { /* not used by any level */ }
     }
+    if (L.world && gfx.trees !== 'simple') {                                    // the woodland edge (the concept pictures, 3 December 2026): young birches and
+      const RE = seeded(733), rd = [];                                          // bushy trees a few metres out from every wood, before its tall trees
+      for (const it of items) if (it._k === 'road') { const l = it._a[0]; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of l) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } rd.push([l, x0 - 8, y0 - 8, x1 + 8, y1 + 8]); }
+      const sd = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, k = q ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / q)) : 0; return Math.hypot(x - a[0] - k * dx, y - a[1] - k * dy); };
+      const onRd = (x, y) => rd.some(([l, x0, y0, x1, y1]) => x > x0 && x < x1 && y > y0 && y < y1 && l.some((p, i) => i && sd(x, y, l[i - 1], p) < 6));
+      const WD = window.WALK_OPEN && WALK_OPEN.mon1, BX = WD ? WD.blocks.map(b => b.box) : [];   // not in the walks' own ground (their camps, tents and fields)
+      const inBlk = (x, y) => BX.some(b => x > b[0] - 4 && x < b[2] + 4 && y > b[1] - 4 && y < b[3] + 4) || (WD && WD.places.some(p => p.k === 'town' && Math.hypot(p.x - x, p.y - y) < (p.r || 30) + 10));
+      for (const it of items) if (it._k === 'wood' && Array.isArray(it._a[0])) {
+        const P = it._a[0]; let cx = 0, cy = 0; for (const [x, y] of P) { cx += x; cy += y; } cx /= P.length; cy /= P.length;
+        for (let i = 0; i < P.length; i++) {
+          const a = P[i], b = P[(i + 1) % P.length], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          for (let u = RE() * 6; u < d; u += 5 + RE() * 4) {
+            if (RE() < 0.35) continue;
+            const x0 = a[0] + (b[0] - a[0]) * u / d, y0 = a[1] + (b[1] - a[1]) * u / d, ox = x0 - cx, oy = y0 - cy, ol = Math.hypot(ox, oy) || 1, o = 3 + RE() * 6;
+            const x = x0 + ox / ol * o, y = y0 + oy / ol * o; if (onRd(x, y) || inBlk(x, y)) continue;
+            trees.push({ x, y, r: 0.75 + RE() * 0.3, k: 'broad', w: 1, sp: RE() < 0.6 ? 'birch' : RE() < 0.5 ? 'alder' : null, edge: true });
+          }
+        }
+      }
+    }
     if (KIT.farTrees) for (const t of KIT.farTrees(L, items, gfx.trees !== 'simple')) trees.push(t);   // with Arbres «Detallats», large woods too   // woods and copses out in the country
     const BIO = L.world && window.V3D_BIOMES && V3D_BIOMES.active() ? V3D_BIOMES : null, RB = seeded(131);   // the regions of the open world (biome.js): their own draws
     if (BIO && gfx.trees !== 'simple') for (const t of BIO.forest(L, items, RB)) trees.push(t);   // the forest beside the Ardennes roads, the willows of the polders
@@ -2187,7 +2220,7 @@
     for (const m of [trunks, ...Object.values(crowns)]) { m.castShadow = true; m.receiveShadow = true; m.count = 0; root.add(m); }
     const RT = seeded(307);                                                     // the open world: trees of every age (visual audit, 3 December 2026)
     trees.forEach((t) => {
-      const s = 0.85 + R() * 0.4, rot = R() * 6.28, age = BIO ? 0.72 + RT() * 0.6 : 1;
+      const s = 0.85 + R() * 0.4, rot = R() * 6.28, age = BIO ? (0.72 + RT() * 0.6) * (t.edge ? 0.62 : 1) : 1;   // the woodland edge: young trees
       const sy = t.k === 'con' ? 0.7 * s : s * (0.9 + t.r * 0.3), g = hgt(t.x, t.y) - 0.1;
       if (rich) {   // the kit's tree, as tall as the tree of before (5.8 m, the pine 6.3 m, for the web's r of 1.2), its
         // crown narrowed where it would be much wider than before (2.3 times r in a wood, 2.8 alone)
@@ -2299,6 +2332,18 @@
         for (let r = 0; r < 3; r++) for (let i = 0; i < 5 - r; i++) parts.push(piece(cyl(0.12, 0.12, 0.9, 6), i % 2 ? '#8a6239' : '#9b7144', ex, 0.47 + r * 0.21, (i - (4 - r) / 2) * 0.25 - Lz * 0.15, Math.PI / 2, 0, 0)); }
     }
     const ROOFS = ['#b4523a', '#a6472f', '#c0613f', '#8f4b34'], WALLS = ['#f1e6cc', '#ecdcbc', '#f4ecd8'], houses3 = [];
+    // the open world's houses by region (visual audit, 3 December 2026; the river-village concept picture): grey stone
+    // and slate along the Meuse and in the Ardennes, brick and tile in Flanders, whitewash, stone and tile elsewhere;
+    // drawn from their own sequence, so the other levels keep their houses
+    const BLD = L.world && window.V3D_BIOMES && V3D_BIOMES.active() ? (x, y) => V3D_BIOMES.NAMES[V3D_BIOMES.at(x, y)] : null, RHL = seeded(419);
+    const HOUSE_LOOK = {
+      ardennes: [['#a9a59a', '#b4ad9d', '#9c978c', '#bdb6a4'], ['#4f5864', '#5a636e', '#46505b', '#6b4a3a']],
+      valley: [['#b4ad9d', '#c4bba7', '#a9a59a', '#efe4cc'], ['#55606b', '#4f5864', '#a6472f', '#8f4b34']],
+      flanders: [['#a8593f', '#b5674b', '#9c4f38', '#efe4cc'], ['#a6472f', '#b4523a', '#8f4b34', '#6b4a3a']],
+      marsh: [['#a8593f', '#efe4cc', '#b5674b'], ['#a6472f', '#8f4b34', '#b8a46a']],
+      bocage: [['#efe4cc', '#d9cfb8', '#b4ad9d', '#c9b18f'], ['#b4523a', '#a6472f', '#55606b', '#8f4b34']],
+      brabant: [['#efe4cc', '#e6d5b4', '#b5674b', '#d9cfb8'], ['#a6472f', '#c0613f', '#8f4b34', '#55606b']]
+    };
     for (const it of items) if (it._k === 'building') {
       const o = it._a[0].poly ? rectOf(it._a[0].poly) : it._a[0], kind = it._a[0].kind || 'house';   // owner: the church (Philippeville) is drawn as a farmhouse
       if (kind === 'tent') continue;
@@ -2308,7 +2353,7 @@
       const tri = (a, b, c) => [...V[a], ...V[b], ...V[c]];
       roof.setAttribute('position', new T3.Float32BufferAttribute([...tri(0, 3, 2), ...tri(0, 2, 1), ...tri(4, 5, 2), ...tri(4, 2, 3), ...tri(0, 4, 3), ...tri(1, 2, 5)], 3));
       roof.computeVertexNormals();
-      const barn = kind === 'barn', wc = barn ? '#8b6a48' : ruin ? '#c9bea6' : WALLS[Math.floor(R() * WALLS.length)], rc = barn ? '#6e5a4a' : ROOFS[Math.floor(R() * ROOFS.length)], sh = ['#4f7a4a', '#6b4a2b', '#3f6a7a'][Math.floor(R() * 3)], top = hw + 0.35;
+      const barn = kind === 'barn', reg = BLD ? BLD(o.x, o.y) : null, P_ = reg && HOUSE_LOOK[reg], wc = barn ? '#8b6a48' : ruin ? '#c9bea6' : P_ ? P_[0][Math.floor(RHL() * P_[0].length)] : WALLS[Math.floor(R() * WALLS.length)], rc = barn ? '#6e5a4a' : P_ ? P_[1][Math.floor(RHL() * P_[1].length)] : ROOFS[Math.floor(R() * ROOFS.length)], sh = ['#4f7a4a', '#6b4a2b', '#3f6a7a'][Math.floor(R() * 3)], top = hw + 0.35;
       const parts = [
         piece(box(Lx, top, Lz), wc, 0, top / 2, 0),                                                       // walls
         piece(box(Lx + 0.12, 0.75, Lz + 0.12), '#b9ae99', 0, 0.38, 0),                                      // stone plinth

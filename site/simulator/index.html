@@ -594,7 +594,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.9.20';
+const GAME_VERSION = '1.9.21';
 /* =====================================================================
    MapKit — llibreria d'assets cartogràfics per a 9e Simulator
    Estil: full topogràfic anglès de 6 polzades (Ordnance Survey, c. 1880–1900):
@@ -766,10 +766,12 @@ const MapKit = (() => {
   };
   // Placeta: espai obert de terra/empedrat. Octògon (cantonades tallades) en blanc, doble línia (exterior contínua,
   // interior de punts). Els camins hi arriben i s'hi acaben. Tapa les línies que hi hagi a sota.
-  A.plaza = (x, y, w, h, { chamfer = 2.5 } = {}) => {
+  // poly (3D port, level 6): an irregular square given by its outline; the inner line is drawn 0.6 m inside it.
+  A.plaza = (x, y, w, h, { chamfer = 2.5, poly: pp } = {}) => {
     const c = chamfer, x0 = x - w / 2, x1 = x + w / 2, y0 = y - h / 2, y1 = y + h / 2;
-    const poly = [[x0 + c, y0], [x1 - c, y0], [x1, y0 + c], [x1, y1 - c], [x1 - c, y1], [x0 + c, y1], [x0, y1 - c], [x0, y0 + c]];
-    const inner = [[x0 + c + .5, y0 + .6], [x1 - c - .5, y0 + .6], [x1 - .6, y0 + c + .5], [x1 - .6, y1 - c - .5], [x1 - c - .5, y1 - .6], [x0 + c + .5, y1 - .6], [x0 + .6, y1 - c - .5], [x0 + .6, y0 + c + .5]];
+    const poly = pp || [[x0 + c, y0], [x1 - c, y0], [x1, y0 + c], [x1, y1 - c], [x1 - c, y1], [x0 + c, y1], [x0, y1 - c], [x0, y0 + c]];
+    const inner = pp ? pp.map(([px, py]) => { const dx = x - px, dy = y - py, L = Math.hypot(dx, dy) || 1; return [px + dx / L * 0.6, py + dy / L * 0.6]; })
+      : [[x0 + c + .5, y0 + .6], [x1 - c - .5, y0 + .6], [x1 - .6, y0 + c + .5], [x1 - .6, y1 - c - .5], [x1 - c - .5, y1 - .6], [x0 + c + .5, y1 - .6], [x0 + .6, y1 - c - .5], [x0 + .6, y0 + c + .5]];
     return { layer: LAYER.road, draw(ctx, M) {
       ctx.save(); ctx.fillStyle = PAPER; path(ctx, poly, M, true); ctx.fill(); ctx.restore();
       stroke(ctx, poly, M, 0.14, { close: true }); stroke(ctx, inner, M, 0.07, { close: true, dash: [0.3, 0.7] });
@@ -3032,7 +3034,11 @@ function aiUnitTick(u, side, dt) {
   const d = Math.hypot(tx - u.cx, ty - u.cy), want = Math.atan2(ty - u.cy, tx - u.cx), hold = best ? u.hold : A.holdSenseObj;
   const diff = wrapA(want + (best && d > u.hold + A.holdMarge ? (u.off || 0) : 0) - u.h);
   let ph = u.ph || 'move';
-  if (ph !== 'move' && (!best || d > hold + 2 || Math.abs(diff) > 0.25)) { ph = u.ph = 'move'; u.aimT = 0; u.gap = GAP; }   // l'objectiu s'ha mogut: torna a maniobrar
+  // u.track (level 6, 3 December 2026; only units that carry the flag): a regiment that holds its ground keeps its aim on a
+  // target within musket range and less than a quarter off its front, wheeling on the wing while it loads and aims,
+  // instead of going back to manoeuvre each time the target moves; it aims in half the time.
+  const trk = !!(u.track && u.stay && best && d <= A.abast && Math.abs(diff) < Math.PI / 2);
+  if (ph !== 'move' && !trk && (!best || d > hold + 2 || Math.abs(diff) > 0.25)) { ph = u.ph = 'move'; u.aimT = 0; u.gap = GAP; }   // l'objectiu s'ha mogut: torna a maniobrar
   if (ph === 'move') {                                                       // maniobra: gira sobre un extrem (o contramarxa si ha de fer mitja volta) i avança, i s'hi va desordenant
     if (u.gap > 0) return;
     if (Math.abs(diff) > Math.PI / 2 + DRILL.RULES.aboutMargin) { DRILL.turnTo(u, want, dt); return; }   // drill.js: demi-tour à droite, each man where he stands (the web: a spin about the centre)
@@ -3049,7 +3055,7 @@ function aiUnitTick(u, side, dt) {
       // owner 2026-12-01: a regiment closes its files before it marches on (!u.closing)
       if (d > hold && !u.stay && !u.closing && Math.abs(diff) < A.tolMarxa) { const sp = aiSp(dt); aiMove(u, Math.cos(u.h) * sp, Math.sin(u.h) * sp); aiDis(u, Math.min(0.6, (u.dis || 0) + sp * 0.025)); }
     }
-    if (best && d <= hold && Math.abs(diff) < 0.08 && !av) { u.ph = 'stop'; u.gap = GAP; }   // ja és al lloc: s'atura i espera abans de la següent ordre
+    if (best && d <= hold && Math.abs(diff) < (u.track ? 0.25 : 0.08) && !av) { u.ph = 'stop'; u.gap = GAP; }   // ja és al lloc: s'atura i espera abans de la següent ordre
     return;
   }
   if (u.gap > 0) return;
@@ -3059,7 +3065,7 @@ function aiUnitTick(u, side, dt) {
     if (aiWalkMen(u, aiLayout(u), DRILL.speed('advance'), dt) || u.alT > 6) { u.dis = 0; u.disA = 0; u.ph = 'load'; u.gap = GAP; }
     return;
   }
-  if (ph === 'load') { if (u.reload > 0) return; u.ph = 'aim'; u.gap = GAP; u.aimT = 0; return; }   // carrega (el rellotge es veu damunt la unitat) i espera abans d'apuntar
+  if (ph === 'load') { if (trk && Math.abs(diff) > 0.03) { const r = Math.min(0.7, aiWheelRate(u)) * dt; aiWheel(u, Math.max(-r, Math.min(r, diff))); } if (u.reload > 0) return; u.ph = 'aim'; u.gap = GAP; u.aimT = 0; return; }   // carrega (el rellotge es veu damunt la unitat) i espera abans d'apuntar
   let ok = false, soft = false;
   if (best && d <= A.abast && (u.supp || 0) <= T.supMax) {                   // té prou homes enemics dins la franja?
     const S = makeStrip(live, u.h, u.h, T.obertura), inside = best.men.filter(m => inStrip(S, m.x, m.y) >= 0 && !losBlocked(S.ox, S.oy, m.x, m.y)).length;
@@ -3068,7 +3074,7 @@ function aiUnitTick(u, side, dt) {
   u.aimD = d;
   if (ph === 'aim') {
     if (best && d <= A.abast && Math.abs(diff) > 0.03) { const r = Math.min(0.7, aiWheelRate(u)) * dt; aiWheel(u, Math.max(-r, Math.min(r, diff))); }   // corregeix la punteria cap a l'objectiu (drill.js: on the wing)
-    if (soft) { u.aimT = (u.aimT || 0) + dt; if (u.aimT >= A.apunta && (ok || u.aimT >= A.apunta + 1)) { u.ph = 'fire'; u.gap = GAP; } } else u.aimT = Math.max(0, (u.aimT || 0) - dt * 0.5);
+    if (soft) { u.aimT = (u.aimT || 0) + dt; const apT = A.apunta * (u.track ? 0.5 : 1); if (u.aimT >= apT && (ok || u.aimT >= apT + 1)) { u.ph = 'fire'; u.gap = GAP; } } else u.aimT = Math.max(0, (u.aimT || 0) - dt * 0.5);
     // owner, 2 December 2026: a regiment never stands idle in front of the enemy. Unable to fire for 6 s while not pinned
     // by fire (the target out of its strip or masked), it closes in by 10 m; pinned (u.idleAim long), a level may send it back.
     u.idleAim = soft ? 0 : (u.idleAim || 0) + dt;
@@ -7892,9 +7898,9 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.9.20"></script>
-<script src="cadre.js?v=1.9.20"></script>
-<script src="voicetpl.js?v=1.9.20"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
+<script src="drill.js?v=1.9.21"></script>
+<script src="cadre.js?v=1.9.21"></script>
+<script src="voicetpl.js?v=1.9.21"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",

@@ -9,7 +9,7 @@
 //   step on their own, in boots. The drill levels keep the web game's SFX.step.
 // - Ambience by place, mixed by distance from the point the camera looks at (a gain and a stereo pan for every
 //   source): forest, meadow, crickets in the afternoon, night, the dawn chorus, marsh, river, mill weir, village or
-//   town (voices, a dog, the blacksmith, the church bell at the hours of the world's clock, a rooster at dawn), camps
+//   town (voices, a dog, the blacksmith, the church bell for the Angelus, from the church itself, a rooster at dawn), camps
 //   (the fire, the men talking, a fiddle in the evening), the beasts at pasture, and the rain. The web game's own
 //   wind-and-chirps ambience (SFX.ambientStart) is kept for the drill levels and paused on a walk.
 // - Sounds: every sound is a file of audio/amb/ named in MANIFEST (Opus .ogg, with an .mp3 for a browser that cannot
@@ -64,7 +64,7 @@
     warbler:    { file: 'warbler',    type: 'shot', gain: 0.35, dur: 3, what: 'A reed warbler chattering in the reeds' },
     dog:        { file: 'dog',        type: 'shot', gain: 0.45, dur: 1.7, what: 'A farm dog barking two or three times, at some distance' },
     smith:      { file: 'smith',      type: 'shot', gain: 0.45, dur: 3.4, what: 'A blacksmith\'s hammer on an anvil: four to six blows' },
-    bell:       { file: 'bell',       type: 'shot', gain: 0.60, dur: 5.35, what: 'One strike of a village church bell with its whole decay (struck once for each hour)' },
+    bell:       { file: 'bell',       type: 'shot', gain: 0.28, dur: 5.35, what: 'One strike of a village church bell with its whole decay (struck once for each hour)' },
     rooster:    { file: 'rooster',    type: 'shot', gain: 0.45, dur: 2.5, what: 'A rooster crowing at dawn' },
     fiddle:     { file: 'fiddle',     type: 'shot', gain: 0.35, dur: 10, what: 'A soldier playing a short folk tune on a fiddle, outdoors' },
     cow:        { file: 'cow',        type: 'shot', gain: 0.40, dur: 2.3, what: 'A cow lowing in a meadow' },
@@ -342,7 +342,7 @@
   function country() {
     const IL = window.INTERLUDE, g = IL && IL.g; if (!g || !level) return null;
     if (C && C.g === g && C.level === level) return C;
-    const c = C = { g, level, roads: Grid(), streets: Grid(), waters: Grid(), cross: [], woods: [], marsh: [], towns: [], fires: [], weirs: [], beasts: [], farms: [], road: !g.open };
+    const c = C = { g, level, roads: Grid(), streets: Grid(), waters: Grid(), cross: [], woods: [], marsh: [], towns: [], churches: [], fires: [], weirs: [], beasts: [], farms: [], road: !g.open };
     if (g.open) {
       const D = g.D;
       for (const r of g.roads || D.roads) addLine(c.roads, r.pts, { half: HALF[r.kind] || 2.3, kind: r.kind });
@@ -361,9 +361,11 @@
       for (const p of D.places || []) if (p.k === 'town') c.towns.push({ x: p.x, y: p.y, r: Math.min(40, p.r || 30), f0: 280 + (Math.abs(p.x * 7 + p.y * 13) % 120) });
       for (const S of D.streets || []) { const [a, b] = S.pts, x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2; if (!c.towns.some(t => Math.hypot(t.x - x, t.y - y) < 40)) c.towns.push({ x, y, r: Math.hypot(b[0] - a[0], b[1] - a[1]) / 2 + 10, f0: 300 + (Math.abs(x * 7 + y * 13) % 100) }); }
       for (const h of D.houses || []) if (!c.towns.some(t => Math.hypot(t.x - h[0], t.y - h[1]) < 60)) c.farms.push({ x: h[0], y: h[1] });
+      // the bells ring from the churches themselves (owner, 3 December 2026: they were heard in the open meadows)
+      for (const h of D.houses || []) if (h[4] === 'church') c.churches.push({ x: h[0], y: h[1], f0: 290 + (Math.abs(h[0] * 7 + h[1] * 13) % 90) });
     } else {                                       // a walk on one road (buildWalk): the road, its village, its river and bridge
       const P = g.PATH; addLine(c.roads, P.pts, { half: HALF.main, kind: 'main' });
-      if (g.sV0 != null) { const a = DRILL.roadAt(P, g.sV0), b = DRILL.roadAt(P, g.sV1), m = DRILL.roadAt(P, (g.sV0 + g.sV1) / 2); addLine(c.streets, [[a.x, a.y], [b.x, b.y]], { half: 6 }); c.towns.push({ x: m.x, y: m.y, r: 25, f0: 310 }); }
+      if (g.sV0 != null) { const a = DRILL.roadAt(P, g.sV0), b = DRILL.roadAt(P, g.sV1), m = DRILL.roadAt(P, (g.sV0 + g.sV1) / 2); addLine(c.streets, [[a.x, a.y], [b.x, b.y]], { half: 6 }); c.towns.push({ x: m.x, y: m.y, r: 25, f0: 310 }); c.churches.push({ x: m.x, y: m.y, f0: 310 }); }
       if (g.RIV) { addLine(c.waters, g.RIV.pts, { half: g.RIV.w / 2, w: g.RIV.w }); c.cross.push({ x: g.RIV.p.x, y: g.RIV.p.y, r: g.RIV.w / 2 + 2.5, surf: 'wood' }); }
       for (const k of ['farm0', 'farm1']) if (g[k] != null) { const p = DRILL.roadAt(P, g[k]); c.farms.push({ x: p.x, y: p.y }); }
       if (g.R && g.R.dest && g.R.dest.kind === 'town') { const p = DRILL.roadAt(P, g.L - 6); c.towns.push({ x: p.x, y: p.y, r: 30, f0: 290 }); }
@@ -549,11 +551,12 @@
         playShot(id, now + 0.05, g, panTo(p.x, p.y, 10)); AMBI.shotT[id] = now + MANIFEST[id].dur + 2;
       }
     }
-    // the church bell: at every hour from six in the morning to ten at night, once for each hour, from the nearest town
-    const H0 = Math.floor(h);
-    if (AMBI.lastHour !== null && H0 !== AMBI.lastHour && ((H0 - AMBI.lastHour + 24) % 24) <= 2 && H0 >= 6 && H0 <= 22 && town.d < 500) {
-      const n = H0 % 12 || 12, g = fall(town.d, 120, 600); want('bell');
-      for (let i = 0; i < n; i++) AMBI.bellQ.push({ t: now + 0.3 + i * 2.2, g, x: town.x, y: town.y, f0: town.p ? town.p.f0 : 320 });
+    // the church bell (owner, 3 December 2026: heard in the meadows, too loud and too often): only from a church within
+    // 260 m, softly with distance, and only for the Angelus, three strokes at six, noon and six in the evening
+    const H0 = Math.floor(h), ch = nearPt(C.churches, x, y);
+    if (AMBI.lastHour !== null && H0 !== AMBI.lastHour && ((H0 - AMBI.lastHour + 24) % 24) <= 2 && (H0 === 6 || H0 === 12 || H0 === 18) && ch.d < 260) {
+      const g = fall(ch.d, 45, 260); want('bell');
+      for (let i = 0; i < 3; i++) AMBI.bellQ.push({ t: now + 0.3 + i * 3.2, g, x: ch.x, y: ch.y, f0: ch.p ? ch.p.f0 : 320 });
     }
     AMBI.lastHour = H0;
     while (AMBI.bellQ.length && AMBI.bellQ[0].t < now + 0.2) { const b = AMBI.bellQ.shift(); if (b.g > 0.01) playShot('bell', Math.max(now, b.t), b.g, panTo(b.x, b.y, 10), b.f0); }

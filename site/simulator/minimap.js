@@ -17,7 +17,7 @@
     '#mapctl #mini.dragging{cursor:grabbing}';
   document.head.appendChild(st);
 
-  let R = 100, dpr = 1, spanUser = 60, drag = null;
+  let R = 100, dpr = 1, spanUser = 60, spanWorld = 110, drag = null;
   const viewCentre = () => ({ x: (cam.x + canvas.width / 2) / M, y: (cam.y + canvas.height / 2) / M });
   let span = 70;
   let edgeB = null, edgeC = '#9fb46e';
@@ -69,6 +69,7 @@
       e.preventDefault(); e.stopPropagation();
       const dy = e.deltaY * (e.deltaMode === 1 ? 33 : 1);
       spanUser = Math.max(25, Math.min(Math.min(240, Math.max(MAP_W, MAP_H) * 0.75), spanUser * Math.exp(dy * 0.0012)));
+      if (level && level.world) spanWorld = Math.max(40, Math.min(420, spanWorld * Math.exp(dy * 0.0012)));
     }, { passive: false });
   }
 
@@ -86,6 +87,42 @@
   function unitMen(men) { return men.filter(m => m.alive !== false && !m.gone); }
   function centreOf(L) { let x = 0, y = 0; for (const m of L) { x += m.x; y += m.y; } return { x: x / L.length, y: y / L.length }; }
 
+  // The open world's minimap (owner, 3 December 2026: "el mapa es segueix veient molt petit"): the painted ground of the
+  // country between the walks is plain, so the minimap draws the world's own features over it, as a map: the marshes,
+  // the woods, the rivers, the roads and streets, the hedges and the houses, culled to the minimap's square.
+  function worldLayer(c, v, span, k) {
+    const D = window.WALK_OPEN && WALK_OPEN.mon1; if (!D) return;
+    const x0 = v.x - span * 1.5, x1 = v.x + span * 1.5, y0 = v.y - span * 1.5, y1 = v.y + span * 1.5;
+    const inBox = P => { for (const p of P) if (p[0] > x0 && p[0] < x1 && p[1] > y0 && p[1] < y1) return true; return false; };
+    const line = (P) => { c.beginPath(); P.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); };
+    c.lineJoin = c.lineCap = 'round';
+    c.fillStyle = 'rgba(104,112,62,.78)';
+    for (const P of D.marsh || []) if (inBox(P) || true) { line(P); c.closePath(); c.fill(); }
+    c.fillStyle = 'rgba(58,92,42,.82)';
+    for (const [x, y, rx, ry] of D.woods || []) if (x + rx > x0 && x - rx < x1 && y + ry > y0 && y - ry < y1) { c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.fill(); }
+    for (const w of D.waters || []) {
+      if (w.sea) continue; let P = w.pts;
+      if (w.sine) { const S = w.sine; P = []; for (let y = Math.max(-60, y0); y <= Math.min(D.h + 60, y1); y += 4) P.push([S.x + S.amp * Math.sin(y / S.per + S.ph), y]); }
+      if (!P || !P.length || !inBox(P)) continue;
+      line(P); c.strokeStyle = '#4f8fa8'; c.lineWidth = Math.max((w.width || 4) + 1.5, 3 / k); c.stroke();
+      c.strokeStyle = '#7cb6cb'; c.lineWidth = Math.max((w.width || 4) - 0.5, 1.6 / k); c.stroke();
+    }
+    c.strokeStyle = 'rgba(40,70,30,.9)'; c.lineWidth = Math.max(1.4, 1.4 / k);
+    for (const P of D.hedges || []) if (inBox(P)) { line(P); c.stroke(); }
+    const roads = (window.INTERLUDE && INTERLUDE.g && INTERLUDE.g.roads) || D.roads || [];
+    for (const pass of [0, 1]) for (const r of roads) {
+      if (!r.pts || !inBox(r.pts)) continue;
+      const main = r.kind === 'main', wd = main ? 4.6 : 3;
+      line(r.pts); c.strokeStyle = pass ? (main ? '#ecd8a4' : '#dcc794') : 'rgba(90,64,30,.65)'; c.lineWidth = Math.max(pass ? wd : wd + 1.6, (pass ? 2.2 : 3.4) / k); c.stroke();
+    }
+    for (const S of D.streets || []) if (inBox(S.pts)) { line(S.pts); c.strokeStyle = '#cbb48a'; c.lineWidth = Math.max(5, 2.4 / k); c.stroke(); }
+    c.fillStyle = '#a4563c'; c.strokeStyle = 'rgba(60,30,20,.8)'; c.lineWidth = 0.4;
+    for (const h of D.houses || []) {
+      const [x, y, w, d, kind, rot] = h; if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+      c.save(); c.translate(x, y); c.rotate(rot || 0); c.fillStyle = kind === 'church' ? '#7d7f86' : '#a4563c'; c.fillRect(-w / 2, -d / 2, w, d); c.strokeRect(-w / 2, -d / 2, w, d); c.restore();
+    }
+  }
+
   drawMini = function () {
     if (!mini || !miniBase || !level || !co || !co.members.length) return;
     const c = mini.getContext('2d'), W2 = 2 * R;
@@ -99,12 +136,13 @@
     });
     let ext = 0; for (const [x, y] of foot) ext = Math.max(ext, Math.hypot(x - v.x, y - v.y));
     // an open map (the walks, the world) keeps the close view the player chose (wheel on the minimap): the camera's height does not lift it (owner, 3 December 2026)
-    span = level.open ? Math.min(spanUser, 160) : Math.max(spanUser, Math.min(ext * 1.08, 260));
+    span = level.open ? Math.min(level.world ? spanWorld : spanUser, level.world ? 420 : 160) : Math.max(spanUser, Math.min(ext * 1.08, 260));
     const k = R / span;
     c.save(); c.translate(R, R); c.rotate(rot); c.scale(k, k); c.translate(-v.x, -v.y);
     const B = window.V3D_MINI;
     c.fillStyle = edgeCol(B); c.fillRect(v.x - span * 1.5, v.y - span * 1.5, span * 3, span * 3);   // beyond the painted ground: its own mean colour, so no margin shows
     if (B && B.L === level) c.drawImage(B.cv, -B.pad, -B.pad, B.cv.width / B.ppm, B.cv.height / B.ppm);
+    if (level.world) worldLayer(c, v, span, k);                               // the open world: its roads, rivers, woods and towns, drawn as a map
     const nk = level.night ? 1 : level.nightK || 0;
     if (nk > 0.02) { c.fillStyle = 'rgba(8,16,44,' + (0.45 * nk).toFixed(3) + ')'; c.fillRect(v.x - span * 1.5, v.y - span * 1.5, span * 3, span * 3); }
     c.lineWidth = 1.2 / k; c.strokeStyle = 'rgba(70,55,30,.55)'; c.setLineDash([5 / k, 4 / k]);

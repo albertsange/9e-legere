@@ -283,12 +283,11 @@
     const html = '<div class="dt">' + tr(b ? b.date : '1794') + '</div><div class="hr">' + String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0') + ' · ' + tr(D().blocks.find(q => q.box[0] <= t[0] && q.box[2] >= t[0] && q.box[1] <= t[1] && q.box[3] >= t[1])?.region || 'Flandes i les Ardenes') + '</div>' +
       (m ? '<div class="ord">★ <b>' + tr(m.p) + '</b> · ' + tr(m.t) + (p ? ' · ' + Math.round(Math.hypot(p.x - t[0], p.y - t[1]) / 10) * 10 + ' m' : '') + '</div>' : '') +
       '<div class="st">' + BARS.map(([k, l, c, mx]) => '<span>' + tr(l) + '</span><span class="bar"><i style="width:' + clamp(S[k] / mx * 100, 0, 100).toFixed(0) + '%;background:' + c + '"></i></span><em>' + Math.round(S[k]) + '</em>').join('') +
-      '<span>' + tr('Sous') + '</span><span></span><em>' + S.sous + '</em></div>' +
-      '<div class="kk"><kbd>M</kbd> ' + tr('mapa') + ' · <kbd>J</kbd> ' + tr('històries') + ' · <kbd>P</kbd> ' + tr('companyia') + ' · <kbd>E</kbd> ' + tr('acció') + ' · <kbd>K</kbd> ' + tr('acampar') + '</div>';
+      '<span>' + tr('Sous') + '</span><span></span><em>' + S.sous + '</em></div>';   // the keys: journal.js's menu on the right
     if (hud._h !== html) { hud._h = html; hud.innerHTML = html; }
   }
   function hudPlace() {                                                     // just below the unit's card, as wide
-    const u = document.getElementById('ucard'), ur = u && u.offsetParent ? u.getBoundingClientRect() : null;
+    const u = document.getElementById('ucard'), ur = u && getComputedStyle(u).display !== 'none' ? u.getBoundingClientRect() : null;   // fixed: no offsetParent
     if (ur && ur.height) { const t = Math.round(ur.bottom + 10) + 'px'; if (hud.style.top !== t) { hud.style.top = t; hud.style.left = Math.round(ur.left) + 'px'; hud.style.width = Math.round(ur.width) + 'px'; } }
   }
 
@@ -545,6 +544,7 @@
       if (k === 'act') { act(); return true; }
       if (k === 'camp') { camp(); return true; }
       if (k === 'company') { companyCard(); return true; }
+      if ((k === 'diary' || k === 'stores' || k === 'finds') && window.JOURNAL) { JOURNAL.open(k); return true; }
       return false;
     },
     village() { W.stats.mor = Math.min(100, W.stats.mor + 1); }
@@ -554,6 +554,7 @@
   addEventListener('keydown', e => {
     if (!inWorld()) return;
     const k = (e.key || '').toLowerCase();
+    if (window.JOURNAL && JOURNAL.key(e, k)) return;                        // the talk box and the book (journal.js)
     if (window.COMPANY && COMPANY.isOpen()) { if (k === 'p' || k === 'escape') COMPANY.close(); e.preventDefault(); e.stopImmediatePropagation(); return; }   // phase 4 (company.js)
     if (map.classList.contains('show')) { if (k === 'm' || k === 'escape') { mapClose(); } e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (card.classList.contains('show')) { if (k === 'escape' || k === 'p' || ((k === ' ' || k === 'enter') && card.querySelectorAll('button').length === 1)) closeCard(); e.preventDefault(); e.stopImmediatePropagation(); return; }
@@ -637,7 +638,10 @@
   window.WORLD = { state: () => W, save, back, active, reveal, things, travel, mapOpen, men, enter: () => startLevel(ID),
     // for people.js and shops.js (the life of the towns and roads)
     buy, spot: P => { SPOTS.push(P); }, card: openCard, closeCard, act: ACT, toast: say, head, inWorld, cardOn,
-    dest: () => { const a = active(), p = a && postOf(a); return p ? { x: p.x, y: p.y, name: meta(a).p } : null; } };
+    dest: () => { const a = active(), p = a && postOf(a); return p ? { x: p.x, y: p.y, name: meta(a).p } : null; },
+    // for journal.js (the diary and the menu): the order of the day and the thing at hand
+    orderInfo: () => { const id = active(); if (!id) return null; const m = meta(id), o = ORDERS[id] || ['', '']; return { id, n: m.n, t: m.t, d: m.d, p: m.p, txt: o[1], sig: o[0] }; },
+    near: () => near, tod: () => ((W.hour % 24) + 24) % 24 };
 
   // the campaign screen: «Món obert»
   const head_ = document.querySelector('#screenCamp .lvl-head');

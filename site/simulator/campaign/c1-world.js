@@ -106,22 +106,29 @@
     return { pt, a, swap: Math.abs(s) === 1, box };
   }
   const inBox = (b, x, y, m = 0) => x > b[0] - m && x < b[2] + m && y > b[1] - m && y < b[3] + m;
-  // A river's line made to wind (visual audit, 3 December 2026): points every 20 m, pushed sideways by two waves along
-  // its length, the swing fading near a town so that its houses and bridges stay where they were.
-  function meander(pts, width) {
-    const out = []; let s0 = 0;
+  // A river's line made to wind (visual audit, 3 December 2026; owner, the same night: "rius i camins han de ser més
+  // irregulars, no poden semblar canals"): points every 16 m, pushed sideways by three waves of different lengths along
+  // its course, so that the bends are uneven, the swing fading near a town so that its houses and bridges stay where they
+  // were, and near the ends.
+  const hash = (i, k = 0) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+  function bend(pts, amp, waves, keep) {
+    const out = []; let s0 = 0; const Ltot = pts.slice(1).reduce((t, b, i) => t + Math.hypot(b[0] - pts[i][0], b[1] - pts[i][1]), 0);
     for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L, n = Math.max(1, Math.round(L / 20));
+      const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L, n = Math.max(1, Math.round(L / 16));
       for (let k = i === 1 ? 0 : 1; k <= n; k++) {
         const x = a[0] + (b[0] - a[0]) * k / n, y = a[1] + (b[1] - a[1]) * k / n, sl = s0 + L * k / n;
-        const town = Math.min(1, ...TOWNS.map(t => Math.max(0, Math.hypot(t.x - x, t.y - y) - 40) / 90));
-        const end = Math.min(1, sl / 60), o = (1.4 * width + 4) * (Math.sin(sl / 70) + 0.45 * Math.sin(sl / 29 + 1.3)) * town * end;
-        out.push([x + nx * o, y + ny * o]);
+        const f = keep(x, y) * Math.min(1, sl / 50, (Ltot - sl) / 50);
+        let o = 0; for (const [len, w, ph] of waves) o += w * Math.sin(sl / len + ph);
+        out.push([x + nx * o * amp * f, y + ny * o * amp * f]);
       }
       s0 += L;
     }
     return out;
   }
+  const townKeep = (r0, r1) => (x, y) => Math.min(1, ...TOWNS.map(t => Math.max(0, Math.hypot(t.x - x, t.y - y) - r0) / r1));
+  const meander = (pts, width) => bend(pts, 1.5 * width + 9, [[83, 1, 0.4], [37, 0.55, 1.3], [19, 0.22, 2.6]], townKeep(40, 90));
+  // the high roads wander a little too: a few metres, never in a town
+  const wander = (pts, seed) => bend(pts, 6, [[61, 1, seed], [27, 0.5, seed * 1.7 + 1], [13, 0.18, seed * 2.3]], townKeep(35, 60));
 
   function build() {
     const out = {
@@ -138,7 +145,17 @@
       for (const w of D.waters || []) {
         let pts = w.pts;
         if (w.sine) { const S = w.sine; pts = []; for (let y = -20; y <= D.h + 20; y += 3) pts.push([S.x + S.amp * Math.sin(y / S.per + S.ph), y]); }
-        out.waters.push({ pts: ln(pts), width: w.width, canal: w.canal, bridges: w.bridges && ln(w.bridges), fords: w.fords && ln(w.fords), block: B.id });
+        // the walk's river winds too, except at its crossings, its houses and the block's edges (owner, 3 December 2026)
+        let P2 = ln(pts);
+        if (!w.canal) {
+          const keepAt = [].concat(w.bridges || [], w.fords || []).map(([x, y]) => T(x, y)), segs = [];
+          for (const r of D.roads) { const Q = ln(r.pts); for (let i = 1; i < Q.length; i++) segs.push([Q[i - 1], Q[i]]); }
+          for (const [x, y] of D.houses || []) keepAt.push(T(x, y));
+          const sd = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - a[0] - dx * k, y - a[1] - dy * k); };
+          const keep = (x, y) => { let d = 1e9; for (const [px, py] of keepAt) d = Math.min(d, Math.hypot(px - x, py - y)); for (const [a, b] of segs) d = Math.min(d, sd(x, y, a, b)); return Math.max(0, Math.min(1, (d - 14) / 30)); };
+          P2 = bend(P2, 0.8 * (w.width || 4) + 5, [[41, 1, B.turn * 0.01 + 0.3], [17, 0.45, 1.1]], keep);
+        }
+        out.waters.push({ pts: P2, width: w.width, canal: w.canal, bridges: w.bridges && ln(w.bridges), fords: w.fords && ln(w.fords), block: B.id });
       }
       for (const Pm of D.marsh || []) out.marsh.push(ln(Pm));
       for (const S of D.streets || []) out.streets.push(Object.assign({}, S, { pts: ln(S.pts) }));
@@ -197,7 +214,7 @@
     const riverD = (x, y) => { let d = 1e9; for (const w of out.waters) if (!w.sea) for (let i = 1; i < w.pts.length; i++) { const a = w.pts[i - 1], b = w.pts[i], dx = b[0] - a[0], dy = b[1] - a[1], k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); d = Math.min(d, Math.hypot(x - a[0] - dx * k, y - a[1] - dy * k)); } return d; };
     for (const h of HILLS) if (free(h[0], h[1]) && riverD(h[0], h[1]) > h[2] + 25 && !TOWNS.some(t => Math.hypot(t.x - h[0], t.y - h[1]) < h[2] + 40)) out.hills.push(h);
     for (const Pm of MARSH) out.marsh.push(Pm);
-    for (const r of ROADS) out.roads.push({ kind: 'main', pts: r.map(p => p.slice()) });
+    ROADS.forEach((r, i) => out.roads.push({ kind: 'main', pts: wander(r.map(p => p.slice()), 0.7 + i * 1.37) }));
     // each high road's end goes on to the nearest end of a block's road within 60 m (so the ways meet)
     const ends = []; for (const r of out.roads) if (r.block) { ends.push(r.pts[0], r.pts[r.pts.length - 1]); }
     for (const r of out.roads) if (!r.block) for (const k of [0, r.pts.length - 1]) {
@@ -205,10 +222,135 @@
       for (const e of ends) { const d = Math.hypot(e[0] - p[0], e[1] - p[1]); if (d < bd) { bd = d; best = e; } }
       if (best && bd > 1) { if (k === 0) r.pts.unshift(best.slice()); else r.pts.push(best.slice()); }
     }
+    continueRivers(out, taken);
+    countryside(out, taken, riverD);
     // the start: the first block's start (world.js moves the company to its own place)
     out.start = out.blocks[0].start;
     out.post = [out.posts[0].x, out.posts[0].y]; out.guard = out.posts[0].guard; out.dest = out.posts[0].dest;
     return out;
+  }
+
+  // ---- the walks' own rivers go on beyond their blocks (owner, 3 December 2026: "no pot ser que comencin i acabin") ----
+  // A walk's river ran from one edge of its block to the other. Each end now goes on across the country: to the nearest
+  // world river within 520 m, in a curve, or else, narrowing to a brook, to the spring pond it rises from.
+  function continueRivers(out, taken) {
+    const big = out.waters.filter(w => w.name), boxOf = id => (out.blocks.find(b => b.id === id) || {}).box;
+    const nearBig = (x, y) => { let best = null; for (const w of big) for (const p of w.pts) { const d = Math.hypot(p[0] - x, p[1] - y); if (!best || d < best.d) best = { d, p }; } return best; };
+    const bad = (x, y, own) => x < -40 || y < -40 || x > W + 40 || y > H + 40 || taken.some(b => b !== own && inBox(b, x, y, 6)) || TOWNS.some(t => Math.hypot(t.x - x, t.y - y) < (t.fort || 26) + 14);
+    let seed = 0;
+    for (const w of out.waters.slice()) {
+      if (!w.block || w.canal || !w.pts || w.pts.length < 2) continue;
+      const own = boxOf(w.block);
+      for (const end of [0, 1]) {
+        const Q = w.pts, p = end ? Q[Q.length - 1] : Q[0], q = end ? Q[Q.length - 2] : Q[1];
+        if (p[0] < 0 || p[1] < 0 || p[0] > W || p[1] > H) continue;            // it leaves the world there
+        if (out.waters.some(o => o !== w && !o.sea && o.pts.some(z => Math.hypot(z[0] - p[0], z[1] - p[1]) < 12))) continue;   // it meets another water
+        let dx = p[0] - q[0], dy = p[1] - q[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; seed++;
+        const R = nearBig(p[0], p[1]);
+        if (R && R.d < 520) {                                                  // a curve down to the river
+          const c = [p[0] + dx * R.d * 0.5, p[1] + dy * R.d * 0.5], n = Math.max(8, Math.round(R.d / 16)), path = [];
+          for (let k = 0; k <= n; k++) { const t = k / n, u = 1 - t; path.push([u * u * p[0] + 2 * u * t * c[0] + t * t * R.p[0], u * u * p[1] + 2 * u * t * c[1] + t * t * R.p[1]]); }
+          const pts = bend(path, 0.9 * w.width + 5, [[47, 1, seed], [21, 0.5, seed * 1.9]], () => 1);
+          if (!pts.slice(2).some(([x, y]) => bad(x, y, own))) { out.waters.push({ pts, width: w.width, flows: w.block }); continue; }
+        }
+        // a brook up to its spring: three stretches, each narrower, wandering a little, and a pond
+        let a = p, ang = Math.atan2(dy, dx), wd = w.width;
+        for (let st = 0; st < 3; st++) {
+          const pts = [a.slice()]; wd = Math.max(1.3, wd * 0.62);
+          let stop = false;
+          for (let k = 1; k <= 4; k++) {
+            ang += (hash(seed * 7 + st * 3 + k) - 0.5) * 0.7; const b = [a[0] + Math.cos(ang) * 16, a[1] + Math.sin(ang) * 16];
+            if (bad(b[0], b[1], own)) { stop = true; break; }
+            pts.push(b); a = b;
+          }
+          if (pts.length > 1) out.waters.push({ pts: bend(pts, 2, [[11, 1, seed + st]], () => 1), width: wd, flows: w.block });
+          if (stop) break;
+        }
+        const r = 4.5 + hash(seed, 3) * 3, pond = []; for (let i = 0; i < 12; i++) { const t = i / 12 * 2 * P, k = 0.8 + hash(seed * 13 + i) * 0.35; pond.push([a[0] + Math.cos(ang) * r * 0.7 + Math.cos(t) * r * k, a[1] + Math.sin(ang) * r * 0.7 + Math.sin(t) * r * k]); }
+        out.waters.push({ pts: pond, sea: true, width: 0, spring: true });
+      }
+    }
+  }
+
+  // ---- the country between the walks (owner, 3 December 2026: "afegeix valles i murs als camins, pedres i relleu") ----
+  // - Fences and dry-stone walls along stretches of the high roads, by region: stone walls in the Ardennes and round the
+  //   towns' gardens, post-and-rail fences in Flanders and Brabant, the bocage keeps its hedges. They stand 5.5 m from
+  //   the road's middle, with gaps, never across a river, another road, a block or a town.
+  // - Rolling hills: low and long in Brabant, rounder in the bocage, high in the Ardennes, kept off the rivers and towns.
+  // - Rocks: grey boulders on the Ardennes heights, a few at the foot of the walls and in the fields.
+  // - The relief (WORLD relief grid, read by web3d.js's ground height): a long swell of the country, the river valleys
+  //   sunk two to three metres below the land round them, and the Ardennes a plateau above the plain.
+  function countryside(out, taken, riverD) {
+    const RG = (x, y) => window.V3D_BIOMES ? V3D_BIOMES.regionOf(BIOMES, out.marsh, x, y) : 'bocage';
+    const roadD = (x, y, skip) => { let d = 1e9; for (const r of out.roads) { if (r === skip) continue; const Q = r.pts; for (let i = 1; i < Q.length; i++) { const a = Q[i - 1], b = Q[i]; if (Math.max(a[0], b[0]) < x - 30 || Math.min(a[0], b[0]) > x + 30 || Math.max(a[1], b[1]) < y - 30 || Math.min(a[1], b[1]) > y + 30) continue; const dx = b[0] - a[0], dy = b[1] - a[1], k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); d = Math.min(d, Math.hypot(x - a[0] - dx * k, y - a[1] - dy * k)); } } return d; };
+    const townD = (x, y) => Math.min(...TOWNS.map(t => Math.hypot(t.x - x, t.y - y) - (t.fort || t.len * 0.6)));
+    const inBlock = (x, y, m = 4) => taken.some(b => inBox(b, x, y, m));
+    out.roadWalls = []; out.roadFences = []; out.rocks = [];
+    let sd = 0;
+    for (const r of out.roads) {
+      if (r.block || r.pts.length < 3) continue;
+      // sample the road every 2 m with its normal
+      const S = []; for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = Math.max(1, Math.round(L / 2)); for (let k = 0; k < n; k++) S.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, -(b[1] - a[1]) / L, (b[0] - a[0]) / L]); }
+      let i = Math.floor(hash(++sd) * 20);
+      while (i < S.length - 6) {
+        const [x, y] = S[i], reg = RG(x, y), td = townD(x, y);
+        const kind = reg === 'marsh' ? null : td < 120 ? 'wall' : reg === 'ardennes' ? 'wall' : reg === 'flanders' || reg === 'brabant' ? 'fence' : reg === 'bocage' ? (hash(sd, i) < 0.3 ? 'wall' : hash(sd, i) < 0.65 ? 'fence' : null) : null;
+        const run = 10 + Math.floor(hash(sd, i + 1) * 22), gap = 12 + Math.floor(hash(sd, i + 2) * (td < 120 ? 12 : 45));
+        if (!kind || hash(sd, i + 3) < 0.25) { i += run + gap; continue; }
+        const sides = td < 120 || hash(sd, i + 4) < 0.35 ? [-1, 1] : [hash(sd, i + 5) < 0.5 ? -1 : 1];
+        for (const sg of sides) {
+          let line = [];
+          const flush = () => { if (line.length > 4) (kind === 'wall' ? out.roadWalls : out.roadFences).push(line); line = []; };
+          for (let k = i; k < Math.min(S.length, i + run); k++) {
+            const [sx, sy, nx, ny] = S[k], px = sx + nx * 5.5 * sg, py = sy + ny * 5.5 * sg;
+            const ok = !inBlock(px, py) && townD(px, py) > 6 && riverD(px, py) > 9 && roadD(px, py, r) > 6.5;
+            if (ok) line.push([+px.toFixed(2), +py.toFixed(2)]); else flush();
+          }
+          flush();
+        }
+        i += run + gap;
+      }
+    }
+    // rolling hills
+    for (let gx = 60; gx < W - 60; gx += 150) for (let gy = 60; gy < H - 60; gy += 150) {
+      const x = gx + (hash(gx, gy) - 0.5) * 110, y = gy + (hash(gy, gx) - 0.5) * 110, reg = RG(x, y);
+      if (reg === 'marsh' || reg === 'flanders' && hash(x, 2) < 0.6) continue;
+      const big = reg === 'ardennes', r = big ? 70 + hash(x, 3) * 50 : reg === 'brabant' ? 110 + hash(x, 3) * 60 : 70 + hash(x, 3) * 50;
+      const h = big ? 7 + hash(y, 4) * 7 : reg === 'brabant' ? 2 + hash(y, 4) * 1.6 : 3 + hash(y, 4) * 2.5;
+      if (inBlock(x, y, r * 0.5) || riverD(x, y) < r * 0.75 + 20 || townD(x, y) < r + 30 || roadD(x, y) < 18) continue;
+      if (out.hills.some(([hx, hy, hr]) => Math.hypot(hx - x, hy - y) < (hr + r) * 0.7)) continue;
+      out.hills.push([Math.round(x), Math.round(y), Math.round(r), +h.toFixed(1)]);
+    }
+    // rocks: on the Ardennes heights, at the foot of the walls, a few in the fields
+    let rk = 0;
+    for (const [hx, hy, hr, hh] of out.hills) {
+      if (RG(hx, hy) !== 'ardennes' || hh < 5) continue;
+      // a crag on the top, as in the concept pictures: a cluster of large grey boulders, smaller ones round it
+      const n = 7 + Math.floor(hash(hx, hy) * 8), ca = hash(hx, 5) * 2 * P, cx = hx + Math.cos(ca) * hr * 0.12, cy = hy + Math.sin(ca) * hr * 0.12;
+      for (let k = 0; k < n; k++) { const a = hash(hx + k, 7) * 2 * P, d = (k < 4 ? 3 : 6) + hash(hy + k, 8) * hr * (k < 4 ? 0.06 : 0.22), x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
+        if (roadD(x, y) > 6) out.rocks.push([+x.toFixed(1), +y.toFixed(1), +((k < 4 ? 2.2 : 0.8) + hash(k, rk++) * (k < 4 ? 1.8 : 1.2)).toFixed(2)]); }
+    }
+    for (const L of out.roadWalls) for (let k = 2; k < L.length; k += 7) if (hash(L[k][0], L[k][1]) < 0.3) out.rocks.push([L[k][0] + (hash(k, 1) - 0.5) * 2, L[k][1] + (hash(k, 2) - 0.5) * 2, +(0.35 + hash(k, 3) * 0.4).toFixed(2)]);
+    for (let n = 0; n < 220; n++) {
+      const x = hash(n, 11) * W, y = hash(n, 12) * H, reg = RG(x, y);
+      if (reg === 'marsh' || inBlock(x, y) || townD(x, y) < 20 || roadD(x, y) < 5 || riverD(x, y) < 6) continue;
+      if (reg === 'ardennes' || hash(n, 13) < 0.35) out.rocks.push([+x.toFixed(1), +y.toFixed(1), +(0.5 + hash(n, 14) * (reg === 'ardennes' ? 1.4 : 0.6)).toFixed(2)]);
+    }
+    // the relief grid, 20 m a cell
+    const C = 20, nx = Math.ceil(W / C) + 1, ny = Math.ceil(H / C) + 1, g = new Float32Array(nx * ny), ard = new Float32Array(nx * ny);
+    const vD = (x, y) => { let d = 1e9; for (const V of BIOMES.valleys) for (let i = 1; i < V.pts.length; i++) { const a = V.pts[i - 1], b = V.pts[i], dx = b[0] - a[0], dy = b[1] - a[1], k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); d = Math.min(d, Math.hypot(x - a[0] - dx * k, y - a[1] - dy * k) / V.hw); } return d; };
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) ard[j * nx + i] = RG(i * C, j * C) === 'ardennes' ? 1 : 0;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {               // the plateau, blurred over 120 m
+      let t = 0, n = 0; for (let v = -6; v <= 6; v++) for (let u = -6; u <= 6; u++) { const I = i + u, J = j + v; if (I < 0 || J < 0 || I >= nx || J >= ny) continue; t += ard[J * nx + I]; n++; }
+      const x = i * C, y = j * C, k = t / n, sm = k * k * (3 - 2 * k);
+      const swell = 1.6 * Math.sin(x / 190 + 0.6) * Math.sin(y / 230 + 1.9) + 1.0 * Math.sin((x + 0.6 * y) / 410 + 2.2);
+      const vk = Math.max(0, 1 - vD(x, y)), valley = -3 * vk * vk * (3 - 2 * vk);
+      const r0 = riverD(x, y), riv = r0 < 90 ? -1.4 * (1 - r0 / 90) : 0;
+      let h = swell + 3.5 * sm + valley + riv;
+      if (inBlock(x, y, 30)) h *= 0.35;                                       // the walks' ground stays nearly as it was
+      g[j * nx + i] = +h.toFixed(2);
+    }
+    out.relief = { c: C, nx, ny, g };
   }
 
   O.mon1 = build();
