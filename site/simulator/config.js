@@ -95,14 +95,15 @@
   const G = window.V3D_GFX;
   const YN = [[true, 'Sí'], [false, 'No']];
   const PRESETS = [
-    ['Baixa', { res: 'normal', dynres: true, shadows: 'off', outline: false, grass: false, stones: false, birds: false, wind: false, water: false, sky: false, reflect: false, terrain: 'off', trees: 'simple', treeLod: 'near', flora: 'plain', ao: false, bloom: false, grade: false, dof: false }],
-    ['Mitjana', { res: 'normal', dynres: true, shadows: 'simple', outline: true, grass: false, stones: true, birds: true, wind: false, water: true, sky: true, reflect: true, terrain: 'flat', trees: 'rich', treeLod: 'near', flora: 'plain', ao: false, bloom: true, grade: true, dof: false }],
-    ['Alta', { res: 'normal', dynres: false, shadows: 'csm', outline: true, grass: true, stones: true, birds: true, wind: true, water: true, sky: true, reflect: true, terrain: 'relief', trees: 'rich', treeLod: 'far', flora: 'rich', ao: true, bloom: true, grade: true, dof: true }],
-    ['HD', { res: 'high', dynres: false, shadows: 'csm', outline: true, grass: true, stones: true, birds: true, wind: true, water: true, sky: true, reflect: true, terrain: 'relief', trees: 'rich', treeLod: 'far', flora: 'rich', ao: true, bloom: true, grade: true, dof: true }]];
+    ['Baixa', { men: 'model', res: 'normal', dynres: true, shadows: 'off', outline: false, grass: false, stones: false, birds: false, wind: false, water: false, sky: false, reflect: false, terrain: 'off', trees: 'simple', treeLod: 'near', flora: 'plain', ao: false, bloom: false, grade: false, dof: false }],
+    ['Mitjana', { men: 'model', res: 'normal', dynres: true, shadows: 'simple', outline: true, grass: false, stones: true, birds: true, wind: false, water: true, sky: true, reflect: true, terrain: 'flat', trees: 'rich', treeLod: 'near', flora: 'plain', ao: false, bloom: true, grade: true, dof: false }],
+    ['Alta', { men: 'model', res: 'normal', dynres: false, shadows: 'csm', outline: true, grass: true, stones: true, birds: true, wind: true, water: true, sky: true, reflect: true, terrain: 'relief', trees: 'rich', treeLod: 'far', flora: 'rich', ao: true, bloom: true, grade: true, dof: true }],
+    ['HD', { men: 'model', res: 'high', dynres: false, shadows: 'csm', outline: true, grass: true, stones: true, birds: true, wind: true, water: true, sky: true, reflect: true, terrain: 'relief', trees: 'rich', treeLod: 'far', flora: 'rich', ao: true, bloom: true, grade: true, dof: true }]];
   const GROUPS = [
     ['Imatge', [['res', 'Resolució', 'Alta dibuixa el doble de punts en una pantalla Retina; Normal és molt més lleugera', [['high', 'Alta'], ['normal', 'Normal']]],
       ['dynres', 'Resolució dinàmica', 'Si el joc va lent, dibuixa menys punts fins que torna a anar fluid', YN],
       ['shadows', 'Ombres', 'Nítides: definides a prop i presents fins lluny (dos mapes en cascada); suaus, simples (més lleugeres) o cap', [['csm', 'Nítides'], ['soft', 'Suaus'], ['simple', 'Simples'], ['off', 'No']]],
+      ['men', 'Soldats', 'Models: els soldats modelats i animats (caçadors, austríacs i jägers); Simples: les figures d\'abans, més lleugeres', [['model', 'Models'], ['simple', 'Simples']]],
       ['outline', 'Contorn', 'Línia fosca al voltant dels homes, els arbres i les cases', YN],
       ['light', 'Llum', 'Llum de tarda daurada o la llum d\'abans', [['gold', 'Daurada'], ['neutral', 'Neutra']]]]],
     ['Cinema', [['ao', 'Ombra als racons', 'Enfosqueix suaument els racons, els peus dels homes i les vores de les cases (oclusió ambiental)', YN],

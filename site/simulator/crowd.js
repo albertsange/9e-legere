@@ -1,0 +1,124 @@
+// 9e Simulator · web3d: skinned crowds on the GPU.
+// The chasseur (models/chasseur.glb: three LODs on one Mixamo skeleton with the Musket and Ramrod bones, and the drill
+// and camp-life clips of the Godot port) is drawn for hundreds of men in a few draw calls. At load, every clip is
+// sampled at BAKE_FPS and the skinning matrices of every bone are written into one float texture (one row of
+// 4 x bones texels per frame). Each man is one instance with his place, his heading, his scale and the texture row of
+// his current frame; the vertex shader reads the four bone matrices of each vertex from that row. The simulation
+// only chooses clip and time per man (frameOf); nothing is computed per bone on the CPU.
+const BAKE_FPS = 30;
+
+export async function loadCrowd(T, url) {
+  const { GLTFLoader } = await import('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/GLTFLoader.js');
+  const gltf = await new GLTFLoader().loadAsync(url);
+  const skinned = [];
+  gltf.scene.traverse(o => { if (o.isSkinnedMesh) skinned.push(o); });
+  skinned.sort((a, b) => b.geometry.index.count - a.geometry.index.count);   // LOD0 first
+  const skel = skinned[0].skeleton, bones = skel.bones, NB = bones.length;
+  const mixer = new T.AnimationMixer(gltf.scene);
+  const clips = {}; let rows = 0;
+  for (const c of gltf.animations) { const n = Math.max(1, Math.round(c.duration * BAKE_FPS) + 1); clips[c.name] = { start: rows, frames: n, dur: c.duration, clip: c }; rows += n; }
+  // texture: W = 4 * NB texels wide, rows wrapped into bands so the height stays under 4096
+  const W0 = 4 * NB, BANDS = Math.ceil(rows / 4096), H = Math.ceil(rows / BANDS), W = W0 * BANDS;
+  const data = new Float32Array(W * H * 4), m = new T.Matrix4();
+  for (const [name, c] of Object.entries(clips)) {
+    mixer.stopAllAction(); const act = mixer.clipAction(c.clip); act.play();
+    for (let f = 0; f < c.frames; f++) {
+      mixer.setTime(Math.min(c.dur, f / BAKE_FPS));
+      gltf.scene.updateMatrixWorld(true);
+      const r = c.start + f, band = Math.floor(r / H), y = r % H;
+      for (let b = 0; b < NB; b++) {
+        m.multiplyMatrices(bones[b].matrixWorld, skel.boneInverses[b]);
+        // armature space: undo the skinned mesh's own world matrix (bind matrix)
+        m.premultiply(skinned[0].bindMatrixInverse).multiply(skinned[0].bindMatrix);
+        const e = m.elements, o = ((y * W) + band * W0 + b * 4) * 4;
+        for (let k = 0; k < 16; k++) data[o + k] = e[k];               // four texels = the matrix's four columns
+      }
+    }
+    act.stop(); mixer.uncacheClip(c.clip);
+  }
+  const tex = new T.DataTexture(data, W, H, T.RGBAFormat, T.FloatType);
+  tex.needsUpdate = true;
+  const boneIndex = Object.fromEntries(bones.map((b, i) => [b.name, i]));
+  const bind = skinned[0].bindMatrix.clone();
+  const boneInverses = skel.boneInverses.map(m => m.clone());
+  return { clips, tex, NB, H, W0, rows, boneIndex, boneInverses, lods: skinned.map(s => s.geometry), material: skinned[0].material, bind, BAKE_FPS };
+}
+
+// One instanced layer (a LOD of the chasseur, or a prop rigid on one bone): geometry with skinIndex/skinWeight;
+// per instance: aPlace (x, y, z, heading), aRow (texture row, scale).
+export function crowdLayer(T, C, geo, material, max) {
+  const { Fn, attribute, instancedBufferAttribute, textureLoad, ivec2, int, float, vec4, mat4, mat3, positionLocal, normalLocal, sin, cos, floor, mod } = T.TSL;
+  const g = new T.InstancedBufferGeometry();
+  for (const k of ['position', 'normal', 'uv', 'color', 'skinIndex', 'skinWeight']) if (geo.attributes[k]) g.setAttribute(k, geo.attributes[k]);
+  g.setIndex(geo.index);
+  const place = new T.InstancedBufferAttribute(new Float32Array(max * 4), 4); place.setUsage(T.DynamicDrawUsage);
+  const row = new T.InstancedBufferAttribute(new Float32Array(max * 2), 2); row.setUsage(T.DynamicDrawUsage);
+  g.instanceCount = 0;
+  const mat = new T.MeshStandardNodeMaterial();
+  if (material.map) mat.map = material.map;
+  if (geo.attributes.color) mat.vertexColors = true;
+  mat.color.set(material.map ? 0xffffff : material.color); mat.roughness = 0.85; mat.metalness = 0;
+  const aPlace = instancedBufferAttribute(place), aRow = instancedBufferAttribute(row);
+  const bindM = C.bind;
+  const boneMat = (idx, r) => {
+    const band = floor(r.div(C.H)), y = int(mod(r, C.H)), x0 = int(band.mul(C.W0)).add(int(idx).mul(4));
+    return mat4(textureLoad(C.tex, ivec2(x0, y)), textureLoad(C.tex, ivec2(x0.add(1), y)), textureLoad(C.tex, ivec2(x0.add(2), y)), textureLoad(C.tex, ivec2(x0.add(3), y)));
+  };
+  mat.positionNode = Fn(() => {
+    const si = attribute('skinIndex', 'vec4'), sw = attribute('skinWeight', 'vec4'), r = aRow.x;
+    const M = boneMat(si.x, r).mul(sw.x).add(boneMat(si.y, r).mul(sw.y)).add(boneMat(si.z, r).mul(sw.z)).add(boneMat(si.w, r).mul(sw.w));
+    const p = M.mul(vec4(positionLocal, 1)).xyz, n = M.mul(vec4(normalLocal, 0)).xyz;
+    // glTF armature: Y up, the man faces +Z; heading h turns him about Y; scale from aRow.y
+    const h = aPlace.w, c = cos(h), s = sin(h), k = aRow.y;
+    const q = p.mul(k);
+    const out = vec4(q.x.mul(c).add(q.z.mul(s)), q.y, q.z.mul(c).sub(q.x.mul(s)), 1).xyz.add(aPlace.xyz);
+    normalLocal.assign(vec4(n.x.mul(c).add(n.z.mul(s)), n.y, n.z.mul(c).sub(n.x.mul(s)), 0).xyz.normalize());
+    return out;
+  })();
+  const mesh = new T.Mesh(g, mat);
+  mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
+  let n = 0;
+  return {
+    mesh, max,
+    begin() { n = 0; },
+    // x, y, z in world metres; h: heading (radians about Y); clip name and time (s); k: scale (metres per model unit)
+    put(x, y, z, h, clip, t, k, loop = true) {
+      if (n >= max) return;
+      const c = C.clips[clip] || C.clips.garde;
+      let f = Math.round(t * C.BAKE_FPS); f = loop ? ((f % c.frames) + c.frames) % c.frames : Math.max(0, Math.min(c.frames - 1, f));
+      place.array.set([x, y, z, h], n * 4); row.array[n * 2] = c.start + f; row.array[n * 2 + 1] = k; n++;
+    },
+    end() { g.instanceCount = n; place.needsUpdate = true; row.needsUpdate = true; place.clearUpdateRanges(); row.clearUpdateRanges(); place.addUpdateRange(0, n * 4); row.addUpdateRange(0, n * 2); }
+  };
+}
+
+// A rigid prop (the musket) on one bone: geo is in metres in the prop's own frame (the bone's frame: for the Musket
+// bone, origin at the trigger, +Y to the muzzle, +Z the top of the barrel); unitsPerMetre converts it to armature units.
+export function onBone(T, C, geo, bone, unitsPerMetre) {
+  const g = geo.clone().scale(unitsPerMetre, unitsPerMetre, unitsPerMetre);
+  g.applyMatrix4(C.boneInverses[C.boneIndex[bone]].clone().invert());          // bone frame -> armature (bind) space
+  const n = g.attributes.position.count, bi = C.boneIndex[bone];
+  g.setAttribute('skinIndex', new T.Uint16BufferAttribute(new Uint16Array(n * 4).fill(0).map((v, i) => i % 4 ? 0 : bi), 4));
+  g.setAttribute('skinWeight', new T.Float32BufferAttribute(new Float32Array(n * 4).map((v, i) => i % 4 ? 0 : 1), 4));
+  if (!g.index) g.setIndex([...Array(n).keys()]);
+  return g;
+}
+
+// Another uniform on the same skeleton (models/austrian.glb, models/jager.glb: three LODs rigged by the same landmarks,
+// so their rest pose is the chasseur's): only the meshes are taken, and each vertex's bone numbers are turned into the
+// chasseur's by bone name, so that they play the clips baked in C.
+export async function loadSkinGeo(T, url, C) {
+  const { GLTFLoader } = await import('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/GLTFLoader.js');
+  const gltf = await new GLTFLoader().loadAsync(url);
+  const skinned = [];
+  gltf.scene.traverse(o => { if (o.isSkinnedMesh) skinned.push(o); });
+  skinned.sort((a, b) => b.geometry.index.count - a.geometry.index.count);
+  const lods = skinned.map(s => {
+    const g = s.geometry, map = s.skeleton.bones.map(b => C.boneIndex[b.name] ?? 0), si = g.attributes.skinIndex;
+    const out = new Uint16Array(si.count * 4);
+    for (let i = 0; i < si.count * 4; i++) out[i] = map[si.array[i]];
+    g.setAttribute('skinIndex', new T.Uint16BufferAttribute(out, 4));
+    return g;
+  });
+  return { lods, material: skinned[0].material };
+}

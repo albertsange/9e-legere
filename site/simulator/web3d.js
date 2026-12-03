@@ -158,7 +158,7 @@
   // camera and still present far away). The Baixa preset turns them all off.
   // terrain (2026-12-03): the ground's detail textures (section 8, TERRAIN): 'relief' (detail and normal maps), 'flat'
   // (detail only) or 'off' (the painted ground alone, nothing downloaded).
-  const GFX_KEY = 'web3d.gfx', GFX_DEF = { outline: true, light: 'gold', shadows: 'csm', res: 'high', dynres: false, grass: true, stones: true, birds: true, wind: true, water: true, sky: true, reflect: true, terrain: 'relief', trees: 'rich', treeLod: 'far', flora: 'rich',
+  const GFX_KEY = 'web3d.gfx', GFX_DEF = { men: 'model', outline: true, light: 'gold', shadows: 'csm', res: 'high', dynres: false, grass: true, stones: true, birds: true, wind: true, water: true, sky: true, reflect: true, terrain: 'relief', trees: 'rich', treeLod: 'far', flora: 'rich',
     ao: true, bloom: true, grade: true, dof: true };
   // trees (3 December 2026, flora.js): 'rich' (layered crowns, large woods in the country) or 'simple' (one crown); treeLod:
   // where a tree changes to its far shape, 'far' (95 m) or 'near' (55 m); flora: 'rich' (the plants by the kind of ground)
@@ -1054,6 +1054,75 @@
       MUSKETS.setMatrixAt(idx.m.n++, _m5.compose(_v.set(c.x + Math.cos(h + 1.3) * 0.55 - Math.cos(h) * 0.2, hgt(c.x, c.y) + 0.04, c.y + Math.sin(h + 1.3) * 0.55 - Math.sin(h) * 0.2), _q2, _s));
     }
     return u;
+  }
+
+  // ---------- 4a2. The modelled men (3 December 2026): skinned crowds on the GPU (crowd.js) ----------
+  // The chasseur (models/chasseur.glb), the Austrian fusilier (austrian.glb) and the jäger (jager.glb), made in Tripo
+  // and rigged on one skeleton, play the Godot port's drill clips (tools/blender/author_drill.py) instead of the
+  // figures from primitives. The figures stay for the other uniforms, the officers with the sabre, the colour-bearers
+  // and the sergeants with the spontoon, until each has its model, and for all men with Configuració → Gràfics → Soldats
+  // → Simples. The simulation is untouched: each man's clip and time are chosen here from what the figure would show
+  // (the musket's position, his walk, the web's loading progress, the way he falls).
+  const SKIN = { ready: false, keys: { fr: 'models/chasseur.glb', au: 'models/austrian.glb', jg: 'models/jager.glb' }, set: {}, gun: null, C: null };
+  const SKIN_K = 0.85, SKIN_MAX = 400, SKIN_LOD = [22, 60];                    // metres per model unit (author_drill SCALE); LOD distances
+  (async () => {
+    try {
+      const ver = typeof GAME_VERSION === 'string' ? '?v=' + GAME_VERSION : '';
+      const CR = await import('./crowd.js' + ver), C = await CR.loadCrowd(T3, SKIN.keys.fr + ver);
+      const geos = { fr: { lods: C.lods, material: C.material } };
+      for (const k of ['au', 'jg']) geos[k] = await CR.loadSkinGeo(T3, SKIN.keys[k] + ver, C);
+      for (const k in geos) SKIN.set[k] = geos[k].lods.map(g => { const L = CR.crowdLayer(T3, C, g, geos[k].material, SKIN_MAX); scene.add(L.mesh); return L; });
+      // the game's musket (musketGeo: butt at the origin, along +Y) on the Musket bone, whose origin is the trigger
+      const mg = musketGeo.clone().translate(0, -0.37, 0);
+      SKIN.gun = CR.crowdLayer(T3, C, CR.onBone(T3, C, mg, 'Musket', 1 / SKIN_K), { color: new T3.Color('#ffffff') }, SKIN_MAX * 3);
+      SKIN.gun.mesh.material.vertexColors = true; scene.add(SKIN.gun.mesh);
+      SKIN.C = C; SKIN.ready = true; window.V3D_SKIN = SKIN;
+      console.info('web3d: modelled men ready (' + Object.keys(C.clips).length + ' clips)');
+    } catch (e) { console.warn('web3d: the modelled men could not load (' + (e && e.message) + '); the figures are kept.'); }
+  })();
+  const SK_POSE = { portez: 'garde', sergeant: 'garde', volonte: 'garde', bras: 'garde', epaule: 'garde', repose: 'reposez', charge: 'charge',
+    apprete: 'apprete', joue: 'joue', croise: 'croise' };
+  // the 9e's other companies (al) and its sergeants (sg) wear the chasseur's coat: the same model for now
+  const SK_ALIAS = { al: 'fr', sg: 'fr' }, skKey = (k) => SK_ALIAS[k] || k;
+  const skOn = (k, extra) => SKIN.ready && gfx.men !== 'simple' && SKIN.set[skKey(k)] && !(extra && (extra.sabre || extra.colour || extra.pike));
+  function skBegin() { if (!SKIN.ready) return; for (const k in SKIN.set) for (const L of SKIN.set[k]) L.begin(); SKIN.gun.begin(); }
+  function skEnd() {
+    if (!SKIN.ready) return;
+    const on = gfx.men !== 'simple';
+    for (const k in SKIN.set) for (const L of SKIN.set[k]) { if (!on) L.begin(); L.end(); L.mesh.visible = on; }
+    if (!on) SKIN.gun.begin(); SKIN.gun.end(); SKIN.gun.mesh.visible = on;
+  }
+  function skLayer(k, x, y) { k = skKey(k); const d = Math.hypot(cam3.position.x - x, cam3.position.z - y); return SKIN.set[k][d < SKIN_LOD[0] ? 0 : d < SKIN_LOD[1] ? 1 : Math.min(2, SKIN.set[k].length - 1)]; }
+  const skHead = (h) => Math.PI / 2 - h;                                       // web heading -> about Y (the model faces +Z)
+  // a standing or walking man; a = his animation memory (anim), pose = POSE entry or null, ld = the web's loading 0..1
+  function skPut(k, m, x, y, h, a, pose, ld, extra, blob) {
+    const C = SKIN.C, gy = hgt(x, y), rank1 = m && m.rank === 1;
+    let clip = pose ? SK_POSE[pose.name] || 'garde' : 'garde', t, loop = false;
+    if (a.amp > 0.35 && (clip === 'garde' || clip === 'reposez')) { clip = 'march'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.march.dur; loop = true; }
+    else if (clip === 'charge') { if (rank1) clip = 'charge2'; t = Math.max(0, Math.min(1, ld)) * C.clips[clip].dur; }
+    else if (clip === 'garde') { t = SIM_T + a.seed * 4; loop = true; }
+    else {
+      if (rank1 && (clip === 'joue' || clip === 'croise')) clip += '2';
+      if (a.skc !== clip) { a.skc = clip; a.skt = SIM_T; }                        // a new position: its clip plays from the start, then holds
+      t = SIM_T - a.skt;
+    }
+    if (clip !== 'apprete' && clip !== 'joue' && clip !== 'joue2' && clip !== 'croise' && clip !== 'croise2' && clip !== 'reposez') a.skc = null;
+    const hh = skHead(h);
+    skLayer(k, x, y).put(x, gy, y, hh, clip, t, SKIN_K, loop);
+    SKIN.gun.put(x, gy, y, hh, clip, t, SKIN_K, loop);
+    if (blob && blob.n < MAXMEN * 3) BLOBS.setMatrixAt(blob.n++, _m4.compose(_v.set(x, gy + 0.03, y), _q.identity(), _s.set(1, 1, 1)));
+  }
+  // a fallen man: his death clip (die_knees ... die_sit, the same choice as the figures'), the musket on the ground
+  function skDead(k, c) {
+    if (!c.die) { c.die = DIE_KINDS[Math.floor(Math.random() * DIE_KINDS.length)]; c.dur = 2.2 + Math.random() * 0.8; }
+    const clip = 'die_' + c.die, D = SKIN.C.clips[clip] ? SKIN.C.clips[clip].dur : 2, u = Math.min(1, c.t / c.dur), h = c.a, gy = hgt(c.x, c.y);
+    skLayer(k, c.x, c.y).put(c.x, gy, c.y, skHead(h), clip, u * D, SKIN_K, false);
+    if (u < 0.08) SKIN.gun.put(c.x, gy, c.y, skHead(h), clip, u * D, SKIN_K, false);
+    else {
+      _q2.setFromAxisAngle(UPY, -h + 0.5).multiply(_mq.setFromEuler(_e.set(0, 0, -Math.PI / 2)));
+      return _m5.compose(_v.set(c.x + Math.cos(h + 1.3) * 0.55 - Math.cos(h) * 0.2, gy + 0.04, c.y + Math.sin(h + 1.3) * 0.55 - Math.sin(h) * 0.2), _q2, _s.set(1, 1, 1));
+    }
+    return null;
   }
 
   // ---------- 4b. The Austrian light horse (owner's plates, 2026-12-01): the horse and its rider ----------
@@ -2220,7 +2289,10 @@
     // the men: our company, the AI units (allies of the 9e and the Austrians), the cadre, the dead
     const idx = {}, shared = { m: { n: 0 }, blob: { n: 0 }, sab: { n: 0 }, pk: { n: 0 } };
     for (const k of Object.keys(MEN)) idx[k] = Object.assign({ b: 0, l: 0, a: 0 }, shared);
-    const put = (k, m, x, y, h, pose, fall, ld, extra, g) => { const I = idx[k]; if (I.b >= MAXMEN) return; if (!fall) [x, y] = stepRound(m, x, y); putMan(MEN[k], I, x, y, h, anim(m, x, y, g), pose, fall || 0, ld ?? 1, extra); };
+    const put = (k, m, x, y, h, pose, fall, ld, extra, g) => { const I = idx[k]; if (I.b >= MAXMEN) return; if (!fall) [x, y] = stepRound(m, x, y);
+      if (!fall && skOn(k, extra)) { skPut(k, m, x, y, h, anim(m, x, y, g), pose, ld ?? 1, extra, shared.blob); return; }
+      putMan(MEN[k], I, x, y, h, anim(m, x, y, g), pose, fall || 0, ld ?? 1, extra); };
+    skBegin();
     stepCadences();
     const arms = armMode();
     if (TAPS.size && co.state !== 'auto') for (const [m, p] of TAPS) if (p.t < 0) TAPS.delete(m);   // a new order: no more taps pending
@@ -2302,12 +2374,15 @@
         else { out2: for (const e of ENEMY) for (const m of e.men) if (!m.alive && m.x === c.x && m.y === c.y) { c.uni = e.cav ? 'cv' : enemyUni(e); break out2; } }
       }
       const I = idx[c.uni]; if (I.b >= MAXMEN) continue;
-      const u = putDead(MEN[c.uni], I, c), lt = c.t - 0.85 * c.dur;
+      let u;
+      if (skOn(c.uni)) { const gm = skDead(c.uni, c); if (gm) MUSKETS.setMatrixAt(shared.m.n++, gm); u = c; } else u = putDead(MEN[c.uni], I, c);
+      const lt = c.t - 0.85 * c.dur;
       if (bi < 400 && lt > 0) { const g = Math.min(1, 0.2 + 0.8 * Math.sqrt(lt / 1.8)), r = Math.max(...c.rad) * g * 1.3; BLOOD.setMatrixAt(bi++, _m4.compose(_v.set(c.x + c.ox, hgt(c.x + c.ox, c.y + c.oy) + 0.06, c.y + c.oy), _q.identity(), _s.set(r, 1, r * 0.8))); }
     }
     _s.set(1, 1, 1);
     for (const k of Object.keys(MEN)) { const S = MEN[k]; S.body.count = idx[k].b; S.leg.count = S.shin.count = idx[k].l; S.arm.count = idx[k].a; S.body.instanceMatrix.needsUpdate = S.leg.instanceMatrix.needsUpdate = S.shin.instanceMatrix.needsUpdate = S.arm.instanceMatrix.needsUpdate = true; }
     MUSKETS.count = shared.m.n; MUSKETS.instanceMatrix.needsUpdate = true;
+    skEnd();
     for (const k in INS) INS[k].instanceMatrix.needsUpdate = true;
     SABRES.count = shared.sab.n; SABRES.instanceMatrix.needsUpdate = true;
     PIKES.count = shared.pk.n; PIKES.instanceMatrix.needsUpdate = true;

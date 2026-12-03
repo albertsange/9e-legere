@@ -13,10 +13,10 @@
   const m = /#bench(?:=(\w+))?(,dof)?/.exec(location.hash);
   if (!m || !window.V3D_VIEW) return;
   const PRESETS = {
-    baixa: { res: 'normal', dynres: false, shadows: 'off', outline: false, grass: false, stones: false, birds: false, wind: false, water: false, sky: false, reflect: false, terrain: 'off', trees: 'simple', treeLod: 'near', flora: 'plain', ao: false, bloom: false, grade: false, dof: false },
-    mitjana: { res: 'normal', dynres: false, shadows: 'simple', outline: true, grass: false, stones: true, birds: true, wind: false, water: true, sky: true, reflect: true, terrain: 'flat', trees: 'rich', treeLod: 'near', flora: 'plain', ao: false, bloom: true, grade: true, dof: false },
-    alta: { res: 'normal', dynres: false, shadows: 'csm', outline: true, grass: true, stones: true, birds: true, wind: true, water: true, sky: true, reflect: true, terrain: 'relief', trees: 'rich', treeLod: 'far', flora: 'rich', ao: true, bloom: true, grade: true, dof: true },
-    hd: { res: 'high', dynres: false, shadows: 'csm', outline: true, grass: true, stones: true, birds: true, wind: true, water: true, sky: true, reflect: true, terrain: 'relief', trees: 'rich', treeLod: 'far', flora: 'rich', ao: true, bloom: true, grade: true, dof: true } };
+    baixa: { men: 'model', res: 'normal', dynres: false, shadows: 'off', outline: false, grass: false, stones: false, birds: false, wind: false, water: false, sky: false, reflect: false, terrain: 'off', trees: 'simple', treeLod: 'near', flora: 'plain', ao: false, bloom: false, grade: false, dof: false },
+    mitjana: { men: 'model', res: 'normal', dynres: false, shadows: 'simple', outline: true, grass: false, stones: true, birds: true, wind: false, water: true, sky: true, reflect: true, terrain: 'flat', trees: 'rich', treeLod: 'near', flora: 'plain', ao: false, bloom: true, grade: true, dof: false },
+    alta: { men: 'model', res: 'normal', dynres: false, shadows: 'csm', outline: true, grass: true, stones: true, birds: true, wind: true, water: true, sky: true, reflect: true, terrain: 'relief', trees: 'rich', treeLod: 'far', flora: 'rich', ao: true, bloom: true, grade: true, dof: true },
+    hd: { men: 'model', res: 'high', dynres: false, shadows: 'csm', outline: true, grass: true, stones: true, birds: true, wind: true, water: true, sky: true, reflect: true, terrain: 'relief', trees: 'rich', treeLod: 'far', flora: 'rich', ao: true, bloom: true, grade: true, dof: true } };
   // The presets are measured without dynamic resolution, so that the numbers compare like with like.
   const preset = (m[1] || '').toLowerCase(), V = window.V3D_VIEW, R3 = V.R3, DUR = 24000, WARM = 2500;
 
