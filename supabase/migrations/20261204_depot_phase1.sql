@@ -74,9 +74,7 @@ grant execute on function public.can_translate() to anon, authenticated;
 
 create or replace function public.depot_items_touch() returns trigger
 language plpgsql as $$ begin new.updated_at = now(); return new; end $$;
-drop trigger if exists depot_items_touch on public.depot_items;
 create trigger depot_items_touch before update on public.depot_items for each row execute function public.depot_items_touch();
-drop trigger if exists depot_stock_touch on public.depot_stock;
 create trigger depot_stock_touch before update on public.depot_stock for each row execute function public.depot_items_touch();
 
 alter table public.depots enable row level security;
@@ -128,3 +126,4 @@ from public.site s, jsonb_array_elements(coalesce(s.value->'items', '[]'::jsonb)
 where s.key = 'depot' and exists (select 1 from public.depots d where d.id = st->>'depot')
 on conflict do nothing;
 
+select (select count(*) from public.depots) as depots, (select count(*) from public.depot_items) as items, (select count(*) from public.depot_stock) as stock;
