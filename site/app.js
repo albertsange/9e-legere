@@ -1338,7 +1338,8 @@
         (sa.delivery === 'ship' ? '<label class="dp-fld"><span>' + esc(t('dp_shipping')) + ' (€)</span>' + inp('shipping', sa.shipping, ' inputmode="decimal"') + '</label>' : '<label class="dp-fld wide"><span>' + esc(t('dp_event')) + '</span>' + inp('event', sa.event) + '</label>') +
         '<label class="dp-fld"><span>' + esc(t('dp_discount')) + ' (€)</span>' + inp('discount', sa.discount, ' inputmode="decimal"') + '</label>' +
         '<label class="dp-fld wide"><span>' + esc(t('dp_note')) + '</span>' + inp('note', sa.note) + '</label>' +
-        '<label class="dp-check"><input type="checkbox" class="dp-sf" data-k="take"' + (sa.take ? ' checked' : '') + '> ' + esc(t('dp_take_stock')) + '</label></fieldset>' +
+        '<label class="dp-check"><input type="checkbox" class="dp-sf" data-k="take"' + (sa.take ? ' checked' : '') + '> ' + esc(t('dp_take_stock')) + '</label>' +
+        '<label class="dp-check"><input type="checkbox" class="dp-sf" data-k="mail"' + (sa.mail !== false ? ' checked' : '') + '> ' + esc(t('dp_mail_buyer')) + '</label></fieldset>' +
       '<div class="dp-sale-sum"><table class="dp-tot">' + dpTotalsHtml(sa) + '</table>' +
         '<p class="muted">' + esc(t((S.dpSeller || {}).invoices ? 'dp_will_inv' : 'dp_will_sum')) + '</p>' +
         '<p class="dp-sale-btns"><button type="button" class="btn-ghost" data-act="dp-sale-preview">' + esc(t('dp_preview')) + '</button>' +
@@ -1379,13 +1380,23 @@
       delivery: sa.delivery, event: sa.event, shipping: dpNum(sa.shipping) || 0, discount: dpNum(sa.discount) || 0, note: sa.note, take_stock: !!sa.take, lang: S.lang };
     track(t('dp_issuing'), sb.rpc('depot_issue', { p: p }).then(q)).then(function (doc) {
       doc = Array.isArray(doc) ? doc[0] : doc;
+      var mail = sa.mail !== false && (p.buyer || {}).email;
       S.sale = null; S.dpDocs = null;
       dpDownload(doc);
+      if (mail) dpMail({ event: 'manual_sale', doc_id: doc.id }, doc);
       return loadPublic().then(function () { location.hash = '#depot-vendes'; render(); });
     }).catch(function (e) {
       var m = String(e && e.message || e);
       if (/SELLER_DETAILS_MISSING/.test(m)) toast(t('dp_need_details'), true); else fail(e);
     });
+  }
+  // e-mails go through the Edge Function depot-mail (Resend); a failure never undoes the sale, it only warns
+  function dpB64(blob) { return blob.arrayBuffer().then(function (b) { var u = new Uint8Array(b), s = ''; for (var i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }); }
+  function dpMail(body, doc) {
+    return (doc ? dpB64(dpPdf(doc)) : Promise.resolve(null)).then(function (b64) {
+      if (b64) body.pdf = b64;
+      return sb.functions.invoke('depot-mail', { body: body });
+    }).then(function (r) { if (r && r.error) throw r.error; if (r && r.data && r.data.sent) toast(t('dp_mailed')); }).catch(function (e) { console.warn(e); toast(t('dp_mail_fail'), true); });
   }
   function dpDownload(doc) {
     var blob = dpPdf(doc), a = document.createElement('a');
@@ -1626,7 +1637,8 @@
     var mine = dpCart().filter(function (x) { return x.depot === did; }), names = {};
     mine.forEach(function (x) { var it = dpItem(x.item); if (it) names[it.id] = dpName(it); });
     var p = { depot_id: did, lines: mine.map(function (x) { return { item_id: x.item, qty: x.qty }; }), pref_delivery: f.pref, address: f.address, note: f.note, lang: S.lang, names: names };
-    track(t('dp_sending'), sb.rpc('depot_order_create', { p: p }).then(q)).then(function () {
+    track(t('dp_sending'), sb.rpc('depot_order_create', { p: p }).then(q)).then(function (o) {
+      o = Array.isArray(o) ? o[0] : o; if (o && o.id) dpMail({ event: 'order_created', order_id: o.id });
       dpCartPut(dpCart().filter(function (x) { return x.depot !== did; })); delete S.cartForm[did]; S.dpOrders = null;
       toast(t('dp_sent')); location.hash = '#depot-comandes';
     }).catch(fail);
@@ -1715,7 +1727,8 @@
       lines: st.lines.map(function (l) { return { item_id: l.item_id, desc: l.desc, qty: dpNum(l.qty) || 0, price: dpNum(l.price) || 0 }; }) };
     track(t('saving'), sb.rpc('depot_order_decide', { oid: oid, p: p }).then(q)).then(function (o) {
       o = Array.isArray(o) ? o[0] : o; delete S.dec[oid]; S.dpOrders = null; S.dpDocs = null;
-      if (accept && o && o.doc_id) return dpDocById(o.doc_id).then(dpDownload).then(function () { return loadPublic(); });
+      if (accept && o && o.doc_id) return dpDocById(o.doc_id).then(function (doc) { dpDownload(doc); dpMail({ event: 'order_decided', order_id: oid }, doc); }).then(function () { return loadPublic(); });
+      dpMail({ event: 'order_decided', order_id: oid });
     }).then(function () { render(); }).catch(function (e) {
       var m = String(e && e.message || e);
       if (/SELLER_DETAILS_MISSING/.test(m)) toast(t('dp_need_details'), true); else if (/EXPIRED/.test(m)) { toast(t('dp_o_expired'), true); S.dpOrders = null; render(); } else fail(e);
@@ -1752,7 +1765,8 @@
     if (act === 'dp-send') { dpSend(el.getAttribute('data-depot')); return true; }
     if (act === 'dp-ocancel') {
       if (!window.confirm(t('dp_ocancel_q'))) return true;
-      track(t('saving'), sb.rpc('depot_order_cancel', { oid: el.getAttribute('data-id') }).then(q)).then(function () { S.dpOrders = null; render(); }).catch(fail);
+      var coid = el.getAttribute('data-id');
+      track(t('saving'), sb.rpc('depot_order_cancel', { oid: coid }).then(q)).then(function () { dpMail({ event: 'order_cancelled', order_id: coid }); S.dpOrders = null; render(); }).catch(fail);
       return true;
     }
     if (act === 'dp-odoc') { track(t('loading'), dpDocById(el.getAttribute('data-id'))).then(function (doc) { if (doc) dpDownload(doc); }).catch(fail); return true; }
