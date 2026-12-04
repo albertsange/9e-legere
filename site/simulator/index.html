@@ -558,7 +558,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <div class="gver" id="verTitle"></div>
   <div id="glangTitle"></div>
 </section>
-<div id="news"><div class="card"><div class="shots"><img class="big" alt="La companyia marxa pel món obert mentre en Biberon explica una història" src="img/news/1.10-world.webp"><img alt="El diari amb les missions i els encàrrecs" src="img/news/1.10-missions.webp"><img alt="L'inventari" src="img/news/1.10-inventory.webp"><img alt="La botiga del sastre" src="img/news/1.10-shop.webp"></div><div class="bd"><div class="ey">Novetat · versió 1.10</div><h3>Ja és aquí la 1.10: el món obert!</h3><p>La companyia del 9e ja no va només de missió en missió: ara camina per Flandes i les Ardenes, d'un poble a l'altre, i el camí és tan important com la batalla.</p><ul><li><b>Món obert</b>: viles, carreteres, miradors, boscos, animals i caça. Obre el mapa (M) i clica un lloc per anar-hi.</li><li><b>Missions secundàries</b>: més de vint encàrrecs de la gent dels pobles i dels oficials, a més de les ordres de la campanya.</li><li><b>Converses amb en Biberon</b>: més de cinquanta històries mentre marxeu, segons el lloc, l'hora i el temps.</li><li><b>Inventari</b>: quaranta objectes per recollir, comprar, vendre o fer fer al taller.</li><li><b>Botigues i tavernes</b>: el sastre, el sabater, el forner, la cantinera… i rumors que et marquen coses al mapa.</li></ul><p>Entra a <b>Campanya → Món obert</b> i digues-me què et sembla!</p><div class="row"><button class="btn-sec" id="newsX">Tancar</button><button class="btn-main" id="newsGo" style="font-size:1rem;padding:.5rem 1.4rem">Anar al món obert</button></div></div><div class="zoom"><img alt=""></div></div></div>
+<div id="news"><div class="card"><div class="shots"><img class="big" alt="La companyia marxa pel món obert mentre en Biberon explica una història" src="img/news/1.10-world.webp"><img alt="El diari amb les missions i els encàrrecs" src="img/news/1.10-missions.webp"><img alt="L'inventari" src="img/news/1.10-inventory.webp"><img alt="La botiga del sastre" src="img/news/1.10-shop.webp"></div><div class="bd"><div id="newsTxt"></div><div class="row"><button class="btn-sec" id="newsX">Tancar</button><button class="btn-main" id="newsGo" style="font-size:1rem;padding:.5rem 1.4rem">Anar al món obert</button></div></div><div class="zoom"><img alt=""></div></div></div>
 <section id="screenLevels" class="screen">
   <div class="lvl-head"><button class="btn-sec" id="btnBackTitle">‹ Enrere</button><h2>Tutorial</h2></div>
   <p id="lvlNote"></p>
@@ -7545,7 +7545,28 @@ LEVELS.push({ n: 10, title: 'Marxant a la guerra', desc: 'Mena una companyia del
 
 const FREE = { build: buildFree };
 const NEWS_KEY = '9eNews_1.10.0';   // 3D port: the 1.10 notice (owner, 4 December 2026)
-function newsShow() { let seen = false; try { seen = !!localStorage.getItem(NEWS_KEY); } catch (e) {} if (!seen) document.getElementById('news').classList.add('show'); }
+// The notice's texts are written from these Catalan sources each time it is shown and whenever the language or the
+// dictionary changes (updVer), so that the innerHTML hook translates every piece, «<b>» included.
+const NEWS_TXT = { ey: 'Novetat · versió 1.10', h: 'Ja és aquí la 1.10: el món obert!',
+  p: 'La companyia del 9e ja no va només de missió en missió: ara camina per Flandes i les Ardenes, d\'un poble a l\'altre, i el camí és tan important com la batalla.',
+  li: ['<b>Món obert</b>: viles, carreteres, miradors, boscos, animals i caça. Obre el mapa (M) i clica un lloc per anar-hi.',
+    '<b>Missions secundàries</b>: més de vint encàrrecs de la gent dels pobles i dels oficials, a més de les ordres de la campanya.',
+    '<b>Converses amb en Biberon</b>: més de cinquanta històries mentre marxeu, segons el lloc, l\'hora i el temps.',
+    '<b>Inventari</b>: quaranta objectes per recollir, comprar, vendre o fer fer al taller.',
+    '<b>Botigues i tavernes</b>: el sastre, el sabater, el forner, la cantinera… i rumors que et marquen coses al mapa.'],
+  end: 'Entra a <b>Campanya → Món obert</b> i digues-me què et sembla!' };
+function newsFill() {
+  const box = document.getElementById('newsTxt'); if (!box) return;
+  const T = x => (typeof i18nTr === 'function' ? i18nTr(x) : x), H = (tag, html) => { const e = document.createElement(tag); e.innerHTML = html; return e; };
+  box.textContent = '';
+  const ey = document.createElement('div'); ey.className = 'ey'; ey.textContent = T(NEWS_TXT.ey); box.appendChild(ey);
+  const h = document.createElement('h3'); h.textContent = T(NEWS_TXT.h); box.appendChild(h);
+  const p = document.createElement('p'); p.textContent = T(NEWS_TXT.p); box.appendChild(p);
+  const ul = document.createElement('ul'); for (const li of NEWS_TXT.li) ul.appendChild(H('li', li)); box.appendChild(ul);
+  box.appendChild(H('p', NEWS_TXT.end));
+}
+newsFill();
+function newsShow() { newsFill(); let seen = false; try { seen = !!localStorage.getItem(NEWS_KEY); } catch (e) {} if (!seen) document.getElementById('news').classList.add('show'); }
 function newsClose() { document.getElementById('news').classList.remove('show'); try { localStorage.setItem(NEWS_KEY, '1'); } catch (e) {} }
 document.getElementById('newsX').onclick = newsClose;
 document.getElementById('newsGo').onclick = () => { newsClose(); if (window.WORLD && WORLD.enter) WORLD.enter(); else showScreen('camp'); };
@@ -7809,6 +7830,7 @@ function updVer() {
   const a = document.getElementById('bootVer'), b = document.getElementById('verTitle');
   if (a) a.textContent = verText(false); if (b) b.textContent = verText(false);
   document.querySelectorAll('.gver[data-v]').forEach(e => { e.textContent = verText(true); });
+  if (typeof newsFill === 'function') newsFill();
 }
 function langRow() {
   const d = document.createElement('div'); d.className = 'glang';
