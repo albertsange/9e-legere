@@ -951,7 +951,7 @@ table.dp-dash-t input.dp-live{width:6.5rem}
 .dp-lines input.dp-n{width:5.5rem}
 .dp-lines td:first-child{width:55%}
 .dp-warn{display:block;color:#a35f00;font-size:.82rem}
-.num{text-align:right;white-space:nowrap}
+.dp-num{text-align:right;white-space:nowrap}
 .dp-sale-sum{border:1px solid var(--line);border-radius:4px;background:var(--sheet);padding:1rem 1.2rem;position:sticky;bottom:0}
 .dp-tot{margin-left:auto;border-collapse:collapse;min-width:0;width:auto}
 .dp-tot th{background:none;border:0;text-align:right;font-weight:400;color:var(--muted);padding:.15rem 1rem}

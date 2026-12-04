@@ -1261,7 +1261,7 @@
         '<div class="table-scroll"><table class="dp-stock dp-docs"><thead><tr><th>' + esc(t('dp_doc_no')) + '</th><th>' + esc(t('dp_doc_date')) + '</th><th>' + esc(t('dp_buyer')) + '</th><th>' + esc(t('dp_depot')) + '</th><th>' + esc(t('dp_total')) + '</th><th>' + esc(t('dp_status')) + '</th><th></th></tr></thead><tbody>' +
         docs.map(function (x) {
           return '<tr class="st-' + esc(x.status) + '"><td><b>' + esc(x.number) + '</b><br><small class="muted">' + esc(t(x.kind === 'invoice' ? 'dp_kind_inv' : 'dp_kind_sum')) + '</small></td><td>' + esc(dpDate(x.created_at)) + '</td>' +
-            '<td>' + esc((x.buyer || {}).name || '—') + '</td><td>' + esc(x.depot_name || '') + '</td><td class="num">' + esc(dpPrice(x.total)) + '</td>' +
+            '<td>' + esc((x.buyer || {}).name || '—') + '</td><td>' + esc(x.depot_name || '') + '</td><td class="dp-num">' + esc(dpPrice(x.total)) + '</td>' +
             '<td><select class="dp-docst" data-id="' + esc(x.id) + '">' + ['issued', 'paid', 'delivered', 'cancelled'].map(function (s) { return '<option value="' + s + '"' + (s === x.status ? ' selected' : '') + '>' + esc(t('dp_st_' + s)) + '</option>'; }).join('') + '</select></td>' +
             '<td><button type="button" class="btn-small" data-act="dp-pdf" data-id="' + esc(x.id) + '">PDF</button></td></tr>';
         }).join('') + '</tbody></table></div>' : '<p class="muted">' + esc(t('dp_no_docs')) + '</p>') + '</section>';
@@ -1304,7 +1304,7 @@
       return '<tr><td><input type="text" class="dp-sf" data-k="lines.' + i + '.desc" value="' + esc(l.desc) + '" aria-label="' + esc(t('dp_desc_l')) + '">' + (warn ? '<small class="dp-warn">' + esc(t('dp_more_than_stock').replace('{n}', st)) + '</small>' : '') + '</td>' +
         '<td><input type="text" inputmode="numeric" class="dp-sf dp-n" data-k="lines.' + i + '.qty" value="' + esc(l.qty) + '" aria-label="' + esc(t('dp_qty')) + '"></td>' +
         '<td><input type="text" inputmode="decimal" class="dp-sf dp-n" data-k="lines.' + i + '.price" value="' + esc(l.price) + '" aria-label="' + esc(t('dp_price')) + '"></td>' +
-        '<td class="num dp-lamt">' + esc(dpPrice((dpNum(l.qty) || 0) * (dpNum(l.price) || 0))) + '</td>' +
+        '<td class="dp-num dp-lamt">' + esc(dpPrice((dpNum(l.qty) || 0) * (dpNum(l.price) || 0))) + '</td>' +
         '<td><button type="button" class="mini del" data-act="dp-sl-del" data-i="' + i + '" aria-label="' + esc(t('remove')) + '">' + BIN + '</button></td></tr>';
     }).join('');
     return head +
