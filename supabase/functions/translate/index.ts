@@ -1,5 +1,5 @@
 // Translates texts of the uniform guide between ca, en, it, fr and de.
-// Only approved administrators may call it (checked with the caller's own session).
+// Only approved administrators and depot managers may call it (checked with the caller's own session).
 // Provider: Anthropic (secret ANTHROPIC_API_KEY) or, if that is missing, DeepL (secret DEEPL_API_KEY).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -56,8 +56,8 @@ Deno.serve(async (req) => {
     const auth = req.headers.get("Authorization") ?? "";
     const anon = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, anon, { global: { headers: { Authorization: auth } } });
-    const { data: isAdmin, error } = await sb.rpc("is_admin");
-    if (error || isAdmin !== true) return json({ error: "forbidden" }, 403);
+    const { data: allowed, error } = await sb.rpc("can_translate");
+    if (error || allowed !== true) return json({ error: "forbidden" }, 403);
 
     const { source, targets, texts } = await req.json();
     if (!LANG[source] || !Array.isArray(targets) || !targets.every((t: string) => LANG[t] && t !== source)) return json({ error: "bad languages" }, 400);

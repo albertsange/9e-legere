@@ -205,8 +205,8 @@
   }
   function rowAttr(listPath, i) { return S.edit ? ' data-row="' + listPath + '" data-ri="' + i + '"' : ''; }
   // pencil next to page titles: enters or leaves edit mode
-  function penBtn() {
-    if (!isAdmin()) return '';
+  function penBtn(ok) {
+    if (!isAdmin() && !ok) return '';
     return '<button type="button" class="pen' + (S.edit ? ' on' : '') + '" data-act="toggle-edit" aria-pressed="' + S.edit + '" aria-label="' + esc(t('edit')) + '" title="' + esc(t('edit')) + '">' + PEN + '</button>';
   }
   function addBtn(listPath, tpl, label) {
@@ -217,7 +217,7 @@
     str: function () { return ''; },
     pair: function () { return ['', '']; },
     reg: function () { return { _new: true, year: '', name: '', parts: [{ label: '', fr: '', tr: { ca: '' } }] }; },
-    depot: function () { var x = { id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: '', place: {} }; x.place[S.lang] = ''; return x; },
+    depot: function () { var x = { id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: '', place: {}, keepers: [] }; x.place[S.lang] = ''; return x; },
     dpstock: function () { return { depot: '', qty: '' }; },
     regpart: function () { return { label: '', fr: '', tr: { ca: '' } }; },
     group: function () { return { title: { ca: '' }, desc: { ca: '' }, figs: [] }; },
@@ -255,8 +255,12 @@
     return Promise.all([
       sb.from('pages').select('*').order('sort'),
       sb.from('site').select('*'),
-      sb.from('squads').select('*').order('name')
+      sb.from('squads').select('*').order('name'),
+      sb.from('depots').select('*').order('sort'),
+      sb.from('depot_items').select('*').order('sort'),
+      sb.from('depot_stock').select('*')
     ]).then(function (r) {
+      try { dpBuild([r[3].data, r[4].data, r[5].data]); } catch (e) { console.warn(e); }
       S.pages = q(r[0]) || [];
       S.site = {}; (q(r[1]) || []).forEach(function (row) { S.site[row.key] = row.value; });
       S.squads = q(r[2]) || [];
@@ -267,7 +271,8 @@
     if (!S.session) { S.profile = null; return Promise.resolve(); }
     return sb.from('profiles').select('*').eq('id', S.session.user.id).maybeSingle().then(function (r) { S.profile = q(r); });
   }
-  function loadPrivate() {
+  function loadPrivate() { return dpLoadKeepers().then(loadPrivate0); }
+  function loadPrivate0() {
     S.priv = {}; S.insp = []; S.findings = {}; S.privReady = false;
     if (!isMember()) { S.privReady = true; return Promise.resolve(); }
     return Promise.all([sb.from('page_private').select('*'), sb.from('inspections').select('*').order('sort'), sb.from('inspection_findings').select('*').order('sort')]).then(function (r) {
@@ -339,6 +344,7 @@
           return '<li><a href="#' + x[0] + '" data-sec="' + x[0] + '"><span>' + esc(t(x[1])) + '</span></a></li>';
         }).join('') + '</ol></li>' : '') +
       mi('depot', 'depot', '▦', L((S.site.depot || {}).title) || t('depot')) +
+      (dpCanEdit() ? mi('depot-tauler', 'depot-tauler', '·', t('dp_mine')) : '') +
       (isMember() ? mi('simulator', 'simulator', '▶', L((S.site.simulator || {}).title) || t('sim_title')) : '') + '</ol>' +
       '<p>' + esc(t('enc')) + ' · ' + esc(t('index')) + '</p><ol class="menu-items">' + S.children[''].map(nav).join('') + '</ol>' +
       '<ol class="extra">' + mi('regulacions', 'regulacions', '§', L((S.site.regs || {}).title) || t('regs_page')) +
@@ -374,7 +380,7 @@
   /* ------------------------------------------------------------------ routing */
   function routeId() { return (decodeURIComponent((location.hash || '').replace(/^#/, '')) || 'home').split('~')[0]; }
   function routeAnchor() { var h = decodeURIComponent((location.hash || '').replace(/^#/, '')); return h.indexOf('~') > -1 ? h.slice(h.indexOf('~') + 1) : ''; }
-  var SPECIAL = { home: 1, enciclopedia: 1, decisions: 1, fonts: 1, regulacions: 1, simulator: 1, depot: 1, registre: 1, compte: 1, gestio: 1, nova: 1, contrasenya: 1 };
+  var SPECIAL = { home: 1, enciclopedia: 1, decisions: 1, fonts: 1, regulacions: 1, simulator: 1, depot: 1, 'depot-tauler': 1, registre: 1, compte: 1, gestio: 1, nova: 1, contrasenya: 1 };
 
   function draftKeyFor(id) { if (isDepotRoute(id)) return 'depot'; var blk = { home: 1, enciclopedia: 1, decisions: 1, fonts: 1, simulator: 1, regulacions: 1 }; if (SPECIAL[id] && !blk[id]) return null; return S.byId[id] || blk[id] ? id : null; }
   function makeDraft(id) {
@@ -395,7 +401,8 @@
       ['decisions', 'fonts', 'simulator'].forEach(function (k) { s[k] = s[k] || {}; s[k].title = s[k].title || { ca: '' }; s[k].html = s[k].html || { ca: '' }; });
       s.regs = s.regs || {}; ['title', 'intro_r', 'intro_i'].forEach(function (k) { s.regs[k] = s.regs[k] || { ca: '' }; });
       s.depot = s.depot || {}; ['title', 'intro'].forEach(function (k) { s.depot[k] = s.depot[k] || { ca: '' }; });
-      s.depot.depots = s.depot.depots || []; s.depot.items = s.depot.items || [];
+      delete s.depot.depots; delete s.depot.items;
+      if (id === 'depot') S.draft.dep = clone(S.depot);
     }
     prefillLang();
   }
@@ -495,7 +502,7 @@
   function render() {
     if (!S.ready) return;
     var id = routeId();
-    if (S.edit && isAdmin()) {
+    if (S.edit && (isAdmin() || (isDepotRoute(id) && dpCanEdit()))) {
       var key = draftKeyFor(id);
       if (key && (!S.draft || S.draftKey !== key)) makeDraft(key);
       if (!key) S.draft = null;
@@ -523,7 +530,7 @@
     loadGaiters();
     hubCarousel();
     Array.prototype.forEach.call(document.querySelectorAll('#menu-body a[data-sec]'), function (a) {
-      var on = a.getAttribute('data-sec') === (isDepotRoute(id) ? 'depot' : id);
+      var on = a.getAttribute('data-sec') === (isDepotRoute(id) && id !== 'depot-tauler' ? 'depot' : id);
       a.classList.toggle('active', on);
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
@@ -619,7 +626,7 @@
     var V = function (k, d) { var v = S.edit ? ((h[k] || {})[S.lang] || L(h[k])) : L(h[k]); return plain(v || '') ? v : esc(t(d)); };
     var tops = S.children[''] || [], secs = tops.filter(isSection);
     var nItems = S.pages.filter(function (p) { return !isSection(p.id); }).length;
-    var dp = site.depot || {}, nProd = (dp.items || []).length, nDep = (dp.depots || []).length;
+    var dp = site.depot || {}, nProd = S.depot.items.length, nDep = S.depot.depots.length;
     var mine = (S.profile && S.profile.esquadra) || '';
     var who = S.profile ? (S.profile.nom_guerre || S.profile.first_name || '') : '';
     var mods = [
@@ -744,13 +751,57 @@
       '</section>';
   }
 
-  /* ------------------------------------------------------------------ Depot: public catalogue of what the 9e depots hold (no purchase yet)
-     Data lives in site.depot = { title{}, intro{}, depots:[{id, name, place{}}],
-       items:[{id, name{}, price, desc{}, photos:[url], page, ver, stock:[{depot, qty}]}] }.
+  /* ------------------------------------------------------------------ Depot: public catalogue of what the 9e depots hold (purchase not built yet)
+     Tables (migration 20261204_depot_phase1): depots, depot_keepers, depot_items, depot_stock. Title and intro stay in site.depot.
+     In memory: S.depot = { depots:[{id, name, place{}, keepers:[profile ids]}],
+       items:[{id, name{}, price (text), desc{}, photos:[url], page, ver, created_by, stock:[{depot, qty (text)}]}] }.
+     Editing works on S.draft.dep (a copy) and dpStore() writes the differences back.
+     Keepers (depot managers) edit the products and stock of their depots; administrators edit everything.
      "Add to cart" and "Order" are placeholders: they do nothing on purpose. */
-  function isDepotRoute(id) { return id === 'depot' || String(id).indexOf('depot/') === 0; }
-  function dpData() { var site = S.edit && S.draft && S.draft.site ? S.draft.site : S.site; return site.depot || {}; }
+  S.depot = { depots: [], items: [] }; S.dpKeep = [];
+  function isDepotRoute(id) { return id === 'depot' || id === 'depot-tauler' || String(id).indexOf('depot/') === 0; }
+  function dpBuild(rows) {
+    var deps = (rows[0] || []).map(function (d) { return { id: d.id, name: d.name || '', place: d.place || {}, keepers: [] }; });
+    var stock = rows[2] || [];
+    var items = (rows[1] || []).map(function (r) {
+      return { id: r.id, name: r.name || {}, price: r.price == null ? '' : String(r.price), desc: r.descr || {}, photos: r.photos || [], page: r.page || '', ver: r.ver || '', created_by: r.created_by || null,
+        stock: stock.filter(function (s) { return s.item_id === r.id; }).map(function (s) { return { depot: s.depot_id, qty: s.qty == null ? '' : String(s.qty) }; }) };
+    });
+    S.depot = { depots: deps, items: items };
+    dpAttachKeepers();
+  }
+  function dpAttachKeepers() {
+    S.depot.depots.forEach(function (d) { d.keepers = S.dpKeep.filter(function (k) { return k.depot_id === d.id; }).map(function (k) { return k.profile_id; }); });
+  }
+  function dpLoadKeepers() {
+    if (!S.session) { S.dpKeep = []; dpAttachKeepers(); return Promise.resolve(); }
+    return sb.from('depot_keepers').select('depot_id,profile_id').then(function (r) { S.dpKeep = r.error ? [] : (r.data || []); dpAttachKeepers(); }).catch(function () { S.dpKeep = []; });
+  }
+  function dpMe() { return S.session ? S.session.user.id : null; }
+  // depots the viewer manages (administrators: all of them)
+  function dpMine(dd) {
+    var deps = (dd || S.depot).depots || [], me = dpMe();
+    if (isAdmin()) return deps.map(function (d) { return d.id; });
+    if (!me || !isMember()) return [];
+    return deps.filter(function (d) { return (d.keepers || []).indexOf(me) > -1; }).map(function (d) { return d.id; });
+  }
+  function dpIsKeeper() { return isMember() && S.dpKeep.some(function (k) { return k.profile_id === dpMe(); }); }
+  function dpCanEdit() { return isAdmin() || dpIsKeeper(); }
+  function dpCanItem(it, mine) {
+    if (isAdmin()) return true;
+    if (!dpIsKeeper()) return false;
+    if (it._new || it.created_by === dpMe()) return true;
+    return (it.stock || []).some(function (s) { return mine.indexOf(s.depot) > -1; });
+  }
+  // renders fn() with editing switched off when the viewer may not edit that part
+  function dpEd(on, fn) { var e = S.edit; S.edit = !!(e && on); try { return fn(); } finally { S.edit = e; } }
+  function dpData() {
+    var site = S.edit && S.draft && S.draft.site ? S.draft.site : S.site, base = site.depot || {};
+    var dep = S.edit && S.draft && S.draft.dep ? S.draft.dep : S.depot;
+    return { title: base.title, intro: base.intro, depots: dep.depots || [], items: dep.items || [] };
+  }
   function dpNum(v) { var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isNaN(n) ? null : n; }
+  function dpInt(v) { var n = parseInt(String(v == null ? '' : v), 10); return isNaN(n) ? null : Math.max(0, n); }
   function dpPrice(v) {
     var n = dpNum(v); if (n == null) return '';
     try { return new Intl.NumberFormat(S.lang, { style: 'currency', currency: 'EUR' }).format(n); } catch (e) { return n.toFixed(2) + ' €'; }
@@ -761,6 +812,7 @@
   function dpName(it) { return plain(L(it.name)) || ((S.byId[it.page] || {}).name) || t('dp_untitled'); }
   function dpDepot(d, id) { return (d.depots || []).filter(function (x) { return x.id === id; })[0] || null; }
   function dpDepName(dep) { return dep ? (plain(dep.name) || '—') : '—'; }
+  function dpNewId(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
   // availability: rows without a quantity count as "available, number not given"
   function dpAvail(d, it) {
     var rows = (it.stock || []).filter(function (s) { return s.depot && dpDepot(d, s.depot); });
@@ -788,14 +840,21 @@
     return src ? '<img class="' + cls + '" src="' + imgSrc(src) + '" alt="" loading="lazy">' : '<span class="img-ph ' + cls + '" aria-hidden="true"></span>';
   }
   function dpItemImg(it) { var p = S.byId[it.page]; return (it.photos || [])[0] || (p ? (p.card || p.image) : ''); }
+  function dpPen() { return dpCanEdit() ? penBtn(true) : ''; }
+  function dpCrumb(d, tail) {
+    return '<p class="crumb"><a href="#">' + esc(t('home')) + '</a> <span aria-hidden="true">/</span> ' +
+      (tail ? '<a href="#depot">' + esc(plain(L(d.title)) || t('depot')) + '</a> <span aria-hidden="true">/</span> ' + esc(tail) : esc(plain(L(d.title)) || t('depot'))) + '</p>';
+  }
+  function dpMineLink() { return dpCanEdit() ? '<a class="btn-ghost dp-mine-l" href="#depot-tauler">' + esc(t('dp_mine')) + '</a>' : ''; }
 
   function depotView(id) {
     var d = dpData();
+    if (id === 'depot-tauler') return depotDashView(d);
     if (id !== 'depot') return depotItemView(d, id.slice(6));
-    var E = S.edit, lg = S.lang, items = d.items || [], deps = d.depots || [];
+    var E = S.edit, lg = S.lang, items = d.items, deps = d.depots, admin = isAdmin();
     var st = S.dp = S.dp || { q: '', cat: '', dep: '', sort: 'name', view: dpLs('9e-depot-view') === 'list' ? 'list' : 'grid' };
-    var title = E ? (d.title || {})[lg] : (L(d.title) || t('depot'));
-    var intro = E ? (d.intro || {})[lg] : (L(d.intro) || t('dp_intro_def'));
+    var title = E && admin ? (d.title || {})[lg] : (L(d.title) || t('depot'));
+    var intro = E && admin ? (d.intro || {})[lg] : (L(d.intro) || t('dp_intro_def'));
     var cats = {};
     items.forEach(function (it) { var c = dpTop(it.page); if (c) cats[c] = dpCatName(c); });
     var list = items.map(function (it, i) { return { it: it, i: i, name: dpName(it), price: dpNum(it.price) }; });
@@ -826,23 +885,32 @@
         '<div class="dp-buy"><span class="dp-price">' + esc(dpPrice(it.price) || t('dp_noprice')) + '</span>' +
         '<button type="button" class="btn dp-cart" data-act="dp-cart">' + esc(t('dp_cart')) + '</button></div></li>';
     }).join('');
-    var depEd = '';
-    if (E) {
-      depEd = '<section class="dp-deps-ed"><h3 class="sum-h">' + esc(t('dp_depots_h')) + '</h3><table class="dp-stock"><thead><tr><th>' + esc(t('dp_depot_name')) + '</th><th>' + esc(t('dp_place')) + '</th><th></th></tr></thead><tbody>' +
-        deps.map(function (x, j) {
-          var p = 'site.depot.depots.' + j;
-          return '<tr><td><input type="text" data-path="' + p + '.name" value="' + esc(x.name || '') + '" placeholder="' + esc(t('dp_depot_name')) + '"></td><td>' +
-            F(p + '.place.' + lg, (x.place || {})[lg], 'span', 'dp-place-ed', { raw: 1, single: 1, ph: t('dp_place') }) + '</td><td>' + listBtns('site.depot.depots', j) + '</td></tr>';
-        }).join('') + '</tbody></table>' + addBtn('site.depot.depots', 'depot', 'dp_add_depot') + '</section>';
-    }
-    return '<section class="view depot" data-view="depot"><p class="crumb"><a href="#">' + esc(t('home')) + '</a> <span aria-hidden="true">/</span> ' + esc(plain(L(d.title)) || t('depot')) + '</p>' +
-      '<div class="piece-head">' + F('site.depot.title.' + lg, title, 'h2', 'page-title', { raw: 1, single: 1, attr: ' tabindex="-1"' }) + penBtn() + '</div>' +
-      F('site.depot.intro.' + lg, intro, 'div', 'dp-intro', { raw: 1, ph: t('dp_intro_def') }) +
+    var depEd = E && admin ? depotsEditor(deps) : '';
+    return '<section class="view depot" data-view="depot">' + dpCrumb(d) +
+      '<div class="piece-head">' + dpEd(admin, function () { return F('site.depot.title.' + lg, title, 'h2', 'page-title', { raw: 1, single: 1, attr: ' tabindex="-1"' }); }) + dpPen() + dpMineLink() + '</div>' +
+      dpEd(admin, function () { return F('site.depot.intro.' + lg, intro, 'div', 'dp-intro', { raw: 1, ph: t('dp_intro_def') }); }) +
       depEd +
-      (E ? '<p><button type="button" class="btn" data-act="dp-new">+ ' + esc(t('dp_new')) + '</button></p>' : '') +
+      (E && dpCanEdit() ? '<p><button type="button" class="btn" data-act="dp-new">+ ' + esc(t('dp_new')) + '</button></p>' : '') +
       (items.length ? tools + '<ul class="dp-items dp-' + st.view + '">' + cards + '</ul><p class="dp-none muted" hidden>' + esc(t('dp_none')) + '</p>'
         : '<p class="muted">' + esc(t('dp_empty')) + '</p>') +
       '</section>';
+  }
+  // administrators: depots with their name, location and keepers
+  function depotsEditor(deps) {
+    var lg = S.lang, dir = S.dir || [];
+    if (!S.dir) loadDir().then(function () { if (S.edit && routeId() === 'depot') { syncDraft(); keepScroll(render); } }).catch(function () {});
+    var nm = function (pid) { var m = dir.filter(function (x) { return x.id === pid; })[0]; return m ? dirName(m) : '…'; };
+    return '<section class="dp-deps-ed"><h3 class="sum-h">' + esc(t('dp_depots_h')) + '</h3><p class="muted">' + esc(t('dp_keepers_hint')) + '</p><table class="dp-stock"><thead><tr><th>' + esc(t('dp_depot_name')) + '</th><th>' + esc(t('dp_place')) + '</th><th>' + esc(t('dp_keepers')) + '</th><th></th></tr></thead><tbody>' +
+      deps.map(function (x, j) {
+        var p = 'dep.depots.' + j, ks = x.keepers || [];
+        var sorted = dir.slice().sort(function (a, b) { return dirName(a).localeCompare(dirName(b), lg); });
+        return '<tr><td><input type="text" data-path="' + p + '.name" value="' + esc(x.name || '') + '" placeholder="' + esc(t('dp_depot_name')) + '"></td><td>' +
+          F(p + '.place.' + lg, (x.place || {})[lg], 'span', 'dp-place-ed', { raw: 1, single: 1, ph: t('dp_place') }) + '</td><td>' +
+          '<details class="dp-kpick"><summary class="btn-small">' + esc(ks.length ? ks.map(nm).join(', ') : t('dp_keepers_none')) + '</summary><div class="acct-pop dp-kpop">' +
+            (sorted.length ? sorted.map(function (m) {
+              return '<label><input type="checkbox" class="dp-kp" data-j="' + j + '" data-pid="' + esc(m.id) + '"' + (ks.indexOf(m.id) > -1 ? ' checked' : '') + '> ' + esc(dirName(m)) + '</label>';
+            }).join('') : '<p class="muted">' + esc(t('loading')) + '</p>') + '</div></details></td><td>' + listBtns('dep.depots', j) + '</td></tr>';
+      }).join('') + '</tbody></table>' + addBtn('dep.depots', 'depot', 'dp_add_depot') + '</section>';
   }
   function dpFilter() {
     var box = main.querySelector('.dp-items'); if (!box) return;
@@ -857,12 +925,50 @@
     var e = main.querySelector('.dp-none'); if (e) e.hidden = n > 0;
   }
 
+  // keepers' dashboard: the products and stock of each depot they manage
+  function depotDashView(d) {
+    var head = dpCrumb(d, t('dp_mine'));
+    if (!dpCanEdit()) return '<section class="view">' + head + '<h2 class="page-title" tabindex="-1">' + esc(t('dp_mine')) + '</h2><p class="muted">' + esc(t('dp_not_keeper')) + '</p></section>';
+    var E = S.edit, mine = dpMine(d), lg = S.lang;
+    var blocks = mine.map(function (did) {
+      var dep = dpDepot(d, did), rows = [];
+      d.items.forEach(function (it, i) { (it.stock || []).forEach(function (s, j) { if (s.depot === did) rows.push({ it: it, i: i, j: j, s: s }); }); });
+      rows.sort(function (a, b) { return dpName(a.it).localeCompare(dpName(b.it), lg); });
+      var units = 0, unknown = 0;
+      rows.forEach(function (r) { var n = dpInt(r.s.qty); if (n == null) unknown++; else units += n; });
+      var others = d.items.filter(function (it) { return !(it.stock || []).some(function (s) { return s.depot === did; }); });
+      return '<section class="dp-dash"><h3 class="dp-dash-h">' + esc(dpDepName(dep)) + (plain(L(dep.place)) ? ' <span class="muted">· ' + esc(plain(L(dep.place))) + '</span>' : '') + '</h3>' +
+        '<p class="dp-kpis"><span><b>' + rows.length + '</b> ' + esc(t('dp_k_products')) + '</span><span><b>' + units + '</b> ' + esc(t('dp_k_units')) + '</span>' +
+          (unknown ? '<span><b>' + unknown + '</b> ' + esc(t('dp_k_unknown')) + '</span>' : '') + '</p>' +
+        (rows.length ? '<table class="dp-stock dp-dash-t"><thead><tr><th></th><th>' + esc(t('dp_product')) + '</th><th>' + esc(t('dp_price')) + '</th><th>' + esc(t('dp_units')) + '</th>' + (E ? '<th></th>' : '') + '</tr></thead><tbody>' +
+          rows.map(function (r) {
+            var P = 'dep.items.' + r.i, n = dpInt(r.s.qty), canIt = dpCanItem(r.it, mine);
+            return '<tr class="' + (n === 0 ? 'out' : '') + '"><td>' + dpThumb(dpItemImg(r.it), 'dp-dash-img') + '</td>' +
+              '<td><a href="#depot/' + encodeURIComponent(r.it.id) + '">' + esc(dpName(r.it)) + '</a></td>' +
+              '<td>' + (E && canIt ? '<input type="text" inputmode="decimal" size="6" data-path="' + P + '.price" value="' + esc(r.it.price) + '"> €' : esc(dpPrice(r.it.price) || '—')) + '</td>' +
+              '<td>' + (E ? '<input type="text" inputmode="numeric" size="4" data-path="' + P + '.stock.' + r.j + '.qty" value="' + esc(r.s.qty) + '" placeholder="?">' : (n == null ? '—' : esc(n === 0 ? t('dp_out') : n))) + '</td>' +
+              (E ? '<td><button type="button" class="mini del" data-act="dp-unstock" data-i="' + r.i + '" data-j="' + r.j + '" title="' + esc(t('dp_unstock')) + '" aria-label="' + esc(t('dp_unstock')) + '">' + BIN + '</button></td>' : '') + '</tr>';
+          }).join('') + '</tbody></table>' : '<p class="muted">' + esc(t('dp_dash_empty')) + '</p>') +
+        (E ? '<p class="dp-dash-add"><button type="button" class="btn-small" data-act="dp-new" data-depot="' + esc(did) + '">+ ' + esc(t('dp_new')) + '</button>' +
+          (others.length ? ' <select class="dp-addex" data-depot="' + esc(did) + '"><option value="">' + esc(t('dp_add_existing')) + '</option>' +
+            others.map(function (it) { return '<option value="' + esc(it.id) + '">' + esc(dpName(it)) + '</option>'; }).join('') + '</select>' : '') + '</p>' : '') +
+        '</section>';
+    }).join('');
+    return '<section class="view depot-dash" data-view="depot">' + head +
+      '<div class="piece-head"><h2 class="page-title" tabindex="-1">' + esc(t('dp_mine')) + '</h2>' + dpPen() + '</div>' +
+      '<p class="muted">' + esc(t(E ? 'dp_dash_hint_e' : 'dp_dash_hint')) + '</p>' +
+      (mine.length ? blocks : '<p class="muted">' + esc(t('dp_no_deps')) + '</p>') + '</section>';
+  }
+
   function depotItemView(d, iid) {
-    var items = d.items || [], i = -1;
+    var items = d.items, i = -1;
     items.forEach(function (x, k) { if (x.id === iid) i = k; });
-    var crumb0 = '<p class="crumb"><a href="#">' + esc(t('home')) + '</a> <span aria-hidden="true">/</span> <a href="#depot">' + esc(plain(L(d.title)) || t('depot')) + '</a>';
-    if (i < 0) return '<section class="view">' + crumb0 + '</p><h2 class="page-title" tabindex="-1">' + esc(t('not_found')) + '</h2><p><a href="#depot">' + esc(t('dp_back')) + '</a></p></section>';
-    var it = items[i], E = S.edit, lg = S.lang, P = 'site.depot.items.' + i, pg = S.byId[it.page], deps = d.depots || [];
+    if (i < 0) return '<section class="view">' + dpCrumb(d, t('not_found')) + '<h2 class="page-title" tabindex="-1">' + esc(t('not_found')) + '</h2><p><a href="#depot">' + esc(t('dp_back')) + '</a></p></section>';
+    var it = items[i], mine = dpMine(d), can = dpCanItem(it, mine);
+    return dpEd(can, function () { return depotItemInner(d, it, i, mine); });
+  }
+  function depotItemInner(d, it, i, mine) {
+    var E = S.edit, lg = S.lang, P = 'dep.items.' + i, pg = S.byId[it.page], deps = d.depots;
     var name = dpName(it), av = dpAvail(d, it), top = dpTop(it.page), photos = it.photos || [];
     // gallery: the product photos, or the guide picture when there are none
     var pics = photos.length ? photos : (pg && (pg.image || pg.card) ? [pg.image || pg.card] : []);
@@ -879,25 +985,26 @@
       }).join('') + '</ol><button type="button" class="add-btn" data-act="dp-photos" data-list="' + P + '.photos">+ ' + esc(t('dp_add_photos')) + '</button></div>';
     }
     gal += '</div>';
-    // where it is: one row per depot
+    // where it is: one row per depot; keepers edit only the rows of their own depots
     var stock = it.stock || [];
+    var known = stock.filter(function (s) { return dpDepot(d, s.depot); });
+    var roRow = function (s) {
+      var dep = dpDepot(d, s.depot), n = dpNum(s.qty);
+      return '<tr class="' + (n === 0 ? 'out' : '') + '"><td>' + esc(dpDepName(dep)) + '</td><td>' + esc(plain(L(dep.place))) + '</td><td>' + (n == null ? '—' : esc(n === 0 ? t('dp_out') : n)) + '</td>' + (E ? '<td></td>' : '') + '</tr>';
+    };
     var where = E
-      ? '<table class="dp-stock"><thead><tr><th>' + esc(t('dp_depot')) + '</th><th>' + esc(t('dp_units')) + '</th><th></th></tr></thead><tbody>' + stock.map(function (s, j) {
-          var sp = P + '.stock.' + j;
-          return '<tr><td><select data-path="' + sp + '.depot"><option value="">—</option>' + deps.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === s.depot ? ' selected' : '') + '>' + esc(dpDepName(x)) + '</option>'; }).join('') + '</select></td>' +
-            '<td><input type="text" inputmode="numeric" size="5" data-path="' + sp + '.qty" value="' + esc(s.qty == null ? '' : s.qty) + '"></td><td>' + listBtns(P + '.stock', j) + '</td></tr>';
-        }).join('') + '</tbody></table>' + addBtn(P + '.stock', 'dpstock', 'dp_add_stock') + (deps.length ? '' : '<p class="muted">' + esc(t('dp_no_deps')) + '</p>')
-      : (stock.filter(function (s) { return dpDepot(d, s.depot); }).length
-        ? '<table class="dp-stock"><thead><tr><th>' + esc(t('dp_depot')) + '</th><th>' + esc(t('dp_place')) + '</th><th>' + esc(t('dp_units')) + '</th></tr></thead><tbody>' +
-          stock.filter(function (s) { return dpDepot(d, s.depot); }).map(function (s) {
-            var dep = dpDepot(d, s.depot), n = dpNum(s.qty);
-            return '<tr class="' + (n === 0 ? 'out' : '') + '"><td>' + esc(dpDepName(dep)) + '</td><td>' + esc(plain(L(dep.place))) + '</td><td>' + (n == null ? '—' : esc(n === 0 ? t('dp_out') : n)) + '</td></tr>';
-          }).join('') + '</tbody></table>'
+      ? '<table class="dp-stock"><thead><tr><th>' + esc(t('dp_depot')) + '</th><th>' + esc(t('dp_place')) + '</th><th>' + esc(t('dp_units')) + '</th><th></th></tr></thead><tbody>' + stock.map(function (s, j) {
+          if (s.depot && dpDepot(d, s.depot) && mine.indexOf(s.depot) < 0) return roRow(s);
+          var sp = P + '.stock.' + j, dep = dpDepot(d, s.depot);
+          return '<tr><td><select data-path="' + sp + '.depot"><option value="">—</option>' + deps.filter(function (x) { return mine.indexOf(x.id) > -1; }).map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === s.depot ? ' selected' : '') + '>' + esc(dpDepName(x)) + '</option>'; }).join('') + '</select></td>' +
+            '<td>' + esc(dep ? plain(L(dep.place)) : '') + '</td><td><input type="text" inputmode="numeric" size="5" data-path="' + sp + '.qty" value="' + esc(s.qty == null ? '' : s.qty) + '" placeholder="?"></td><td>' + listBtns(P + '.stock', j) + '</td></tr>';
+        }).join('') + '</tbody></table>' + (mine.length ? addBtn(P + '.stock', 'dpstock', 'dp_add_stock') : '') + (deps.length ? '' : '<p class="muted">' + esc(t('dp_no_deps')) + '</p>')
+      : (known.length ? '<table class="dp-stock"><thead><tr><th>' + esc(t('dp_depot')) + '</th><th>' + esc(t('dp_place')) + '</th><th>' + esc(t('dp_units')) + '</th></tr></thead><tbody>' + known.map(roRow).join('') + '</tbody></table>'
         : '<p class="muted">' + esc(t('dp_tbc')) + '</p>');
     var pageOpts = S.order.filter(function (x) { return !isSection(x); }).map(function (x) { return S.byId[x]; })
       .sort(function (a, b) { return String(a.name).localeCompare(String(b.name), lg); });
     var vs = dpVersions(it.page);
-    var info = '<div class="dp-info"><div class="piece-head">' + F(P + '.name.' + lg, E ? (it.name || {})[lg] : name, 'h2', 'page-title dp-title', { raw: 1, single: 1, ph: t('dp_name_ph'), attr: ' tabindex="-1"' }) + penBtn() + '</div>' +
+    var info = '<div class="dp-info"><div class="piece-head">' + F(P + '.name.' + lg, E ? (it.name || {})[lg] : name, 'h2', 'page-title dp-title', { raw: 1, single: 1, ph: t('dp_name_ph'), attr: ' tabindex="-1"' }) + dpPen() + '</div>' +
       (top ? '<p class="dp-cat">' + esc(dpCatName(top)) + '</p>' : '') +
       (E ? '<label class="dp-fld"><span>' + esc(t('dp_price')) + ' (€)</span><input type="text" inputmode="decimal" data-path="' + P + '.price" value="' + esc(it.price == null ? '' : it.price) + '"></label>' +
            '<label class="dp-fld"><span>' + esc(t('dp_guide_item')) + '</span><select class="dp-resel" data-path="' + P + '.page"><option value="">' + esc(t('dp_guide_none')) + '</option>' +
@@ -912,7 +1019,7 @@
       '<h3 class="sum-h">' + esc(t('dp_where')) + '</h3>' + where +
       (E ? '<p><button type="button" class="btn-danger" data-act="dp-del" data-i="' + i + '">' + esc(t('dp_del')) + '</button></p>' : '') + '</div>';
     var desc = E || plain(L(it.desc)) ? '<section class="dp-sec"><h3 class="sum-h">' + esc(t('dp_desc')) + '</h3>' + F(P + '.desc.' + lg, E ? (it.desc || {})[lg] : L(it.desc), 'div', 'dp-desc', { pid: it.page }) + '</section>' : '';
-    return '<section class="view depot-item" data-view="depot">' + crumb0 + ' <span aria-hidden="true">/</span> ' + esc(name) + '</p>' +
+    return '<section class="view depot-item" data-view="depot">' + dpCrumb(d, name) +
       '<div class="dp-detail">' + gal + info + '</div>' + desc + dpRefHtml(it) + '</section>';
   }
   // what the uniform guide says about the item: the page lead and the pattern the product corresponds to (years, text, measures)
@@ -935,18 +1042,79 @@
       '<h4 class="dp-ref-t"><a href="#' + esc(pg.id) + '" lang="fr">' + esc(pg.name || pg.id) + '</a></h4>' + body +
       '<p><a class="tlink" href="#' + esc(pg.id) + '">' + esc(t('dp_ref_more')) + '</a></p></div></div></section>';
   }
+
+  // writes the edited copy (S.draft.dep) back to the tables: only what changed, in an order the foreign keys accept
+  function dpStore(nd, od) {
+    var admin = isAdmin(), jobs = [];
+    var run = function (p) { return p.then(q); };
+    var same = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); };
+    var oDep = {}, nDep = {}, oIt = {}, nIt = {};
+    od.depots.forEach(function (x) { oDep[x.id] = x; }); nd.depots.forEach(function (x) { nDep[x.id] = x; });
+    od.items.forEach(function (x) { oIt[x.id] = x; }); nd.items.forEach(function (x) { nIt[x.id] = x; });
+    var chain = Promise.resolve();
+    var then = function (fn) { chain = chain.then(fn); };
+    if (admin) {
+      var depRows = nd.depots.map(function (x, k) { return { id: x.id, name: plain(x.name) || '', place: x.place || {}, sort: k }; })
+        .filter(function (r, k) { var o = oDep[r.id]; return !o || o.name !== r.name || !same(o.place || {}, r.place) || od.depots.indexOf(o) !== k; });
+      if (depRows.length) then(function () { return run(sb.from('depots').upsert(depRows)); });
+      then(function () {
+        var ps = [];
+        nd.depots.forEach(function (x) {
+          var was = (oDep[x.id] || {}).keepers || [], now = x.keepers || [];
+          var add = now.filter(function (p) { return was.indexOf(p) < 0; }).map(function (p) { return { depot_id: x.id, profile_id: p }; });
+          if (add.length) ps.push(run(sb.from('depot_keepers').insert(add)));
+          was.filter(function (p) { return now.indexOf(p) < 0; }).forEach(function (p) { ps.push(run(sb.from('depot_keepers').delete().eq('depot_id', x.id).eq('profile_id', p))); });
+        });
+        return Promise.all(ps);
+      });
+    }
+    var itRow = function (x, k) { return { id: x.id, name: x.name || {}, price: dpNum(x.price), descr: x.desc || {}, photos: x.photos || [], page: x.page || null, ver: x.ver || '', sort: k }; };
+    var itemRows = nd.items.map(itRow).filter(function (r, k) { var o = oIt[r.id]; return !o || !same(itRow(o, od.items.indexOf(o)), r); });
+    if (itemRows.length) then(function () { return run(sb.from('depot_items').upsert(itemRows)); });
+    then(function () {
+      var ps = [];
+      nd.items.forEach(function (x) {
+        var was = {}, now = {};
+        ((oIt[x.id] || {}).stock || []).forEach(function (s) { if (s.depot) was[s.depot] = dpInt(s.qty); });
+        (x.stock || []).forEach(function (s) { if (s.depot && nDep[s.depot]) now[s.depot] = dpInt(s.qty); });
+        var up = Object.keys(now).filter(function (k) { return !(k in was) || was[k] !== now[k]; }).map(function (k) { return { item_id: x.id, depot_id: k, qty: now[k] }; });
+        if (up.length) ps.push(run(sb.from('depot_stock').upsert(up)));
+        Object.keys(was).filter(function (k) { return !(k in now); }).forEach(function (k) { ps.push(run(sb.from('depot_stock').delete().eq('item_id', x.id).eq('depot_id', k))); });
+      });
+      return Promise.all(ps);
+    });
+    var gone = od.items.filter(function (x) { return !nIt[x.id]; }).map(function (x) { return x.id; });
+    if (gone.length) then(function () { return run(sb.from('depot_items').delete().in('id', gone)); });
+    var goneD = od.depots.filter(function (x) { return !nDep[x.id]; }).map(function (x) { return x.id; });
+    if (admin && goneD.length) then(function () { return run(sb.from('depots').delete().in('id', goneD)); });
+    return chain.then(function () { return dpLoadKeepers(); });
+  }
+
   document.addEventListener('input', function (e) {
     if (!e.target.classList || !e.target.classList.contains('dp-q')) return;
     S.dp.q = e.target.value; dpFilter();
   });
   document.addEventListener('change', function (e) {
     var el = e.target;
-    if (el.classList && el.classList.contains('dp-f')) {
+    if (!el.classList) return;
+    if (el.classList.contains('dp-f')) {
       var k = el.getAttribute('data-k'); S.dp[k] = el.value;
       if (k === 'sort') { if (S.draft) syncDraft(); keepScroll(render); } else dpFilter();
       return;
     }
-    if (el.classList && el.classList.contains('dp-resel') && S.draft) { syncDraft(); S.dirty = true; keepScroll(render); }
+    if (!S.draft || !S.draft.dep) return;
+    if (el.classList.contains('dp-resel')) { syncDraft(); S.dirty = true; keepScroll(render); return; }
+    if (el.classList.contains('dp-kp')) {
+      var dep = S.draft.dep.depots[parseInt(el.getAttribute('data-j'), 10)], pid = el.getAttribute('data-pid');
+      dep.keepers = (dep.keepers || []).filter(function (x) { return x !== pid; }); if (el.checked) dep.keepers.push(pid);
+      S.dirty = true; return;
+    }
+    if (el.classList.contains('dp-addex') && el.value) {
+      syncDraft();
+      var it = S.draft.dep.items.filter(function (x) { return x.id === el.value; })[0];
+      if (it) { (it.stock = it.stock || []).push({ depot: el.getAttribute('data-depot'), qty: '' }); S.dirty = true; }
+      keepScroll(render);
+    }
   });
   function dpClick(act, el) {
     if (act === 'dp-cart' || act === 'dp-order') return true; // placeholders: purchasing is not built yet
@@ -956,17 +1124,24 @@
       Array.prototype.forEach.call(main.querySelectorAll('.dp-th'), function (b) { if (b === el) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
       return true;
     }
+    if (!S.draft || !S.draft.dep) return false;
     if (act === 'dp-new') {
       syncDraft();
-      var dd = S.draft.site.depot, it = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: {}, price: '', desc: {}, photos: [], page: '', ver: '', stock: [] };
+      var mine = dpMine(S.draft.dep), did = el.getAttribute('data-depot') || (isAdmin() ? '' : mine[0] || '');
+      var it = { id: dpNewId('p'), _new: true, name: {}, price: '', desc: {}, photos: [], page: '', ver: '', created_by: dpMe(), stock: did ? [{ depot: did, qty: '' }] : [] };
       it.name[S.lang] = ''; it.desc[S.lang] = '';
-      dd.items.push(it); S.dirty = true;
+      S.draft.dep.items.push(it); S.dirty = true;
       location.hash = '#depot/' + it.id; return true;
     }
     if (act === 'dp-del') {
       if (!window.confirm(t('dp_del_q'))) return true;
-      syncDraft(); S.draft.site.depot.items.splice(parseInt(el.getAttribute('data-i'), 10), 1); S.dirty = true;
+      syncDraft(); S.draft.dep.items.splice(parseInt(el.getAttribute('data-i'), 10), 1); S.dirty = true;
       location.hash = '#depot'; return true;
+    }
+    if (act === 'dp-unstock') {
+      if (!window.confirm(t('dp_unstock_q'))) return true;
+      syncDraft(); S.draft.dep.items[parseInt(el.getAttribute('data-i'), 10)].stock.splice(parseInt(el.getAttribute('data-j'), 10), 1); S.dirty = true;
+      keepScroll(render); return true;
     }
     if (act === 'dp-photos') {
       var lp = el.getAttribute('data-list');
@@ -2113,7 +2288,7 @@ function campaignBlock() {
       S.draft.page.content.pats = S.draft.priv.versions.map(function (v) { return { year: v.year, title: v.title || {}, nine: !!v.nine }; });
     }
     var btn = document.querySelector('#editbar [data-act="save"]'); if (btn) btn.disabled = true;
-    var orig = S.draft.page ? { page: S.byId[S.draft.page.id], priv: S.priv[S.draft.page.id] } : { site: S.site };
+    var orig = S.draft.page ? { page: S.byId[S.draft.page.id], priv: S.priv[S.draft.page.id] } : { site: S.site, dep: S.depot };
     var warn = null, job = busy(t('saving'));
     return translateDraft(orig, job).catch(function (e) { console.warn(e); warn = t('translate_fail'); }).then(function () { if (S.draft.page) syncFigs(S.draft.page.content, S.lang); job.set(t('saving')); return store(btn, warn, job); });
   }
@@ -2133,7 +2308,7 @@ function campaignBlock() {
       });
     } else {
       var rows = ['home', 'decisions', 'fonts', 'simulator', 'regs', 'depot'].filter(function (k) { return S.draft.site[k]; }).map(function (k) { return { key: k, value: S.draft.site[k] }; });
-      job = sb.from('site').upsert(rows).then(q);
+      job = (isAdmin() ? sb.from('site').upsert(rows).then(q) : Promise.resolve()).then(function () { return S.draft.dep ? dpStore(S.draft.dep, S.depot) : null; });
     }
     return job.then(function () { return loadPublic(); }).then(loadPrivate).then(function () {
       S.dirty = false; S.draft = null; S.edit = false; searchIndex = null; S.edits = {}; if (bj) bj.end(true); if (warn) toast(warn, true); render();

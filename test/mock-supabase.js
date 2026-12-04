@@ -8,6 +8,7 @@
     { id: 'u-member', email: 'member@test.org', password: 'memberpass1', profile: { first_name: 'Mem', last_name: 'Ber', nom_guerre: 'Sans-Souci', esquadra: 'B', role: 'member', status: 'approved' } },
     { id: 'u-pending', email: 'pending@test.org', password: 'pendingpass1', profile: { first_name: 'Pen', last_name: 'Ding', nom_guerre: 'Va-de-bon-cœur', esquadra: 'C', role: 'member', status: 'pending' } }
   ];
+  function clone0(x) { return JSON.parse(JSON.stringify(x)); }
   var db = {
     pages: seed.pages.map(function (p) { return JSON.parse(JSON.stringify(p)); }),
     page_private: seed.private.map(function (r) {
@@ -19,10 +20,12 @@
     site: Object.keys(seed.site).map(function (k) { return { key: k, value: JSON.parse(JSON.stringify(seed.site[k])) }; }),
     squads: [{ id: 1, name: 'Esquadra A' }, { id: 2, name: 'Esquadra B' }],
     page_edits: [{ id: 1, page_id: 'shako', editor_name: 'La Tour', edited_at: '2026-10-21T15:00:00Z', fields: ['desc', 'std'] }, { id: 2, page_id: 'shako', editor_name: 'Bonaparte', edited_at: '2026-10-20T10:00:00Z', fields: ['info'] }],
+    depots: clone0(seed.depots || []), depot_items: clone0(seed.depot_items || []), depot_stock: clone0(seed.depot_stock || []), depot_keepers: clone0(seed.depot_keepers || []),
     comments: [], notifications: [], inspection_findings: [], squad_rosters: [], squad_members: [], squad_events: [],
     profiles: USERS.map(function (u) { var p = JSON.parse(JSON.stringify(u.profile)); p.id = u.id; p.email = u.email; p.created_at = new Date().toISOString(); return p; })
   };
-  var KEY = { inspections: 'id', page_edits: 'id', pages: 'id', page_private: 'page_id', site: 'key', squads: 'id', profiles: 'id', comments: 'id', notifications: 'id', squad_rosters: 'squad', squad_members: 'id', squad_events: 'id' };
+  var KEY = { inspections: 'id', page_edits: 'id', pages: 'id', page_private: 'page_id', site: 'key', squads: 'id', profiles: 'id', comments: 'id', notifications: 'id', squad_rosters: 'squad', squad_members: 'id', squad_events: 'id', depots: 'id', depot_items: 'id', depot_stock: 'item_id|depot_id', depot_keepers: 'depot_id|profile_id' };
+  function keyOf(r, k) { return k.split('|').map(function (c) { return r[c]; }).join('|'); }
   var storage = {}; // path -> url
   var session = null, listeners = [];
   var log = window.__MOCKLOG = [];
@@ -40,6 +43,7 @@
     if (t === 'comments') return member();
     if (t === 'notifications') return session && row.user_id === session.user.id;
     if (t === 'profiles') return session && (row.id === session.user.id || admin());
+    if (/^depot_(items|stock)$/.test(t)) return admin() || (member() && db.depot_keepers.some(function (x) { return x.profile_id === session.user.id; }));
     return admin();
   }
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
@@ -104,7 +108,7 @@
       var v = clone(vals[i]);
       if (t === 'squads' && v.id == null) v.id = Date.now() + i;
       if (/^squad_(members|events)$/.test(t) && v.id == null) { v.id = 'r' + Math.random().toString(36).slice(2, 10); v.created_at = new Date().toISOString(); v.extra = v.extra || {}; v.kit = v.kit || {}; if (t === 'squad_events') v.attendees = v.attendees || []; }
-      var ex = rows.filter(function (r) { return r[k] === v[k]; })[0];
+      var ex = rows.filter(function (r) { return keyOf(r, k) === keyOf(v, k); })[0];
       if (ex && this.op === 'insert') return { data: null, error: { message: 'duplicate key value violates unique constraint' } };
       if (ex) Object.assign(ex, v); else rows.push(Object.assign({ sort: 0, related: [], content: {} }, t === 'pages' ? {} : {}, v));
       if (t === 'pages' && !ex && !db.page_private.some(function (r) { return r.page_id === v.id; })) db.page_private.push({ page_id: v.id, content: {} });
@@ -117,7 +121,7 @@
     return {
       upload: function (path, file) {
         log.push('upload ' + name + ' ' + path);
-        if (!admin()) return Promise.resolve({ data: null, error: { message: 'new row violates row-level security policy' } });
+        if (!admin() && !(/^depot\//.test(path) && db.depot_keepers.some(function (x) { return session && x.profile_id === session.user.id; }))) return Promise.resolve({ data: null, error: { message: 'new row violates row-level security policy' } });
         storage[name + '/' + path] = URL.createObjectURL(file);
         return Promise.resolve({ data: { path: path }, error: null });
       },

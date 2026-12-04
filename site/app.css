@@ -910,3 +910,21 @@ body.editing .hx [data-path]{background:rgba(0,0,0,.35)}
 .hb-foot-s{font-family:var(--label);font-size:.85rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 @media (max-width:900px){.hb-mods ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.hb-mods ul{grid-template-columns:1fr}.hx-badge{width:7rem;height:7rem}.hx-badge .mark{width:4rem;height:4rem}}
+/* Depot phase 1: managers and dashboard */
+.dp-mine-l{margin-left:auto;text-decoration:none}
+.dp-kpick{position:relative}
+.dp-kpick summary{list-style:none;cursor:pointer;max-width:16rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dp-kpick summary::-webkit-details-marker{display:none}
+.dp-kpop{position:absolute;z-index:30;min-width:15rem;max-height:18rem;overflow:auto;display:flex;flex-direction:column;gap:.2rem;padding:.6rem}
+.dp-kpop label{display:flex;gap:.45rem;align-items:center;font-size:.92rem}
+.dp-dash{border:1px solid var(--line);border-radius:4px;background:var(--sheet);padding:1rem 1.2rem;margin:0 0 1.4rem}
+.dp-dash-h{margin:0 0 .3rem;font-size:1.25rem}
+.dp-kpis{display:flex;gap:1.4rem;flex-wrap:wrap;margin:0 0 .6rem;font-family:var(--label);letter-spacing:.04em;font-size:.9rem;color:var(--muted)}
+.dp-kpis b{color:var(--ink);font-size:1.15rem}
+.dp-dash-img{display:block;width:56px;height:42px;object-fit:contain;background:#fff;border-radius:2px}
+.img-ph.dp-dash-img{display:block}
+table.dp-dash-t input[type=text]{width:6rem}
+.dp-dash-t td{white-space:nowrap}
+.dp-dash-t td:nth-child(2){white-space:normal;width:100%}
+.dp-dash-add{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin:.6rem 0 0}
+.dp-dash-add select{font:inherit;font-size:.9rem;padding:.3rem .4rem;border:1px solid var(--line);border-radius:3px;background:var(--paper);color:var(--ink)}
