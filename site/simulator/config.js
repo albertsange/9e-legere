@@ -90,6 +90,27 @@
   for (const b of gfx.querySelectorAll('button')) b.onclick = () => window.UI3 && UI3.setTheme(b.dataset.theme);
   if (window.UI3) UI3.setTheme(UI3.getTheme());
 
+  // Gràfics: full screen (owner, 4 December 2026: «cada vegada que tinc un menú obert i apreto Esc, se'm treu la pantalla
+  // completa»). The browser's own full screen always ends on Esc; the game's own, where the browser allows it (Chrome,
+  // Edge), locks the Esc key (Keyboard Lock): Esc then closes the menus as usual, and holding it down leaves full screen.
+  const FS = {
+    on: () => !!document.fullscreenElement,
+    async set(v) {
+      try {
+        if (!v) { if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); if (document.fullscreenElement) await document.exitFullscreen(); return; }
+        if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+        if (navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock(['Escape']);
+      } catch (e) { /* the browser refused: nothing changes */ }
+    }
+  };
+  window.FS3 = FS;
+  const fsRow = mk('<div class="row3" id="fs3"><span>Pantalla completa</span><span class="seg"><button type="button" data-fs="1">Sí</button><button type="button" data-fs="0">No</button></span></div>', 'gfx');
+  pop.insertBefore(fsRow, gfx.nextSibling);
+  const fsSync = () => { for (const b of fsRow.querySelectorAll('button')) b.classList.toggle('on', (b.dataset.fs === '1') === FS.on()); };
+  for (const b of fsRow.querySelectorAll('button')) b.onclick = () => FS.set(b.dataset.fs === '1');
+  document.addEventListener('fullscreenchange', () => { if (!FS.on() && navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); fsSync(); });
+  fsSync();
+
   // Gràfics: the 3D view's own options (web3d.js, V3D_GFX). A quality preset at the top sets them all at once (the
   // light is a matter of taste, not of speed, so the presets leave it); below, each one on its own, in three groups.
   const G = window.V3D_GFX;

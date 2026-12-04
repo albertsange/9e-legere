@@ -333,7 +333,8 @@
       win: () => false,
       over(ctx, M, mini) {
         if (mini || ST.done || G !== g) return;
-        const p = side(g.sPost, 0);
+        const p = side(g.sPost, 0), MK = window.MARK3D;
+        if (MK) { MK.ring(ctx, M, p.x, p.y, 4.5, 'goal'); if (ST.blocked) { const q = side(g.sV0, 0); MK.ring(ctx, M, q.x, q.y, 3.2, 'go'); } return; }   // the plain ground marks (owner, 4 December 2026)
         ctx.save(); ctx.setLineDash([8, 6]); ctx.strokeStyle = 'rgba(179,38,30,.85)'; ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.arc(p.x * M, p.y * M, 4.5 * M, 0, TAU); ctx.stroke();
         if (ST.blocked) { const q = side(g.sV0, 0); ctx.strokeStyle = 'rgba(212,176,48,.9)'; ctx.beginPath(); ctx.arc(q.x * M, q.y * M, 3.2 * M, 0, TAU); ctx.stroke(); }
@@ -629,6 +630,8 @@
       win: () => false,
       over(ctx, M, mini) {
         if (mini || G !== g || D.world) return;
+        const MK = window.MARK3D;
+        if (MK) { if (!ST.done) MK.ring(ctx, M, D.post[0], D.post[1], 5, 'goal'); for (const p of D.pois) if (!(ST.found && ST.found[p.id])) MK.ring(ctx, M, p.x, p.y, p.r, 'go', { on: false }); return; }   // the plain ground marks (owner, 4 December 2026)
         ctx.save(); ctx.setLineDash([8, 6]); ctx.lineWidth = 2.2;
         if (!ST.done) { ctx.strokeStyle = 'rgba(179,38,30,.85)'; ctx.beginPath(); ctx.arc(D.post[0] * M, D.post[1] * M, 5 * M, 0, TAU); ctx.stroke(); }
         ctx.strokeStyle = 'rgba(227,176,60,.95)';
@@ -1014,7 +1017,7 @@
     ST.atEnd = c.s[0] >= g.L - 0.01;
     if (!window.AMB && c.mode === 'closed' && c.v > 0 && !ST.blocked && !ST.closing) { ST.stepT += dt; if (ST.stepT >= 60 / PACES.ordinari.cad) { ST.stepT = 0; SFX.step(co.members.length, false); } } else ST.stepT = 0;
     // Biberon along the road, by the country and in the quiet stretches
-    while (ST.said < R.lines.length && head / g.L >= R.lines[ST.said][0]) { const [, pose, text] = R.lines[ST.said++]; say(pose, text, 9000); }
+    while (R.lines && ST.said < R.lines.length && head / g.L >= R.lines[ST.said][0]) { const [, pose, text] = R.lines[ST.said++]; say(pose, text, 9000); }
     speechTick(dt);
     // the traffic
     if (ST.wagonOn && ST.t > 0.5 && ST.wagonS > g.sW1) ST.wagonS = Math.max(g.sW1, ST.wagonS - 1.0 * dt);

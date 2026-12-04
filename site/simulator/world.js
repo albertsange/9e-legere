@@ -377,10 +377,16 @@
   }
 
   // ---------- E: the thing at hand; K: camp ----------
+  // the thing that was clicked: on arrival, the action is that thing's, not that of whatever is nearest the head (owner,
+  // 4 December 2026: a click on a villager by the tavern opened the tavern, a click on the baker opened a villager's talk).
+  // Valid for a few seconds, while the column halts.
+  let ACT_AT = null;
   function act() {
+    if (ACT_AT && performance.now() - ACT_AT.t < 12000) { const o = nearest([ACT_AT.x, ACT_AT.y]); if (o) near = o; } else ACT_AT = null;
     const c = ST().col, halted = c && c.mode === 'halt' && c.v === 0;
     if (!near) { IL().sayNow('biberon', 'Aquí no hi ha res a fer. Busca una guàrdia, un mirador (molí o campanar), la cantinera d\'un camp, una botiga o algú amb qui parlar.', 5000); return; }
     if (!halted) { haltThen(act); return; }                                   // the column halts by itself (owner, 4 December 2026)
+    ACT_AT = null;
     if (near.k === 'post') { const id = near.id; if (id === active() || done(id)) missionCard(id); else IL().sayNow('biberon', 'Aquí encara no hi tenim res a fer.', 4000); }
     else if (near.k === 'shop') (window.SHOPS && SHOPS.cantiniere ? SHOPS.cantiniere(near) : shopCard());   // the shop window (shops.js)
     else if (near.k === 'view') climb(near);
@@ -819,7 +825,7 @@
   function arrive() {
     const then = WP.then; WP.walk = false; WP.mine = true;
     IL().order('halt');
-    if (then) haltThen(() => { WP.mine = false; clearWaypoint(true); act(); });
+    if (then) { ACT_AT = { x: WP.x, y: WP.y, t: performance.now() }; haltThen(() => { WP.mine = false; clearWaypoint(true); act(); }); }
     else { IL().sayNow('biberon_somriu', tr('Ja hi som') + ': ' + tr(WP.name) + '.', 3500); WP.mine = false; clearWaypoint(true); }
   }
   // halt, wait until the column stands, then do fn (no more «Primer, Halte»)
@@ -832,7 +838,7 @@
   // a thing to act on at (x, y): walk there, or act at once if the company is already there
   function goAct(x, y, name) {
     const t = head(), dd = Math.hypot(x - t[0], y - t[1]);
-    if (dd < 24) { const o = nearest(t); if (o) { near = o; haltThen(act); return; } }
+    if (dd < 24) { const o = nearest([x, y]); if (o) { near = o; ACT_AT = { x, y, t: performance.now() }; haltThen(act); return; } }
     setWaypoint(x, y, name, { then: true, kind: 'waypoint' });
     say((window.PICTO ? PICTO.svg('waypoint', 18) + ' ' : '') + tr('De marxa cap a') + ' <b>' + tr(name || 'la fita') + '</b> · ' + Math.round(routeLen(WP.R) / 10) * 10 + ' m', 3200);
   }

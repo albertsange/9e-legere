@@ -82,11 +82,15 @@
   }
   const tick0 = () => screen === 'game' && !paused && !tutOpen() && !co.lost && TUT.step >= 1 && co.lv;
   const ok = b => b ? '✓' : '·';
+  // 3D port (owner, 4 December 2026): in the 3D view the marks are drawn plainly by web3d.js (MARK3D), in its colours
+  const MK = () => window.V3D && window.MARK3D, mkKind = col => col === GREEN ? 'goal' : col === RED ? 'danger' : 'go';
   function ring(ctx, M, x, y, r, col, dash) {
+    if (MK()) return MK().ring(ctx, M, x, y, r, mkKind(col));
     ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.5, 0.18 * M); if (dash) ctx.setLineDash([0.8 * M, 0.6 * M]);
     ctx.beginPath(); ctx.arc(x * M, y * M, r * M, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
   }
   function box(ctx, M, z, col) {
+    if (MK()) return MK().box(ctx, M, z, mkKind(col), { on: true });
     ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.5, 0.16 * M); ctx.setLineDash([0.8 * M, 0.6 * M]);
     ctx.strokeRect(z.x0 * M, z.y0 * M, (z.x1 - z.x0) * M, (z.y1 - z.y0) * M); ctx.restore();
   }
@@ -286,6 +290,7 @@
       tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 1 },
       over(ctx, M, mini) {
         if (mini) return;
+        if (MK()) { MK().poly(ctx, M, PLZ, co.lv && co.lv.sq ? 'goal' : 'go', { on: !!(co.lv && co.lv.sq) }); if (co.lv && co.lv.sqT > 0 && !co.lv.sq) MK().ring(ctx, M, 113, 47, 9, 'go', { on: false, prog: co.lv.sqT / 20 }); return; }
         ctx.save(); ctx.strokeStyle = co.lv && co.lv.sq ? GREEN : GOLD; ctx.lineWidth = Math.max(1.5, 0.16 * M); ctx.setLineDash([0.8 * M, 0.6 * M]);
         ctx.beginPath(); PLZ.forEach(([x, y], i) => i ? ctx.lineTo(x * M, y * M) : ctx.moveTo(x * M, y * M)); ctx.closePath(); ctx.stroke(); ctx.restore();
         if (co.lv && co.lv.sqT > 0 && !co.lv.sq) { ctx.save(); ctx.strokeStyle = GREEN; ctx.lineWidth = Math.max(2, 0.45 * M); ctx.beginPath(); ctx.arc(113 * M, 47 * M, 9 * M, -Math.PI / 2, -Math.PI / 2 + Math.min(1, co.lv.sqT / 20) * Math.PI * 2); ctx.stroke(); ctx.restore(); }
@@ -413,7 +418,8 @@
       tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 1 },
       over(ctx, M, mini) {
         if (mini || !co.lv) return;
-        if (co.lv.res && !co.lv.back) { ctx.save(); ctx.strokeStyle = GOLD; ctx.setLineDash([0.8 * M, 0.6 * M]); ctx.lineWidth = Math.max(1.5, 0.16 * M); ctx.beginPath(); for (let y = 6; y <= H - 6; y += 3) { const x = (BX(y) - 6) * M; y === 6 ? ctx.moveTo(x, y * M) : ctx.lineTo(x, y * M); } ctx.stroke(); ctx.restore(); }
+        if (MK() && co.lv.res && !co.lv.back) { const L = []; for (let y = 6; y <= H - 6; y += 3) L.push([BX(y) - 6, y]); MK().line(ctx, M, L, 'go'); }
+        else if (co.lv.res && !co.lv.back) { ctx.save(); ctx.strokeStyle = GOLD; ctx.setLineDash([0.8 * M, 0.6 * M]); ctx.lineWidth = Math.max(1.5, 0.16 * M); ctx.beginPath(); for (let y = 6; y <= H - 6; y += 3) { const x = (BX(y) - 6) * M; y === 6 ? ctx.moveTo(x, y * M) : ctx.lineTo(x, y * M); } ctx.stroke(); ctx.restore(); }
       },
       onReset() {
         co.lv = { t: 0, crossed: false, sally: false, res: false, back: false, clue: {} };
@@ -501,6 +507,7 @@
       over(ctx, M, mini) {
         if (mini || !co.lv) return;
         ctx.save(); ctx.strokeStyle = 'rgba(31,58,120,.35)'; ctx.setLineDash([0.5 * M, 0.9 * M]); ctx.lineWidth = Math.max(1, 0.1 * M);
+        if (MK()) { ctx.strokeStyle = 'rgba(232,182,52,.85)'; ctx.setLineDash([1.2 * M, 0.8 * M]); ctx.lineWidth = Math.max(2, 0.22 * M); }   // 3D port: the lane, plainly
         for (const y of [LANE.y0, LANE.y1]) { ctx.beginPath(); ctx.moveTo(LANE.x0 * M, y * M); ctx.lineTo(LANE.x1 * M, y * M); ctx.stroke(); }
         ctx.restore();
         if (!co.lv.inSlot) ring(ctx, M, SLOT.x, SLOT.y, 3.5, GOLD, true);
@@ -637,6 +644,7 @@
         ctx.restore();
         if (fallen().length >= 2 && !co.lv.done) ring(ctx, M, TZ.x, TZ.y, TZ.r, GOLD, true);
         for (const e of pats()) if (!e.alertP && standing(e)) {                                     // the patrols' cone, faint: what they can see in the dark
+          if (MK()) { MK().cone(ctx, M, e.cx, e.cy, SEE.r, e.h, SEE.half, co.lv.det || 0); continue; }
           ctx.save(); ctx.fillStyle = 'rgba(212,176,48,.10)'; ctx.beginPath(); ctx.moveTo(e.cx * M, e.cy * M); ctx.arc(e.cx * M, e.cy * M, SEE.r * M, e.h - SEE.half, e.h + SEE.half); ctx.closePath(); ctx.fill(); ctx.restore();
         }
       },

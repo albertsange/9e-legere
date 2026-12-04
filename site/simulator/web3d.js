@@ -9,6 +9,50 @@
   const T3 = THREE, TSL = THREE.TSL;                     // three.js r180, WebGPU build (boot3d.js); TSL: the node shading language
   window.V3D = true;
 
+  // ---------- 0. The marks the levels draw on the ground: one plain style for all (owner, 4 December 2026) ----------
+  // On the 3D ground, under fog, the web's faint dashed marks could not be seen. Every level draws its places to reach
+  // (goal: green; go: gold; danger: red), its capture or hold progress (a gold ring filling up) and the enemy's
+  // vision cones (red, stronger as the enemy notices) through these, and only in the 3D view; the web's 2D drawing is
+  // unchanged. Drawing only: no rule depends on them.
+  const MK_COL = { goal: [70, 170, 90, 30, 110, 50], go: [232, 182, 52, 150, 108, 22], danger: [205, 55, 35, 150, 30, 20] };
+  const mkPulse = () => (performance.now() % 1600) / 1600;
+  const mkArea = (ctx, M, path, kind, o) => {
+    const c = MK_COL[kind] || MK_COL.goal; o = o || {};
+    ctx.save(); ctx.setLineDash([]); path();
+    ctx.fillStyle = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (o.on ? 0.30 : 0.17) + ')'; ctx.fill();
+    ctx.strokeStyle = 'rgba(' + c[3] + ',' + c[4] + ',' + c[5] + ',.95)'; ctx.lineWidth = Math.max(4, 0.6 * M); ctx.stroke();   // a dark edge with a light line inside it: it shows on grass, sand and mud alike
+    ctx.strokeStyle = 'rgba(255,248,220,.85)'; ctx.lineWidth = Math.max(1.5, 0.18 * M); ctx.stroke(); ctx.restore();
+  };
+  window.MARK3D = {
+    ring(ctx, M, x, y, r, kind, o) {                         // a round place; o: { on: pulse (it is the place to go now), prog: 0..1 }
+      o = o || {}; const c = MK_COL[kind] || MK_COL.goal;
+      mkArea(ctx, M, () => { ctx.beginPath(); ctx.arc(x * M, y * M, r * M, 0, Math.PI * 2); }, kind, o);
+      ctx.save();
+      if (o.on !== false) { const k = mkPulse(); ctx.strokeStyle = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (0.7 * (1 - k)).toFixed(2) + ')'; ctx.lineWidth = Math.max(2, 0.3 * M); ctx.beginPath(); ctx.arc(x * M, y * M, (r + 0.4 + Math.max(2.5, r * 0.3) * k) * M, 0, Math.PI * 2); ctx.stroke(); }
+      if (o.prog > 0) { ctx.strokeStyle = 'rgba(240,200,60,.95)'; ctx.lineWidth = Math.max(3, 0.6 * M); ctx.beginPath(); ctx.arc(x * M, y * M, Math.max(0.5, r - 0.5) * M, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, o.prog)); ctx.stroke(); }
+      ctx.restore();
+    },
+    poly(ctx, M, pts, kind, o) { mkArea(ctx, M, () => { ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x * M, y * M) : ctx.moveTo(x * M, y * M)); ctx.closePath(); }, kind, o); },
+    box(ctx, M, z, kind, o) { this.poly(ctx, M, [[z.x0, z.y0], [z.x1, z.y0], [z.x1, z.y1], [z.x0, z.y1]], kind, o); },
+    line(ctx, M, pts, kind) {                                // a line to reach or hold: thick, with a light running along it
+      const c = MK_COL[kind] || MK_COL.goal; ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const p = () => { ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x * M, y * M) : ctx.moveTo(x * M, y * M)); };
+      ctx.strokeStyle = 'rgba(' + c[3] + ',' + c[4] + ',' + c[5] + ',.9)'; ctx.lineWidth = Math.max(3, 0.45 * M); p(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',.95)'; ctx.lineWidth = Math.max(2, 0.25 * M); ctx.setLineDash([1.2 * M, 1.2 * M]); ctx.lineDashOffset = -mkPulse() * 2.4 * M; p(); ctx.stroke();
+      ctx.restore();
+    },
+    cone(ctx, M, x, y, r, h, half, k, rgb) {                 // an enemy's sight: k 0..1, how near he is to seeing the unit
+      this.conePoly(ctx, M, null, k, rgb, () => { ctx.beginPath(); ctx.moveTo(x * M, y * M); ctx.arc(x * M, y * M, r * M, h - half, h + half); ctx.closePath(); });
+    },
+    conePoly(ctx, M, pts, k, rgb, path) {
+      const c = rgb || '200,50,30'; k = Math.max(0, Math.min(1, k || 0));
+      ctx.save(); ctx.setLineDash([]);
+      if (path) path(); else { ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(q.x * M, q.y * M) : ctx.moveTo(q.x * M, q.y * M)); ctx.closePath(); }
+      ctx.fillStyle = 'rgba(' + c + ',' + (0.26 + 0.3 * k).toFixed(2) + ')'; ctx.fill();
+      ctx.strokeStyle = 'rgba(' + c + ',.8)'; ctx.lineWidth = Math.max(1.5, 0.14 * M); ctx.stroke(); ctx.restore();
+    }
+  };
+
   // ---------- 1. Keep the arguments of every map item (the web items only keep a draw function) ----------
   const A = MapKit.A;
   for (const k of Object.keys(A)) {
@@ -1273,12 +1317,14 @@
     if (!C.clips[clip]) clip = 'garde';
     if (a.amp > 0.35 && clip === 'sergent' && C.clips.march_sg) { clip = 'march_sg'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.march_sg.dur; loop = true; }
     else if (clip === 'sergent') { t = SIM_T + a.seed * 4; loop = true; }
+    else if (a.amp > 0.35 && (clip === 'croise' || clip === 'croise2') && C.clips.croise_walk) { clip = 'croise_walk'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.croise_walk.dur; loop = true; a.skc = null; a.skCw = true; }   // Croisez on the march
     else if (a.amp > 0.35 && (clip === 'garde' || clip === 'reposez')) { clip = 'march'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.march.dur; loop = true; }
     else if (clip === 'charge') { if (rank1) clip = 'charge2'; t = Math.max(0, Math.min(1, ld)) * C.clips[clip].dur; }
     else if (clip === 'garde') { t = SIM_T + a.seed * 4; loop = true; }
     else {
       if (rank1 && (clip === 'joue' || clip === 'croise')) clip += '2';
-      if (a.skc !== clip) { a.skc = clip; a.skt = SIM_T; }                        // a new position: its clip plays from the start, then holds
+      if (a.skc !== clip) { a.skc = clip; a.skt = a.skCw && clip.startsWith('croise') ? SIM_T - C.clips[clip].dur : SIM_T; }   // a new position: its clip plays from the start, then holds (after a march at Croisez: already held)
+      a.skCw = false;
       t = SIM_T - a.skt;
     }
     if (clip !== 'apprete' && clip !== 'joue' && clip !== 'joue2' && clip !== 'croise' && clip !== 'croise2' && clip !== 'reposez') a.skc = null;
@@ -2880,7 +2926,7 @@
     try {
       if (level.over) level.over(ctx, M, false);
       const z = level.zone;
-      if (z) { ctx.setLineDash([8, 6]); ctx.strokeStyle = T.ecarlate; ctx.lineWidth = 2; ctx.strokeRect(z.x0 * M, z.y0 * M, (z.x1 - z.x0) * M, (z.y1 - z.y0) * M); ctx.setLineDash([]); }
+      if (z) window.MARK3D.box(ctx, M, z, 'go', { on: true });   // the training levels' formation zone, in the plain style of the marks (owner, 4 December 2026)
       if (typeof SQ !== 'undefined' && SQ) withCo(SQ.G, () => drawCo());
       drawCo();
       if (k && k.near) { ctx.strokeStyle = 'rgba(199,154,43,.6)'; ctx.setLineDash([0.6 * M, 0.6 * M]); ctx.lineWidth = Math.max(1, 0.1 * M); ctx.beginPath(); ctx.arc(k.x * M, k.y * M, TUNE.capita.dist * M, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }

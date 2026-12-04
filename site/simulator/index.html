@@ -602,7 +602,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.10.1';
+const GAME_VERSION = '1.10.2';
 /* =====================================================================
    MapKit — llibreria d'assets cartogràfics per a 9e Simulator
    Estil: full topogràfic anglès de 6 polzades (Ordnance Survey, c. 1880–1900):
@@ -6869,11 +6869,14 @@ function buildCampaign1() {
     over(ctx, M, mini) {
       if (!mini) {
         ctx.save(); ctx.setLineDash([10, 8]);
-        if (st.p3 && !st.done && st.fin === undefined) { ctx.strokeStyle = 'rgba(46,139,61,.8)'; ctx.lineWidth = 2.2; ctx.beginPath(); for (let y = 20; y <= 42; y += 2) { const x = rivX(y) + 14; y === 20 ? ctx.moveTo(x * M, y * M) : ctx.lineTo(x * M, y * M); } ctx.stroke(); ctx.beginPath(); ctx.arc(FORD.x * M, FORD.y * M, 3 * M, 0, 7); ctx.stroke(); }
+        const MK = window.V3D && window.MARK3D;   // 3D port (owner, 4 December 2026): the plain ground marks of web3d.js
+        if (MK && st.p3 && !st.done && st.fin === undefined) { const L = []; for (let y = 20; y <= 42; y += 2) L.push([rivX(y) + 14, y]); MK.line(ctx, M, L, 'goal'); MK.ring(ctx, M, FORD.x, FORD.y, 3, 'goal'); }
+        else if (st.p3 && !st.done && st.fin === undefined) { ctx.strokeStyle = 'rgba(46,139,61,.8)'; ctx.lineWidth = 2.2; ctx.beginPath(); for (let y = 20; y <= 42; y += 2) { const x = rivX(y) + 14; y === 20 ? ctx.moveTo(x * M, y * M) : ctx.lineTo(x * M, y * M); } ctx.stroke(); ctx.beginPath(); ctx.arc(FORD.x * M, FORD.y * M, 3 * M, 0, 7); ctx.stroke(); }
         ctx.restore();
       }
       if (mini || !ENEMY.length || ENEMY[0].alert || enAlive(ENEMY[0]) === 0) return;
       const c = cone(), a = 0.14 + 0.32 * st.det, col = st.det >= SG.vermell ? '192,38,27' : st.det >= SG.groc ? '224,123,36' : '212,176,48';
+      if (window.V3D && window.MARK3D) { window.MARK3D.conePoly(ctx, M, c, st.det, st.det >= SG.vermell ? '192,38,27' : st.det >= SG.groc ? '215,70,25' : '230,120,30'); return; }   // 3D: orange, then red (yellow was lost on the grass)
       ctx.save(); ctx.beginPath(); c.forEach((q, i) => i ? ctx.lineTo(q.x * M, q.y * M) : ctx.moveTo(q.x * M, q.y * M)); ctx.closePath();
       ctx.fillStyle = 'rgba(' + col + ',' + a.toFixed(3) + ')'; ctx.fill(); ctx.setLineDash([7, 6]); ctx.strokeStyle = 'rgba(' + col + ',.75)'; ctx.lineWidth = 1.6; ctx.stroke(); ctx.restore();
     },
@@ -7004,7 +7007,8 @@ function buildCampaign2() {
     over(ctx, M, mini) {
       if (mini) return;
       ctx.save();
-      if (st.fin !== undefined && !st.done) { ctx.setLineDash([0.8 * M, 0.6 * M]); ctx.strokeStyle = 'rgba(178,34,34,.85)'; ctx.lineWidth = Math.max(1.5, 0.18 * M); ctx.beginPath(); ctx.arc(TUM.x * M, TUM.y * M, TUM.r * 0.45 * M, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+      if (window.V3D && window.MARK3D && st.fin !== undefined && !st.done) window.MARK3D.ring(ctx, M, TUM.x, TUM.y, TUM.r * 0.45, 'danger');   // 3D port: the plain ground marks
+      else if (st.fin !== undefined && !st.done) { ctx.setLineDash([0.8 * M, 0.6 * M]); ctx.strokeStyle = 'rgba(178,34,34,.85)'; ctx.lineWidth = Math.max(1.5, 0.18 * M); ctx.beginPath(); ctx.arc(TUM.x * M, TUM.y * M, TUM.r * 0.45 * M, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
       for (const h of vil) {
         if (!h.dmg) continue;
         ctx.save(); ctx.translate(h.x * M, h.y * M); ctx.rotate(h.rot || 0);
@@ -7266,7 +7270,7 @@ function buildCampaign4() {
   const st = { alarmed: false, crossed: false, bh: 0, done: false, shot0: 0, vol: 0, G: null, gs: 5, gx0: 0, gw: 0 };
   const det = new Array(PK.length).fill(0);
   const pk = () => ENEMY.filter(e => e.picket), pkAlive = () => pk().filter(e => enAlive(e) > 0).length;
-  const fail = msg => { if (st.alarmed) return; st.alarmed = true; SFX.hit(); reac('decebut', '<b>Louis:</b> Ens han descobert! Han donat l\'alarma!', 3000); setTimeout(() => deathRetry(msg), 600); };
+  const fail = msg => { if (st.alarmed) return; st.alarmed = true; SFX.hit(); reac('decebut', '<b>Louis:</b> Ens han descobert! Han donat l\'alarma!', 3000); setTimeout(() => { deathRetry(msg); st.alarmed = false; st.bh = 0; det.fill(0); st.shot0 = co.lastShot || 0; }, 600); };   // 3D port fix (owner, 4 December 2026): the retry restores the checkpoint without the level's onReset, so the alarm stayed raised and the level stopped counting (crossing, bridgehead, hold); the web game has the same fault
   const steps = [
     { title: 'Avançada cap a Hondschoote', pose: 'serios', hl: [], unlock: ['gir', 'mov', 'pace', 'parfile', 'bataille', 'align', 'obl', 'conv', 'tournez', 'ligne', 'form', 'repos', 'musket', 'skirm', 'carre'], tag: 'Hondschoote · 8 de setembre de 1793 · matinada', intro: true, btn: 'Endavant',
       text: ['«Ahir vam picar de cap contra Hondschoote. Avui hi entrem per on no ens esperen: <b>pel pantà</b>.»',
@@ -7289,9 +7293,15 @@ function buildCampaign4() {
       for (const [x, y, r] of DEEP) { ctx.fillStyle = 'rgba(70,58,36,.28)'; ctx.beginPath(); ctx.ellipse(x * M, y * M, r * M, r * 0.8 * M, 0, 0, Math.PI * 2); ctx.fill(); }
       const c = unitCentre();
       for (const e of pk()) if (enAlive(e) > 0 && Math.hypot(e.cx - c.x, e.cy - c.y) < FOG) {              // con de visió del piquet
+        // 3D port (owner, 4 December 2026: «el rang de visió dels piquets no es veu gens bé»): on the 3D ground, in the fog,
+        // the web's faint cone vanished; there it is drawn stronger, with its edge, and redder as the piquet notices
+        const V3 = !!(window.V3D && window.MARK3D);
+        if (V3) { window.MARK3D.cone(ctx, M, e.cx, e.cy, 12, e.h, 0.9, det[e.idx] || 0); continue; }
         ctx.fillStyle = 'rgba(190,60,40,.10)'; ctx.beginPath(); ctx.moveTo(e.cx * M, e.cy * M); ctx.arc(e.cx * M, e.cy * M, 12 * M, e.h - 0.9, e.h + 0.9); ctx.closePath(); ctx.fill();
       }
-      ctx.fillStyle = 'rgba(60,160,80,.10)'; ctx.strokeStyle = 'rgba(40,120,60,.6)'; ctx.setLineDash([0.8 * M, 0.6 * M]); ctx.lineWidth = Math.max(1, 0.1 * M); ctx.beginPath(); ctx.arc(BH.x * M, BH.y * M, BH.r * M, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+      if (window.V3D && window.MARK3D) {   // 3D port (owner, 4 December 2026): the bridgehead, plainly marked, and the 8 s of the hold as a ring filling up
+        window.MARK3D.ring(ctx, M, BH.x, BH.y, BH.r, 'goal', { on: !pkAlive(), prog: st.bh / 8 });
+      } else { ctx.fillStyle = 'rgba(60,160,80,.10)'; ctx.strokeStyle = 'rgba(40,120,60,.6)'; ctx.setLineDash([0.8 * M, 0.6 * M]); ctx.lineWidth = Math.max(1, 0.1 * M); ctx.beginPath(); ctx.arc(BH.x * M, BH.y * M, BH.r * M, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]); }
       if (!window.V3D) {   // the 3D view draws the fog itself, round the company (owner 2026-12-02)
       const g = ctx.createRadialGradient(c.x * M, c.y * M, FOG * 0.35 * M, c.x * M, c.y * M, FOG * M);               // boira: es veu només al voltant de la unitat
       g.addColorStop(0, 'rgba(226,229,224,0)'); g.addColorStop(1, 'rgba(226,229,224,0.96)');
@@ -7336,6 +7346,7 @@ function buildCampaign4() {
       }
     },
     win: () => st.done,
+    miniMarks: () => window.V3D ? [{ x: BH.x, y: BH.y, t: 'Vora del bosc', k: 'dest' }] : [],   // 3D port: the bridgehead on the minimap (on its rim when far)
     objectives: [
       { t: 'Creuar el pantà fins a la riba est', ok: () => st.crossed },
       { t: 'Silenciar els cinc piquets amb la baioneta, sense donar l\'alarma', ok: () => !pkAlive() },
@@ -7424,6 +7435,7 @@ function buildCampaign5() {
       const segs = [[-2, GAPS[0][0]], [GAPS[0][1], GAPS[1][0]], [GAPS[1][1], GAPS[2][0]], [GAPS[2][1], H + 2]];
       for (const [a, b] of segs) for (let y = a; y <= b; y += 0.7) { const j = Math.sin(y * 7.3) * 0.25; ctx.moveTo((SX - 0.7 + j) * M, y * M); ctx.lineTo((SX + 0.8 + j) * M, (y - 0.9) * M); ctx.moveTo((SX + 0.7 - j) * M, y * M); ctx.lineTo((SX - 0.8 - j) * M, (y - 0.9) * M); }
       ctx.stroke();
+      if (window.V3D && window.MARK3D) { window.MARK3D.ring(ctx, M, ZN.x, ZN.y, ZN.r, 'danger', { prog: st.cap / CAP }); ctx.restore(); return; }   // 3D port: the plain ground marks
       ctx.fillStyle = 'rgba(200,60,40,.10)'; ctx.strokeStyle = 'rgba(160,40,30,.7)'; ctx.setLineDash([0.8 * M, 0.6 * M]); ctx.lineWidth = Math.max(1, 0.1 * M);
       ctx.beginPath(); ctx.arc(ZN.x * M, ZN.y * M, ZN.r * M, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
       if (st.cap > 0) { ctx.strokeStyle = 'rgba(46,139,61,.9)'; ctx.lineWidth = Math.max(2, 0.45 * M); ctx.beginPath(); ctx.arc(ZN.x * M, ZN.y * M, (ZN.r + 0.8) * M, -Math.PI / 2, -Math.PI / 2 + st.cap / CAP * Math.PI * 2); ctx.stroke(); }
@@ -7935,15 +7947,15 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.10.1"></script>
-<script src="cadre.js?v=1.10.1"></script>
-<script src="voicetpl.js?v=1.10.1"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
+<script src="drill.js?v=1.10.2"></script>
+<script src="cadre.js?v=1.10.2"></script>
+<script src="voicetpl.js?v=1.10.2"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.10.1"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.10.2"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.

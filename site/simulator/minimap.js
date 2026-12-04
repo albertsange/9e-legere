@@ -134,7 +134,9 @@
       if (d > MAXD) { x = v.x + (x - v.x) * MAXD / d; y = v.y + (y - v.y) * MAXD / d; }
       return [x, y];
     });
-    let ext = 0; for (const [x, y] of foot) ext = Math.max(ext, Math.hypot(x - v.x, y - v.y));
+    // the reach is that of the view from above at this zoom, whatever the tilt: a low camera sees far along the ground,
+    // and following its footprint shrank the field on the minimap (owner, 4 December 2026)
+    const ext = Math.hypot(canvas.width, canvas.height) / 2 / M;
     // an open map (the walks, the world) keeps the close view the player chose (wheel on the minimap): the camera's height does not lift it (owner, 3 December 2026)
     span = level.open ? Math.min(level.world ? spanWorld : spanUser, level.world ? 420 : 160) : Math.max(spanUser, Math.min(ext * 1.08, 260));
     const k = R / span;

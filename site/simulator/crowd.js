@@ -15,6 +15,12 @@ export async function loadCrowd(T, url) {
   skinned.sort((a, b) => b.geometry.index.count - a.geometry.index.count);   // LOD0 first
   const skel = skinned[0].skeleton, bones = skel.bones, NB = bones.length;
   const mixer = new T.AnimationMixer(gltf.scene);
+  // Croisez on the march (owner, 4 December 2026: «han de poder caminar amb la baioneta fixada»): croise_m is the upper
+  // body of Croisez, authored to be laid over the legs of the moving clips (author_drill.py); here the two are merged
+  // into one clip, croise_walk: the hips and legs of march, everything above from croise_m.
+  { const A = Object.fromEntries(gltf.animations.map(c => [c.name, c])), mc = A.march, cm = A.croise_m;
+    if (mc && cm) { const low = t => /(Hips|Leg|Foot|Toe)[^.]*\./.test(t.name);
+      gltf.animations.push(new T.AnimationClip('croise_walk', mc.duration, mc.tracks.filter(low).concat(cm.tracks.filter(t => !low(t))))); } }
   const clips = {}; let rows = 0;
   for (const c of gltf.animations) { const n = Math.max(1, Math.round(c.duration * BAKE_FPS) + 1); clips[c.name] = { start: rows, frames: n, dur: c.duration, clip: c }; rows += n; }
   // texture: W = 4 * NB texels wide, rows wrapped into bands so the height stays under 4096
