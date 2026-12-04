@@ -1992,7 +1992,9 @@
       if (!t.w || t.x < rc.x0 - 8 || t.y < rc.y0 - 8 || t.x > rc.x0 + W + 8 || t.y > rc.y0 + H + 8) continue;
       const r = 3.4 * t.r, gr = g.createRadialGradient(t.x, t.y, 0, t.x, t.y, r); gr.addColorStop(0, 'rgba(58,72,34,.34)'); gr.addColorStop(1, 'rgba(58,72,34,0)'); g.fillStyle = gr; g.fillRect(t.x - r, t.y - r, 2 * r, 2 * r);
     }
-    for (const it of items) {                                                                   // roads
+    // roads; on the open world only a plain earth underlayer, under the 3D roads of roads3d.js (window.V3D_ROADS)
+    if (L.world && window.V3D_ROADS) V3D_ROADS.paint(g, L, items);
+    else for (const it of items) {                                                              // roads
       if (it._k !== 'road') continue;
       const [pts, o = {}] = it._a, kind = o.kind || 'lane', w = o.width || { main: 5, lane: 3.5, track: 3, path: 1 }[kind];
       const line = o.smooth === false ? pts : MapKit.smooth(pts);
@@ -2542,13 +2544,13 @@
     const W = canvas.width, H = canvas.height;
     if (glc.width !== Math.round(W * R3.getPixelRatio()) || glc.height !== Math.round(H * R3.getPixelRatio())) R3.setSize(W, H, true);
     cam3.aspect = W / Math.max(1, H);
-    const CI = [window.V3D_BENCH, window.V3D_STORY, window.V3D_CTX].find(c => c && c.on && c.cam) || window.V3D_CINE;   // a story scene (interlude.js), a level's context cinematic (context.js) or the menu's (cinema.js)   // a level's context cinematic (context.js) or the menu's (cinema.js)
+    const CI = [window.V3D_BENCH, window.V3D_STORY, window.V3D_CTX, window.V3D_VISTA].find(c => c && c.on && c.cam) || window.V3D_CINE;   // a story scene (interlude.js), a level's context cinematic (context.js) or the menu's (cinema.js)   // a level's context cinematic (context.js) or the menu's (cinema.js)
     CINE.focus = 0;
     if (CI && CI.on && CI.cam) {                                        // the cinematic's own camera
       const q = CI.cam; cam3.fov = q.fov;
       cam3.position.set(q.px, hgt(q.px, q.pz) + q.ph, q.pz); cam3.up.set(0, 1, 0); cam3.lookAt(q.ax, hgt(q.ax, q.az) + q.ah, q.az);
       cam3.near = 0.3; cam3.far = 900; cam3.updateProjectionMatrix(); cam3.updateMatrixWorld(); VIEW_T.x = q.ax; VIEW_T.z = q.az;
-      scene.fog.near = 45; scene.fog.far = 280;
+      scene.fog.near = q.fogN || 45; scene.fog.far = q.fogF || 280;
       if (CI !== window.V3D_BENCH || CI.dof) CINE.focus = Math.hypot(q.ax - q.px, hgt(q.ax, q.az) + q.ah - hgt(q.px, q.pz) - q.ph, q.az - q.pz);   // depth of field: on the point looked at
       sun.position.set(q.ax + SUN_DIR.x * 120, SUN_DIR.y * 120, q.az + SUN_DIR.z * 120); sun.target.position.set(q.ax, 0, q.az);
       Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 320 }); sun.shadow.camera.updateProjectionMatrix();

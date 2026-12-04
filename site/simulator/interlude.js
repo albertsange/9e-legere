@@ -401,7 +401,15 @@
     };
     const box = P => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of P) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; };
     const disk = (cx, cy, r, v) => mark(cx - r, cy - r, cx + r, cy + r, (x, y) => Math.hypot(x - cx, y - cy) < r, v);
-    const line = (pts, w, v, g) => { const [x0, y0, x1, y1] = box(pts); mark(x0 - w, y0 - w, x1 + w, y1 + w, (x, y) => lineD(x, y, pts) < w, v, g); };
+    // a line is marked segment by segment, each over its own box (owner, 4 December 2026: the open world's loading
+    // spent most of its time testing every cell of a winding road's whole box against every segment)
+    const line = (pts, w, v, g) => { for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; mark(Math.min(a[0], b[0]) - w, Math.min(a[1], b[1]) - w, Math.max(a[0], b[0]) + w, Math.max(a[1], b[1]) + w, (x, y) => segD(x, y, a, b) < w, v, g); } };
+    // the nearest of many lines, through a grid of 16 m cells (exact up to REACH metres beyond a line's half-width)
+    const REACH = 24, CELL = 16;
+    const segIndex = (lines) => { const m = new Map(); for (const [pts, off] of lines) for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], e = off + REACH;
+      for (let cy = Math.floor((Math.min(a[1], b[1]) - e) / CELL); cy <= Math.floor((Math.max(a[1], b[1]) + e) / CELL); cy++) for (let cx = Math.floor((Math.min(a[0], b[0]) - e) / CELL); cx <= Math.floor((Math.max(a[0], b[0]) + e) / CELL); cx++) {
+        const k = cx * 65536 + cy; let L = m.get(k); if (!L) m.set(k, L = []); L.push([a, b, off]); } }
+      return (x, y) => { const L = m.get(Math.floor(x / CELL) * 65536 + Math.floor(y / CELL)); let d = 1e9; if (L) for (const [a, b, off] of L) d = Math.min(d, segD(x, y, a, b) - off); return d; }; };
     const rect = (cx, cy, w, h, r, m, v) => { const c = Math.cos(r), s = Math.sin(r), e = Math.hypot(w, h) / 2 + m;
       mark(cx - e, cy - e, cx + e, cy + e, (x, y) => { const u = (x - cx) * c + (y - cy) * s, q = -(x - cx) * s + (y - cy) * c; return Math.abs(u) < w / 2 + m && Math.abs(q) < h / 2 + m; }, v); };
     const poly = (P, v) => { const [x0, y0, x1, y1] = box(P); mark(x0, y0, x1, y1, (x, y) => inPoly(x, y, P), v); };
@@ -412,7 +420,7 @@
     const roads = D.roads.map(r => ({ kind: r.kind, pts: DRILL.roadPath(r.pts).pts }));
     for (const r of roads) line(r.pts, 6.5, 1, near);
     const roadDir = (x, y) => { let best = 9, h = 0; for (const r of roads) for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], d = segD(x, y, a, b); if (d < best) { best = d; h = Math.atan2(b[1] - a[1], b[0] - a[0]); } } return h; };
-    const roadNear = (x, y) => { let b = 1e9; for (const r of roads) b = Math.min(b, lineD(x, y, r.pts)); return b; };
+    const roadNear = segIndex(roads.map(r => [r.pts, 0]));
     // the waters: each a line (or a sine across the map), crossed only at its bridges and fords
     const seas = (D.waters || []).filter(w => w.sea);                        // the open world's coast: a polygon of water
     for (const w of seas) poly(w.pts, 2);
@@ -426,11 +434,11 @@
       }
       const cross = [...(w.bridges || []).map(p => [p, 2.4]), ...(w.fords || []).map(p => [p, 2.6])].map(([p, hw]) => ({ x: p[0], y: p[1], hw, h: roadDir(p[0], p[1]) }));
       const free = (x, y) => cross.some(c => { const u = (x - c.x) * Math.cos(c.h) + (y - c.y) * Math.sin(c.h), q = -(x - c.x) * Math.sin(c.h) + (y - c.y) * Math.cos(c.h); return Math.abs(q) < c.hw && Math.abs(u) < w.width / 2 + 3; });
-      const [x0, y0, x1, y1] = box(pts), e = w.width / 2 + 1;
-      mark(x0 - e, y0 - e, x1 + e, y1 + e, (x, y) => lineD(x, y, pts) < e && !free(x, y), 2);
+      const e = w.width / 2 + 1;
+      for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; mark(Math.min(a[0], b[0]) - e, Math.min(a[1], b[1]) - e, Math.max(a[0], b[0]) + e, Math.max(a[1], b[1]) + e, (x, y) => segD(x, y, a, b) < e && !free(x, y), 2); }
       return Object.assign({}, w, { P: pts, cross });
     });
-    const wetNear = (x, y) => { let b = 1e9; for (const w of waters) b = Math.min(b, lineD(x, y, w.P) - w.width / 2); return b; };
+    const wetNear = segIndex(waters.map(w => [w.P, w.width / 2]));
     for (const P of D.marsh || []) poly(P, 2);
     // houses: those of the data, and a row each side of every street (none where another road or a water comes near)
     const houses = (D.houses || []).map(([x, y, w, h, kind, r = 0]) => ({ x, y, w, h, kind, rot: r }));
@@ -692,7 +700,9 @@
   function openStep(dt) {
     const c = ST.col, D = O.D, T = ST.trail;
     const want = (KEY.d ? 1 : 0) - (KEY.a ? 1 : 0);
-    let turn = want || assist(ST.hd), code = 0;
+    // the waypoint of the open world (world.js): the column marches there by itself while no key is held
+    const auto = !want && D.world && WH() && WH().steer ? WH().steer(ST.hd, T.pts[T.pts.length - 1]) : null;
+    let turn = want || (auto != null ? auto : assist(ST.hd)), code = 0;
     if (c.mode !== 'halt') {
       code = ahead(ST.hd, turn);
       if (code && !want && turn && !ahead(ST.hd, 0)) { turn = 0; code = 0; }
@@ -881,6 +891,7 @@
     #open3 .rail span.card{font-size:14px;color:var(--ga)}
     #open3 .rail span.p{color:#e3b03c;font-size:15px}
     #open3 .rail span.x{color:#e2685a;font-size:12px;letter-spacing:.04em}
+    #open3 .rail .icoi{vertical-align:-3px;margin:0} #open3 .rail .icoi svg{width:15px;height:15px} #open3 .rail span.p .icoi svg{width:17px;height:17px}
     #open3 .rail em{display:block;font:600 9.5px var(--glab);font-style:normal;color:var(--gtm);margin-top:2px}
     #open3 .mid{position:absolute;left:50%;top:0;bottom:0;border-left:1px solid var(--grule)}
     #open3 .ban{position:fixed;left:50%;top:21%;transform:translateX(-50%);text-align:center;pointer-events:none;opacity:0;z-index:30;white-space:nowrap}

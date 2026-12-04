@@ -28,7 +28,7 @@
     body.cine #titleCard .btn-main.alt{background:var(--sheet);color:var(--bleu);}
     body.cine #titleCard .btn-main:disabled{opacity:.45;cursor:default;}
     body.cine #titleCard .gver{margin-top:1rem;}
-    body.cine #reac, body.cine #msg, body.cine #detBar, body.cine #news, body.cine #ucard, body.cine #mapctl, body.cine #controls, body.cine #goal, body.cine #keys3, body.cine #tut, body.cine #tmini{display:none !important;}
+    body.cine #reac, body.cine #msg, body.cine #detBar, body.cine #ucard, body.cine #mapctl, body.cine #controls, body.cine #goal, body.cine #keys3, body.cine #tut, body.cine #tmini{display:none !important;}
     #cineFade{position:fixed;inset:0;z-index:99;background:var(--paper,#f5f3ee);pointer-events:none;opacity:0;}
     @media (max-width:640px){ body.cine #screenTitle{padding-left:16px;} body.cine #titleCard{padding:22px 22px 18px;} }`;
   document.head.appendChild(css);

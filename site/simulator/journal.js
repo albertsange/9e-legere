@@ -274,6 +274,7 @@
   function closeBook() { if (book.classList.contains('show')) { book.classList.remove('show'); paused = false; WD().save(); } if (window.COMPANY && COMPANY.isOpen()) COMPANY.close(); }
   book.addEventListener('click', e => {
     const q = e.target.closest('[data-q]'); if (q) { if (q.dataset.q === 'x') closeBook(); else openBook(q.dataset.q); return; }
+    if (tab === 'stores' && window.ITEMS && window.ITEMS.click(e)) { render(); return; }
     const s = e.target.closest('[data-sel]'); if (s) { sel = s.dataset.sel; render(); return; }
     const t = e.target.closest('[data-track]'); if (t) { W().track = t.dataset.track; WD().save(); render(); if (window.SFX && SFX.click) SFX.click(); return; }
     const g = e.target.closest('[data-give]'); if (g) { const A = window.COMPANY && COMPANY.act; if (A && A[g.dataset.give]) { A[g.dataset.give](); COMPANY.sync(); WD().save(); render(); } return; }
@@ -291,7 +292,7 @@
   function render() {
     const c = book.querySelector('.jc');
     let body = '';
-    if (tab === 'diary') body = diaryHtml(); else if (tab === 'stores') body = storesHtml(); else body = findsHtml();
+    if (tab === 'diary') body = diaryHtml(); else if (tab === 'stores') body = window.ITEMS ? window.ITEMS.html() : storesHtml(); else body = findsHtml();
     c.innerHTML = tabsHtml(tab) + body;
   }
   function diaryHtml() {
@@ -301,7 +302,9 @@
       '<span>' + esc(tr(q.title)) + '<small>' + esc(qDone(q) ? tr('Fet') : tr(q.place || '')) + '</small></span>' + (tracked() === q.id && !qDone(q) ? '<span class="tk" title="' + tr('Seguint') + '">' + icon('track') + '</span>' : '') + '</button>';
     const errOpen = open.filter(q => q.kind === 'errand'), hidden = QUESTS.filter(q => q.step() < 0).length;
     let left = '<div class="sec">' + tr('Ordre del dia') + '</div>' + (open.filter(q => q.kind === 'order').map(row).join('') || '<div class="empty" style="margin:6px 0 10px;font-size:15px">' + tr('Cap ordre ara mateix.') + '</div>') +
-      '<div class="sec">' + tr('Encàrrecs') + '</div>' + (errOpen.map(row).join('') || '<div class="empty" style="margin:6px 0 10px;font-size:15px">' + tr('Cap encàrrec acceptat.') + '</div>') +
+      // the errands: the service tasks first, then the people's errands by region (quests.js gives q.mil and q.region)
+      (errOpen.some(q => q.mil) ? '<div class="sec">' + tr('Encàrrecs de servei') + '</div>' + errOpen.filter(q => q.mil).map(row).join('') : '') +
+      '<div class="sec">' + tr('Encàrrecs') + '</div>' + (errOpen.filter(q => !q.mil).length ? [...new Set(errOpen.filter(q => !q.mil).map(q => q.region || ''))].map(rg => (rg ? '<div class="rg" style="font:700 10.5px var(--glab);letter-spacing:.1em;text-transform:uppercase;color:var(--gtm);margin:8px 0 2px">' + esc(tr(rg)) + '</div>' : '') + errOpen.filter(q => !q.mil && (q.region || '') === rg).map(row).join('')).join('') : '<div class="empty" style="margin:6px 0 10px;font-size:15px">' + tr('Cap encàrrec acceptat.') + '</div>') +
       (hidden ? '<div class="it" style="cursor:default;opacity:.75">' + icon('errand') + '<span>' + hidden + ' ' + tr('encàrrecs per descobrir') + '<small>' + tr('Parla amb la gent dels pobles: qui té un problema porta ❗ sobre el cap.') + '</small></span></div>' : '') +
       (done.length ? '<div class="sec">' + tr('Fets') + '</div>' + done.map(row).join('') : '');
     const q = L.find(x => x.id === sel);

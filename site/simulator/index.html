@@ -418,14 +418,22 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
   /* ---- Mode de veu ---- */
   #vtest{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;background:rgba(20,30,60,.38);padding:16px;}
   #vtest.show{display:flex;}
-  #news{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(20,24,40,.45);padding:16px;}
+  #news{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(20,24,40,.5);padding:16px;}
   #news.show{display:flex;}
-  #news .card{background:var(--paper,#f5f3ee);border-top:4px solid var(--bleu,#1f3a78);border-radius:10px;max-width:560px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.35);overflow:hidden;text-align:left;}
-  #news img{display:block;width:100%;height:auto;border-bottom:1px solid var(--line,#d8d2c2);}
-  #news .bd{padding:16px 20px 18px;}
+  #news .card{background:var(--paper,#f5f3ee);border-top:4px solid var(--bleu,#1f3a78);border-radius:12px;max-width:760px;width:100%;max-height:94vh;overflow:auto;box-shadow:0 18px 50px rgba(0,0,0,.35);text-align:left;}
+  #news .shots{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;background:#1b2030;}
+  #news .shots img{display:block;width:100%;height:auto;border-radius:6px;cursor:zoom-in;}
+  #news .shots img.big{grid-column:1 / -1;height:min(30vh,300px);object-fit:cover;object-position:50% 45%;}
+  #news .shots img:not(.big){height:min(11vh,110px);object-fit:cover;object-position:50% 30%;}
+  #news .bd{padding:14px 22px 16px;}
   #news .ey{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:#a33;margin-bottom:4px;}
-  #news h3{margin:0 0 8px;color:var(--bleu,#1f3a78);font-size:1.35rem;}
-  #news p{margin:0 0 14px;line-height:1.45;}
+  #news h3{margin:0 0 8px;color:var(--bleu,#1f3a78);font-size:1.45rem;}
+  #news p{margin:0 0 10px;line-height:1.45;}
+  #news ul{margin:0 0 14px;padding-left:1.15em;line-height:1.45;}
+  #news li{margin:0 0 4px;font-size:.95rem;}
+  #news .zoom{position:fixed;inset:0;z-index:2;display:none;align-items:center;justify-content:center;background:rgba(10,12,20,.85);cursor:zoom-out;}
+  #news .zoom.on{display:flex;} #news .zoom img{max-width:96vw;max-height:94vh;border-radius:8px;}
+  :root[data-theme="dark"] #news .card{background:#1d2230;color:#e8e4da;} :root[data-theme="dark"] #news h3{color:#9fb6ef;} :root[data-theme="dark"] #news .ey{color:#e88;}
   #news .row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;}
   #boot{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:var(--paper,#f5f3ee);transition:opacity .4s;}
   #boot.out{opacity:0;pointer-events:none;}
@@ -550,7 +558,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <div class="gver" id="verTitle"></div>
   <div id="glangTitle"></div>
 </section>
-<div id="news"><div class="card"><img alt="Nivell 8: Els tiradors" src="img/news-nivell8.webp"><div class="bd"><div class="ey">Novetat · versió 1.5.0</div><h3>Per fi, els tiradors!</h3><p>Ja tenim aquí la <b>versió 1.5.0</b> del 9e Simulator! Per fi hem incorporat el <b>Déployez en tirailleurs</b>. Juga el nivell 8, <b>«Els tiradors»</b>, i digues-me què et sembla!</p><div class="row"><button class="btn-sec" id="newsX">Tancar</button><button class="btn-main" id="newsGo" style="font-size:1rem;padding:.5rem 1.4rem">Anar al tutorial</button></div></div></div></div>
+<div id="news"><div class="card"><div class="shots"><img class="big" alt="La companyia marxa pel món obert mentre en Biberon explica una història" src="img/news/1.10-world.webp"><img alt="El diari amb les missions i els encàrrecs" src="img/news/1.10-missions.webp"><img alt="L'inventari" src="img/news/1.10-inventory.webp"><img alt="La botiga del sastre" src="img/news/1.10-shop.webp"></div><div class="bd"><div class="ey">Novetat · versió 1.10</div><h3>Ja és aquí la 1.10: el món obert!</h3><p>La companyia del 9e ja no va només de missió en missió: ara camina per Flandes i les Ardenes, d'un poble a l'altre, i el camí és tan important com la batalla.</p><ul><li><b>Món obert</b>: viles, carreteres, miradors, boscos, animals i caça. Obre el mapa (M) i clica un lloc per anar-hi.</li><li><b>Missions secundàries</b>: més de vint encàrrecs de la gent dels pobles i dels oficials, a més de les ordres de la campanya.</li><li><b>Converses amb en Biberon</b>: més de cinquanta històries mentre marxeu, segons el lloc, l'hora i el temps.</li><li><b>Inventari</b>: quaranta objectes per recollir, comprar, vendre o fer fer al taller.</li><li><b>Botigues i tavernes</b>: el sastre, el sabater, el forner, la cantinera… i rumors que et marquen coses al mapa.</li></ul><p>Entra a <b>Campanya → Món obert</b> i digues-me què et sembla!</p><div class="row"><button class="btn-sec" id="newsX">Tancar</button><button class="btn-main" id="newsGo" style="font-size:1rem;padding:.5rem 1.4rem">Anar al món obert</button></div></div><div class="zoom"><img alt=""></div></div></div>
 <section id="screenLevels" class="screen">
   <div class="lvl-head"><button class="btn-sec" id="btnBackTitle">‹ Enrere</button><h2>Tutorial</h2></div>
   <p id="lvlNote"></p>
@@ -594,7 +602,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.9.25';
+const GAME_VERSION = '1.10.0';
 /* =====================================================================
    MapKit — llibreria d'assets cartogràfics per a 9e Simulator
    Estil: full topogràfic anglès de 6 polzades (Ordnance Survey, c. 1880–1900):
@@ -7536,11 +7544,12 @@ LEVELS.push({ n: 9, title: 'Ordres amb veu', desc: 'Activa el mode de veu, dicta
 LEVELS.push({ n: 10, title: 'Marxant a la guerra', desc: 'Mena una companyia del 9e al costat d\'una altra que actua sola, contra dos regiments austríacs. El capità Le Jay et fa recarregar més de pressa.', build: buildLevel10 });
 
 const FREE = { build: buildFree };
-const NEWS_KEY = '9eNews_1.5.0';
+const NEWS_KEY = '9eNews_1.10.0';   // 3D port: the 1.10 notice (owner, 4 December 2026)
 function newsShow() { let seen = false; try { seen = !!localStorage.getItem(NEWS_KEY); } catch (e) {} if (!seen) document.getElementById('news').classList.add('show'); }
 function newsClose() { document.getElementById('news').classList.remove('show'); try { localStorage.setItem(NEWS_KEY, '1'); } catch (e) {} }
 document.getElementById('newsX').onclick = newsClose;
-document.getElementById('newsGo').onclick = () => { newsClose(); showScreen('levels'); };
+document.getElementById('newsGo').onclick = () => { newsClose(); if (window.WORLD && WORLD.enter) WORLD.enter(); else showScreen('camp'); };
+{ const z = document.querySelector('#news .zoom'); document.querySelectorAll('#news .shots img').forEach(im => im.onclick = () => { z.firstChild.src = im.src; z.classList.add('on'); }); z.onclick = () => z.classList.remove('on'); }
 function scoreShow(n) {
   const sc = scoreCalc(n), el = document.getElementById('endScore'), P = sc.parts;
   el.innerHTML = '<div class="big">' + sc.total + ' <small>/ 1000 <span>punts</span></small></div><table>' +
@@ -7827,7 +7836,8 @@ async function bootGame(dicP) {
   const chk = async () => {
     try {
       const base = location.href.split('#')[0].split('?')[0];
-      const r = await fetch(base + '?v=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0;
+      const ac = new AbortController(); setTimeout(() => ac.abort(), 3000);
+      const r = await fetch(base + '?v=' + Date.now(), { cache: 'no-store', signal: ac.signal }); if (!r.ok) throw 0;
       // read the page only until its GAME_VERSION line (near the top), then stop the download
       const RX = /GAME_VERSION\s*=\s*'([^']+)'/, rd = r.body && r.body.getReader ? r.body.getReader() : null;
       let m = null;
@@ -7859,7 +7869,11 @@ async function bootGame(dicP) {
     catch (e) { row('bsM', 'warn', 'no s\'ha pogut carregar (' + String(e && e.message || e).slice(0, 40) + ')'); return false; }
     finally { VK.bootUI = null; }
   };
-  let ok = await loadVoice();
+  // owner, 4 December 2026 ("la pantalla de càrrega es queda molt penjada"): the voice model (44 MB) no longer holds the
+  // start; it downloads in the background and voskEnsure() waits for it only when the voice mode is used.
+  const BG = true;
+  let ok = BG ? true : await loadVoice();
+  if (BG) { if (vEngine() !== 'vosk') loadVoice(); else if (VK.model) row('bsM', 'ok', 'llest ✓'); else { row('bsM', '', 'es carrega en segon pla'); setTimeout(() => voskLoad().catch(() => {}), 4000); } }
   while (!ok) {                                           // error: reintentar o continuar sense veu local
     const act = await new Promise(res => { btns.innerHTML = '';
       const a = document.createElement('button'); a.className = 'btn-main'; a.textContent = 'Torna-ho a provar'; a.onclick = () => res('retry');
@@ -7872,14 +7886,15 @@ async function bootGame(dicP) {
   if (!voiceOk && webSpeechOk()) { VOICE.opt.engine = 'web'; }
   setBar(.93);
   // 3) diccionari compartit
-  try { await dicP; const n = Object.keys(VOICE.shared.phr).length + Object.keys(VOICE.shared.ex).length; row('bsD', VOICE.db ? 'ok' : '', VOICE.db ? n + ' entrades ✓' : 'sense connexió: s\'usa el de la teva veu'); }
+  const upTo = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);   // nothing on the network holds the start for long
+  try { await upTo(dicP, 1500); const n = Object.keys(VOICE.shared.phr).length + Object.keys(VOICE.shared.ex).length; row('bsD', VOICE.db ? 'ok' : '', VOICE.db ? n + ' entrades ✓' : 'sense connexió: s\'usa el de la teva veu'); }
   catch (e) { row('bsD', '', 'sense connexió'); }
   setBar(.97);
   // 4) progrés del compte (nivells superats i veu apresa)
-  try { await progP; } catch (e) {}
+  try { await upTo(progP, 1500); } catch (e) {}
   row('bsP', PROG.synced ? 'ok' : '', PROG.synced ? 'sincronitzat ✓' : PROG.uid ? 'sense connexió: es desa en aquest navegador' : 'sense sessió: es desa en aquest navegador');
   setBar(1);
-  const wait = 700 - (performance.now() - t0); if (wait > 0) await new Promise(r => setTimeout(r, wait));
+  const wait = 400 - (performance.now() - t0); if (wait > 0) await new Promise(r => setTimeout(r, wait));
   try { sessionStorage.removeItem(SK.reload); } catch (e) {}
   syncVoiceOpts(); updVoiceTitle();
   el.classList.add('out'); setTimeout(() => { el.remove(); MUSIC.sync(); }, 500);
@@ -7898,9 +7913,9 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.9.25"></script>
-<script src="cadre.js?v=1.9.25"></script>
-<script src="voicetpl.js?v=1.9.25"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
+<script src="drill.js?v=1.10.0"></script>
+<script src="cadre.js?v=1.10.0"></script>
+<script src="voicetpl.js?v=1.10.0"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",

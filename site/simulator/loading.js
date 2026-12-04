@@ -91,8 +91,10 @@
     const el_ = performance.now() - t0;
     if (!inW) stage('Carregant el país…', Math.min(0.35, 0.08 + el_ / 20000));
     else if (!built) stage('Aixecant els pobles i plantant els boscos…', 0.5);
-    else { stage('Pintant el terreny…', Math.min(0.95, 0.7 + good * 0.03)); good = dt > 0 && dt < 70 ? good + 1 : 0; }
-    if ((built && good >= 8 && el_ > 2500) || el_ > 30000) hide();
+    else { stage('Pintant el terreny…', Math.min(0.95, 0.7 + good * 0.08)); good++; }
+    // owner, 4 December 2026 ("es queda molt penjada"): it closes once the world has drawn a few frames, whatever their
+    // speed (counting only smooth frames kept it up to the 30 s limit on slower machines)
+    if ((built && good >= 4 && el_ > 1200) || el_ > 20000) hide();
   }
 
   // the open world is entered through startLevel('mon1') (the campaign screen, the end of a mission, «#mon»)
