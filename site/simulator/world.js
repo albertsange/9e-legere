@@ -129,6 +129,10 @@
     #wIcons{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden;display:none} body.wrld #wIcons{display:block}
     #wIcons i{position:absolute;left:0;top:0;font-style:normal;line-height:0;display:flex;flex-direction:column;align-items:center;pointer-events:auto;cursor:pointer;filter:drop-shadow(0 2px 4px rgba(0,0,0,.55)) drop-shadow(0 0 6px rgba(255,220,140,.55));animation:wglow 2.2s ease-in-out infinite}
     #wIcons i:hover{filter:drop-shadow(0 2px 4px rgba(0,0,0,.55)) drop-shadow(0 0 10px rgba(255,230,160,.95))}
+    #wIcons i:hover,#wIcons i.hov{animation:none;transform:var(--t) scale(1.25);filter:drop-shadow(0 2px 4px rgba(0,0,0,.6)) drop-shadow(0 0 12px rgba(255,236,170,1)) drop-shadow(0 0 4px #fff);z-index:2}
+    #wIcons i:hover small,#wIcons i.hov small{background:rgba(30,22,10,.82);border-radius:6px;padding:3px 7px;margin-top:5px}
+    #wHov{position:fixed;left:0;top:0;z-index:6;pointer-events:none;display:none;font:700 12.5px var(--glab,sans-serif);color:#fff;background:rgba(30,22,10,.86);border:1px solid rgba(255,220,140,.7);border-radius:7px;padding:4px 9px;white-space:nowrap;box-shadow:0 3px 8px rgba(0,0,0,.4)}
+    #wHov small{display:block;font:600 10.5px var(--glab,sans-serif);color:#f1d79a;letter-spacing:.03em}
     #wIcons i.mis{filter:drop-shadow(0 2px 4px rgba(0,0,0,.6)) drop-shadow(0 0 9px rgba(255,90,70,.85))}
     #wIcons i .th{width:38px;height:38px;border-radius:50%;background:rgba(251,244,226,.92);border:2px solid #c9962a;display:flex;align-items:center;justify-content:center} #wIcons i .th img{width:32px;height:32px;object-fit:contain}
     #wIcons i small{display:block;font:700 11px var(--glab,sans-serif);color:#fff;text-shadow:0 1px 3px #000;text-align:center;margin-top:3px;white-space:nowrap}
@@ -711,6 +715,7 @@
     const on = inWorld() && !paused && document.body.classList.contains('wrld');
     if (!on) { if (icons.childElementCount) icons.innerHTML = ''; return; }
     const V = window.V3D_VIEW, K = window.V3D_KIT, cv = document.getElementById('c3d'); if (!V || !K || !cv) return;
+    if (!D()) return;                                                       // the world's data is still being fetched
     const t = head(), r = cv.getBoundingClientRect(), v = new K.T3.Vector3(), list = [], T = things(), a = active();
     for (const L of T.letters) if (!W.items[L.id] && Math.hypot(L.x - t[0], L.y - t[1]) < 70) list.push([L.x, L.y, 1.2, '✉', '']);
     for (const A of T.money) if (!W.items[A.id] && Math.hypot(A.x - t[0], A.y - t[1]) < 50) list.push([A.x, A.y, 0.8, '✦', '']);
@@ -726,7 +731,8 @@
       // a drawn badge (icons.js) or, for a thing to pick up, its thumbnail (items.js); a click walks there and acts (owner, 4 December 2026)
       const it = typeof ch === 'string' && ch.startsWith('item:') && window.ITEMS ? ch.slice(5) : null, kd = !it && window.PICTO ? PICTO.kindOf(ch) || (ch === '✓' ? 'won' : null) : null;
       const g = it ? '<span class="th"><img src="' + ITEMS.thumb(it) + '" alt=""></span>' : kd ? PICTO.svg(kd, cls === 'mis' ? 40 : 34, ch === '?' ? { q: true } : undefined) : ch;
-      html += '<i class="' + (cls || '') + '" data-gx="' + x.toFixed(1) + '" data-gy="' + y.toFixed(1) + '" style="--t:' + tt + ';transform:' + tt + '">' + g + (lab ? '<small>' + lab + '</small>' : '') + '</i>';
+      const hv = HOV && Math.abs(HOV.x - x) < 2 && Math.abs(HOV.y - y) < 2 ? ' hov' : '';
+      html += '<i class="' + (cls || '') + hv + '" data-gx="' + x.toFixed(1) + '" data-gy="' + y.toFixed(1) + '" style="--t:' + tt + ';transform:' + tt + '">' + g + (lab ? '<small>' + lab + '</small>' : '') + '</i>';
     }
     if (icons._h !== html) { icons._h = html; icons.innerHTML = html; }
   }
@@ -840,23 +846,48 @@
     for (const P of SPOTS) { if (P.icons) for (const q of P.icons(t)) add(q[0], q[1], q[4] || '', q[2] || 2); if (P.clicks) for (const q of P.clicks(t)) add(q.x, q.y, q.name, q.h || 2); }
     return out;
   }
+  // the thing under the pointer in the view (the same reach as a click), for the hover marker (owner, 4 December 2026:
+  // «un indicador visual al hover de les botigues i demés per saber on estic clicant»)
+  function pickAt(cx, cy) {
+    const cv = document.getElementById('c3d'), V = window.V3D_VIEW, K = window.V3D_KIT; if (!cv || !V || !K || !D()) return null;
+    const rc = cv.getBoundingClientRect(), v = new K.T3.Vector3(); let best = null;
+    for (const o of clickables()) for (const hh of [0, o.h * 0.5, o.h]) {
+      v.set(o.x, K.hgt(o.x, o.y) + hh, o.y).project(V.cam3); if (v.z > 1) continue;
+      const sx = rc.left + (v.x + 1) / 2 * rc.width, sy = rc.top + (1 - v.y) / 2 * rc.height, dd = Math.hypot(sx - cx, sy - cy);
+      if (dd < 46 && (!best || dd < best.d)) best = { d: dd, o };
+    }
+    return best && best.o;
+  }
+  let HOV = null, hovQ = null;
+  const hovEl = document.createElement('div'); hovEl.id = 'wHov'; document.body.appendChild(hovEl);
+  function hovOff() { if (HOV) { HOV = null; icons._h = ''; } hovEl.style.display = 'none'; const cv = document.getElementById('c3d'); if (cv && cv.style.cursor === 'pointer') cv.style.cursor = ''; }
+  addEventListener('pointermove', e => {
+    if (hovQ) { hovQ = e; return; } hovQ = e;
+    requestAnimationFrame(() => {
+      const q = hovQ; hovQ = null;
+      if (!q || !inWorld() || paused || !document.body.classList.contains('wrld') || card.classList.contains('show') || map.classList.contains('show') || (window.DLG && DLG.on && DLG.on())) return hovOff();
+      const mk = q.target && q.target.closest && q.target.closest('i[data-gx]');   // the marks are redrawn as the view moves: the target may be detached
+      let o = null;
+      if (mk) { const x = +mk.dataset.gx, y = +mk.dataset.gy; o = clickables().sort((u, v) => Math.hypot(u.x - x, u.y - y) - Math.hypot(v.x - x, v.y - y))[0]; if (!o || Math.hypot(o.x - x, o.y - y) > 2) o = { x, y, name: '' }; }
+      else if (q.target && q.target.tagName === 'CANVAS' && !q.buttons) o = pickAt(q.clientX, q.clientY);
+      if (!o) return hovOff();
+      if (!HOV || HOV.x !== o.x || HOV.y !== o.y) { HOV = { x: o.x, y: o.y }; icons._h = ''; }
+      const cv = document.getElementById('c3d'); if (cv) cv.style.cursor = 'pointer';
+      const near = Math.hypot(o.x - head()[0], o.y - head()[1]) < 24;
+      hovEl.innerHTML = (o.name ? esc(tr(o.name)) : '') + '<small>' + tr(near ? 'Clic: fer-ho ara' : 'Clic: anar-hi') + '</small>';
+      hovEl.style.transform = 'translate(' + (q.clientX + 16) + 'px,' + (q.clientY + 18) + 'px)'; hovEl.style.display = 'block';
+    });
+  }, true);
   let pdn = null;
   addEventListener('pointerdown', e => { if (e.button === 0 && inWorld() && document.body.classList.contains('wrld')) pdn = { x: e.clientX, y: e.clientY, t: performance.now(), tg: e.target }; }, true);
   addEventListener('pointerup', e => {
     const q = pdn; pdn = null;
     if (!q || e.button !== 0 || Math.hypot(e.clientX - q.x, e.clientY - q.y) > 6 || performance.now() - q.t > 600) return;
     if (paused || card.classList.contains('show') || map.classList.contains('show') || (window.DLG && DLG.on && DLG.on())) return;
-    const mark = q.tg.closest && q.tg.closest('#wIcons i[data-gx]');
+    const mark = q.tg.closest && q.tg.closest('i[data-gx]');
     if (mark) { const x = +mark.dataset.gx, y = +mark.dataset.gy, o = clickables().sort((u, v) => Math.hypot(u.x - x, u.y - y) - Math.hypot(v.x - x, v.y - y))[0]; goAct(x, y, o && Math.hypot(o.x - x, o.y - y) < 2 ? o.name : ''); return; }
-    const cv = document.getElementById('c3d'); if (!cv || (q.tg !== cv && q.tg.tagName !== 'CANVAS')) return;
-    const V = window.V3D_VIEW, K = window.V3D_KIT; if (!V || !K) return;
-    const rc = cv.getBoundingClientRect(), v = new K.T3.Vector3(); let best = null;
-    for (const o of clickables()) for (const hh of [0, o.h * 0.5, o.h]) {
-      v.set(o.x, K.hgt(o.x, o.y) + hh, o.y).project(V.cam3); if (v.z > 1) continue;
-      const sx = rc.left + (v.x + 1) / 2 * rc.width, sy = rc.top + (1 - v.y) / 2 * rc.height, dd = Math.hypot(sx - e.clientX, sy - e.clientY);
-      if (dd < 46 && (!best || dd < best.d)) best = { d: dd, o };
-    }
-    if (best) goAct(best.o.x, best.o.y, best.o.name);
+    if (q.tg.tagName !== 'CANVAS') return;
+    const o = pickAt(e.clientX, e.clientY); if (o) { hovOff(); goAct(o.x, o.y, o.name); }
   }, true);
 
   // ---------- into a mission and back ----------

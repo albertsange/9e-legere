@@ -169,6 +169,8 @@
     #wCard>.card.shopw .shw .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));grid-auto-rows:268px;row-gap:30px;column-gap:16px;padding-bottom:4px;
       background:repeating-linear-gradient(to bottom,transparent 0 262px,#7a5532 262px 266px,#5a3c22 266px 288px,rgba(0,0,0,.35) 288px 298px)}
     #wCard>.card.shopw .shw .sc{position:relative;display:flex;flex-direction:column;align-items:center;background:#f3e7c8;color:#2a2010;border-radius:10px;padding:12px 12px 10px;box-shadow:0 6px 12px rgba(0,0,0,.4);margin-bottom:8px}
+    #wCard>.card.shopw .shw .sc{transition:transform .12s,box-shadow .12s,outline-color .12s;outline:2px solid transparent;outline-offset:-2px}
+    #wCard>.card.shopw .shw .sc:hover{transform:translateY(-3px);box-shadow:0 10px 18px rgba(0,0,0,.5);outline-color:#c9962a}
     #wCard>.card.shopw .shw .sc .pic{width:108px;height:108px;display:flex;align-items:center;justify-content:center;flex:none}
     #wCard>.card.shopw .shw .sc .pic img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 5px 5px rgba(0,0,0,.35))}
     #wCard>.card.shopw .shw .sc .svc{position:absolute;left:8px;top:8px;font:700 10px var(--glab);letter-spacing:.1em;text-transform:uppercase;color:#f3e7c8;background:#6b4a2b;border-radius:4px;padding:2px 6px}
