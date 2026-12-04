@@ -962,3 +962,19 @@ table.dp-dash-t input.dp-live{width:6.5rem}
 table.dp-docs{min-width:0}
 .dp-docs tr.st-cancelled td{color:var(--muted);text-decoration:line-through}
 .dp-docs tr.st-cancelled td:nth-last-child(-n+2){text-decoration:none}
+/* Depot phase 4: cart and orders */
+.dp-cart-l{text-decoration:none;white-space:nowrap}
+.dp-badge{display:inline-block;min-width:1.3em;padding:0 .35em;border-radius:1em;background:var(--bleu);color:var(--on-bleu);font-size:.8rem;text-align:center;line-height:1.4}
+.dp-toplinks{display:flex;gap:.5rem;justify-content:flex-end;margin:-.5rem 0 .5rem}
+.piece-head .dp-cart-l:first-of-type{margin-left:auto}
+.dp-mine-l + .dp-cart-l{margin-left:0}
+.dp-sub{text-align:right;margin:.2rem 0 .8rem}
+.dp-cq{width:4.5rem;font:inherit;padding:.3rem .4rem;border:1px solid var(--line);border-radius:3px;background:var(--paper);color:var(--ink)}
+.dp-dc{font:inherit;font-size:.95rem;padding:.4rem .5rem;border:1px solid var(--line);border-radius:3px;background:var(--paper);color:var(--ink)}
+.dp-row3{display:flex;gap:1rem;flex-wrap:wrap}
+.dp-order .dp-tot{margin:.6rem 0 0 auto}
+.dp-olines{min-width:0;margin:.4rem 0}
+.dp-st{display:inline-block;font-family:var(--label);letter-spacing:.05em;font-size:.78rem;padding:.1rem .55rem;border-radius:1em;border:1px solid var(--line);vertical-align:middle;color:var(--muted)}
+.dp-st-pending{border-color:#c77d00;color:#9a5d00}
+.dp-st-accepted{border-color:var(--chasseur);color:var(--chasseur)}
+.dp-cart[disabled]{opacity:.45;cursor:not-allowed}

@@ -20,11 +20,11 @@
     site: Object.keys(seed.site).map(function (k) { return { key: k, value: JSON.parse(JSON.stringify(seed.site[k])) }; }),
     squads: [{ id: 1, name: 'Esquadra A' }, { id: 2, name: 'Esquadra B' }],
     page_edits: [{ id: 1, page_id: 'shako', editor_name: 'La Tour', edited_at: '2026-10-21T15:00:00Z', fields: ['desc', 'std'] }, { id: 2, page_id: 'shako', editor_name: 'Bonaparte', edited_at: '2026-10-20T10:00:00Z', fields: ['info'] }],
-    depots: clone0(seed.depots || []), depot_items: clone0(seed.depot_items || []), depot_stock: clone0(seed.depot_stock || []), depot_keepers: clone0(seed.depot_keepers || []), depot_sellers: [], depot_docs: [],
+    depots: clone0(seed.depots || []), depot_items: clone0(seed.depot_items || []), depot_stock: clone0(seed.depot_stock || []), depot_keepers: clone0(seed.depot_keepers || []), depot_sellers: [], depot_docs: [], depot_orders: [],
     comments: [], notifications: [], inspection_findings: [], squad_rosters: [], squad_members: [], squad_events: [],
     profiles: USERS.map(function (u) { var p = JSON.parse(JSON.stringify(u.profile)); p.id = u.id; p.email = u.email; p.created_at = new Date().toISOString(); return p; })
   };
-  var KEY = { inspections: 'id', page_edits: 'id', pages: 'id', page_private: 'page_id', site: 'key', squads: 'id', profiles: 'id', comments: 'id', notifications: 'id', squad_rosters: 'squad', squad_members: 'id', squad_events: 'id', depots: 'id', depot_items: 'id', depot_stock: 'item_id|depot_id', depot_keepers: 'depot_id|profile_id', depot_sellers: 'profile_id', depot_docs: 'id' };
+  var KEY = { inspections: 'id', page_edits: 'id', pages: 'id', page_private: 'page_id', site: 'key', squads: 'id', profiles: 'id', comments: 'id', notifications: 'id', squad_rosters: 'squad', squad_members: 'id', squad_events: 'id', depots: 'id', depot_items: 'id', depot_stock: 'item_id|depot_id', depot_keepers: 'depot_id|profile_id', depot_sellers: 'profile_id', depot_docs: 'id', depot_orders: 'id' };
   function keyOf(r, k) { return k.split('|').map(function (c) { return r[c]; }).join('|'); }
   var storage = {}; // path -> url
   var session = null, listeners = [];
@@ -144,6 +144,22 @@
     from: function (t) { return new Q(t); },
     rpc: function (name) {
       if (name === 'member_directory') return Promise.resolve({ data: member() ? db.profiles.filter(function (p) { return p.status === 'approved'; }).map(function (p) { return { id: p.id, nom_guerre: p.nom_guerre, first_name: p.first_name, last_name: p.last_name }; }) : null, error: null });
+      if (name === 'depot_orders_expire') return Promise.resolve({ data: 0, error: null });
+      if (name === 'depot_order_create') {
+        var PP = arguments[1].p, me0 = me(), oid = 'o' + (db.depot_orders.length + 1);
+        var o = { id: oid, number: 'P-261204-' + oid.toUpperCase(), buyer_id: session.user.id, buyer: { name: me0.first_name + ' ' + me0.last_name, nom_guerre: me0.nom_guerre, email: me0.email, address: PP.address },
+          depot_id: PP.depot_id, depot_name: (db.depots.filter(function (x) { return x.id === PP.depot_id; })[0] || {}).name, lines: PP.lines.map(function (l) { var it = db.depot_items.filter(function (x) { return x.id === l.item_id; })[0]; return { item_id: l.item_id, desc: PP.names[l.item_id], qty: l.qty, price: it.price || 0 }; }),
+          pref_delivery: PP.pref_delivery, address: PP.address, note: PP.note, status: 'pending', reply: '', lang: PP.lang, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 7 * 864e5).toISOString() };
+        db.depot_orders.unshift(o); return Promise.resolve({ data: clone(o), error: null });
+      }
+      if (name === 'depot_order_cancel') { db.depot_orders.forEach(function (o) { if (o.id === arguments[1]) {} }); var cid = arguments[1].oid; db.depot_orders.forEach(function (o) { if (o.id === cid) o.status = 'cancelled'; }); return Promise.resolve({ data: null, error: null }); }
+      if (name === 'depot_order_decide') {
+        var A = arguments[1], ord = db.depot_orders.filter(function (o) { return o.id === A.oid; })[0];
+        if (!A.p.accept) { ord.status = 'rejected'; ord.reply = A.p.reply; return Promise.resolve({ data: clone(ord), error: null }); }
+        return client.rpc('depot_issue', { p: { depot_id: ord.depot_id, buyer_id: ord.buyer_id, buyer: ord.buyer, lines: A.p.lines, delivery: A.p.delivery, event: A.p.event, shipping: A.p.shipping, discount: A.p.discount, note: A.p.note, take_stock: A.p.take_stock, lang: ord.lang } }).then(function (r) {
+          if (r.error) return r; ord.status = 'accepted'; ord.doc_id = r.data.id; ord.reply = A.p.reply; return { data: clone(ord), error: null };
+        });
+      }
       if (name === 'depot_issue') {
         var P = arguments[1].p, sl = db.depot_sellers.filter(function (x) { return x.profile_id === session.user.id; })[0];
         if (!sl || !sl.legal_name) return Promise.resolve({ data: null, error: { message: 'SELLER_DETAILS_MISSING' } });
