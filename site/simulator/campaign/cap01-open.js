@@ -395,7 +395,7 @@
     streets: [{ pts: [[180, 124], [226, 124]] }, { pts: [[150, 39], [190, 35]] }],
     street: { pts: [[180, 124], [226, 124]], hw: 6.5, say: say('Corbion') },
     houses: [[203, 106, 4, 9, 'church', P / 2], [240, 146, 8, 5, 'barn', 0.3], [356, 110, 7, 5, 'house', 0.1], [368, 102, 6, 4, 'house', 0.2], [345, 112, 6, 4, 'house', -0.1]],
-    fort: { x: 352, y: 58, r: 15, gate: 6 },
+    fort: { x: 352, y: 58, r: 15, gate: 6, works: { style: 'medieval', ditch: 'none', castle: true, crag: 7 } },   // (forts v4) Bouillon's castle, a ruin on its crag
     hills: [[352, 58, 22, 6]],
     camps: [{ x: 14, y: 146, cols: 6, rows: 2 }, { x: 300, y: 112, cols: 4, rows: 2 }],
     mills: [{ k: 'water', x: 297, y: 177.5, h: 0.64 }],

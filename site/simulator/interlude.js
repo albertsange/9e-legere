@@ -439,9 +439,10 @@
     // the edge of the country we may walk (the ground goes on beyond it)
     mark(0, 0, W, H, (x, y) => x < 8 || y < 8 || x > W - 8 || y > H - 8, 1);
     // the roads (smoothed as drawn), kept for the road assistance and to keep the fields off them
-    const roads = D.roads.map(r => ({ kind: r.kind, pts: DRILL.roadPath(r.pts).pts }));
+    const roads = D.roads.map(r => ({ kind: r.kind, look: r.look, pts: DRILL.roadPath(r.pts).pts }));
     for (const r of roads) line(r.pts, 6.5, 1, near);
-    const roadDir = (x, y) => { let best = 9, h = 0; for (const r of roads) for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], d = segD(x, y, a, b); if (d < best) { best = d; h = Math.atan2(b[1] - a[1], b[0] - a[0]); } } return h; };
+    let lookAt = null;                                                        // (the look of the way roadDir found: the open world's narrow ways get a narrow bridge)
+    const roadDir = (x, y) => { let best = 9, h = 0; lookAt = null; for (const r of roads) for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], d = segD(x, y, a, b); if (d < best) { best = d; h = Math.atan2(b[1] - a[1], b[0] - a[0]); lookAt = r.look; } } return h; };
     const roadNear = segIndex(roads.map(r => [r.pts, 0]));
     // the waters: each a line (or a sine across the map), crossed only at its bridges and fords
     const seas = (D.waters || []).filter(w => w.sea);                        // the open world's coast: a polygon of water
@@ -454,14 +455,16 @@
           const X = segX(r.pts[i - 1], r.pts[i], pts[j - 1], pts[j]); if (X) (r.kind === 'main' || w.canal ? w.bridges : w.fords).push(X);
         }
       }
-      const cross = [...(w.bridges || []).map(p => [p, 2.4]), ...(w.fords || []).map(p => [p, 2.6])].map(([p, hw]) => ({ x: p[0], y: p[1], hw, h: roadDir(p[0], p[1]) }));
-      const free = (x, y) => cross.some(c => { const u = (x - c.x) * Math.cos(c.h) + (y - c.y) * Math.sin(c.h), q = -(x - c.x) * Math.sin(c.h) + (y - c.y) * Math.cos(c.h); return Math.abs(q) < c.hw && Math.abs(u) < w.width / 2 + 3; });
+      const cross = [...(w.bridges || []).map(p => [p, 2.4]), ...(w.fords || []).map(p => [p, 2.6])].map(([p, hw]) => ({ x: p[0], y: p[1], hw, h: roadDir(p[0], p[1]), look: lookAt }));
+      const free = (x, y) => cross.some(c => { const u = (x - c.x) * Math.cos(c.h) + (y - c.y) * Math.sin(c.h), q = -(x - c.x) * Math.sin(c.h) + (y - c.y) * Math.cos(c.h); return Math.abs(q) < (c.hw === 2.4 && (c.look === 'path' || c.look === 'track') ? 1.9 : c.hw) && Math.abs(u) < w.width / 2 + 3; });   // (a footbridge: 2.8 m)
       const e = w.width / 2 + 1;
       for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; mark(Math.min(a[0], b[0]) - e, Math.min(a[1], b[1]) - e, Math.max(a[0], b[0]) + e, Math.max(a[1], b[1]) + e, (x, y) => segD(x, y, a, b) < e && !free(x, y), 2); }
       return Object.assign({}, w, { P: pts, cross });
     });
     const wetNear = segIndex(waters.map(w => [w.P, w.width / 2]));
-    for (const P of D.marsh || []) poly(P, 2);
+    // the marsh is water, but a road that crosses it runs on a causeway (forts v4, 9 December 2026: both of Dunkerque's
+    // roads cross the open world's marsh, which blocked every way into the town); 3.6 m each side of the road's middle
+    for (const P of D.marsh || []) { const [x0, y0, x1, y1] = box(P); mark(x0, y0, x1, y1, (x, y) => inPoly(x, y, P) && roadNear(x, y) > 3.6, 2); }
     // houses: those of the data, and a row each side of every street (none where another road or a water comes near)
     const houses = (D.houses || []).map(([x, y, w, h, kind, r = 0]) => ({ x, y, w, h, kind, rot: r }));
     for (const S of D.streets || []) {
@@ -473,7 +476,7 @@
           if (sm + w / 2 > L) break;
           const x = a[0] + ux * sm - uy * off * side, y = a[1] + uy * sm + ux * off * side;
           const ok = roadNear(x, y) > off - 0.6 && wetNear(x, y) > h + 3 && x > 4 && y > 4 && x < W - 4 && y < H - 4 && !(D.squares || []).some(q => Math.hypot(q.x - x, q.y - y) < q.r) && !houses.some(q => Math.hypot(q.x - x, q.y - y) < (q.w + w) / 2 + 0.5);
-          if (ok) { houses.push({ x, y, w, h, kind: S.kind || 'house', rot }); if (rnd() < 0.35) { const d = off - h / 2 - 1.2; civils.push({ x: a[0] + ux * sm - uy * d * side, y: a[1] + uy * sm + ux * d * side, h: rot + side * Math.PI / 2 + Math.PI, uni: pick(['cvl', 'cvb']) }); } }
+          if (ok) { houses.push({ x, y, w, h, kind: S.kind || 'house', rot, street: true }); if (rnd() < 0.35) { const d = off - h / 2 - 1.2; civils.push({ x: a[0] + ux * sm - uy * d * side, y: a[1] + uy * sm + ux * d * side, h: rot + side * Math.PI / 2 + Math.PI, uni: pick(['cvl', 'cvb']) }); } }
           s += w + 1 + rnd() * 2.2;
         }
       }
@@ -484,7 +487,54 @@
       line(D._wall, 1.8, 3);
     }
     const walls = [];                                                          // the open world: walls turned with the block, a gate west (and east)
-    for (const F of D.forts || []) {
+    // the open world's fortresses (fortify3d.js, 4 December 2026): a bastioned or a medieval enceinte from each fort's
+    // trace, its gates where the smoothed roads cross it; the grid takes its codes from the plan (rampart, wall,
+    // covered way: 3; a wet ditch: 2; the gates' roads and the town free); the plain hexagonal walls stay the fallback
+    const fortPlans = [];
+    if (window.V3D_FORT && D.world) for (const F of (D.forts || []).concat(V3D_FORT.extras ? V3D_FORT.extras(D) : [])) {   // (forts v4) and the citadels (Namur)
+      try { fortPlans.push(V3D_FORT.plan(V3D_FORT.specOfWorld(F, D, roads, waters, seas))); } catch (e) { console.warn('fortify3d plan:', e); }
+    }
+    D._fortPlans = fortPlans;
+    const fortZone = (x, y) => { for (const p of fortPlans) { const z = V3D_FORT.zone(p, x, y); if (z) return z; } return 0; };
+    const inWorks = (x, y) => { const z = fortZone(x, y); return z && z !== 5; };
+    for (const p of fortPlans) {
+      const [x0, y0, x1, y1] = p.box;
+      for (let y = Math.max(0, y0); y < Math.min(H, y1); y++) for (let x = Math.max(0, x0); x < Math.min(W, x1); x++) {
+        const i = y * W + x, z = V3D_FORT.zone(p, x + 0.5, y + 0.5); if (!z || z === 5) continue;
+        near[i] = 1; const v = V3D_FORT.solid(p, x + 0.5, y + 0.5); if (v && !grid[i]) grid[i] = v;
+      }
+    }
+    for (let k = houses.length - 1; k >= 0; k--) if (inWorks(houses[k].x, houses[k].y)) houses.splice(k, 1);
+    for (let k = civils.length - 1; k >= 0; k--) if (inWorks(civils[k].x, civils[k].y)) civils.splice(k, 1);
+    // a fortress town is packed (round 2, 9 December 2026; V3D_FORT.town): blocks of houses along its streets from gate
+    // to gate, lanes across them, the rue du rempart free inside the rampart; never on a road, the square, a post, a
+    // guard, a sign or a prop
+    if (fortPlans.length) {
+      // a prop of a fortress town (a shopfront, a stall) that the roads through the town now cross (the high roads come
+      // in by the gates, not along the old high street) steps off the road, square to it, to 3 m from its middle; its
+      // shop (D.shops) moves with it
+      for (const p of fortPlans) { const IN = p.inToe || p.Wi; if (!IN) continue;
+        for (const pr of D.props || []) { if (!inPoly(pr[1], pr[2], IN)) continue;
+          let best = null; for (const r of roads) for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], d = segD(pr[1], pr[2], a, b); if (!best || d < best.d) best = { d, a, b }; }
+          if (!best || best.d >= 3) continue;
+          const dx = best.b[0] - best.a[0], dy = best.b[1] - best.a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, sd = Math.sign((pr[1] - best.a[0]) * nx + (pr[2] - best.a[1]) * ny) || 1, k = (3.1 - best.d) * sd;
+          const sh = (D.shops || []).find(q => Math.abs(q.x - pr[1]) < 1e-6 && Math.abs(q.y - pr[2]) < 1e-6);
+          pr[1] += nx * k; pr[2] += ny * k; if (sh) { sh.x = pr[1]; sh.y = pr[2]; sh.keeper = [sh.keeper[0] + nx * k, sh.keeper[1] + ny * k]; } } }
+      const keepT = []; for (const p of D.posts || []) { keepT.push([p.x, p.y, 6]); if (p.guard) keepT.push([p.guard[0], p.guard[1], 3.5]); }
+      for (const p of D.pois || []) keepT.push([p.x, p.y, 4]); for (const g of D.signs || []) keepT.push([g.x, g.y, 2.5]); for (const p of D.props || []) keepT.push([p[1], p[2], 2]);
+      for (const p of fortPlans) {
+        if (p.spec.town === false) continue;
+        // (round 3) the plain houses of the old high street's rows (made above from D.streets) give way inside the
+        // walls: the packed town lays its own rows along the same streets, unbroken; the data's own houses (the
+        // church, Philippeville's houses) stay
+        { const IN = p.inToe || p.Wi; for (let k = houses.length - 1; k >= 0; k--) if (houses[k].street && houses[k].kind === 'house' && inPoly(houses[k].x, houses[k].y, IN)) houses.splice(k, 1); }
+        p.unblocked = V3D_FORT.unblock(p, houses, roads.map(r => r.pts));   // the town's own church or rows off the roads through it
+        const add = V3D_FORT.town(p, { axis: p.spec.rot || 0, roads: roads.map(r => r.pts), houses, squares: D.squares || [], keep: keepT, seed: p.spec.seed, why: (p.townWhy = {}) });
+        for (const h of add) houses.push(h);
+        for (let k = civils.length - 1; k >= 0; k--) if (add.some(h => { const dx = civils[k].x - h.x, dy = civils[k].y - h.y, c = Math.cos(h.rot), sn = Math.sin(h.rot); return Math.abs(dx * c + dy * sn) < h.w / 2 + 0.8 && Math.abs(-dx * sn + dy * c) < h.h / 2 + 0.8; })) civils.splice(k, 1);
+      }
+    }
+    if (!fortPlans.length) for (const F of D.forts || []) {
       const c = Math.cos(F.rot || 0), sn = Math.sin(F.rot || 0), T = (u, v) => [F.x + c * u - sn * v, F.y + sn * u + c * v];
       const V = a => T(F.r * Math.cos(a * Math.PI / 180), F.r * Math.sin(a * Math.PI / 180)), rc = F.r * Math.cos(Math.PI / 6), g = F.gate / 2;
       const L = F.gates2 ? [[T(rc, -g), V(330), V(270), V(210), T(-rc, -g)], [T(rc, g), V(30), V(90), V(150), T(-rc, g)]]
@@ -514,7 +564,7 @@
     if (D.tents) { const T0 = D.tents; for (const y of T0.rows) for (let x = T0.x0; x <= T0.x1; x += 4.4) { sc.push(a_.tent(x, y, { w: 2.3, rot: Math.PI / 2 })); disk(x, y, 2.4, 6); } }
     for (const [x, y, r] of D.tentList || []) { sc.push(a_.tent(x, y, { w: 2.3, rot: r })); disk(x, y, 2.4, 6); }
     for (const [x, y] of D.fires || []) fire(x, y);
-    for (const [k, x, y, r = 0, b = 1.4] of D.props || []) { props.push([k, x, y, r]); if (b) disk(x, y, b, 6); }
+    for (const [k, x, y, r = 0, b = 1.4, side] of D.props || []) { if (side && fortZone(x, y) && fortZone(x, y) !== 5) continue; props.push([k, x, y, r]); if (b) disk(x, y, b, 6); }
     // the stops' own marks (a calvary at a crossroads...) and the fingerposts
     for (const p of D.pois) if (p.prop) { const [k, dx, dy, r = 0] = p.prop; props.push([k, p.x + dx, p.y + dy, r]); disk(p.x + dx, p.y + dy, 1.3, 6); }
     for (const s of D.signs || []) { props.push(['signpost', s.x, s.y, rnd() * TAU]); disk(s.x, s.y, 0.8, 6); }
@@ -535,8 +585,9 @@
     });
     for (const P of D.hedges || []) { sc.push(a_.hedge(P, { seed: 30 + (P[0][0] | 0) })); line(P, 1.0, 5); }
     // the open world's walls and fences along the high roads (campaign/c1-world.js, owner 3 December 2026)
-    for (const P of D.roadWalls || []) { sc.push(a_.wall(P)); line(P, 0.8, 5); }
-    for (const P of D.roadFences || []) { sc.push(a_.fence(P)); line(P, 0.6, 5); }
+    const clear = P => !fortPlans.length || !P.some(([x, y]) => fortZone(x, y));      // none in or by a fortress' works
+    for (const P of D.roadWalls || []) if (clear(P)) { sc.push(a_.wall(P)); line(P, 0.8, 5); }
+    for (const P of D.roadFences || []) if (clear(P)) { sc.push(a_.fence(P)); line(P, 0.6, 5); }
     // the beasts at pasture
     for (const [k, x, y, n] of D.pastures || []) {
       for (let i = 0; i < n; i++) animals.push({ k, x: x + (rnd() - 0.5) * (k === 'sheep' ? 9 : 7), y: y + (rnd() - 0.5) * 6, h: rnd() * TAU, r: k === 'sheep' ? 3.5 : 4 });
@@ -582,11 +633,14 @@
     for (const P of D.marsh || []) sc.push(a_.field(P, { kind: 'marsh', seed: 9 }));
     for (const w of waters) {
       sc.push(a_.river(w.P, { width: w.width, arrow: false, water: true, seed: R.seed }));
-      for (const c of w.cross) if (c.hw === 2.4) sc.push(a_.bridge(c.x, c.y, c.h, { span: w.width + 2, width: 4.4, stone: true }));
-        else sc.push(a_.ford(c.x, c.y, c.h, { n: Math.ceil((w.width + 2) / 0.85), step: 0.85, seed: 5 }));
+      // (a footpath or a track over a canal of the open world: a narrow stone footbridge, 2.8 m, not the 4.4 m road bridge; roads v4)
+      for (const c of w.cross) if (c.hw === 2.4) sc.push(a_.bridge(c.x, c.y, c.h, { span: w.width + 2, width: c.look === 'path' || c.look === 'track' ? 2.8 : 4.4, stone: true }));
+        else if (!w.footbridge) sc.push(a_.ford(c.x, c.y, c.h, { n: Math.ceil((w.width + 2) / 0.85), step: 0.85, seed: 5 }));   // a forest brook's log footbridge: forest3d.js
     }
     for (const [x, y, w, h, o] of D.plazas || []) sc.push(a_.plaza(x, y, w, h, o || {}));   // the depot's place d'armes
-    for (const r of D.roads) sc.push(a_.road(r.pts, { kind: r.kind }));
+    // the open world's ways carry their look (roads3d.js) and its width: a chaussée, a country road, a lane, a track, a footpath
+    const LOOK_W = { high: 5.2, road: 4, lane: 3, track: 2.4, path: 1 };
+    for (const r of D.roads) sc.push(a_.road(r.pts, r.look ? { kind: r.kind, look: r.look, width: LOOK_W[r.look] } : { kind: r.kind }));
     for (const b of houses) sc.push(a_.building({ x: b.x, y: b.y, w: b.w, h: b.h, rot: b.rot, kind: b.kind }));
     if (D._wall) sc.push(a_.wall(D._wall));
     return { sc, props, civils, walkers, mills, animals, mounds, grid, roads, wall: D._wall };

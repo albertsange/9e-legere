@@ -278,9 +278,10 @@
       at(out, parts, x, y, s * TAU);
     }
   }
-  // the marsh's still pools (phase 2, 3 December 2026): dark peaty water that mirrors the sky in a sharp glint
+  // the marsh's still pools (phase 2, 3 December 2026): dark peaty water that mirrors the sky in a glint (softened in v4,
+  // 9 December 2026: it flashed white)
   // (before: a pale grey sheet that read as flat paint)
-  const MARSH_WATER = new T3.MeshPhongMaterial({ color: '#45534f', specular: '#eef3f2', shininess: 110, flatShading: true, side: T3.DoubleSide });
+  const MARSH_WATER = new T3.MeshPhongMaterial({ color: '#45534f', specular: '#8c9391', shininess: 70, flatShading: true, side: T3.DoubleSide });
 
   let WIDE = false;                                                         // the open world is being drawn (its own marsh pools)
   K.paint = function (g, L, items, pass) {
@@ -310,6 +311,7 @@
     // fields of the map
     for (const it of items) if (it._k === 'field') {
       const [pts, o = {}] = it._a;
+      if (window.V3D_FIELDS && V3D_FIELDS.paint(g, it, L, g.getTransform().a)) continue;   // v4 ground: each field by its look (terrain.js)
       if (o.kind === 'arable') { g.save(); poly(g, pts); g.fillStyle = o.crop === 'wheat' ? 'rgba(214,178,80,.55)' : o.crop === 'rye' ? 'rgba(196,170,92,.5)' : o.crop === 'flax' ? 'rgba(112,140,150,.42)' : o.crop === 'green' ? 'rgba(120,150,70,.4)' : 'rgba(176,160,96,.38)'; g.fill();
         if (L && L.world) { g.lineJoin = 'round'; for (const w of [2.2, 1.2]) { g.lineWidth = w; g.globalAlpha = 0.35; g.strokeStyle = g.fillStyle; g.stroke(); } g.globalAlpha = 1; }   // the open world: soft field edges (visual audit, 3 December 2026)
         g.clip(); g.strokeStyle = 'rgba(120,96,56,.3)'; g.lineWidth = 0.25;
@@ -349,66 +351,85 @@
   };
 
   // ---------- 3D ----------
-  const WATER = new T3.MeshPhongNodeMaterial({ color: '#5f9db2', specular: '#fff3d8', shininess: 70, flatShading: true, transparent: true, opacity: 0.92, side: T3.DoubleSide });
-  // Moving water (owner 2026-12-01, view only): the surface is cut into small triangles whose shade and normal rock to
-  // and fro, so faceted glints drift over rivers and ponds. Off (uWater 0) it is the still water of before.
-  // Node material (TSL, three.js r180): the former onBeforeCompile shader, term by term.
-  // Reflections and a soft shore (owner's visual list, item 7; 3 December 2026; gfx.reflect): the water mirrors the
-  // same painted sky as the dome (K.skyColor, along the reflected view), more at a grazing look than from above, and
-  // near the banks a darker band of the banks' own green (the hemisphere's ground colour); it is shallower and lighter
-  // and greener (the teal shallows of the concept) at the edge, where it fades out over the painted sand instead of ending on a hard line, with a pale lapping line
-  // just inside. The geometry carries 'shore' (0 at the water's edge, 1 a few metres in). Off (uRefl 0) it is the
-  // water of before.
-  if (K.ANIM) {
-    const { Fn, vec2, vec3, vec4, float, floor, fract, step, sin, smoothstep, normalize, positionWorld, normalFlat, cameraViewMatrix, materialColor,
-      cameraPosition, reflect, dot, max, abs, pow, mix, attribute, uniform } = T3.TSL;
+  // ---------- the water (art direction v4, 9 December 2026: the river concept; .claude/skills/lowpoly-water) ----------
+  // One shader for the rivers, the brooks, the ponds and the sea, made twice: K.WATER (see-through, laid over the ground:
+  // the sea, the ponds, the simple rivers of the Baixa preset and of the web game's levels) and K.WATER_O (opaque: the
+  // sunken rivers of water3d.js, drawn before the ground in the channel the ground leaves open there). Each surface is
+  // cut into small triangles (about 1.6 m) whose shade and normal rock to and fro (gfx.water), so the water reads as
+  // facets. Its colour comes from its depth (the geometry's 'depth': 0 at the water's edge, 1 in deep water): sandy
+  // green shallows by the banks, sage green-blue further in, a deeper blue-teal in mid-stream. The painted sky is
+  // mirrored (K.skyColor, along the reflected view) more at a grazing look than from above, and the banks' green
+  // near the edge (gfx.reflect). The white glint is held down: the sun's highlight is a faint warm sheen on the facets
+  // turned to it, and the mirrored sun glow is kept below the horizon's brightness, so no triangle flashes white.
+  // On a river ('flow', metres downstream; -1 on still water) pale streaks of current drift downstream, broken by the
+  // triangles, and where the water falls (a weir, a ford: 'foam' > 0) it turns white with foam.
+  // Off (uWater 0) the water is still; off (uRefl 0) it is the plain depth colour.
+  const WCOL = { deep: new T3.Color('#2c5e6c'), mid: new T3.Color('#467c7d'), shallow: new T3.Color('#6f9274'), edge: new T3.Color('#8a9a74') };
+  K.WCOL = WCOL;
+  function waterMat(opaque) {
+    const m = new T3.MeshPhongNodeMaterial({ color: '#5d8c8a', specular: '#3a3934', shininess: 34, flatShading: true, transparent: !opaque, opacity: 0.94, side: T3.DoubleSide });
+    if (!K.ANIM) return m;
+    const { Fn, vec2, vec3, vec4, float, floor, fract, step, sin, smoothstep, normalize, positionWorld, normalFlat, cameraViewMatrix,
+      cameraPosition, reflect, dot, max, min, abs, pow, mix, attribute, uniform, clamp } = T3.TSL;
     const { uTime, uWater, uRefl } = K.ANIM;
     const wCell = Fn(() => {                                                // triangles of a grid turned 30 degrees, about 1.6 m a side
       const q = positionWorld.xz.div(1.6), p = vec2(q.x.mul(0.866).add(q.y.mul(0.5)), q.x.mul(-0.5).add(q.y.mul(0.866))), f = fract(p);
       return floor(p).add(step(f.x, f.y).mul(vec2(0.5, 0.37)));
     });
     const wWave = (c, k) => sin(c.x.mul(2.1).add(c.y.mul(1.3)).add(uTime.mul(1.1)).add(k)).add(sin(c.x.mul(-1.4).add(c.y.mul(2.3)).add(uTime.mul(0.7)).add(2 + k)));
-    WATER.normalNode = Fn(() => { const wc = wCell(); return normalize(normalFlat.add(cameraViewMatrix.mul(vec4(wWave(wc, 0), 0, wWave(wc, 1.7), 0)).xyz.mul(uWater.mul(0.08)))); })();
-    const shore = attribute('shore', 'float'), bankC = uniform(K.hemi ? K.hemi.groundColor : new T3.Color('#6d7c3b'));
-    const look = () => {                                                // the reflection's weight, the reflected sky and banks, and the shallows
-      const wc = wCell(), w1 = wWave(wc, 0), w2 = wWave(wc, 1.7), n = normalize(vec3(w1.mul(uWater.mul(0.06)), 1, w2.mul(uWater.mul(0.06))));
+    m.normalNode = Fn(() => { const wc = wCell(); return normalize(normalFlat.add(cameraViewMatrix.mul(vec4(wWave(wc, 0), 0, wWave(wc, 1.7), 0)).xyz.mul(uWater.mul(0.05)))); })();
+    const shore = attribute('shore', 'float'), depth = attribute('depth', 'float'), flow = attribute('flow', 'float'), foam = attribute('foam', 'float');
+    const bankC = uniform(K.hemi ? K.hemi.groundColor : new T3.Color('#6d7c3b'));
+    const cDeep = uniform(WCOL.deep), cMid = uniform(WCOL.mid), cShal = uniform(WCOL.shallow), cEdge = uniform(WCOL.edge);
+    const look = () => {                                                    // the reflection's weight, the mirrored sky and banks
+      const wc = wCell(), w1 = wWave(wc, 0), w2 = wWave(wc, 1.7), n = normalize(vec3(w1.mul(uWater.mul(0.05)), 1, w2.mul(uWater.mul(0.05))));
       const v = normalize(positionWorld.sub(cameraPosition)), r = reflect(v, n), ct = max(dot(v.negate(), n), 0), g = float(1).sub(ct);
-      const fres = mix(0.2, 0.72, pow(g, 3)), sky = K.skyColor(normalize(vec3(r.x, abs(r.y), r.z)));
-      const bank = smoothstep(0.95, 0.1, shore).mul(pow(g, 1.5).mul(0.45).add(0.25)).add(pow(g, 2).mul(0.4)).min(0.75);   // the near bank, and the far one at a grazing look
-      const lap = smoothstep(0.1, 0.22, shore).mul(smoothstep(0.42, 0.24, shore)).mul(sin(uTime.mul(1.3).add(wc.x.mul(0.9)).add(wc.y.mul(0.6))).mul(0.3).add(0.7));
-      return { w1, fres, refl: mix(mix(sky, bankC.mul(0.6), bank), vec3(0.3, 0.5, 0.56), 0.3), shallow: smoothstep(0, 0.45, shore), lap };
+      const fres = mix(0.06, 0.32, pow(g, 4));
+      const sky = min(K.skyColor(normalize(vec3(r.x, abs(r.y), r.z))), K.SKY.hor.mul(1.02));   // the sun's glow mirrored no brighter than the horizon
+      const bank = smoothstep(0.55, 0.05, depth).mul(pow(g, 1.5).mul(0.4).add(0.2)).add(pow(g, 2).mul(0.3)).min(0.65);   // the near bank, and the far one at a grazing look
+      return { w1, fres, refl: mix(sky.mul(vec3(0.82, 0.93, 1.0)), bankC.mul(0.55), bank) };   // the warm haze mirrored a little cooler, as water shows it
     };
-    // The current (phase 2 of docs/OPEN_WORLD_IMMERSION.md, 3 December 2026): on a river ('flow', metres downstream;
-    // -1 on a pond, which stays still) pale streaks of foam and brighter facets drift downstream, thicker in mid-stream
-    // and broken by the triangles; with Aigua off (uWater 0) the river is still, as before.
-    const flow = attribute('flow', 'float');
     const current = () => { const wc = wCell(), run = step(0, flow), ph = flow.mul(0.55).sub(uTime.mul(1.5)).add(wc.x.mul(0.37)).add(wc.y.mul(0.23));
       const streak = smoothstep(0.9, 0.995, sin(ph)).mul(smoothstep(0.35, 0.95, sin(ph.mul(0.37).add(wc.y.mul(0.9)).add(1.3)).mul(0.5).add(0.5)));
-      return streak.mul(smoothstep(0.3, 0.9, shore)).mul(run).mul(uWater); };
-    WATER.colorNode = Fn(() => {
+      return streak.mul(smoothstep(0.15, 0.6, depth)).mul(run).mul(uWater); };
+    const froth = () => { const wc = wCell(); return clamp(foam.mul(sin(wc.x.mul(3.1).add(wc.y.mul(1.7)).add(uTime.mul(4))).mul(0.25).add(0.85)), 0, 1); };
+    const body = () => { const d = clamp(depth, 0, 1); return mix(mix(cEdge, cShal, smoothstep(0, 0.18, d)), mix(cMid, cDeep, smoothstep(0.55, 1, d)), smoothstep(0.15, 0.55, d)); };
+    m.colorNode = Fn(() => {
       const L = look(), wv = L.w1;
-      const c = materialColor.mul(uWater.mul(0.035).mul(wv).add(1)).add(vec3(0.05, 0.05, 0.045).mul(uWater.mul(smoothstep(1.93, 1.995, wv)))).add(vec3(0.07, 0.075, 0.07).mul(current()));   // facets a shade lighter or darker, now and then a faint glint (owner, 3 December 2026: the white triangles read as a fault), and the current's foam
-      const body = mix(mix(c, vec3(0.2, 0.4, 0.3), 0.4), c.mul(0.85), L.shallow).mul(float(1).sub(L.fres.mul(0.65)));
-      return mix(c, body, uRefl);
+      const hc = fract(sin(dot(wCell(), vec2(12.9898, 78.233))).mul(43758.5)).sub(0.5);   // each facet its own shade: no regular lattice on the sea
+      const c = body().mul(uWater.mul(0.045).mul(wv).add(hc.mul(0.05)).add(1)).add(vec3(0.035, 0.04, 0.035).mul(current()));   // facets a shade lighter or darker, and the current
+      return mix(c, vec3(0.86, 0.89, 0.86), froth()).mul(float(1).sub(L.fres.mul(0.55).mul(uRefl)));
     })();
-    WATER.emissiveNode = Fn(() => { const L = look(); return L.refl.mul(L.fres.mul(0.85)).add(K.SKY.hor.mul(L.lap.mul(0.3))).mul(uRefl).add(vec3(0.2, 0.21, 0.2).mul(current())); })();
-    WATER.opacityNode = float(0.92).mul(mix(1, smoothstep(0, 0.45, shore), uRefl));
+    m.emissiveNode = Fn(() => { const L = look(); return L.refl.mul(L.fres.mul(0.7)).mul(uRefl).mul(float(1).sub(froth().mul(0.6))).add(vec3(0.06, 0.065, 0.06).mul(current())); })();
+    if (!opaque) m.opacityNode = float(0.94).mul(mix(1, smoothstep(0, 0.45, shore), uRefl));
+    return m;
   }
+  const WATER = waterMat(false), WATER_O = waterMat(true);
+  K.WATER = WATER; K.WATER_O = WATER_O;                                     // shared with fortify3d.js (a wet ditch's water) and water3d.js
   const GLOW = new T3.MeshBasicMaterial({ vertexColors: true });
   const FOAM = new T3.MeshLambertMaterial({ color: '#f4f6f2', transparent: true, opacity: 0.85, flatShading: true, depthWrite: false });
-  function ribbon(line, w, lift) {                                          // a faceted strip following the ground
+  function ribbon(line, w, lift) {                                          // a faceted strip following the ground (the simple river)
     const pts = [];
     for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.6)); for (let k = 0; k < n; k++) pts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
     pts.push(line[line.length - 1]);
-    const across = [-0.5, -0.17, 0.17, 0.5], V = [], wob = seeded(5);
+    const lean = window.V3D_GFX && V3D_GFX.get('river') === 'simple';     // Baixa: four points across, as before v4 (no extra triangles)
+    const across = lean ? [-0.5, -0.17, 0.17, 0.5] : [-0.5, -0.36, -0.13, 0.13, 0.36, 0.5], V = [], wob = seeded(5), dk = Math.min(1, w / 8);
     const rows = pts.map((p, i) => { const q = pts[Math.min(pts.length - 1, i + 1)], r = pts[Math.max(0, i - 1)], dx = q[0] - r[0], dy = q[1] - r[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
       return across.map(k => { const x = p[0] + nx * w * k, y = p[1] + ny * w * k; return [x, Math.max(hgt(x, y), hgt(p[0], p[1])) + lift * (Math.abs(k) > 0.4 ? 0.6 : 1) + (wob() - 0.5) * 0.04, y]; }); });
-    const S = [], sh = across.map(k => Math.abs(k) > 0.4 ? 0 : 1);           // the shore: 0 on the edges, 1 on the inner rows
+    const S = [], D = [], sh = across.map(k => Math.abs(k) > 0.4 ? 0 : 1), dp = across.map(k => Math.abs(k) > 0.4 ? 0 : Math.abs(k) > 0.3 ? 0.3 * dk + 0.1 : 0.85 * dk + 0.1);   // the shore: 0 on the edges; the depth: deeper in mid-stream
     const F = [], along = [0]; for (let i = 1; i < pts.length; i++) along.push(along[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));   // the flow: metres downstream
-    for (let i = 1; i < rows.length; i++) for (let j = 1; j < across.length; j++) { const a = rows[i - 1][j - 1], b = rows[i - 1][j], c = rows[i][j - 1], d = rows[i][j]; V.push(...a, ...c, ...b, ...b, ...c, ...d); S.push(sh[j - 1], sh[j - 1], sh[j], sh[j], sh[j - 1], sh[j]);
+    for (let i = 1; i < rows.length; i++) for (let j = 1; j < across.length; j++) { const a = rows[i - 1][j - 1], b = rows[i - 1][j], c = rows[i][j - 1], d = rows[i][j]; V.push(...a, ...c, ...b, ...b, ...c, ...d); S.push(sh[j - 1], sh[j - 1], sh[j], sh[j], sh[j - 1], sh[j]); D.push(dp[j - 1], dp[j - 1], dp[j], dp[j], dp[j - 1], dp[j]);
       const u = along[i - 1], v = along[i]; F.push(u, v, u, u, v, v); }
-    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(V, 3)); g.setAttribute('shore', new T3.Float32BufferAttribute(S, 1)); g.setAttribute('flow', new T3.Float32BufferAttribute(F, 1)); g.computeVertexNormals(); return g;
+    return waterGeo(V, S, D, F);
   }
+  // the attributes the water's shader reads (see waterMat): shore, depth, flow (-1 still) and foam (0 none)
+  function waterGeo(V, S, D, F, FO) {
+    const g = new T3.BufferGeometry(), n = V.length / 3;
+    g.setAttribute('position', new T3.Float32BufferAttribute(V, 3)); g.setAttribute('shore', new T3.Float32BufferAttribute(S, 1)); g.setAttribute('depth', new T3.Float32BufferAttribute(D, 1));
+    g.setAttribute('flow', new T3.Float32BufferAttribute(F || new Float32Array(n).fill(-1), 1)); g.setAttribute('foam', new T3.Float32BufferAttribute(FO || new Float32Array(n), 1));
+    g.computeVertexNormals(); return g;
+  }
+  K.waterGeo = waterGeo;
   // Bank stones (3 December 2026, after the low-poly kit's LPK.rock, docs/LOWPOLY_KIT.md): a squashed icosphere moved
   // by a smooth field, with two or three planar cuts so it reads as broken stone and a flattened, buried base; per
   // facet the kit's colours: grey at the foot to light stone at the top, sometimes moss on top, darker at the ground
@@ -453,13 +474,31 @@
   }
   function pondGeo(s) {                                                     // the pond's outline, a ring 2.2 m in (the shore) and the inner sheet
     if (Math.hypot(s[0][0] - s[s.length - 1][0], s[0][1] - s[s.length - 1][1]) < 0.01) s = s.slice(0, -1);
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of s) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    if (Math.max(x1 - x0, y1 - y0) > 90) return seaGeo(s, x0, y0, x1, y1);
     const cx = s.reduce((a, p) => a + p[0], 0) / s.length, cy = s.reduce((a, p) => a + p[1], 0) / s.length;
     const inner = s.map(([x, y]) => { const d = Math.hypot(x - cx, y - cy) || 1, k = Math.max(0.25, 1 - 2.2 / d); return [cx + (x - cx) * k, cy + (y - cy) * k]; });
-    const V = [], S = [], put = (p, sh) => { V.push(p[0], hgt(p[0], p[1]) + 0.08, p[1]); S.push(sh); };
+    const V = [], S = [], D = [], put = (p, sh) => { V.push(p[0], hgt(p[0], p[1]) + 0.08, p[1]); S.push(sh); D.push(sh * 0.55); };
     for (let i = 0; i < s.length; i++) { const j = (i + 1) % s.length; put(s[i], 0); put(s[j], 0); put(inner[i], 1); put(inner[i], 1); put(s[j], 0); put(inner[j], 1); }
     const tri = T3.ShapeUtils.triangulateShape(inner.map(p => new T3.Vector2(p[0], p[1])), []);
     for (const t of tri) for (const k of t) put(inner[k], 1);
-    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(V, 3)); g.setAttribute('shore', new T3.Float32BufferAttribute(S, 1)); g.setAttribute('flow', new T3.Float32BufferAttribute(new Float32Array(S.length).fill(-1), 1)); g.computeVertexNormals(); return g;
+    return waterGeo(V, S, D);
+  }
+  // the sea (the open world's coast): a sheet of triangles about 6 m a side inside the coast, each corner as deep as it
+  // lies far from the shore (shallow and green by the beach, deep blue-teal 30 m out)
+  function seaGeo(s, x0, y0, x1, y1) {
+    const C = window.V3D_GFX && V3D_GFX.get('river') === 'simple' ? 12 : 6, segD =   // Baixa: a coarser grid
+       (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, k = q ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / q)) : 0; return Math.hypot(x - a[0] - k * dx, y - a[1] - k * dy); };
+    const inP = (x, y) => { let c = false; for (let i = 0, j = s.length - 1; i < s.length; j = i++) { const a = s[i], b = s[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+    const edgeD = (x, y) => { let d = 1e9; for (let i = 0; i < s.length; i++) d = Math.min(d, segD(x, y, s[i], s[(i + 1) % s.length])); return d; };
+    const nx = Math.ceil((x1 - x0) / C) + 1, ny = Math.ceil((y1 - y0) / C) + 1, P = [], R = seeded(17);
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const e = i === 0 || j === 0 || i === nx || j === ny; P.push([x0 + i * C + (e ? 0 : (R() - 0.5) * C * 0.85), y0 + j * C + (e ? 0 : (R() - 0.5) * C * 0.85)]); }
+    const IN = P.map(([x, y]) => inP(x, y)), DD = P.map(([x, y], k) => IN[k] ? edgeD(x, y) : 0);
+    const V = [], S = [], D = [], put = k => { const [x, y] = P[k], d = DD[k]; V.push(x, hgt(x, y) + 0.08, y); S.push(Math.min(1, d / 3)); D.push(Math.min(1, Math.pow(d / 30, 0.6))); };
+    const id = (i, j) => j * (nx + 1) + i;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = id(i, j), b = id(i + 1, j), c = id(i, j + 1), d = id(i + 1, j + 1);
+      for (const t of R() < 0.5 ? [[a, c, b], [b, c, d]] : [[a, c, d], [a, d, b]]) if (t.some(k => IN[k])) t.forEach(put); }
+    return waterGeo(V, S, D);
   }
   // ---------- the depot of Longwy (campaign/c0-depot.js, depot.js, 4 December 2026): the fortress and its buildings ----------
   // Longwy-Haut after Vauban's first system on a hexagon (level.vauban, traced in campaign/c0-depot.js): the scarp in
@@ -662,19 +701,54 @@
     }
   });
 
+  // two ways that run together over a water get one bridge each from interlude.js (a high road and a block road on the
+  // same line near Avesnes): bridges whose centres lie within 7 m and that run the same way become one bridge, wide and
+  // long enough for both (roads3d.js reads the same list, so its ways run over the merged deck)
+  K.mergeBridges = function (items) {
+    const B = items.filter(it => it._k === 'bridge'); if (B.length < 2) return items;
+    const used = new Set(), out = items.filter(it => it._k !== 'bridge');
+    for (const a of B) {
+      if (used.has(a)) continue; used.add(a);
+      const [x, y, ang, o = {}] = a._a, c = Math.cos(ang), sn = Math.sin(ang), grp = [[0, 0, o]];
+      for (const b of B) { if (used.has(b)) continue; const [bx, by, bang, bo = {}] = b._a, dx = bx - x, dy = by - y;
+        if (Math.hypot(dx, dy) < 7 && Math.abs(Math.sin(bang - ang)) < 0.4 && !!bo.stone === !!o.stone) { used.add(b); grp.push([dx * c + dy * sn, -dx * sn + dy * c, bo]); } }
+      if (grp.length === 1) { out.push(a); continue; }
+      const u0 = Math.min(...grp.map(g => g[0])), u1 = Math.max(...grp.map(g => g[0])), v0 = Math.min(...grp.map(g => g[1])), v1 = Math.max(...grp.map(g => g[1])), um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
+      const w = Math.max(...grp.map(g => g[2].width || 3.5)) + (v1 - v0), span = Math.max(...grp.map(g => g[2].span || 10)) + (u1 - u0);
+      out.push({ _k: 'bridge', _a: [x + c * um - sn * vm, y + sn * um + c * vm, ang, Object.assign({}, o, { width: w, span })] });
+    }
+    return out;
+  };
+
   K.build = function (L, items, root) {
     WIDE = !!(L && L.world);
+    items = K.mergeBridges(items);
     const R = seeded(97), RS = seeded(211), parts = [], glow = [];   // RS: the bank stones, apart so the rest keeps its layout
-    const crossings = items.filter(it => it._k === 'bridge' || it._k === 'ford').map(it => [it._a[0], it._a[1], it._k === 'bridge' ? (it._a[3] || {}).width / 2 + 2 || 4 : 3]);
-    const clearBank = (x, y) => !crossings.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r + 1.5);
+    // the crossings as rectangles along the way (a bridge with its wing walls, a ford with its approaches): no reeds or
+    // bank stones on them (roads3d.js runs the way over the deck and down to the water there)
+    const crossings = items.filter(it => it._k === 'bridge' || it._k === 'ford').map(it => { const [x, y, ang, o = {}] = it._a;
+      return it._k === 'bridge' ? [x, y, ang, ((o.span || 10) + (o.stone ? 3 : 1)) / 2 + 3, (o.width || 3.5) / 2 + 2.6] : [x, y, ang, (o.n || 6) * (o.step || 0.85) / 2 + 1.5, 2.6]; });
+    const FB = window.V3D_FOREST ? V3D_FOREST.footbridges(L) : [];   // the log footbridges of the forest brooks (forest3d.js, vegetation v4)
+    for (const [x, y, h, w] of FB) crossings.push([x, y, h, (w + 3.4) / 2 + 1.2, 2.4]);
+    const clearBank = (x, y) => !crossings.some(([cx, cy, ang, hu, hv]) => { const dx = x - cx, dy = y - cy, c = Math.cos(ang), sn = Math.sin(ang); return Math.abs(dx * c + dy * sn) < hu && Math.abs(-dx * sn + dy * c) < hv; });
+    // the sunken rivers of water3d.js (art direction v4; gfx.river 'rich', the open world and the walks): their banks,
+    // bridges, islets, reeds and boats are drawn there, and the flat ribbon, bank stones, reeds and bridges below are not
+    const WR = window.V3D_WATER && V3D_WATER.wants(L) ? V3D_WATER : null;
+    if (WR) WR.build(L, items, root); else if (window.V3D_WATER) V3D_WATER.rivers = [];
     // water
-    for (const it of items) if (it._k === 'river' && it.line) {
+    for (const it of items) if (it._k === 'river' && it.line && !WR) {
       const line = it.line.map(p => Array.isArray(p) ? p : [p.x, p.y]);
       const rg = ribbon(line, it.width + 0.3, 0.22);
       for (const br of items) if (br._k === 'bridge' && (br._a[3] || {}).stone) {             // under a stone bridge the water sinks below its deck
         const [bx, by, ang, o] = br._a, c = Math.cos(ang), sn = Math.sin(ang), pos = rg.attributes.position;
         for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i), u = (x - bx) * c + (z - by) * sn, v = -(x - bx) * sn + (z - by) * c;
           if (Math.abs(u) < (o.span || 10) / 2 + 0.6 && Math.abs(v) < (o.width || 3.5) / 2 + 0.25) pos.setY(i, hgt(x, z) - 0.12); }
+        rg.computeVertexNormals();
+      }
+      for (const [bx, by, h, w] of FB) {                                       // and under a log footbridge (forest3d.js)
+        const c = Math.cos(h), sn = Math.sin(h), pos = rg.attributes.position;
+        for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i), u = (x - bx) * c + (z - by) * sn, v = -(x - bx) * sn + (z - by) * c;
+          if (Math.abs(u) < (w + 3.4) / 2 + 0.5 && Math.abs(v) < 1.4) pos.setY(i, Math.min(pos.getY(i), hgt(x, z) - 0.06)); }
         rg.computeVertexNormals();
       }
       const m = new T3.Mesh(rg, WATER); m.receiveShadow = true; root.add(m);
@@ -694,7 +768,7 @@
       for (let k = 0; k < n; k++) { const px = x + Math.cos(ang) * (k - (n - 1) / 2) * st + (Rf() - 0.5) * 0.25, py = y + Math.sin(ang) * (k - (n - 1) / 2) * st + (Rf() - 0.5) * 0.25;
         const g = new T3.IcosahedronGeometry(1, 0); g.scale(0.32 + Rf() * 0.15, 0.12, 0.24 + Rf() * 0.1); g.rotateY(Rf() * TAU); parts.push(piece(g, Rf() < 0.5 ? '#c9bfa6' : '#b4ab94', px, hgt(px, py) + 0.14, py)); }
     }
-    for (const it of items) if (it._k === 'bridge' && (it._a[3] || {}).stone) {   // a stone bridge (the walking interludes): a paved deck on the ground, parapets, cutwaters
+    for (const it of items) if (it._k === 'bridge' && (it._a[3] || {}).stone && !WR) {   // a stone bridge (the walking interludes): a paved deck on the ground, parapets, cutwaters
       const [x, y, ang, o] = it._a, span = o.span || 10, w = o.width || 4, c = Math.cos(ang), sn = Math.sin(ang), L = span + 3;
       const pt = (u, v) => [x + c * u - sn * v, y + sn * u + c * v];
       for (let u = -L / 2; u < L / 2 - 0.01; u += 1) {                         // one metre at a time, following the ground
@@ -704,13 +778,23 @@
           out.push(piece(box(1.02, 1.1, 0.3), '#8a8d92', 0, -0.5, sz * (w / 2 + 0.2))); }
         for (const g of out) { g.rotateY(-ang); g.translate(px, g0, py); parts.push(g); }
       }
+      // the wing walls: at each end the parapets turn outwards and step down to the bank, ending in a pier (the ditches of
+      // the road stop against them)
+      for (const su of [-1, 1]) for (const sz of [-1, 1]) {
+        const a = 0.62, len = 2.4, dx = su * Math.cos(a), dz = sz * Math.sin(a), u0 = su * (L / 2 - 0.05), v0 = sz * (w / 2 + 0.12), phi = Math.atan2(-dz, dx);
+        const cu = u0 + dx * len / 2, cv = v0 + dz * len / 2, eu = u0 + dx * len, ev = v0 + dz * len, [wx, wy] = pt(cu, cv), [qx, qy] = pt(eu, ev), gw = hgt(wx, wy), gq = hgt(qx, qy);
+        const wall = [piece(box(len + 0.2, 1.05, 0.34), R() < 0.5 ? '#a3a6aa' : '#979a9f', 0, 0.02, 0), piece(box(len + 0.24, 0.08, 0.42), '#7c7f84', 0, 0.58, 0)];
+        for (const g of wall) { g.rotateY(phi); g.translate(cu, 0, cv); g.rotateY(-ang); g.translate(x, gw, y); parts.push(g); }
+        const pier = [piece(box(0.5, 0.95, 0.5), '#8f9297', 0, 0.3, 0), piece(box(0.58, 0.1, 0.58), '#7c7f84', 0, 0.82, 0)];
+        for (const g of pier) { g.translate(eu + dx * 0.1, 0, ev + dz * 0.1); g.rotateY(-ang); g.translate(x, gq, y); parts.push(g); }
+      }
       for (const sz of [-1, 1]) for (const u of [-span / 4, span / 4]) {       // the cutwaters on both faces, against the stream
         const [px, py] = pt(u, sz * (w / 2 + 0.6)), g = new T3.CylinderGeometry(0.01, 0.6, 1.0, 3); g.rotateY(sz > 0 ? -Math.PI / 2 : Math.PI / 2);
         const p = piece(g, '#8a8d92', 0, 0.1, 0); p.rotateY(-ang); p.translate(px, hgt(px, py) - 0.2, py); parts.push(p);
       }
       continue;
     }
-    for (const it of items) if (it._k === 'bridge') {                       // a timber bridge on stone abutments
+    for (const it of items) if (it._k === 'bridge' && !WR) {                // a timber bridge on stone abutments
       const [x, y, ang, o = {}] = it._a, span = o.span || 10, w = o.width || 3.5, out = [];
       if (o.stone) continue;
       const ends = [-1, 1].map(k => hgt(x + Math.cos(ang) * k * span / 2, y + Math.sin(ang) * k * span / 2)), y0 = Math.max(...ends) - hgt(x, y) + 0.35;
@@ -740,11 +824,14 @@
     // any level may list props of its own (level.props: [kind, x, y, heading]), e.g. the first interlude's camp and cart
     for (const [k, x, y, door] of L.props || []) if (P[k]) at(P[k](), k === 'flame' ? glow : parts, x, y, door || 0);
     // the open world's boulders (campaign/c1-world.js): on the Ardennes heights, by the walls, in the fields
-    { const RK = L && (L.rocks || (L.world && window.WALK_OPEN && WALK_OPEN.mon1 && WALK_OPEN.mon1.rocks)); if (RK) { const RR = seeded(401); for (const [x, y, sz] of RK) parts.push(bankRock(RR, x, y, sz)); } }   // the walk's own (the depot's escarpment)
+    { const RK = L && (L.rocks || (L.world && window.WALK_OPEN && WALK_OPEN.mon1 && WALK_OPEN.mon1.rocks)); if (RK) { const RR = seeded(401); for (const [x, y, sz] of RK) if (!(window.V3D_FORT && V3D_FORT.covers(x, y, L))) parts.push(bankRock(RR, x, y, sz)); } }   // the walk's own (the depot's escarpment)
     if (L && L.vauban) fortress(L.vauban, parts);                           // the depot's fortress of Longwy-Haut
     if (L && L.world) causeways(items, parts);
     buildMarsh(items, root, parts);
-    if (parts.length) { const m = new T3.Mesh(merge(parts), MAT); m.castShadow = m.receiveShadow = true; root.add(m); }
+    // a large map: one mesh per 96 m cell (V3D_PERF, perf3d.js), so that each is culled on its own; it was one mesh of
+    // the whole open world (about 2.6 million triangles, drawn in every pass of every frame)
+    if (parts.length && L && L.world && window.V3D_PERF) root.add(V3D_PERF.chunk.parts(parts, merge, MAT, { name: 'country-props', cell: 96 }));
+    else if (parts.length) { const m = new T3.Mesh(merge(parts), MAT); m.castShadow = m.receiveShadow = true; root.add(m); }
     if (glow.length) root.add(new T3.Mesh(merge(glow), GLOW));
   };
 
@@ -770,7 +857,11 @@
       sail.push(piece(cl, '#e6dcc4'));
     }
     sail.push(piece(cyl(0.22, 0.22, 0.5, 8), WOOD2, 0, 0, 0, 0, 0, Math.PI / 2));
-    G.add(mesh(body)); const S = new T3.Group(); S.position.set(1.45, 5.6, 0); S.add(mesh(sail)); G.add(S);
+    const S = new T3.Group(); S.position.set(1.45, 5.6, 0); G.add(S);
+    // villages v4: houses3d.js draws the mill in its own manner when it is loaded (the same frame and the same sails' hub)
+    const MP = window.V3D_HOUSES && V3D_HOUSES.millParts && V3D_HOUSES.millParts();
+    if (MP) { for (const [g, to] of [[MP.body, G], [MP.sails, S]]) { const m = new T3.Mesh(g, MAT); m.castShadow = m.receiveShadow = true; to.add(m); } }
+    else { G.add(mesh(body)); S.add(mesh(sail)); }
     return { G, spin: S, rate: 0.55 };
   }
   function watermill() {                                                   // an undershot wheel on its axle, by the mill house
@@ -810,6 +901,8 @@
   K.live = function (L, root) {
     LIVE.mills = []; LIVE.beasts = [];
     for (const m of L.mills || []) {
+      const wm = m.k === 'water' && window.V3D_WATER && V3D_WATER.wants(L) && V3D_WATER.mill ? V3D_WATER.mill(m, root) : null;   // by its race on a sunken river (water3d.js)
+      if (wm) { LIVE.mills.push(wm); continue; }
       const o = m.k === 'water' ? watermill() : windmill();
       o.G.position.set(m.x, hgt(m.x, m.y), m.y); o.G.rotation.y = -(m.h || 0); root.add(o.G); LIVE.mills.push(o);
       if (m.k === 'water') {                                                 // white water where the paddles strike (phase 2): puffs that swell and fade in turn

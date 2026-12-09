@@ -516,7 +516,8 @@
         }
       } else if (o.t === 'house' && inC(o.x, o.y) && o.kind !== 'church' && o.kind !== 'ruin') {   // a stork's nest on some roofs of Flanders and of the marsh
         const rg = reg(o.x, o.y); if ((rg !== 'flanders' && rg !== 'marsh') || hashN(o.x * 10 | 0, o.y * 10 | 0) % 100 > 26) continue;
-        const along = o.w >= o.h, Lz = along ? o.h : o.w, Lx = along ? o.w : o.h, ridge = 2.95 + 0.25 + Lz * 0.45, e = Lx * 0.32 * (hashN(o.x | 0, 3) % 2 ? 1 : -1);
+        const NS = window.V3D_HOUSES && V3D_HOUSES.nest(o);                       // the ridge of houses3d.js: its height and length vary
+        const along = o.w >= o.h, Lz = along ? o.h : o.w, Lx = along ? o.w : o.h, sg = hashN(o.x | 0, 3) % 2 ? 1 : -1, ridge = NS ? NS.h : 2.95 + 0.25 + Lz * 0.45, e = NS ? NS.x + NS.e * sg : Lx * 0.32 * sg;
         // the ridge runs along the long side: local x of the house, turned by -rot in the view (as country.js places its props)
         const c = Math.cos(o.rot), s = Math.sin(o.rot), ex = along ? c * e : -s * e, ey = along ? s * e : c * e;
         add('nest', o.x + ex, o.y + ey, 1, r() * TAU, ridge - 0.1);

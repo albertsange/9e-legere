@@ -3327,6 +3327,8 @@
  "Lluny": "Far",
  "A prop": "Near",
  "Plantes": "Plants",
+ "Rius": "Rivers",
+ "Detallats: els rius enfonsats entre ribes, platges de grava, illots, ponts d'arcs, molins i barques; Simples: la cinta d'aigua d'abans": "Detailed: rivers sunk between their banks, gravel beaches, islets, arched bridges, mills and boats; Simple: the earlier ribbon of water",
  "Rica: falgueres, bolets, herba alta, julivert bord i didaleres segons el terreny; Simple: les mates i flors d'abans": "Rich: ferns, toadstools, tall grass, cow parsley and foxgloves by the kind of ground; Simple: the earlier tufts and flowers",
  "Rica": "Rich",
  "Simple": "Simple",
@@ -4684,5 +4686,18 @@
  "Fet": "Done",
  "En curs": "Under way",
  "Descobert": "Discovered",
- "clica per filtrar": "click to filter"
+ "clica per filtrar": "click to filter",
+ "Una línia al voltant dels homes, els arbres i les cases: fina (només a prop), marcada (la d'abans) o cap": "A line round the men, the trees and the houses: thin (near only), strong (the earlier one) or none",
+ "Fi": "Thin",
+ "Marcat": "Strong",
+ "Colors": "Colours",
+ "Naturals": "Natural",
+ "Vius": "Vivid",
+ "Naturals: colors suaus de sàlvia, ocre i maó, com als dibuixos del joc; Vius: els colors forts d'abans": "Natural: soft sage, ochre and brick colours, as in the game's concept art; Vivid: the strong colours of before",
+ "Llunyania": "Distance haze",
+ "Boirina de distància: el que és lluny es torna més pàl·lid i blavós, com a l'aire lliure": "A haze with distance: what is far away turns paler and bluer, as in the open air",
+ "Ombra als racons": "Shade in the corners",
+ "Enfosqueix suaument els racons, els peus de les parets i els espais entre les cases (oclusió ambiental): alta o simple (més lleugera)": "Gently darkens the corners, the feet of the walls and the gaps between the houses (ambient occlusion): high or simple (lighter)",
+ "Color de cinema": "Film colour",
+ "Una corba de color càlida i suau, amb les ombres lleugeres, i les vores de la imatge una mica més fosques": "A soft, warm colour curve with light shadows, and the edges of the picture a little darker"
 }

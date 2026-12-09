@@ -126,11 +126,13 @@
       ['autoq', 'Ajust automàtic', 'El joc mesura com va i, si va lent, baixa la qualitat un graó (i la puja si va molt sobrat)', YN],
       ['shadows', 'Ombres', 'Nítides: definides a prop i presents fins lluny (dos mapes en cascada); suaus, simples (més lleugeres) o cap', [['csm', 'Nítides'], ['soft', 'Suaus'], ['simple', 'Simples'], ['off', 'No']]],
       ['men', 'Soldats', 'Models: els soldats modelats i animats (caçadors, austríacs i jägers); Simples: les figures d\'abans, més lleugeres', [['model', 'Models'], ['simple', 'Simples']]],
-      ['outline', 'Contorn', 'Línia fosca al voltant dels homes, els arbres i les cases', YN],
-      ['light', 'Llum', 'Llum de tarda daurada o la llum d\'abans', [['gold', 'Daurada'], ['neutral', 'Neutra']]]]],
-    ['Cinema', [['ao', 'Ombra als racons', 'Enfosqueix suaument els racons, els peus dels homes i les vores de les cases (oclusió ambiental)', YN],
+      ['outline', 'Contorn', 'Una línia al voltant dels homes, els arbres i les cases: fina (només a prop), marcada (la d\'abans) o cap', [['soft', 'Fi'], [true, 'Marcat'], [false, 'No']]],
+      ['light', 'Llum', 'Llum de tarda daurada o la llum d\'abans', [['gold', 'Daurada'], ['neutral', 'Neutra']]],
+      ['palette', 'Colors', 'Naturals: colors suaus de sàlvia, ocre i maó, com als dibuixos del joc; Vius: els colors forts d\'abans', [['soft', 'Naturals'], ['vivid', 'Vius']]],
+      ['air', 'Llunyania', 'Boirina de distància: el que és lluny es torna més pàl·lid i blavós, com a l\'aire lliure', YN]]],
+    ['Cinema', [['ao', 'Ombra als racons', 'Enfosqueix suaument els racons, els peus de les parets i els espais entre les cases (oclusió ambiental): alta o simple (més lleugera)', [[true, 'Alta'], ['low', 'Simple'], [false, 'No']]],
       ['bloom', 'Resplendor', 'Un halo suau al voltant de la llum més forta', YN],
-      ['grade', 'Color de cinema', 'Colors càlids de pel·lícula i les vores de la imatge una mica més fosques', YN],
+      ['grade', 'Color de cinema', 'Una corba de color càlida i suau, amb les ombres lleugeres, i les vores de la imatge una mica més fosques', YN],
       ['dof', 'Desenfocament', 'A les cinemàtiques, el fons i el primer pla es desenfoquen com amb una càmera de cinema', YN]]],
     ['Escenari', [['terrain', 'Terra', 'Textura d\'herba, terra, fang i camins sobre el terra, amb relleu o sense (a resolució Alta, més fina)', [['relief', 'Relleu'], ['flat', 'Simple'], ['off', 'No']]],
        ['grass', 'Herba i flors', 'Mates d\'herba i flors pel camp', YN], ['stones', 'Pedres', 'Pedres pel camp', YN], ['birds', 'Ocells', 'Estols d\'ocells que volen per sobre del mapa', YN],
@@ -138,7 +140,9 @@
       ['trees', 'Arbres', 'Detallats: els arbres del kit low-poly (roures, pins i pins pinyers) i boscos grans pels voltants; Simples: una sola capçada', [['rich', 'Detallats'], ['simple', 'Simples']]],
       ['far', 'Distància', 'Fins on es dibuixen els arbres i les cases al món obert: Lluny (430 m) o A prop (260 m, més lleuger)', [['far', 'Lluny'], ['near', 'A prop']]],
       ['treeLod', 'Arbres llunyans', 'On els arbres passen a la forma senzilla de lluny: Lluny (95 m) o A prop (55 m, més lleuger)', [['far', 'Lluny'], ['near', 'A prop']]],
-      ['flora', 'Plantes', 'Rica: falgueres, bolets, herba alta, julivert bord i didaleres segons el terreny; Simple: les mates i flors d\'abans', [['rich', 'Rica'], ['plain', 'Simple']]]]],
+      ['river', 'Rius', 'Detallats: els rius enfonsats entre ribes, platges de grava, illots, ponts d\'arcs, molins i barques; Simples: la cinta d\'aigua d\'abans', [['rich', 'Detallats'], ['simple', 'Simples']]],
+      ['flora', 'Plantes', 'Rica: falgueres, bolets, herba alta, julivert bord i didaleres segons el terreny; Simple: les mates i flors d\'abans', [['rich', 'Rica'], ['plain', 'Simple']]],
+      ['ground', 'Terreny', 'Ric: el terra a prop en facetes petites, turons llunyans a l\'horitzó, roques, vinyes, horts i garbes; Fi: les facetes, les roques i els turons, sense els detalls dels camps; Simple: el terra d\'abans (el relleu de les Ardenes hi és sempre)', [['rich', 'Ric'], ['fine', 'Fi'], ['plain', 'Simple']]]]],   // v4 ground (terrain.js)
     ['Animació', [['wind', 'Vent', 'Els arbres, els matolls, l\'herba i les flors es mouen amb el vent', YN], ['water', 'Aigua', 'Reflexos que es mouen pel riu i els estanys', YN]]]];
   if (G) {
     let at3 = gfx.nextSibling;

@@ -906,6 +906,7 @@
     const { N, E } = graph(), direct = Math.hypot(to[0] - from[0], to[1] - from[1]);
     if (direct < 90 || !N.length) return [from.slice(), to.slice()];
     const a = nodeNear(from[0], from[1]), b = nodeNear(to[0], to[1]);
+    if (a < 0 || b < 0) return [from.slice(), to.slice()];                       // (forts v4) a point off the map (NaN): no road search
     const dist = new Float64Array(N.length).fill(Infinity), prev = new Int32Array(N.length).fill(-1), H = [[0, a]]; dist[a] = 0;
     const push = v => { H.push(v); let i = H.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (H[p][0] <= H[i][0]) break; [H[p], H[i]] = [H[i], H[p]]; i = p; } };
     const pop = () => { const top = H[0], last = H.pop(); if (H.length) { H[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < H.length && H[l][0] < H[m][0]) m = l; if (r < H.length && H[r][0] < H[m][0]) m = r; if (m === i) break; [H[m], H[i]] = [H[i], H[m]]; i = m; } } return top; };
@@ -1092,5 +1093,6 @@
 
   // The campaign screen's «Món obert» button is gone (docs/STORY_MODE.md): the world is reached by Jugar (STORY.play).
   // «#mon» in the address opens the world at once (for the checks; «?awake=all» wakes every feature)
-  if (/#mon\b/.test(location.hash)) setTimeout(() => startLevel(ID), 300);
+  // (after boot3d.js has wrapped startLevel, which waits for the walk pack: a fixed delay lost that race on a slow load)
+  if (/#mon\b/.test(location.hash)) addEventListener('v3d-ready', () => setTimeout(() => startLevel(ID), 300), { once: true });
 })();
