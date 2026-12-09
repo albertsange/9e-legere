@@ -183,7 +183,8 @@
     #wMap .mtip{position:fixed;z-index:3;display:none;gap:12px;align-items:flex-start;max-width:320px;padding:12px 14px;border-radius:14px;pointer-events:none;background:rgba(251,244,226,.97);border:1px solid #7b5a2a;box-shadow:0 10px 30px rgba(0,0,0,.35);color:#3a2a10}
     #wMap .mtip.on{display:flex} #wMap .mtip b{display:block;font:italic 700 19px/1.15 Georgia,serif;color:#5b3a14} #wMap .mtip small{display:block;font:700 10.5px var(--glab,sans-serif);letter-spacing:.1em;text-transform:uppercase;color:#8a6a3a;margin:2px 0 4px}
     #wMap .mtip p{margin:0 0 6px;font:500 13.5px/1.4 var(--glab,sans-serif)} #wMap .mtip em{display:block;font:700 13px var(--glab,sans-serif);color:#2f6b3a;font-style:normal} #wMap .mtip .kk{display:block;font:600 11.5px var(--glab,sans-serif);color:#8a6a3a;margin-top:3px}
-    #wMap .mtip svg{flex:none}
+    #wMap .mtip svg{flex:none} #wMap .mtip p.ln{margin:0 0 2px;font:600 12.5px/1.35 var(--glab,sans-serif);color:#5b3a14}
+    #wMap .lg .qf{cursor:pointer;user-select:none;pointer-events:auto} #wMap .lg .qf.off{opacity:.38;text-decoration:line-through} #wMap .lg .qh{font:700 10.5px var(--glab,sans-serif);letter-spacing:.1em;text-transform:uppercase;color:#8a6a3a;margin-top:4px}
     #wMap .mmenu{position:fixed;z-index:4;display:none;flex-direction:column;gap:6px;width:280px;padding:12px;border-radius:14px;background:rgba(251,244,226,.98);border:1px solid #7b5a2a;box-shadow:0 12px 34px rgba(0,0,0,.4)}
     #wMap .mmenu.on{display:flex} #wMap .mmenu .mh{display:flex;align-items:center;gap:10px;font:italic 700 18px Georgia,serif;color:#5b3a14;margin-bottom:4px}
     #wMap .mmenu button{text-align:left;padding:8px 12px;border-radius:10px;border:1px solid #b08a50;background:#f3e7c8;color:#3a2a10;font:700 14.5px var(--glab,sans-serif);cursor:pointer;width:100%}
@@ -614,7 +615,7 @@
     const t = head(); MV.x = t[0]; MV.y = t[1]; const cv = map.querySelector('canvas'); MV.s = Math.min(cv.clientWidth / D().w, cv.clientHeight / D().h) * 1.6;
     const lr = (k, t, o) => '<div class="row">' + PICTO.svg(k, 20, o) + tr(t) + '</div>';
     map.querySelector('.lg').innerHTML = lr('order', 'les ordres') + lr('mission', 'missió per venir') + lr('won', 'missió guanyada') + (feat('views') ? lr('mill', 'mirador') + lr('mill', 'mirador per descobrir', { q: true }) : '') +
-      lr('story', 'història d\'en Biberon') + (feat('letters') ? lr('letter', 'carta') : '') + (feat('cantiniere') ? lr('cantiniere', 'cantinera') : '') + live().map(P => P.legend ? '<div class="row">' + P.legend() + '</div>' : '').join('') + lr('waypoint', 'la fita (clic dret: treure-la)') + lr('company', 'la companyia');
+      lr('story', 'història d\'en Biberon') + (feat('letters') ? lr('letter', 'carta') : '') + (feat('cantiniere') ? lr('cantiniere', 'cantinera') : '') + live().map(P => { if (!P.legend) return ''; const L = P.legend(); return L.startsWith('<div') ? L : '<div class="row">' + L + '</div>'; }).join('') + lr('waypoint', 'la fita (clic dret: treure-la)') + lr('company', 'la companyia');
     mapDraw();
   }
   function mapClose() { map.classList.remove('show'); paused = false; tipEl.classList.remove('on'); menuEl.classList.remove('on'); }
@@ -647,7 +648,7 @@
     HITS.length = 0;
     const ico = (x, y, ch, col, sz = 18, txt, info) => {
       const kd = (window.PICTO && (PICTO.kindOf(ch) || (ch === '✓' ? 'won' : ch === '🔒' ? 'mission' : null))) || 'item', o = {};
-      if (ch === '?') o.q = true; if (ch === '✓') o.ok = false; if (info && info.dim) o.dim = true;
+      if (ch === '?') o.q = true; if (ch === '✓') o.ok = false; if (info && info.dim) o.dim = true; if (info && info.ok) o.ok = true;
       const hov = MV.hov && MV.hov.x === x && MV.hov.y === y, px = Math.max(26, sz * 1.65) * (hov ? 1.35 : 1);
       g.save(); g.translate(x, y); g.scale(1 / MV.s, 1 / MV.s);
       g.fillStyle = 'rgba(40,28,10,.28)'; g.beginPath(); g.ellipse(0, px * 0.46, px * 0.36, px * 0.12, 0, 0, 7); g.fill();
@@ -699,7 +700,7 @@
     mcv.style.cursor = 'pointer';
     const t = head(), dd = Math.hypot(h.x - t[0], h.y - t[1]), hrs = dd / 1100 * 1.5;
     tipEl.innerHTML = (window.PICTO ? PICTO.svg(h.kind, 44, h.o) : '') + '<div><b>' + esc(h.info.name || h.txt || tr(PICTO.NAME[h.kind] || '')) + '</b>' +
-      (PICTO.NAME[h.kind] && tr(PICTO.NAME[h.kind]) !== (h.info.name || h.txt) ? '<small>' + esc(tr(PICTO.NAME[h.kind])) + '</small>' : '') + (h.info.d ? '<p>' + esc(h.info.d) + '</p>' : '') +
+      (PICTO.NAME[h.kind] && tr(PICTO.NAME[h.kind]) !== (h.info.name || h.txt) ? '<small>' + esc(tr(PICTO.NAME[h.kind])) + '</small>' : '') + (h.info.d ? '<p>' + esc(h.info.d) + '</p>' : '') + (h.info.lines ? h.info.lines.map(l => '<p class="ln">' + esc(l) + '</p>').join('') : '') +
       '<em>' + (dd < 30 ? tr('Hi ets') : fmtD(dd) + ' · ' + fmtH(hrs) + ' ' + tr('a peu')) + '</em><span class="kk">' + tr('Clica per anar-hi') + '</span></div>';
     const r = map.getBoundingClientRect(); tipEl.style.left = Math.min(e.clientX + 18, r.right - 330) + 'px'; tipEl.style.top = Math.min(e.clientY + 14, r.bottom - 170) + 'px';
     tipEl.classList.add('on');
@@ -1078,7 +1079,7 @@
     } else { S.mor = clamp(S.mor - 5, 0, 100); S.fat = clamp(S.fat + 10, 0, 100); }
     save(); startLevel(ID);
   }
-  window.WORLD = { state: () => W, climb, waypoint: { set: setWaypoint, clear: clearWaypoint, state: WP, route, goAct, hits: HITS, mv: MV }, save, back, active, reveal, things, travel, mapOpen, men, enter: () => startLevel(ID),
+  window.WORLD = { state: () => W, climb, waypoint: { set: setWaypoint, clear: clearWaypoint, state: WP, route, goAct, hits: HITS, mv: MV }, save, back, active, reveal, things, travel, mapOpen, mapDraw: () => { if (map.classList.contains('show')) mapDraw(); }, men, enter: () => startLevel(ID),
     // for people.js and shops.js (the life of the towns and roads)
     buy, spot: P => { SPOTS.push(P); }, card: openCard, closeCard, act: ACT, toast: say, head, inWorld, cardOn,
     dest: () => { const a = active(), p = a && postOf(a); return p ? { x: p.x, y: p.y, name: meta(a).p } : null; },

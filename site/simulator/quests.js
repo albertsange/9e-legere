@@ -270,6 +270,342 @@
   ];
   const Q = {}; for (const q of QDEF) Q[q.id] = q;
 
+  // ---------- the local errands (owner, 9 December 2026) ----------
+  // Every errand has a kind of its own, with its icon and colour (icons.js): Rescat (a person to find), Recol·lecta
+  // (gathering and hunting), Encàrrec (to carry, to fetch, a thing lost), Feina (a hand at work), Exploració (to look
+  // from a height) and Militar (the army's service); the campaign's orders are the Principal ones. Beside the errands
+  // written by hand above, each town has two or three of its own, each city four or five, and each road between two
+  // neighbouring towns one: they are made from the templates below when the world is first built, the same every time
+  // (their ids come from the town and the template), in Catalan and in English (the English is added to the dictionary).
+  const CAT = {
+    rescat: { ico: 'qrescue', t: 'Rescat' }, recol: { ico: 'qgather', t: 'Recol·lecta' }, encarrec: { ico: 'qerrand', t: 'Encàrrec' },
+    feina: { ico: 'qwork', t: 'Feina' }, explora: { ico: 'qexplore', t: 'Exploració' }, militar: { ico: 'qmil', t: 'Militar' }
+  };
+  const CATS = Object.keys(CAT);
+  const catOf = q => q.cat || (q.mil ? 'militar' : q.kind === 'gather' || q.kind === 'hunt' ? 'recol' : q.kind === 'help' ? 'feina' : q.kind === 'scout' ? 'explora'
+    : q.kind === 'find' ? (q.x && q.x.obj ? 'encarrec' : 'rescat') : 'encarrec');
+  // the English of the generated texts: pairs kept here and put into the dictionary whenever it is (re)loaded
+  const ENP = [];
+  const enName = s => (typeof I18N !== 'undefined' && I18N.map.get(s)) || s;
+  function addEN() {
+    if (typeof I18N === 'undefined' || !ENP.length || I18N.lang === 'ca') return;
+    for (const [ca, en] of ENP) if (!I18N.map.has(ca)) I18N.map.set(ca, en());
+    I18N.ready = I18N.map.size > 0; I18N.memo.clear();
+  }
+  if (typeof window.i18nSetDict === 'function') { const sd = window.i18nSetDict; window.i18nSetDict = function () { const r = sd.apply(this, arguments); addEN(); return r; }; }
+  // a text in both languages: {K} is filled from v (a string, the same in both, or { ca, en })
+  const fill = (s, v, en) => s.replace(/\{(\w+)\}/g, (m, k) => { const x = v[k]; if (x === undefined) return m; if (typeof x === 'string') return en ? enName(x) : x; return en ? (typeof x.en === 'function' ? x.en() : x.en) : x.ca; });
+  const BI = (v) => (ca, en) => { const c = fill(ca, v, false); ENP.push([c, () => fill(en, v, true)]); return c; };
+
+  const REG = { int1: 'Entre-Sambre-et-Meuse', w9: 'Entre-Sambre-et-Meuse', w10: 'Entre-Sambre-et-Meuse', w8: 'Ardenes', w7: 'Avesnois', w4: 'Flandes marítim', w5: 'Flandes marítim', w6: 'La vall del Lys', w3: 'Brabant', w2: 'Brabant' };
+  const FLEM = { 'Flandes marítim': 1, 'La vall del Lys': 1, 'Brabant': 1 };                    // where the people have Flemish names
+  const NM = {
+    fl: { m: ['Pieter', 'Jan', 'Wouter', 'Joos', 'Karel', 'Frans', 'Cornelis', 'Lieven', 'Maarten', 'Jozef', 'Adriaan', 'Gillis'],
+      f: ['Anneke', 'Lisbeth', 'Mieke', 'Katelijne', 'Grietje', 'Barbara', 'Johanna', 'Trees', 'Margriet', 'Clara'],
+      s: ['Peeters', 'Mertens', 'Vandamme', 'Janssens', 'De Smet', 'Verhaeghe', 'Claeys', 'Maes', 'Willems', 'Goossens', 'Van Acker', 'De Vos', 'Coppens', 'Lauwers'] },
+    wa: { m: ['Jean-Baptiste', 'Joseph', 'Lambert', 'Hubert', 'Gilles', 'Nicolas', 'Servais', 'Toussaint', 'Remacle', 'Henri', 'Gérard', 'Jacques', 'Englebert', 'Pierre'],
+      f: ['Marie-Josèphe', 'Catherine', 'Thérèse', 'Marguerite', 'Barbe', 'Jeanne', 'Agnès', 'Françoise', 'Marie-Anne', 'Gertrude'],
+      s: ['Dubois', 'Lejeune', 'Collignon', 'Hennebert', 'Martin', 'Gilson', 'Renard', 'Lambotte', 'Delvaux', 'Piérard', 'Hanquet', 'Goffin', 'Bodart', 'Laloux'] }
+  };
+  // the people: [Catalan, English, role, uniform, woman]
+  const PPL = {
+    farmer: ['pagès', 'farmer', 'farmer', 'cvb', 0], farmerF: ['pagesa', 'farmer', 'farmer', 'cvw', 1], weaver: ['teixidor', 'weaver', 'walker', 'cvl', 0],
+    inn: ['hostaler', 'innkeeper', 'keeper', 'cvl', 0], innF: ['hostalera', 'innkeeper', 'keeper', 'cvw', 1], miller: ['moliner', 'miller', 'walker', 'cvb', 0],
+    washer: ['bugadera', 'washerwoman', 'washer', 'cvx', 1], carter: ['traginer', 'carter', 'walker', 'cvb', 0], widow: ['vídua', 'widow', 'walker', 'cvx', 1],
+    shepherd: ['pastor', 'shepherd', 'farmer', 'cvb', 0], master: ['mestre d\'escola', 'schoolmaster', 'walker', 'cvl', 0], brewer: ['cerveser', 'brewer', 'keeper', 'cvs', 0],
+    bakerF: ['fornera', 'baker', 'keeper', 'cvw', 1], apoth: ['apotecari', 'apothecary', 'keeper', 'cvl', 0], fisher: ['pescador', 'fisherman', 'walker', 'cvb', 0],
+    lace: ['puntaire', 'lacemaker', 'walker', 'cvx', 1], smith: ['ferrer', 'smith', 'keeper', 'cvs', 0], peddler: ['quincallaire', 'pedlar', 'walker', 'cvb', 0],
+    major: ['comandant de la plaça', 'town major', 'soldier', 'of', 0], commis: ['comissari de guerres', 'war commissary', 'soldier', 'of', 0], sergeant: ['sergent de la guarnició', 'garrison sergeant', 'soldier', 'fr', 0]
+  };
+  // the things: [Catalan one, Catalan many, woman, English one, English many]
+  const THG = {
+    mushrooms: ['paquet de bolets', 'paquets de bolets', 0, 'bundle of mushrooms', 'bundles of mushrooms'], firewood: ['feix de llenya', 'feixos de llenya', 0, 'bundle of firewood', 'bundles of firewood'],
+    herbs: ['pom d\'herbes remeieres', 'poms d\'herbes remeieres', 0, 'bunch of herbs', 'bunches of herbs'], berries: ['cistella de mores', 'cistelles de mores', 1, 'basket of blackberries', 'baskets of blackberries'],
+    honey: ['olla de mel', 'olles de mel', 1, 'pot of honey', 'pots of honey'], eggs: ['dotzena d\'ous', 'dotzenes d\'ous', 1, 'dozen eggs', 'dozen eggs'],
+    feathers: ['feix de plomes', 'feixos de plomes', 0, 'bundle of feathers', 'bundles of feathers'], tobacco: ['bossa de tabac', 'bosses de tabac', 1, 'pouch of tobacco', 'pouches of tobacco'],
+    venison: ['cuixa de carn de caça', 'cuixes de carn de caça', 1, 'haunch of venison', 'haunches of venison'], hare: ['llebre', 'llebres', 1, 'hare', 'hares'],
+    deerhide: ['pell de cérvol', 'pells de cérvol', 1, 'deer hide', 'deer hides'], pelts: ['feix de pells de conill', 'feixos de pells de conill', 0, 'bundle of rabbit pelts', 'bundles of rabbit pelts'],
+    tusk: ['ullal de senglar', 'ullals de senglar', 0, 'boar\'s tusk', 'boar\'s tusks'], leather: ['tros de cuir', 'trossos de cuir', 0, 'piece of leather', 'pieces of leather'],
+    bread: ['pa de munició', 'pans de munició', 0, 'ration loaf', 'ration loaves'], cheese: ['formatge', 'formatges', 0, 'cheese', 'cheeses'],
+    socks: ['parell de mitjons', 'parells de mitjons', 0, 'pair of socks', 'pairs of socks'], shirt: ['camisa de lli', 'camises de lli', 1, 'linen shirt', 'linen shirts']
+  };
+  const NUMC = { 0: ['', 'un', 'dos', 'tres', 'quatre', 'cinc'], 1: ['', 'una', 'dues', 'tres', 'quatre', 'cinc'] }, NUME = ['', 'one', 'two', 'three', 'four', 'five'];
+  const thing = (it, n) => { const T = THG[it]; return { ca: NUMC[T[2]][n] + ' ' + T[n === 1 ? 0 : 1], en: (n === 1 ? (/^[aeiou]/.test(T[3]) ? 'an' : 'a') : NUME[n]) + ' ' + T[n === 1 ? 3 : 4] }; };
+  const SHOP = { leather: 'cobbler', bread: 'baker', cheese: 'baker', honey: 'baker', socks: 'tailor', shirt: 'tailor' };
+  const SHOPN = { cobbler: { ca: 'el sabater', en: 'the cobbler' }, baker: { ca: 'el forner', en: 'the baker' }, tailor: { ca: 'el sastre', en: 'the tailor' } };
+  const GATHER = { ardennes: ['mushrooms', 'firewood', 'herbs', 'honey'], bocage: ['berries', 'eggs', 'herbs', 'honey'], brabant: ['eggs', 'berries', 'feathers', 'tobacco'],
+    marsh: ['feathers', 'eggs', 'herbs'], flanders: ['eggs', 'feathers', 'tobacco', 'berries'], valley: ['mushrooms', 'herbs', 'firewood', 'berries'] };
+  const HUNT = { ardennes: ['tusk', 'venison', 'deerhide'], brabant: ['hare', 'pelts', 'venison'], flanders: ['hare', 'pelts'], marsh: ['venison', 'deerhide'], bocage: ['venison', 'deerhide'], valley: ['venison', 'deerhide'] };
+  const GIFTS = ['cheese', 'eggs', 'tobacco', 'socks', 'honey', 'brandy', 'herbs', 'bread'];
+  // where the thing or person to find lies, said in both languages
+  const WHERE = {
+    wood: { ca: 'al bosc de prop de {T}', en: 'in the wood near {T}' }, water: { ca: 'a la riba de l\'aigua, prop de {T}', en: 'on the bank of the water near {T}' },
+    marsh: { ca: 'al pantà de prop de {T}', en: 'in the marsh near {T}' }, barn: { ca: 'a la masia de prop de {T}', en: 'at the farm near {T}' }
+  };
+
+  // the templates: (c) → a def without its id; c: { B (the bilingual maker), R (rng), town, t2 (a neighbour), bio, who(kind) }
+  const TPL = {
+    rescat: [
+      c => { const L = c.loc(['wood', 'water', 'marsh']), k = c.kid(); return { kind: 'find', g: c.who(c.pick(['farmerF', 'widow', 'washer', 'lace'])), x: { at: L.at, role: 'child', uni: 'cvb', sc: 0.62, n: k },
+        t: c.B('Un nen perdut a {T}', 'A lost child at {T}'),
+        ask: [c.B('El meu fill, en {X}, va sortir de casa aquest matí i encara no ha tornat. L\'han vist anar cap a l\'aigua i els arbres.', 'My son {X} went out this morning and he has not come back. He was seen going towards the water and the trees.'),
+          c.B('Té vuit anys i no té por de res, que és el que em fa por a mi. Vosaltres sou molts ulls: me\'l trobaríeu?', 'He is eight and afraid of nothing, which is what frightens me. You are many eyes: would you find him for me?')],
+        acc: '«El trobarem.»',
+        steps: [{ k: 'find', a: 'x', d: c.B('Buscar en {X} {L} (la brúixola marca la zona).', 'Look for {X} {L} (the compass marks the area).') }, { k: 'talk', a: 'g', d: c.B('Tornar-lo a casa, a {T}.', 'Bring him home to {T}.') }],
+        found: [c.B('Aquí és: en {X}, xop i enfangat, amb una granota a la butxaca. En Lefon el porta a collibè fins a la columna.', 'Here he is: {X}, soaked and muddy, with a frog in his pocket. Lefon carries him on his back to the column.')],
+        rem: c.B('Porta una gorra vermella, soldats. I no fa mai cas de ningú.', 'He wears a red cap, soldiers. And he never listens to anyone.'),
+        back: [c.B('{X}! On eres, desgraciat?… Gràcies, soldats. No tinc gaire, però és vostre.', '{X}! Where were you, wretch?… Thank you, soldiers. I have not much, but it is yours.')],
+        rw: c.rw({ mor: 6 }), rum: c.B('A {T} una mare busca el seu fill, que no ha tornat a casa.', 'At {T} a mother is looking for her boy, who has not come home.') }; },
+      c => { const L = c.loc(['wood', 'barn']), o = c.nm(0); return { kind: 'find', g: c.who(c.pick(['farmer', 'farmerF', 'weaver'])), x: { at: L.at, role: 'walker', uni: 'cvl', n: o },
+        t: c.B('L\'avi que no torna', 'The old man who does not come back'),
+        ask: [c.B('El meu pare, en {X}, té el cap als núvols: surt a passejar i no sap tornar. Ahir a la tarda va sortir, i ha passat la nit fora.', 'My father, {X}, has his head in the clouds: he goes for a walk and cannot find his way back. He went out yesterday afternoon and spent the night outside.'),
+          c.B('Amb aquest fred, a la seva edat… Si el trobeu, porteu-me\'l, que us ho pagaré com pugui.', 'In this cold, at his age… If you find him, bring him to me, and I will pay you as I can.')],
+        acc: '«El buscarem.»',
+        steps: [{ k: 'find', a: 'x', d: c.B('Buscar en {X} {L} (la brúixola marca la zona).', 'Look for {X} {L} (the compass marks the area).') }, { k: 'talk', a: 'g', d: c.B('Tornar-lo a {T}.', 'Bring him back to {T}.') }],
+        found: [c.B('És ell: assegut en una soca, xiulant, tan tranquil. Diu que esperava la diligència de l\'any setanta.', 'It is him: sitting on a stump, whistling, quite at ease. He says he was waiting for the coach of the year seventy.')],
+        rem: c.B('És alt i prim, amb un barret de feltre. Si li pregunteu l\'any, us dirà un altre.', 'He is tall and thin, with a felt hat. If you ask him the year, he will tell you another.'),
+        back: [c.B('Pare! Ai, Déu meu… Gràcies, soldats. Teniu, per a la vostra olla.', 'Father! Oh, dear God… Thank you, soldiers. Here, for your pot.')],
+        rw: c.rw({ mor: 5, pa: 2 }), rum: c.B('A {T} busquen un vell que ha passat la nit fora de casa.', 'At {T} they are looking for an old man who spent the night away from home.') }; },
+      c => { const L = c.loc(['wood', 'marsh', 'water']), o = c.nm(0); return { kind: 'find', g: c.who(c.pick(['shepherd', 'farmer', 'carter'])), x: { at: L.at, role: 'walker', uni: 'cvb', n: o },
+        t: c.B('El mosso ferit', 'The injured farmhand'),
+        ask: [c.B('El meu mosso, en {X}, va anar a tallar vímets i no ha tornat. El gos ha tornat sol, coixejant.', 'My farmhand, {X}, went to cut willow rods and has not come back. The dog came back alone, limping.'),
+          c.B('Potser ha caigut, potser s\'ha trencat una cama. Jo no hi puc anar: m\'he de quedar amb el bestiar. Hi aniríeu?', 'Perhaps he fell, perhaps he broke a leg. I cannot go: I must stay with the beasts. Would you go?')],
+        acc: '«Hi anirem.»',
+        steps: [{ k: 'find', a: 'x', d: c.B('Buscar en {X} {L} (la brúixola marca la zona).', 'Look for {X} {L} (the compass marks the area).') }, { k: 'talk', a: 'g', d: c.B('Dir-li-ho al seu amo, a {T}.', 'Tell his master at {T}.') }],
+        found: [c.B('El trobem estirat, amb el turmell inflat com un meló. El cirurgià l\'embena i dos homes el porten a collibè.', 'We find him lying down, his ankle swollen like a melon. The surgeon binds it and two men carry him on their backs.')],
+        rem: c.B('Té els cabells rossos i una navalla al cinturó. Crideu-lo pel nom: respondrà.', 'He has fair hair and a knife at his belt. Call his name: he will answer.'),
+        back: [c.B('Viu! I sencer, gairebé. Que Déu us ho pagui, soldats; jo, de moment, us pago amb això.', 'Alive! And almost whole. May God repay you, soldiers; for now, I pay you with this.')],
+        rw: c.rw({ mor: 4, sous: 3 }), rum: c.B('A {T} un mosso no ha tornat de tallar vímets.', 'At {T} a farmhand has not come back from cutting willow rods.') }; }
+    ],
+    recol: [
+      c => { const it = c.pick(GATHER[c.bio] || GATHER.valley), n = 2 + Math.floor(c.R() * 2), I = thing(it, n); c.set({ I }); return { kind: 'gather', g: c.who(c.pick(['innF', 'inn', 'bakerF', 'widow', 'apoth'])),
+        t: c.B('Un encàrrec per a {G}', 'An errand for {G}'),
+        ask: [c.B('Soldats! Amb tanta tropa pel país, no queda res al mercat. Ni per a la cuina ni per al rebost.', 'Soldiers! With so many troops about, there is nothing left at the market. Nothing for the kitchen, nothing for the larder.'),
+          c.B('Si em porteu {I} del camp, us ho pagaré bé. Es troben pels marges, vora el camí.', 'If you bring me {I} from the country, I will pay you well. They are found by the hedges, along the road.')],
+        acc: '«Us els portarem.»',
+        steps: [{ k: 'have', it, n, d: c.B('Recollir {I} (la columna els recull en passar).', 'Gather {I} (the column picks them up as it passes).') }, { k: 'talk', a: 'g', d: c.B('Portar-los a {G}, a {T}.', 'Take them to {G} at {T}.') }],
+        rem: c.B('{I}, soldats. No us en mengeu pel camí.', '{I}, soldiers. Do not eat them on the way.'),
+        back: [c.B('Tot el que us vaig demanar, i bo! Teniu, el que us havia promès.', 'All I asked for, and good! Here is what I promised you.')],
+        rw: c.rw({ sous: 2 + n }), rum: c.B('A {T}, {G} paga qui li porti {I}.', 'At {T}, {G} pays whoever brings {I}.') }; },
+      c => { const it = c.pick(HUNT[c.bio] || HUNT.valley), I = thing(it, 1); c.set({ I }); return { kind: 'hunt', g: c.who(c.pick(['farmer', 'inn', 'smith', 'brewer', 'innF'])),
+        t: c.B('Caça per a {T}', 'Game for {T}'),
+        ask: [c.B('Els guardes del senyor ja no hi són, i la caça s\'ha fet ama del bosc. Però jo no tinc fusell, i vosaltres en teniu trenta.', 'The lord\'s keepers are gone, and the game has made itself master of the wood. But I have no musket, and you have thirty.'),
+          c.B('Porteu-me {I} i us pagaré amb sous i amb una cosa per al camí.', 'Bring me {I} and I will pay you in sous and with something for the road.')],
+        acc: '«Els caçadors hi aniran.»',
+        steps: [{ k: 'have', it, n: 1, d: c.B('Caçar i portar {I} (els caçadors: Halte i E prop de la bèstia).', 'Hunt and bring {I} (the hunters: Halte and E near the beast).') }, { k: 'talk', a: 'g', d: c.B('Portar-ho a {G}, a {T}.', 'Take it to {G} at {T}.') }],
+        rem: c.B('{I}, soldats. Fresc, si pot ser.', '{I}, soldiers. Fresh, if you can.'),
+        back: [c.B('Això és caça de veritat! Avui sopem com abans de la guerra. Teniu.', 'Now that is real game! Tonight we dine as before the war. Here.')],
+        rw: c.rw({ sous: 5, it: { [c.pick(GIFTS)]: 1 } }), rum: c.B('A {T}, {G} compraria caça del bosc.', 'At {T}, {G} would buy game from the wood.') }; },
+      c => { const it = c.pick(['herbs', 'honey', 'eggs', 'mushrooms'].filter(k => (GATHER[c.bio] || []).includes(k)).concat(['herbs'])), n = 2, I = thing(it, n); c.set({ I }); return { kind: 'gather', g: c.who('apoth'),
+        t: c.B('Els remeis de l\'apotecari', 'The apothecary\'s remedies'),
+        ask: [c.B('Tinc mitja vila amb febres, i els vostres companys de l\'hospital encara més. I el rebost, buit.', 'Half the town has a fever, and your comrades in the hospital even more. And my store is empty.'),
+          c.B('Porteu-me {I}, i us donaré de les meves herbes per als vostres malalts.', 'Bring me {I}, and I will give you some of my herbs for your sick.')],
+        acc: '«Els buscarem.»',
+        steps: [{ k: 'have', it, n, d: c.B('Recollir {I} pel camí.', 'Gather {I} along the road.') }, { k: 'talk', a: 'g', d: c.B('Portar-los a l\'apotecari de {T}.', 'Take them to the apothecary at {T}.') }],
+        rem: c.B('{I}, soldats. Els malalts no esperen.', '{I}, soldiers. The sick do not wait.'),
+        back: [c.B('Bé, bé. Aquesta nit faré tisanes per a mitja vila. Teniu, per als vostres.', 'Good, good. Tonight I shall brew for half the town. Here, for yours.')],
+        rw: c.rw({ mor: 3, it: { herbs: 2 } }), rum: c.B('L\'apotecari de {T} necessita {I}.', 'The apothecary at {T} needs {I}.') }; }
+    ],
+    encarrec: [
+      c => { if (!c.t2) return null; const r = c.who2(c.pick(['farmer', 'weaver', 'inn', 'washer', 'smith', 'farmerF'])); return { kind: 'deliver', g: c.who(c.pick(['widow', 'farmerF', 'weaver', 'master', 'lace'])), r,
+        t: c.B('Una carta per a {T2}', 'A letter for {T2}'),
+        ask: [c.B('Fa tres mesos que no sé res de la meva germana, que viu a {T2}. El correu ja no passa, i els traginers tenen por dels camins.', 'For three months I have heard nothing of my sister, who lives at {T2}. The post no longer runs, and the carters fear the roads.'),
+          c.B('Vosaltres hi passareu, oi? Porteu-li aquesta carta a {R}. Si no hi passeu, torneu-me-la, que no la vull perduda.', 'You will pass that way, will you not? Take this letter to {R}. If you do not pass, bring it back: I do not want it lost.')],
+        acc: '«Li portarem la carta.»', give: { letter: 1 },
+        steps: [{ k: 'talk', a: 'r', d: c.B('Portar la carta a {R}, a {T2}.', 'Take the letter to {R} at {T2}.') }],
+        rem: c.B('A {T2}, a {R}. No la llegiu, que hi ha coses de família.', 'At {T2}, to {R}. Do not read it: there are family things in it.'),
+        rcv: [c.B('Una carta de {T}? De la meva germana!… Gràcies, soldats. Feia mesos que no dormia.', 'A letter from {T}? From my sister!… Thank you, soldiers. I had not slept for months.')],
+        take: { letter: 1 }, rw: c.rw({ sous: 3, mor: 3 }), rum: c.B('A {T} algú busca qui porti una carta a {T2}.', 'At {T} someone is looking for a bearer for a letter to {T2}.') }; },
+      c => { const it = c.pick(['leather', 'bread', 'cheese', 'socks', 'shirt']), sh = SHOP[it], I = thing(it, 1); c.set({ I, S: SHOPN[sh] }); return { kind: 'fetch', g: c.who(c.pick(['smith', 'farmer', 'weaver', 'widow', 'shepherd'])),
+        t: c.B('Un encàrrec de {G}', 'An errand for {G}'),
+        ask: [c.B('Jo no puc deixar la feina, i a la botiga em fan pagar el doble perquè sóc de fora.', 'I cannot leave my work, and at the shop they make me pay double because I am not from here.'),
+          c.B('Si em porteu {I}, que {S} en ven, us ho tornaré amb escreix.', 'If you bring me {I}, which {S} sells, I will repay you and more.')],
+        acc: '«Us el portarem.»',
+        steps: [{ k: 'have', it, n: 1, shop: sh, d: c.B('Aconseguir {I} ({S} en ven).', 'Get {I} ({S} sells them).') }, { k: 'talk', a: 'g', d: c.B('Portar-ho a {G}, a {T}.', 'Take it to {G} at {T}.') }],
+        rem: c.B('{I}, soldats. De {S}.', '{I}, soldiers. From {S}.'),
+        back: [c.B('Ben triat! Teniu els diners, i una mica més pel camí.', 'Well chosen! Here is the money, and a little more for the road.')],
+        take: { [it]: 1 }, rw: c.rw({ sous: THG[it] && it === 'shirt' ? 6 : 5, mor: 2 }), rum: c.B('A {T}, {G} busca qui li porti {I}.', 'At {T}, {G} is looking for someone to bring {I}.') }; },
+      c => { const L = c.loc(['water', 'wood']), O = c.pick([['L\'escapulari', 'The scapular', 'un escapulari de drap amb una medalla', 'a cloth scapular with a medal'], ['La bossa dels diners', 'The purse', 'una bossa de cuir amb monedes', 'a leather purse with coins'],
+        ['El rellotge del meu pare', 'My father\'s watch', 'un rellotge de butxaca de llautó', 'a brass pocket watch'], ['Les claus del molí', 'The mill keys', 'un anell de ferro amb tres claus', 'an iron ring with three keys']]); c.set({ O: { ca: O[2], en: O[3] } });
+        return { kind: 'find', cat: 'encarrec', g: c.who(c.pick(['washer', 'miller', 'fisher', 'farmerF', 'brewer'])), x: { at: L.at, obj: true, n: c.B(O[0], O[1]) },
+        t: c.B(O[0], O[1] + ', lost'),
+        ask: [c.B('Ahir vaig perdre {O} {L}. Hi he tornat tres vegades i no ho trobo.', 'Yesterday I lost {O} {L}. I went back three times and cannot see it.'),
+          c.B('Vosaltres sou trenta parells d\'ulls. Si ho trobeu, us ho agrairé de debò.', 'You are thirty pairs of eyes. If you find it, I shall be truly grateful.')],
+        acc: '«Ho buscarem.»',
+        steps: [{ k: 'find', a: 'x', d: c.B('Buscar {O} {L} (la brúixola marca la zona).', 'Look for {O} {L} (the compass marks the area).') }, { k: 'talk', a: 'g', d: c.B('Tornar-ho a {G}, a {T}.', 'Return it to {G} at {T}.') }],
+        found: [c.B('En Fournier ho veu entre l\'herba: {O}, mullat però sencer.', 'Fournier spots it in the grass: {O}, wet but whole.')],
+        rem: c.B('{O}, soldats: {L}.', '{O}, soldiers: {L}.'),
+        back: [c.B('Això és! Gràcies, gràcies. Teniu, és poc, però de cor.', 'That is it! Thank you, thank you. Here, it is little, but from the heart.')],
+        rw: c.rw({ sous: 3, mor: 3 }), rum: c.B('A {T}, {G} ha perdut una cosa {L}.', 'At {T}, {G} has lost something {L}.') }; }
+    ],
+    feina: [
+      c => ({ kind: 'help', g: c.who(c.pick(['farmer', 'farmerF', 'shepherd'])), hours: [7, 18], t: c.B('El fenc de {G}', '{G}\'s hay'),
+        ask: [c.B('Tinc el fenc tallat al prat, i el cel es tanca. Si plou, ho perdo tot, i l\'hivern les vaques no menjaran.', 'My hay is cut in the meadow, and the sky is closing in. If it rains I lose it all, and the cows will not eat this winter.'),
+          c.B('Amb trenta braços, en dues hores és a la pallissa. Us pagaré en pa i en formatge.', 'With thirty arms it is in the loft in two hours. I will pay you in bread and cheese.')],
+        acc: '«Dues hores: som-hi.»',
+        steps: [{ k: 'time', h: 2, fat: 10, d: c.B('Ajudar dues hores a entrar el fenc (de dia).', 'Help bring in the hay for two hours (by day).') }],
+        work: c.B('La companyia carrega el fenc a les forques i el puja a la pallissa. Quan cauen les primeres gotes, ja és tot a cobert.', 'The company forks the hay and carries it up to the loft. When the first drops fall, it is all under cover.'),
+        rw: c.rw({ pa: 3, mor: 3, it: { cheese: 1 } }), rum: c.B('A {T} un pagès busca braços per entrar el fenc.', 'At {T} a farmer is looking for hands to bring in the hay.') }),
+      c => ({ kind: 'help', g: c.who(c.pick(['widow', 'weaver', 'lace', 'master'])), hours: [7, 17], t: c.B('La teulada de {G}', '{G}\'s roof'),
+        ask: [c.B('La tempesta de la setmana passada em va endur mitja teulada. Ara plou a la cuina com al carrer.', 'Last week\'s storm took half my roof. Now it rains in the kitchen as in the street.'),
+          c.B('Tinc les teules; em falten mans. Si m\'ajudeu una hora, us faré una olla de sopa.', 'I have the tiles; I lack hands. If you help me for an hour, I will make you a pot of soup.')],
+        acc: '«Una hora: som-hi.»',
+        steps: [{ k: 'time', h: 1, fat: 6, d: c.B('Ajudar una hora a refer la teulada (de dia).', 'Help mend the roof for an hour (by day).') }],
+        work: c.B('Els més lleugers pugen a la teulada i els altres passen les teules de mà en mà. En una hora la casa torna a ser seca.', 'The lightest climb on the roof and the others pass the tiles from hand to hand. In an hour the house is dry again.'),
+        rw: c.rw({ pa: 2, mor: 4 }), rum: c.B('A {T}, {G} necessita ajuda per refer la teulada.', 'At {T}, {G} needs help to mend the roof.') }),
+      c => ({ kind: 'help', g: c.who(c.pick(['miller', 'brewer', 'smith', 'carter'])), hours: [7, 18], t: c.B('Braços per a {G}', 'Hands for {G}'),
+        ask: [c.B('M\'han requisat els cavalls, i tinc les bótes i els sacs per carregar. Sol, no hi arribo ni en una setmana.', 'They requisitioned my horses, and I have the barrels and sacks to load. Alone, I shall not manage it in a week.'),
+          c.B('Dues hores de les vostres espatlles, i us pagaré com un bon amo.', 'Two hours of your shoulders, and I will pay you as a good master.')],
+        acc: '«Dues hores: som-hi.»',
+        steps: [{ k: 'time', h: 2, fat: 12, d: c.B('Carregar dues hores amb {G} (de dia).', 'Load for two hours with {G} (by day).') }],
+        work: c.B('La companyia carrega sacs i bótes fins que li fan mal les espatlles. En Lefon diu que la motxilla, ara, li sembla de plomes.', 'The company loads sacks and barrels until their shoulders ache. Lefon says his knapsack now feels like feathers.'),
+        rw: c.rw({ sous: 5, pa: 2 }), rum: c.B('A {T}, {G} paga qui l\'ajudi a carregar.', 'At {T}, {G} pays whoever helps him load.') })
+    ],
+    explora: [
+      c => { if (!c.view) return null; return { kind: 'scout', g: c.who(c.pick(['farmer', 'carter', 'master', 'inn'])), t: c.B('Des del campanar de {T}', 'From the belfry of {T}'),
+        ask: [c.B('Diuen que hi ha hussars austríacs pels voltants, que roben el bestiar. Jo tinc les vaques al prat i no sé si treure-les.', 'They say there are Austrian hussars about, stealing the cattle. I have my cows in the meadow and do not know whether to take them out.'),
+          c.B('Des del campanar es veu tot el país. Pugeu-hi, mireu, i torneu-me a dir què heu vist.', 'From the belfry you can see the whole country. Climb it, look, and come back to tell me what you saw.')],
+        acc: '«Hi pujarem.»',
+        steps: [{ k: 'view', near: c.town.id, d: c.B('Pujar al campanar de {T} i mirar el país (Halte i E al peu).', 'Climb the belfry of {T} and look over the country (Halte and E at its foot).') }, { k: 'talk', a: 'g', d: c.B('Dir a {G} què s\'ha vist.', 'Tell {G} what was seen.') }],
+        rem: c.B('El campanar, soldats. Cap a l\'est, sobretot.', 'The belfry, soldiers. Towards the east, above all.'),
+        back: [c.B('Ni un hussar? Doncs demà trec les vaques. Gràcies, soldats: teniu.', 'Not a single hussar? Then tomorrow I take the cows out. Thank you, soldiers: here.')],
+        rw: c.rw({ sous: 3, mor: 2 }), rum: c.B('A {T} algú vol saber què es veu des del campanar.', 'At {T} someone wants to know what can be seen from the belfry.') }; },
+      c => { if (!c.view) return null; return { kind: 'scout', g: c.who(c.pick(['master', 'apoth', 'weaver'])), t: c.B('El mapa del mestre', 'The schoolmaster\'s map'),
+        ask: [c.B('Faig un mapa del país per als nens de l\'escola, que no saben ni on és el riu. Però jo tinc vertigen.', 'I am drawing a map of the country for the schoolchildren, who do not even know where the river is. But I suffer from vertigo.'),
+          c.B('Pugeu al campanar i compteu els pobles i els molins que vegeu. A canvi, us en donaré una còpia.', 'Climb the belfry and count the villages and mills you can see. In return I will give you a copy.')],
+        acc: '«Hi pujarem.»',
+        steps: [{ k: 'view', near: c.town.id, d: c.B('Pujar al campanar de {T} (Halte i E al peu).', 'Climb the belfry of {T} (Halte and E at its foot).') }, { k: 'talk', a: 'g', d: c.B('Explicar-ho a {G}.', 'Tell {G}.') }],
+        rem: c.B('Pobles, molins, rius: tot el que vegeu.', 'Villages, mills, rivers: everything you see.'),
+        back: [c.B('Set campanars i quatre molins! Ara els nens sabran on viuen. Teniu, per a la vostra feina.', 'Seven belfries and four mills! Now the children will know where they live. Here, for your trouble.')],
+        rw: c.rw({ sous: 2, mor: 4 }), rum: c.B('El mestre d\'escola de {T} necessita uns ulls alts.', 'The schoolmaster at {T} needs eyes up high.') }; }
+    ],
+    militar: [
+      c => { if (!c.t2) return null; const r = c.who2(c.pick(['major', 'commis'])); return { kind: 'deliver', mil: true, g: c.who('major'), r,
+        t: c.B('El despatx de {T}', 'The dispatch from {T}'),
+        ask: [c.B('Chasseur, el correu de la plaça va caure ahir en mans dels hussars. Tinc un despatx per al comandament de {T2} que no pot esperar.', 'Chasseur, the garrison\'s courier fell into the hussars\' hands yesterday. I have a dispatch for the command at {T2} that cannot wait.'),
+          c.B('Porteu-lo a {R}, en mà. I si us agafen, mengeu-vos-el.', 'Take it to {R}, in hand. And if you are taken, eat it.')],
+        acc: '«El portarem, ciutadà.»', give: { letter: 1 }, lbl: c.B('«Us portem un despatx.»', '«We bring you a dispatch.»'),
+        steps: [{ k: 'talk', a: 'r', d: c.B('Portar el despatx a {R}, a {T2}.', 'Take the dispatch to {R} at {T2}.') }],
+        rem: c.B('A {T2}, en mà de {R}. A ningú més.', 'At {T2}, into the hand of {R}. No one else.'),
+        rcv: [c.B('El despatx de {T}! Ja el donàvem per perdut. Bona feina, chasseurs.', 'The dispatch from {T}! We had given it up for lost. Good work, chasseurs.')],
+        take: { letter: 1 }, rw: c.rw({ sous: 4, mor: 4 }), rum: c.B('El comandant de la plaça de {T} busca qui porti un despatx a {T2}.', 'The town major of {T} is looking for someone to carry a dispatch to {T2}.') }; },
+      c => ({ kind: 'fetch', mil: true, g: c.who('commis'), t: c.B('Pa per a l\'hospital de {T}', 'Bread for the hospital at {T}'),
+        ask: [c.B('Chasseur, l\'hospital militar de {T} és ple, i el proveïdor ha fugit amb la caixa. Els ferits no han menjat des d\'ahir.', 'Chasseur, the military hospital at {T} is full, and the contractor has fled with the cash box. The wounded have not eaten since yesterday.'),
+          c.B('Porteu-me tres pans de munició: el forner en ven. Us en tornaré el preu amb un bo de la República.', 'Bring me three ration loaves: the baker sells them. I will repay the price with a bond of the Republic.')],
+        acc: '«A les vostres ordres.»',
+        steps: [{ k: 'have', it: 'bread', n: 3, shop: 'baker', d: c.B('Aconseguir tres pans de munició (el forner en ven).', 'Get three ration loaves (the baker sells them).') }, { k: 'talk', a: 'g', d: c.B('Portar-los al comissari, a {T}.', 'Take them to the commissary at {T}.') }],
+        rem: c.B('Tres pans, chasseur. Els ferits compten les hores.', 'Three loaves, chasseur. The wounded are counting the hours.'),
+        back: [c.B('Bé. Aquesta nit l\'hospital menjarà. Teniu el bo, i la meva gratitud.', 'Good. Tonight the hospital will eat. Here is the bond, and my gratitude.')],
+        take: { bread: 3 }, rw: c.rw({ sous: 6, mor: 4, it: { assignat: 1 } }), rum: c.B('El comissari de guerres de {T} necessita pa per a l\'hospital.', 'The war commissary at {T} needs bread for the hospital.') }),
+      c => { if (!c.view) return null; return { kind: 'scout', mil: true, g: c.who('sergeant'), t: c.B('La guaita de {T}', 'The watch at {T}'),
+        ask: [c.B('Chasseur, el guaita del campanar té febres i no tinc ningú per rellevar-lo.', 'Chasseur, the watchman in the belfry has a fever and I have no one to relieve him.'),
+          c.B('Pugeu-hi, mireu si es mou res pels camins, i torneu a informar-me.', 'Go up, see whether anything moves on the roads, and come back to report.')],
+        acc: '«Hi pugem, sergent.»',
+        steps: [{ k: 'view', near: c.town.id, d: c.B('Pujar al campanar de {T} i vigilar els camins.', 'Climb the belfry of {T} and watch the roads.') }, { k: 'talk', a: 'g', d: c.B('Informar el sergent, a {T}.', 'Report to the sergeant at {T}.') }],
+        rem: c.B('El campanar, chasseur. Els camins de l\'est.', 'The belfry, chasseur. The roads to the east.'),
+        back: [c.B('Res als camins? Millor. Teniu, pel servei.', 'Nothing on the roads? So much the better. Here, for the service.')],
+        rw: c.rw({ sous: 3, mor: 3, it: { cartridges: 1 } }), rum: c.B('El sergent de la guarnició de {T} busca qui faci la guaita.', 'The garrison sergeant at {T} is looking for someone to keep watch.') }; }
+    ],
+    // the roads between two towns: someone met on the way
+    road: [
+      c => ({ kind: 'help', cat: 'feina', g: c.who('carter'), hours: [7, 19], t: c.B('El carro encallat', 'The stuck cart'),
+        ask: [c.B('Mireu-me, soldats: la roda al fang fins a l\'eix, i el cavall que ja no estira. Vaig de {T} a {T2} i no arribaré ni demà.', 'Look at me, soldiers: the wheel in the mud to the axle, and the horse that will not pull. I am going from {T} to {T2} and shall not get there even tomorrow.'),
+          c.B('Una hora d\'espatlles i som fora. Us pagaré amb el que porto.', 'An hour of shoulders and we are out. I will pay you with what I carry.')],
+        acc: '«Una hora: som-hi.»',
+        steps: [{ k: 'time', h: 1, fat: 8, d: c.B('Treure el carro del fang (una hora, de dia).', 'Get the cart out of the mud (an hour, by day).') }],
+        work: c.B('Vint homes a les rodes i deu a les cordes: el carro surt del fang amb un xuclet, i el traginer riu.', 'Twenty men at the wheels and ten on the ropes: the cart comes out of the mud with a suck, and the carter laughs.'),
+        rw: c.rw({ sous: 3, it: { [c.pick(['cheese', 'tobacco', 'brandy', 'eggs'])]: 1 } }), rum: c.B('Al camí de {T} a {T2} hi ha un carro encallat.', 'On the road from {T} to {T2} there is a cart stuck in the mud.') }),
+      c => { const r = c.who2(c.pick(['inn', 'innF', 'smith', 'farmer'])); return { kind: 'deliver', cat: 'encarrec', g: c.who('peddler'), r,
+        t: c.B('El paquet del quincallaire', 'The pedlar\'s parcel'),
+        ask: [c.B('Soldats, porto un paquet per a {R}, de {T2}, però jo me\'n torno cap a {T}: m\'han dit que més enllà hi ha bandolers.', 'Soldiers, I carry a parcel for {R} at {T2}, but I am turning back towards {T}: they told me there are brigands further on.'),
+          c.B('Vosaltres no teniu por de bandolers. Porteu-l\'hi, i {R} us pagarà el port.', 'You do not fear brigands. Take it there, and {R} will pay you the carriage.')],
+        acc: '«L\'hi portarem.»', give: { letter: 1 }, lbl: c.B('«Us portem un paquet.»', '«We bring you a parcel.»'),
+        steps: [{ k: 'talk', a: 'r', d: c.B('Portar el paquet a {R}, a {T2}.', 'Take the parcel to {R} at {T2}.') }],
+        rem: c.B('A {T2}, a {R}. Que no es mulli.', 'At {T2}, to {R}. Keep it dry.'),
+        rcv: [c.B('El meu paquet! Ja el donava per perdut. Teniu el port, i gràcies.', 'My parcel! I had given it up for lost. Here is the carriage, and thanks.')],
+        take: { letter: 1 }, rw: c.rw({ sous: 4 }), rum: c.B('Al camí de {T} a {T2}, un quincallaire busca qui porti un paquet.', 'On the road from {T} to {T2}, a pedlar is looking for someone to carry a parcel.') }; },
+      c => { const L = c.loc(['wood', 'water']), o = c.nm(0); return { kind: 'find', cat: 'rescat', g: c.who(c.pick(['carter', 'peddler', 'shepherd'])), x: { at: L.at, role: 'walker', uni: 'cvl', n: o },
+        t: c.B('El company del camí', 'The companion of the road'),
+        ask: [c.B('Anàvem junts cap a {T2}, en {X} i jo. Es va ficar al bosc a fer les seves necessitats i no ha tornat.', '{X} and I were going together to {T2}. He went into the trees to relieve himself and has not come back.'),
+          c.B('Jo no em moc del carro, que me\'l robarien. El buscaríeu?', 'I will not leave the cart, or they would steal it. Would you look for him?')],
+        acc: '«El buscarem.»',
+        steps: [{ k: 'find', a: 'x', d: c.B('Buscar en {X} {L} (la brúixola marca la zona).', 'Look for {X} {L} (the compass marks the area).') }, { k: 'talk', a: 'g', d: c.B('Tornar al camí, on espera {G}.', 'Go back to the road, where {G} is waiting.') }],
+        found: [c.B('El trobem amb el peu enganxat en un parany de llop, blanc com la cera. El deslliurem i el portem al camí.', 'We find him with his foot caught in a wolf trap, white as wax. We free him and carry him to the road.')],
+        rem: c.B('Porta una jaqueta verda. Crideu fort, que és una mica sord.', 'He wears a green jacket. Shout loud: he is a little deaf.'),
+        back: [c.B('{X}! Ja et feia mort… Soldats, sou la República que ens prometien. Teniu.', '{X}! I thought you were dead… Soldiers, you are the Republic they promised us. Here.')],
+        rw: c.rw({ mor: 5, sous: 2 }), rum: c.B('Al camí de {T} a {T2}, un home busca el seu company.', 'On the road from {T} to {T2}, a man is looking for his companion.') }; }
+    ]
+  };
+  let GENNED = false;
+  function genLocal() {
+    if (GENNED || !D() || !D().places) return; GENNED = true;
+    const d = D(), towns = d.places.filter(p => p.k === 'town'), BM = window.V3D_BIOMES;
+    const isCity = p => !p.id.includes(':');
+    const regOf = p => { const k = p.id.split(':')[0]; if (REG[k]) return REG[k]; let b = null; for (const o of towns) if (REG[o.id.split(':')[0]]) { const dd = Math.hypot(o.x - p.x, o.y - p.y); if (!b || dd < b.d) b = { o, d: dd }; } return b ? REG[b.o.id.split(':')[0]] : ''; };
+    const bioOf = p => { try { return (BM && BM.name(p.x, p.y)) || 'valley'; } catch (e) { return 'valley'; } };
+    const flem = bio => bio === 'flanders' || bio === 'marsh' || bio === 'brabant';
+    const nearest = (p, n) => towns.filter(o => o !== p).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, n);
+    const roadNear = (a, b) => { const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; let best = null; for (const r of d.roads) if (r.kind === 'main' || r.kind === 'path') { const s = segNear(r.pts, mx, my); if (s && (!best || s.d < best.d)) best = s; } return best && best.d < 90; };
+    const views = WD().things().views;
+    const viewOf = p => views.some(v => Math.hypot(v.x - p.x, v.y - p.y) < 90);
+    // how many each town has already
+    const have = {};
+    for (const q of QDEF) { const a = q.g && !q.g.same && q.g.at; if (!a || a.startsWith('post@')) continue; const id = a.includes('@') ? a.split('@')[1].split(',')[0] : a; have[id] = (have[id] || 0) + 1; }
+    const ctx = (p, p2, seed, bio) => {
+      const R = rng(seed), F = NM[FLEM[regOf(p)] || (!regOf(p) && flem(bio)) ? 'fl' : 'wa'], v = { T: p.name, T2: p2 ? p2.name : '' };
+      const pick = L => L[Math.floor(R() * L.length)];
+      const nm = f => pick(F[f ? 'f' : 'm']) + ' ' + pick(F.s);
+      const person = (k, at) => { const P = PPL[k], sn = pick(F.s), n = P[2] === 'soldier' ? (k === 'sergeant' ? BI(v)('Sergent ' + sn, 'Sergeant ' + sn) : BI(v)('Ciutadà ' + sn, 'Citizen ' + sn)) : nm(P[4]); return { at, role: P[2], uni: P[3], f: P[4], n, r: P[0], rEN: P[1] }; };
+      const c = { R, pick, town: p, t2: p2, bio, view: viewOf(p),
+        B: (ca, en) => BI(v)(ca, en),
+        nm: f => { const n = nm(f); v.X = n; return n; },
+        kid: () => { const n = pick(F.m); v.X = n; return n; },
+        who: k => { const g = person(k, c.at || p.id); v.G = { ca: g.n, en: g.n }; return g; },
+        who2: k => { const r = person(k, p2.id); v.R = { ca: r.n + ', ' + r.r, en: r.n + ', ' + r.rEN }; return r; },
+        loc: kinds => { const k = kinds.filter(x => x !== 'marsh' || bio === 'marsh'); const kk = pick(k.length ? k : ['wood']), W = WHERE[kk]; v.L = { ca: fill(W.ca, v, false), en: () => fill(W.en, v, true) }; return { at: kk + '@' + p.id, kind: kk }; },
+        set: o => Object.assign(v, o),
+        rw: o => { const r = Object.assign({}, o); if (!r.it && R() < 0.35) r.it = { [pick(GIFTS)]: 1 }; return r; },
+        v };
+      return c;
+    };
+    const finishDef = (def, id, reg, c) => {
+      if (!def) return null;
+      def.id = id; def.reg = reg; def.gen = true; def.cat = def.cat || null; def.cat = catOf(def);
+      // the role names in English
+      for (const k of ['g', 'r', 'x']) if (def[k] && def[k].rEN) { ENP.push([def[k].r, (e => () => e)(def[k].rEN)]); delete def[k].rEN; }
+      return def;
+    };
+    const add = def => { if (!def || Q[def.id]) return; QDEF.push(def); Q[def.id] = def; NEW.push(def); };
+    const NEW = [];
+    // the towns and cities
+    for (const p of towns) {
+      const city = isCity(p), h = hashS(p.id), want = city ? 4 + (h % 2) : 2 + (h % 2), n = Math.max(0, want - (have[p.id] || 0)), bio = bioOf(p), reg = regOf(p);
+      const near = nearest(p, 3);
+      const order = CATS.filter(k => k !== 'militar'); for (let i = order.length - 1; i > 0; i--) { const j = (h >> i) % (i + 1); [order[i], order[j]] = [order[j], order[i]]; }
+      if (city) order.unshift('militar');
+      let made = 0;
+      for (let i = 0; made < n && i < order.length * 3; i++) {
+        const cat = order[i % order.length], L = TPL[cat], ti = (h + i * 7) % L.length;
+        const c = ctx(p, near[(h + i) % Math.max(1, near.length)] || null, h * 31 + i * 101, bio);
+        const def = finishDef(L[ti](c), 'g_' + p.id.replace(':', '_') + '_' + cat + ti, reg, c);
+        if (def && !Q[def.id]) { add(def); made++; }
+      }
+    }
+    // the roads between neighbouring towns: one errand each, met halfway
+    const seen = new Set();
+    for (const p of towns) for (const o of nearest(p, 2)) {
+      const key = [p.id, o.id].sort().join('|'); if (seen.has(key)) continue; seen.add(key);
+      if (Math.hypot(o.x - p.x, o.y - p.y) > 1400 || !roadNear(p, o)) continue;
+      const h = hashS(key), L = TPL.road, c = ctx(p, o, h, bioOf(p)); c.at = 'road@' + p.id + ',' + o.id;
+      add(finishDef(L[h % L.length](c), 'g_road_' + key.replace(/[:|]/g, '_'), regOf(p), c));
+    }
+    // the diary
+    if (window.JOURNAL) for (const q of NEW) journalAdd(q);
+    addEN();
+    window.QUESTS_GEN = { n: NEW.length, towns: towns.length };
+  }
+
+
   // ---------- the state ----------
   const ST_ = () => { const W = WD().state(); if (!W.quests) W.quests = {}; return W.quests; };
   const rec = id => ST_()[id] || null;
@@ -348,8 +684,10 @@
   let ACT = [];
   const refOf = (q, key) => (q[key] && q[key].same) || q.id + '.' + key;
   function actorDef(q, key) { const a = q[key]; if (a && a.same) { const [qi, k] = a.same.split('.'); return Q[qi][k]; } return a; }
+  let PARTS = new Map();
   function build() {
-    ACT = []; USED = [];
+    ACT = []; USED = []; PARTS = new Map();
+    for (const q of QDEF) for (const key of ['g', 'r', 'x']) if (q[key]) { const r = refOf(q, key); if (!PARTS.has(r)) PARTS.set(r, []); PARTS.get(r).push({ q, key }); }
     for (const q of QDEF) for (const key of ['g', 'r', 'x']) {
       const a = q[key]; if (!a || a.same) continue;
       const pos = locate(a.at, hashS(q.id + '.' + key) % 997); if (!pos) continue;
@@ -358,7 +696,7 @@
     }
   }
   const actor = (q, key) => { const r = refOf(q, key); return ACT.find(A => A.rid === r) || null; };
-  function parts(A) { const L = []; for (const q of QDEF) for (const key of ['g', 'r', 'x']) if (q[key] && refOf(q, key) === A.rid) L.push({ q, key }); return L; }
+  const parts = A => PARTS.get(A.rid) || [];
   // the step an errand is at (the have and view steps count as done while their condition holds)
   function stepAt(q) {
     const r = rec(q.id); if (!r || !r.s) return -1; if (r.s === 'done') return q.steps.length;
@@ -482,7 +820,7 @@
         if (B.key === 'r' && q.rcvB) tail = seq([q.rcvB], tail, 'b');
         const st = seq(lines, tail);
         nodes[st].on = () => { advance(q, idx); return null; };
-        const label = B.key === 'r' ? (q.mil ? '«Portem un bo de requisició.»' : q.give && q.give.letter ? '«Us portem una carta.»' : '«Venim de part vostra.»') : q.kind === 'find' ? '«Ja l\'hem trobat.»' : q.kind === 'scout' ? '«Ja hi hem pujat.»' : q.kind === 'deliver' ? '«Ja està fet.»' : '«Us portem el que demanàveu.»';
+        const label = q.lbl && B.key === 'r' ? q.lbl : B.key === 'r' ? (q.mil ? '«Portem un bo de requisició.»' : q.give && q.give.letter ? '«Us portem una carta.»' : '«Venim de part vostra.»') : q.kind === 'find' ? '«Ja l\'hem trobat.»' : q.kind === 'scout' ? '«Ja hi hem pujat.»' : q.kind === 'deliver' ? '«Ja està fet.»' : '«Us portem el que demanàveu.»';
         ch.push({ t: label, go: st, cls: 'em' });
       } else if (B.key === 'g' && taken(q.id) && !done(q.id)) {
         nodes['rem_' + q.id] = { who: 'p', t: q.rem, go: 'menu' };
@@ -533,6 +871,13 @@
   }
 
 
+  // the kinds hidden on the map (kept in the world's save)
+  const qoff = () => { const W = WD().state(); if (!W.qoff) W.qoff = {}; return W.qoff; };
+  document.addEventListener('click', e => {
+    const el = e.target && e.target.closest && e.target.closest('[data-qcat]'); if (!el) return;
+    const k = el.dataset.qcat, off = qoff(); off[k] = !off[k]; el.classList.toggle('off', !!off[k]); save(); WD().mapDraw && WD().mapDraw();
+  });
+
   // ---------- the spot provider (world.js): E, the hint, the marks ----------
   const TALK_R = 10;
   WD() && WD().spot({
@@ -566,15 +911,28 @@
     clicks(t) { const out = []; for (const A of ACT) if (A.vis && !A.obj && Math.hypot(A.x - t[0], A.y - t[1]) < 60) out.push({ x: A.x, y: A.y, name: tr(A.name), h: 2 }); return out; },
     compass(t) { const q = trackTarget(); return q ? [['p', ico('errand', 16), Math.atan2(q[1] - t[1], q[0] - t[0]), Math.hypot(q[0] - t[0], q[1] - t[1])]] : []; },
     marks() { const q = trackTarget(); return q ? [{ x: q[0], y: q[1], t: '', k: 'q', ico: 'errand', px: 15, rim: true }] : []; },
-    map(ic, seenAt) {
-      for (const q of activeList()) { const p = targetOf(q); if (p) ic(p[0], p[1], 'errand', '#8a1c1c', 13, '', { name: tr(q.t), d: tr((curStep(q) || {}).d || '') }); }
-      for (const q of QDEF) { const r = rec(q.id); if (!r || !r.known || r.s || !avail(q)) continue; const A = actor(q, 'g'); if (A) ic(A.x, A.y, 'errand', '#b07a1a', 11, '', { dim: true, name: tr(q.t), d: tr(q.rum || '') }); }
+    // on the map: every errand the company knows of (heard of, taken or done), with the icon of its kind, at its giver (an
+    // errand under way: where it leads now); the hover says what, who and where, the kind, the state and the reward
+    map(ic) {
+      const off = qoff();
+      for (const q of QDEF) {
+        const r = rec(q.id), cat = catOf(q); if (!r || !(r.known || r.s) || off[cat]) continue;
+        const st = r.s === 'done' ? 'done' : r.s === 'on' ? 'on' : 'known';
+        if (st === 'known' && !avail(q)) continue;
+        const A = actor(q, 'g'), p = (st === 'on' && targetOf(q)) || (A && [A.x, A.y]); if (!p) continue;
+        const g = actorDef(q, 'g');
+        ic(p[0], p[1], CAT[cat].ico, '', st === 'on' ? 13 : 11, '', { dim: st === 'known', ok: st === 'done', name: tr(q.t),
+          d: st === 'on' ? tr((curStep(q) || {}).d || '') : '',
+          lines: [tr(g.n) + ', ' + tr(g.r) + ' · ' + giverPlace(q), tr(st === 'done' ? 'Fet' : st === 'on' ? 'En curs' : 'Descobert'), tr('Recompensa') + ': ' + rwText(q.rw || {})] });
+      }
     },
-    legend: () => ico('errand', 16) + ' ' + tr('encàrrecs i serveis')
+    // the legend: one row for each kind, which shows or hides that kind on the map
+    legend: () => { const off = qoff(); return '<div class="qh">' + tr('Encàrrecs') + ' <span style="text-transform:none;letter-spacing:0;font-weight:600">(' + tr('clica per filtrar') + ')</span></div>' +
+      CATS.map(k => '<div class="row qf' + (off[k] ? ' off' : '') + '" data-qcat="' + k + '">' + ico(CAT[k].ico, 20) + tr(CAT[k].t) + '</div>').join(''); }
   });
 
   // ---------- the diary (journal.js) ----------
-  if (window.JOURNAL) for (const q of QDEF) {
+  function journalAdd(q) {
     JOURNAL.quest({ id: q.id, title: q.t, region: q.reg, mil: !!q.mil,
       place: () => { const g = giverPlace(q), r = q.r ? placeName(actorDef(q, 'r').at) : ''; return r && r !== g ? g + ' → ' + r : g; },
       giver: () => { const a = actorDef(q, 'g'); return a.n + ', ' + a.r; },
@@ -582,21 +940,24 @@
       steps: q.steps.map(s => s.d), step: () => stepAt(q),
       target: () => targetOf(q), reward: rwText(q.rw || {}) });
   }
+  if (window.JOURNAL) for (const q of QDEF) journalAdd(q);
 
   // ---------- for the taverns (shops.js) ----------
+  // the taverns and the people speak only of their own town and its surroundings (owner, 9 December 2026)
+  const LOCAL_R = 700;
   const nearTown = (town, S) => { const p = placeOf(town) || D().places.find(o => o.k === 'town' && (o.name === town || tr(o.name) === town)); return p ? [p.x, p.y] : S ? [S.x, S.y] : WD().head(); };
   const offerable = q => !taken(q.id) && avail(q) && !q.chain && !!actor(q, 'g');
   function rumour(town, S) {
-    const c = nearTown(town, S), L = QDEF.filter(q => offerable(q) && !(rec(q.id) || {}).known && q.rum);
+    const c = nearTown(town, S), A = q => actor(q, 'g'), L = QDEF.filter(q => offerable(q) && !(rec(q.id) || {}).known && q.rum && Math.hypot(A(q).x - c[0], A(q).y - c[1]) < LOCAL_R);
     if (!L.length) return null;
-    const A = q => actor(q, 'g'), q = L.sort((a, b) => Math.hypot(A(a).x - c[0], A(a).y - c[1]) - Math.hypot(A(b).x - c[0], A(b).y - c[1]))[0], g = A(q);
+    const q = L.sort((a, b) => Math.hypot(A(a).x - c[0], A(a).y - c[1]) - Math.hypot(A(b).x - c[0], A(b).y - c[1]))[0], g = A(q);
     reveal(q.id);
     return { id: q.id, t: q.rum, text: q.rum, who: g.name + ', ' + g.rl, town: giverPlace(q), x: g.x, y: g.y, q: q.ask[q.ask.length - 1], title: q.t };
   }
   function board(town, S) {
     const c = nearTown(town, S), A = q => actor(q, 'g');
     const L = QDEF.filter(q => !q.chain && avail(q) && !done(q.id) && A(q)).map(q => ({ q, d: Math.hypot(A(q).x - c[0], A(q).y - c[1]) })).sort((a, b) => a.d - b.d);
-    const near = L.filter(o => o.d < 700), pick = (near.length >= 2 ? near : L).slice(0, 3);
+    const pick = L.filter(o => o.d < LOCAL_R).slice(0, 3);
     return pick.map(({ q }) => { const g = A(q); if (!taken(q.id)) reveal(q.id); return { id: q.id, t: q.t, d: q.rum, where: g.name + ', ' + g.rl + ' · ' + giverPlace(q), reward: rwText(q.rw || {}), x: g.x, y: g.y, taken: taken(q.id), done: done(q.id) }; });
   }
   function reveal(id) { const R = ST_(); R[id] = Object.assign(R[id] || {}, { known: 1 }); save(); }
@@ -604,12 +965,12 @@
   // ---------- hooks ----------
   const H = window.WORLD_HOOKS;
   if (H) {
-    const r0 = H.reset; H.reset = function () { r0.apply(this, arguments); ACT.forEach(A => { A.on = false; }); try { build(); } catch (e) { console.warn('quests: ', e); ACT = []; } };
+    const r0 = H.reset; H.reset = function () { r0.apply(this, arguments); ACT.forEach(A => { A.on = false; }); try { genLocal(); build(); } catch (e) { console.warn('quests: ', e); ACT = []; } };
     const t0 = H.tick; H.tick = function (dt, h) { t0.apply(this, arguments); if (WD().inWorld() && !WD().cardOn()) tick(Math.min(dt, 0.1), h); };
   }
   window.QUESTS = {
     defs: Q,
-    list: () => QDEF.map(q => ({ id: q.id, title: q.t, kind: q.kind, region: q.reg, mil: !!q.mil, state: done(q.id) ? 'done' : taken(q.id) ? 'on' : avail(q) ? 'open' : 'locked', known: !!(rec(q.id) || {}).known })),
+    list: () => QDEF.map(q => ({ id: q.id, title: q.t, kind: q.kind, cat: catOf(q), region: q.reg, mil: !!q.mil, state: done(q.id) ? 'done' : taken(q.id) ? 'on' : avail(q) ? 'open' : 'locked', known: !!(rec(q.id) || {}).known })),
     active: () => activeList().map(q => ({ id: q.id, title: q.t, region: q.reg, step: (curStep(q) || {}).d || '', target: targetOf(q) })),
     rumour, board, reveal,
     accept: id => { const q = Q[id]; if (!q || !offerable(q)) return false; return accept(id); },

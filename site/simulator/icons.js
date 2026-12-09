@@ -45,19 +45,28 @@
     company: [['M12 3l7 17-7-4.5L5 20z', 'f']],
     shop: [['M3 9.5l1.6-5h14.8l1.6 5z', 'f'], ['M4.5 10.5h15v10h-15z', 'f'], ['M9.5 20.5v-6h5v6', 'k', 1]],
     cow: [['M6 7.5c-2.2 0-3.4-1.6-3.4-3 1.6 0 2.8.6 3.4 1.6M18 7.5c2.2 0 3.4-1.6 3.4-3-1.6 0-2.8.6-3.4 1.6', 's', 1.4], ['M6.5 7h11c.8 3 .4 6-1 8.2v2.5a3 3 0 0 1-3 3h-3a3 3 0 0 1-3-3v-2.5c-1.4-2.2-1.8-5.2-1-8.2z', 'f'], ['M10 18a.9.9 0 1 1 0-.01zM14 18a.9.9 0 1 1 0-.01z', 'd']],
-    item: [['M4 8.5l8-4 8 4v8l-8 4-8-4z', 'f'], ['M4 8.5l8 4 8-4M12 12.5v8', 'k', 0.9]]
+    item: [['M4 8.5l8-4 8 4v8l-8 4-8-4z', 'f'], ['M4 8.5l8 4 8-4M12 12.5v8', 'k', 0.9]],
+    // the kinds of errand (owner, 9 December 2026): rescue, gathering and hunting, errand, work, exploration, service
+    qrescue: [['M12 8.6a2.9 2.9 0 1 1 0-.01z', 'f'], ['M7.2 21v-5.6c0-2.9 2.1-4.8 4.8-4.8s4.8 1.9 4.8 4.8V21z', 'f'], ['M16.4 12.6l3.6-4.4', 's', 1.8]],
+    qgather: [['M3.8 11.2h16.4l-2.2 9.3H6z', 'f'], ['M7.4 11.2a4.6 4.6 0 0 1 9.2 0', 's', 1.7], ['M7.6 14.6h8.8M8.1 17.4h7.8', 'k', 0.9]],
+    qerrand: [['M4 8h16v12H4z', 'f'], ['M12 8v12M4 13.4h16', 'k', 1.1], ['M12 8c-1.6-3.4-5.2-2.6-4 0M12 8c1.6-3.4 5.2-2.6 4 0', 's', 1.3]],
+    qwork: [['M4.2 4.6l8.4 0 0 4.6-8.4 0z', 'f'], ['M10.4 9.4l6.8 11', 's', 2.3], ['M12.6 5.2h3.2', 's', 1.6]],
+    qexplore: [['M2.8 15.4l11.6-6.8 2.2 3.8-11.6 6.8z', 'f'], ['M14.4 8.6l3.4-2 2.2 3.8-3.4 2z', 'f'], ['M9.6 15.8l-2 5.4M9.6 15.8l3.2 5.4', 's', 1.3]],
+    qmil: [['M12 20.8a8.8 8.8 0 1 1 0-.01z', 'f'], ['M12 17.6a5.6 5.6 0 1 1 0-.01z', 'k', 1.2], ['M12 14.6a2.6 2.6 0 1 1 0-.01z', 'r']]
   };
   const COL = {
     order: '#b3261e', mission: '#6f6046', won: '#2f6b3a', errand: '#c4620f', talk: '#4a6b8a', story: '#a77a1c', letter: '#3f5f80', assignat: '#62508a',
     trophy: '#7a2e2e', mill: '#2f6b5a', tower: '#2f6b5a', cantiniere: '#6b4a2b', camp: '#556b2f', cobbler: '#2e4a6b', baker: '#9a6420', tailor: '#7a2e46',
     armourer: '#3b3b44', tavern: '#2f5a2e', surgeon: '#a8322c', hunt: '#6b5232', pickup: '#8a6a3a', town: '#5b3a14', waypoint: '#1f5fa8', company: '#1f3a78',
-    shop: '#6b4a2b', cow: '#8a6a3a', item: '#6b5a3a'
+    shop: '#6b4a2b', cow: '#8a6a3a', item: '#6b5a3a',
+    qrescue: '#2b6f8c', qgather: '#4f7a22', qerrand: '#c4620f', qwork: '#7a5426', qexplore: '#5a4a96', qmil: '#24407a'
   };
   const NAME = {
     order: 'L\'ordre del dia', mission: 'Una missió per venir', won: 'Una missió guanyada', errand: 'Un encàrrec', talk: 'Algú amb qui parlar', story: 'Una història d\'en Biberon',
     letter: 'Una carta', assignat: 'Un assignat', trophy: 'Un trofeu', mill: 'Un mirador (molí)', tower: 'Un mirador (campanar)', cantiniere: 'La cantinera', camp: 'Un camp',
     cobbler: 'El sabater', baker: 'El forner', tailor: 'El sastre', armourer: 'L\'armer', tavern: 'La taverna', surgeon: 'El cirurgià', hunt: 'Caça', pickup: 'Una cosa per recollir',
-    town: 'Una vila', waypoint: 'La fita', company: 'La companyia', shop: 'Una botiga', cow: 'Una bèstia', item: 'Un objecte'
+    town: 'Una vila', waypoint: 'La fita', company: 'La companyia', shop: 'Una botiga', cow: 'Una bèstia', item: 'Un objecte',
+    qrescue: 'Rescat', qgather: 'Recol·lecta', qerrand: 'Encàrrec', qwork: 'Feina', qexplore: 'Exploració', qmil: 'Militar'
   };
   const LIGHT = '#fbf4e2', DARK = 'rgba(25,18,8,.55)';
   function body(kind, o = {}) {
