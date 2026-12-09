@@ -93,13 +93,17 @@
   // Gràfics: full screen (owner, 4 December 2026: «cada vegada que tinc un menú obert i apreto Esc, se'm treu la pantalla
   // completa»). The browser's own full screen always ends on Esc; the game's own, where the browser allows it (Chrome,
   // Edge), locks the Esc key (Keyboard Lock): Esc then closes the menus as usual, and holding it down leaves full screen.
+  // On the live site the game runs in a frame of the home page (same origin), and the browser takes the Esc lock only
+  // from the top page: the lock is therefore asked of the top window's keyboard when it can be reached.
+  const KB = () => { try { if (window.top !== window && window.top.navigator.keyboard) return window.top.navigator.keyboard; } catch (e) { /* another origin */ } return navigator.keyboard; };
+  const unlock = () => { const k = KB(); if (k && k.unlock) k.unlock(); };
   const FS = {
     on: () => !!document.fullscreenElement,
     async set(v) {
       try {
-        if (!v) { if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); if (document.fullscreenElement) await document.exitFullscreen(); return; }
+        if (!v) { unlock(); if (document.fullscreenElement) await document.exitFullscreen(); return; }
         if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-        if (navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock(['Escape']);
+        const k = KB(); if (k && k.lock) await k.lock(['Escape']);
       } catch (e) { /* the browser refused: nothing changes */ }
     }
   };
@@ -108,7 +112,7 @@
   pop.insertBefore(fsRow, gfx.nextSibling);
   const fsSync = () => { for (const b of fsRow.querySelectorAll('button')) b.classList.toggle('on', (b.dataset.fs === '1') === FS.on()); };
   for (const b of fsRow.querySelectorAll('button')) b.onclick = () => FS.set(b.dataset.fs === '1');
-  document.addEventListener('fullscreenchange', () => { if (!FS.on() && navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); fsSync(); });
+  document.addEventListener('fullscreenchange', () => { if (!FS.on()) unlock(); fsSync(); });
   fsSync();
 
   // Gràfics: the 3D view's own options (web3d.js, V3D_GFX). A quality preset at the top sets them all at once (the

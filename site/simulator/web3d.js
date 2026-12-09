@@ -2147,7 +2147,7 @@
     if (window.V3D_BIOMES) V3D_BIOMES.set(L, items, PAD);                                       // the regions of the open world (biome.js), before the ground is painted
     ATM = L.night ? ATMOS.night : L.rain ? ATMOS.rain : L.fogR ? ATMOS.mist : null; todH = null; FOGP.on = !!L.fogR; FOGP.r = L.fogR || 24; applyGfx();
     // ground
-    MAPW = L.w; MAPH = L.h; MOUNDS = L.mounds || []; MGRID = moundGrid(MOUNDS); RELIEF = L.world && window.WALK_OPEN && WALK_OPEN.mon1 && WALK_OPEN.mon1.relief || null; OPEN = L.open ? 60 : 0;
+    MAPW = L.w; MAPH = L.h; MOUNDS = L.mounds || []; MGRID = moundGrid(MOUNDS); RELIEF = L.world && window.WALK_OPEN && WALK_OPEN[L.walk || 'mon1'] && WALK_OPEN[L.walk || 'mon1'].relief || null; OPEN = L.open ? 60 : 0;
     GPX = Math.min(12, 4096 / Math.max(L.w + 2 * PAD, L.h + 2 * PAD));                         // the texture stays within 4096 px a side
     const gTex = paintGround(L, items);
     // ground: a faceted low-poly mesh (jittered triangles, flat shading) with gentle relief that is only for the
@@ -2212,7 +2212,7 @@
       for (const it of items) if (it._k === 'road') { const l = it._a[0]; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of l) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } rd.push([l, x0 - 8, y0 - 8, x1 + 8, y1 + 8]); }
       const sd = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, k = q ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / q)) : 0; return Math.hypot(x - a[0] - k * dx, y - a[1] - k * dy); };
       const onRd = (x, y) => rd.some(([l, x0, y0, x1, y1]) => x > x0 && x < x1 && y > y0 && y < y1 && l.some((p, i) => i && sd(x, y, l[i - 1], p) < 6));
-      const WD = window.WALK_OPEN && WALK_OPEN.mon1, BX = WD ? WD.blocks.map(b => b.box) : [];   // not in the walks' own ground (their camps, tents and fields)
+      const WD = window.WALK_OPEN && WALK_OPEN[L.walk || 'mon1'], BX = WD ? (WD.blocks || []).map(b => b.box) : [];   // not in the walks' own ground (their camps, tents and fields)
       const inBlk = (x, y) => BX.some(b => x > b[0] - 4 && x < b[2] + 4 && y > b[1] - 4 && y < b[3] + 4) || (WD && WD.places.some(p => p.k === 'town' && Math.hypot(p.x - x, p.y - y) < (p.r || 30) + 10));
       for (const it of items) if (it._k === 'wood' && Array.isArray(it._a[0])) {
         const P = it._a[0]; let cx = 0, cy = 0; for (const [x, y] of P) { cx += x; cy += y; } cx /= P.length; cy /= P.length;
@@ -2266,6 +2266,12 @@
     const trunks = new T3.InstancedMesh(trunkG, MAT, Math.max(1, rich ? 1 : trees.length)), crowns = {};
     for (const v of KEYS) crowns[v] = new T3.InstancedMesh(CG[v], rich ? W_TREE : v === 'cone' ? W_CONE : W_CROWN, nOf(v));
     for (const m of [trunks, ...Object.values(crowns)]) { m.castShadow = true; m.receiveShadow = true; m.count = 0; root.add(m); }
+    // owner, 4 December 2026 («arbres volant»): a thin trunk casts no shadow the shadow map can hold, so with the sun in
+    // front of the camera a crown's shadow lay apart from its tree and the tree looked afloat. A shadow-only trunk, a
+    // little thicker, joins the two (drawn neither in colour nor in depth: only the light sees it).
+    const tsG = new T3.CylinderGeometry(0.32, 0.4, 1, 5, 1, true); tsG.translate(0, 0.5, 0);
+    const tshad = new T3.InstancedMesh(tsG, new T3.MeshLambertMaterial({ colorWrite: false, depthWrite: false }), Math.max(1, trees.length));
+    tshad.castShadow = true; tshad.receiveShadow = false; tshad.frustumCulled = false; tshad.count = 0; root.add(tshad);
     const RT = seeded(307);                                                     // the open world: trees of every age (visual audit, 3 December 2026)
     trees.forEach((t) => {
       const s = 0.85 + R() * 0.4, rot = R() * 6.28, age = BIO ? (0.72 + RT() * 0.6) * (t.edge ? 0.62 : 1) : 1;   // the woodland edge: young trees
@@ -2281,6 +2287,7 @@
       _m4.compose(_v.set(t.x, g, t.y), _q.setFromAxisAngle(UPY, rot), _s.set(s, sy, s));
       Object.assign(t, { tm: _m4.clone(), base: g, top: g + 2 * sy });
     });
+    for (const t of trees) t.sm = _m4.compose(_v.set(t.x, t.base, t.y), _q.identity(), _s.set(1, Math.max(0.6, t.top - t.base + 0.4), 1)).clone();
     _s.set(1, 1, 1);
     const _cv = new T3.Color();
     broad.forEach((t) => {
@@ -2444,7 +2451,7 @@
       for (const it of items) if (it._k === 'building' && it.poly) { g.beginPath(); it.poly.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.fill(); g.stroke(); }
       window.V3D_MINI = { cv: mc, pad: PAD, ppm: MPX, L };
     }
-    world = { root, ov, ovCtx: ov.getContext('2d'), ovTex, L, trees, trunkCells, ghost, ghosted: new Set(), tset: { trunks, crowns, far, lod: -1, at: 0 },
+    world = { root, ov, ovCtx: ov.getContext('2d'), ovTex, L, trees, trunkCells, ghost, ghosted: new Set(), tset: { trunks, crowns, far, tshad, lod: -1, at: 0 },
       tiles, items, houses: houses3, at: null };
     floraBuilt = { trees: gfx.trees, flora: gfx.flora };
     layoutTrees();
@@ -2555,15 +2562,16 @@
   // its low shape (flora.js), a see-through one only in the ghost copies. Called when a tree changes over (treeLodTick)
   // or turns see-through (ghostTrees); a few thousand matrices, well under a millisecond.
   function layoutTrees() {
-    const T = world.tset, { trunks, crowns, far } = T, ghosted = world.ghosted;
-    trunks.count = 0; for (const k in crowns) crowns[k].count = 0; for (const k in far) far[k].count = 0;
+    const T = world.tset, { trunks, crowns, far, tshad } = T, ghosted = world.ghosted;
+    trunks.count = 0; for (const k in crowns) crowns[k].count = 0; for (const k in far) far[k].count = 0; if (tshad) tshad.count = 0;
     for (const t of world.live || world.trees) {                               // a large map: only the trees within SEE_FAR (streamTick)
       if (ghosted.has(t)) continue;                                              // drawn by the ghost copies only
+      if (tshad && t.sm) tshad.setMatrixAt(tshad.count++, t.sm);                 // its trunk's shadow, near or far
       if (t.far && far[t.fk]) { const m = far[t.fk]; m.setMatrixAt(m.count, t.fm); m.setColorAt(m.count++, t.col); continue; }
       if (t.tm) trunks.setMatrixAt(trunks.count++, t.tm);
       const c = crowns[t.v]; c.setMatrixAt(c.count, t.cm); c.setColorAt(c.count++, t.col);
     }
-    for (const m of [trunks, ...Object.values(crowns), ...Object.values(far)]) {
+    for (const m of [trunks, ...Object.values(crowns), ...Object.values(far), ...(tshad ? [tshad] : [])]) {
       m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
       if (m.count) m.computeBoundingSphere();                                    // the bounds follow the trees it now holds
     }

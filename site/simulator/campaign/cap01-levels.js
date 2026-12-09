@@ -112,7 +112,7 @@
   function hedgeLine(sc, cover, A, pts, seed, gateAt) {             // a hedge with its cover points, and a gate where asked (gateAt: fraction along)
     sc.push(A.hedge(pts, { spacing: 2, seed }));
     for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2.2);
-      for (let k = 0; k <= n; k++) { const t = k / n; if (gateAt !== undefined && Math.abs(t - gateAt) * Math.hypot(b[0] - a[0], b[1] - a[1]) < 2.6) continue; cover.push({ x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, r: 0.9 }); } }
+      for (let k = 0; k <= n; k++) { const t = k / n; if (gateAt !== undefined && Math.abs(t - gateAt) * Math.hypot(b[0] - a[0], b[1] - a[1]) < 2.6) continue; cover.push({ x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, r: 0.9, hedge: true }); } }
   }
   const segD = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((p.x - a[0]) * dx + (p.y - a[1]) * dy) / L2)); return Math.hypot(p.x - a[0] - dx * t, p.y - a[1] - dy * t); };
   // a detection bar (levels 9): how near the patrols are to seeing the company
@@ -413,11 +413,14 @@
     return {
       w: W, h: H, pad: 36, freeStab: true, localStab: true, start: { x: 10, y: RY }, obstacles: obs, scene: MapKit.scene(sc), zone: null, musket: true, skirm: true, driftScale: 0.5, goalHeading: 0,
       cover, walls, mudK, minMen: 8, fogR: 46, mounds: [HILL],
+      // owner, 4 December 2026 («no entenc de quins canons em parla»): the two guns, hidden in the fog, on the minimap
+      miniMarks: () => guns().filter(g => !g.down).map(g => ({ x: g.x, y: g.y, t: 'Canó', k: 'dest' })),
       guns: [46, 78].map((y, i) => ({ x: 182, y, h: Math.PI, name: 'Canó austríac ' + (i + 1), crew: 5, adv: true, half: true, range: 64, vis: 50, cone: 1.2, can: 25, rt: 26, rot: 0.3 })),
       enemies: [],
       tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 1 },
       over(ctx, M, mini) {
         if (mini || !co.lv) return;
+        if (MK()) for (const g of guns()) if (!g.down) MK().ring(ctx, M, g.x, g.y, 4, 'danger');   // the guns to silence
         if (MK() && co.lv.res && !co.lv.back) { const L = []; for (let y = 6; y <= H - 6; y += 3) L.push([BX(y) - 6, y]); MK().line(ctx, M, L, 'go'); }
         else if (co.lv.res && !co.lv.back) { ctx.save(); ctx.strokeStyle = GOLD; ctx.setLineDash([0.8 * M, 0.6 * M]); ctx.lineWidth = Math.max(1.5, 0.16 * M); ctx.beginPath(); for (let y = 6; y <= H - 6; y += 3) { const x = (BX(y) - 6) * M; y === 6 ? ctx.moveTo(x, y * M) : ctx.lineTo(x, y * M); } ctx.stroke(); ctx.restore(); }
       },
@@ -442,7 +445,9 @@
         }
         if (ENEMY.some(e => e.amb && e.volleys === 0 && e.ph === 'fire')) clue('amb', 'Darrere les bardisses! Si els vas a buscar per un portell de costat, no et veuran venir.', 6000);
         if (S.t > 60 && !S.crossed) clue('fords', 'El camí té el gual més fàcil, però també el més vigilat. N\'hi ha un altre al nord i un altre al sud.', 6500);
-        if (!S.res && (gunsDown() || S.t > 360)) {                                                // the reserves: Balland falls back, and so must we
+        // the reserves: Balland falls back, and so must we. Owner, 4 December 2026: they come only once the guns are silent
+        // (they used to come after 6 minutes too, and the level could then no longer be won)
+        if (!S.res && gunsDown()) {
           S.res = true;
           for (const [y, i] of [[20, 0], [100, 1]]) ENEMY.push(unit({ name: 'Reserva austríaca ' + (i + 1), flag: 'aut', cx: W - 4, cy: y, h: Math.PI, nFiles: 14, hold: 26 }, { reload: 4, last: { x: 110, y: RY } }));
           for (const a of ALLY) { a.state = 'retreat'; a.awayH = Math.PI; }

@@ -602,7 +602,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.10.2';
+const GAME_VERSION = '1.10.3';
 /* =====================================================================
    MapKit — llibreria d'assets cartogràfics per a 9e Simulator
    Estil: full topogràfic anglès de 6 polzades (Ordnance Survey, c. 1880–1900):
@@ -2293,7 +2293,9 @@ function losBlocked(x0, y0, x1, y1) {            // els arbres (level.cover) i l
   if (Wl) for (const w of Wl) if (segRect(x0, y0, x1, y1, w)) return true;
   if (!C) return false;
   const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy || 1;
-  for (const t of C) { const k = Math.max(0, Math.min(1, ((t.x - x0) * dx + (t.y - y0) * dy) / L2)), ex = x0 + dx * k - t.x, ey = y0 + dy * k - t.y; if (ex * ex + ey * ey < t.r * t.r * TUNE.mosquet.arbreRadi2) return true; }
+  // 3D campaign (owner, 4 December 2026): a hedge (t.hedge, campaign/cap01-levels.js) does not mask those who stand at it:
+  // the men sheltered behind it see and fire across it; it still masks them from anyone farther off.
+  for (const t of C) { if (t.hedge && (t.x - x0) * (t.x - x0) + (t.y - y0) * (t.y - y0) < 16) continue; const k = Math.max(0, Math.min(1, ((t.x - x0) * dx + (t.y - y0) * dy) / L2)), ex = x0 + dx * k - t.x, ey = y0 + dy * k - t.y; if (ex * ex + ey * ey < t.r * t.r * TUNE.mosquet.arbreRadi2) return true; }
   return false;
 }
 function hitMen(S, men, n) {                      // retorna { inside, dead } de la llista d'homes {x,y,rank}
@@ -7947,15 +7949,15 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.10.2"></script>
-<script src="cadre.js?v=1.10.2"></script>
-<script src="voicetpl.js?v=1.10.2"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
+<script src="drill.js?v=1.10.3"></script>
+<script src="cadre.js?v=1.10.3"></script>
+<script src="voicetpl.js?v=1.10.3"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.10.2"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.10.3"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.
