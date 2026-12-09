@@ -616,7 +616,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.10.4';
+const GAME_VERSION = '1.10.5';
 /* =====================================================================
    MapKit — llibreria d'assets cartogràfics per a 9e Simulator
    Estil: full topogràfic anglès de 6 polzades (Ordnance Survey, c. 1880–1900):
@@ -7791,7 +7791,18 @@ function updateRot(dt) {
 })();
 window.addEventListener('keydown', e => { if (tutOpen() && (e.key === 'Escape' || e.key === 'Enter')) { e.preventDefault(); document.getElementById('tutOk').click(); } });
 document.getElementById('btnLevels').onclick = () => showScreen('levels');
-document.getElementById('btnPlay').onclick = () => { if (window.STORY && STORY.play) STORY.play(); else showScreen('levels'); };
+// Jugar before the 3D scripts have all arrived (a first visit on a slow line): wait for story.js, the last of them, instead of
+// falling back to the levels screen; after 40 s without it (the 3D view could not start) the levels screen.
+document.getElementById('btnPlay').onclick = function () {
+  if (window.STORY && STORY.play) return STORY.play();
+  const b = this, t0 = Date.now(), lab = b.querySelector('small') || b; if (b.dataset.wait) return; b.dataset.wait = '1'; b.classList.add('busy');
+  const was = lab.textContent; lab.textContent = typeof i18nTr === 'function' ? i18nTr('Carregant…') : 'Carregant…';
+  (function wait() {
+    if (window.STORY && STORY.play) { delete b.dataset.wait; b.classList.remove('busy'); lab.textContent = was; return STORY.play(); }
+    if (Date.now() - t0 > 40000) { delete b.dataset.wait; b.classList.remove('busy'); lab.textContent = was; return showScreen('levels'); }
+    setTimeout(wait, 200);
+  })();
+};
 document.getElementById('btnBackTitle').onclick = () => showScreen('title');
 // La campanya només s'obre un cop completat el tutorial; si no, en Louis t'hi envia
 // Chapter I (Nivells) opens once the tutorial is done (owner, 4 December 2026): story.js gives the real test (STORY.campOpen);
@@ -7987,15 +7998,15 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.10.4"></script>
-<script src="cadre.js?v=1.10.4"></script>
-<script src="voicetpl.js?v=1.10.4"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
+<script src="drill.js?v=1.10.5"></script>
+<script src="cadre.js?v=1.10.5"></script>
+<script src="voicetpl.js?v=1.10.5"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.10.4"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.10.5"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.
