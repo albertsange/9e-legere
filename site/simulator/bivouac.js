@@ -157,7 +157,8 @@
     { const G = geo(), PR = G.K.PROPS; if (PR) {
       if (!G.cart) { G.cart = G.K.merge(PR.cart()); G.barrels = G.K.merge(PR.barrels()); G.stall = G.K.merge(PR.stall()); G.crates = G.K.merge(PR.crates()); }
       const c1 = P(-5, fb + 11), c2 = P(-2.2, fb + 12), c3 = P((rows / 2 + 0.9) * 8, fb), c4 = P((rows / 2 + 0.9) * 8 + 1.8, fb + 1.6);
-      for (const [g, q, hh] of [[G.cart, c1, toRoad + 0.5], [G.barrels, c2, toRoad], [G.stall, c3, away], [G.crates, c4, away + 0.4]]) mesh(g, q.x, q.y, hh).visible = true; } }
+      const cant = !window.WORLD || !WORLD.feat || WORLD.feat('cantiniere');   // the cantinière's stall once she is awake (world.js, piece C)
+      for (const [g, q, hh] of [[G.cart, c1, toRoad + 0.5], [G.barrels, c2, toRoad], [G.stall, c3, away], [G.crates, c4, away + 0.4]]) if (cant || g !== G.stall) mesh(g, q.x, q.y, hh).visible = true; } }
     // the guard: by the stacks, at both ends of the line, and at the far corners of the camp
     const as = B.stacks.map(p => (p.x - cx) * f[0] + (p.y - cy) * f[1]), a0 = Math.min(...as) - 2.6, a1 = Math.max(...as) + 2.6, hb = Math.atan2(-f[1], -f[0]);
     B.posts = [Object.assign(P(a0, STACK_B), { h: hb }), Object.assign(P(a1, STACK_B), { h }), Object.assign(P(-13, fb + 7), { h: away }), Object.assign(P(13, fb + 7), { h: away })];

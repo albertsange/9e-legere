@@ -650,6 +650,9 @@
   // ---------- the spot provider for world.js ----------
   const kName = a => tr(SP[a.k].name);
   WD() && WD().spot({
+    feat: 'hunting',
+    // asleep (world.js, piece C): once the things by the road are awake, the first game near the column, spotted by Lefon
+    wake(t) { if (!WD().feat('items')) return null; const g = nearGame(t[0], t[1], 45); return g ? { names: ['hunting'], beast: SP[g.a.k].name } : null; },
     near(t) { if (HUNT) return null; const g = nearGame(t[0], t[1], 45); return g ? { x: g.a.x, y: g.a.y, d: g.d + 6, k: 'hunt', a: g.a } : null; },
     act(o) { hunt(o); },
     hint(o) { return '<b>' + kName(o.a) + '</b>, ' + Math.round(o.d - 6) + ' m: ' + tr('fes <b>Halte</b> i prem <b>E</b>: «Enviar caçadors».'); },

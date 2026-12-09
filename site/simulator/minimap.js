@@ -91,7 +91,7 @@
   // country between the walks is plain, so the minimap draws the world's own features over it, as a map: the marshes,
   // the woods, the rivers, the roads and streets, the hedges and the houses, culled to the minimap's square.
   function worldLayer(c, v, span, k) {
-    const D = window.WALK_OPEN && WALK_OPEN.mon1; if (!D) return;
+    const D = window.WALK_OPEN && WALK_OPEN[level.walk || 'mon1']; if (!D) return;
     const x0 = v.x - span * 1.5, x1 = v.x + span * 1.5, y0 = v.y - span * 1.5, y1 = v.y + span * 1.5;
     const inBox = P => { for (const p of P) if (p[0] > x0 && p[0] < x1 && p[1] > y0 && p[1] < y1) return true; return false; };
     const line = (P) => { c.beginPath(); P.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); };

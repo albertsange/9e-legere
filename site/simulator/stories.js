@@ -185,8 +185,12 @@
     if (man) st.hosp = true;
     return { reg, near, fields, hr, rain: !!(level && level.rain), st, man, lefon, louis, town: town ? tr(town.name) : '' };
   }
+  // the awakening of the world (world.js, piece C): the stories about the company's state wait for the state, and
+  // those about a man in hospital for the company screen
+  const awake = n => !WD().feat || WD().feat(n);
   function fits(s, c) {
     const k = s.c;
+    if (k.st && !awake(k.st === 'hosp' ? 'company' : 'stats')) return false;
     if (k.after && !won(k.after)) return false;
     if (k.before && won(k.before)) return false;
     if (k.reg && !k.reg.includes(c.reg)) return false;

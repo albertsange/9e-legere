@@ -103,6 +103,9 @@
     ctx.fillText(tr(T.title), cv.width - 16 * dpr, 13 * dpr); ctx.font = (13 * dpr) + 'px "Alegreya Sans SC", sans-serif'; ctx.fillStyle = '#6b604c'; ctx.fillText(T.years, cv.width - 16 * dpr, 34 * dpr);
   }
 
+  // Nivells (owner, 4 December 2026, docs/STORY_MODE.md): the levels alone, so no walk to them.
+  const levelsMode = () => !!(window.STORY && STORY.mode === 'levels');
+
   function closeCard() { const c = document.getElementById('campCard'); if (c) c.remove(); }
   function card(L, host, at) {
     closeCard();
@@ -113,7 +116,7 @@
     el.innerHTML = '<button class="x" aria-label="' + tr('Tancar') + '">✕</button><div class="im">' + (img ? '<img alt="" src="' + img + '">' : '<i>' + L.n + '</i>') + '</div><div class="bd">'
       + '<h4>' + L.n + '. ' + esc(tr(L.t)) + '</h4><div class="dt">' + esc(tr(L.p)) + ' · ' + esc(tr(L.d)) + ' · ' + esc(tr(L.h)) + ' · ' + L.men + ' ' + tr('homes') + '</div>'
       + (C && C.desc ? '<p>' + esc(tr(C.desc)) + '</p>' : '') + '<div class="st">' + state + '</div><div class="bt">'
-      + (s.open && window.CAMP_WALK && CAMP_WALK[L.id] ? '<button class="btn-sec wk" style="font-size:.95rem;padding:.45rem 1rem">' + tr('Caminar-hi amb Biberon') + '</button>' : '')
+      + (s.open && window.CAMP_WALK && CAMP_WALK[L.id] && !levelsMode() ? '<button class="btn-sec wk" style="font-size:.95rem;padding:.45rem 1rem">' + tr('Caminar-hi amb Biberon') + '</button>' : '')
       + (s.open ? '<button class="btn-main" style="font-size:1rem;padding:.45rem 1.3rem">' + tr(s.done ? 'Tornar a jugar' : 'Jugar') + '</button>' : '') + '</div></div>';
     el.querySelector('.x').onclick = closeCard; const pb = el.querySelector('.btn-main'); if (pb) pb.onclick = () => { closeCard(); startLevel(L.id); };
     const wk = el.querySelector('.wk'); if (wk) wk.onclick = () => { closeCard(); startLevel(CAMP_WALK[L.id]); };

@@ -230,7 +230,8 @@
   const fxText = fx => Object.keys(fx || {}).map(k => (fx[k] > 0 ? '+' : '−') + Math.abs(fx[k]) + ' ' + tr(FXN[k] || k)).join(', ');
   const wares = S => KINDS[S.kind].wares.concat(((window.PEOPLE && PEOPLE.wares) ? PEOPLE.wares(S) : []).map(w => ({ k: w[0], s: w[1], p: w[2], fx: w[3], img: w[0] === 'remei' ? 'quinine' : 'herbs', ppl: w })));
   const buysIt = (S, id) => { const K = KINDS[S.kind], I = IT() && IT().I[id]; return !!I && (K.buys.includes(id) || (I.cat !== 'quest' && (K.cats || []).includes(I.cat))); };
-  const tabsOf = S => ['buy', 'sell'].concat(KINDS[S.kind].craft ? ['craft'] : []).concat(S.kind === 'tavern' ? ['rum', 'board'] : []);
+  const feat = n => !WD().feat || WD().feat(n);                            // the awakening of the world (world.js, piece C)
+  const tabsOf = S => ['buy', 'sell'].concat(KINDS[S.kind].craft ? ['craft'] : []).concat(S.kind === 'tavern' ? ['rum'].concat(feat('errands') ? ['board'] : []) : []);
   const TABN = { buy: ['Comprar', 'shop'], sell: ['Vendre', 'assignat'], craft: ['Taller', 'tailor'], rum: ['Rumors', 'talk'], board: ['Taulell d\'avisos', 'errand'] };
 
   function wareCard(S, w, n) {
@@ -377,6 +378,7 @@
   const placeNear = (x, y) => { let b = null; for (const p of D().places) { const d = Math.hypot(p.x - x, p.y - y); if (p.name && (!b || d < b.d)) b = { p, d }; } return b && b.d < 700 ? b.p : null; };
   const where = (t, x, y) => { const p = placeNear(x, y); return (p ? tr('prop de') + ' <b>' + tr(p.name) + '</b>, ' : '') + way(t, x, y); };
   function rumHunt(t) {
+    if (!feat('hunting')) return null;
     const WL = window.WILDLIFE; if (!WL || !WL.grounds) return null;
     let G = []; try { G = typeof WL.grounds === 'function' ? WL.grounds() : WL.grounds; } catch (e) { G = []; }
     const W = W_(), told = W.rumTold || {};
@@ -394,6 +396,7 @@
     return { id: best.id, k: 'hunt', x: g.x, y: g.y, t: tr('Marcat al mapa: una zona de caça') + ' (' + an + '), ' + where(t, g.x, g.y) + '. ' + tr('Hi heu d\'anar amb Halte i E: «Enviar caçadors».') };
   }
   function rumErrand(t, S) {
+    if (!feat('errands')) return null;
     const Q = window.QUESTS; if (!Q || !Q.rumour) return null;
     let r = null; try { r = Q.rumour(S.town, S); } catch (e) { r = null; }
     if (!r) return null;
@@ -407,8 +410,8 @@
     const d = D(), W = W_(), told = W.rumTold || {}, Th = WD().things ? WD().things() : { letters: [], views: [] };
     const C = [];
     for (const q of d.pois || []) if (!W.found[q.id]) C.push({ id: 'P' + q.id, x: q.x, y: q.y, k: 'story', what: 'una història d\'en Biberon', mark: '◆' });
-    for (const L of Th.letters || []) if (!W.items[L.id]) C.push({ id: 'T' + L.id, x: L.x, y: L.y, k: 'letter', what: 'una carta perduda al camí', mark: '✉' });
-    for (const v of Th.views || []) if (!W.views[v.id]) C.push({ id: 'T' + v.id, x: v.x, y: v.y, k: v.what === 'church' ? 'tower' : 'mill', what: v.what === 'church' ? 'un campanar per mirar el país' : 'un molí per mirar el país', mark: '👁' });
+    if (feat('letters')) for (const L of Th.letters || []) if (!W.items[L.id]) C.push({ id: 'T' + L.id, x: L.x, y: L.y, k: 'letter', what: 'una carta perduda al camí', mark: '✉' });
+    if (feat('views')) for (const v of Th.views || []) if (!W.views[v.id]) C.push({ id: 'T' + v.id, x: v.x, y: v.y, k: v.what === 'church' ? 'tower' : 'mill', what: v.what === 'church' ? 'un campanar per mirar el país' : 'un molí per mirar el país', mark: '👁' });
     let best = null;
     for (const c of C) { if (told[c.id]) continue; const dd = Math.hypot(c.x - t[0], c.y - t[1]); if (dd > 80 && dd < 2000 && (!best || dd < best.d)) best = Object.assign({ d: dd }, c); }
     if (!best) return null;
@@ -440,6 +443,15 @@
   // ---------- the spot provider for world.js ----------
   const SHOP_R = 9;
   WD() && WD().spot({
+    feat: 'shops',
+    // asleep, the shops awaken at the first one the company comes near (a market town's street): its keeper greets
+    wake(t) {
+      let best = null;
+      for (const S of D().shops || []) { const d = Math.hypot(S.x - t[0], S.y - t[1]); if (d < 32 && (!best || d < best.d)) best = { S, d }; }
+      if (!best) return null;
+      const S = best.S, Kd = KINDS[S.kind], i = hashS(S.id), who = Kd.who[i % Kd.who.length], p = D().places.find(q => q.id === S.town);
+      return { names: ['shops', 'stores'], town: p ? p.name : '', hi: tr(Kd.hi[(i + WD().state().day) % Kd.hi.length]).replace(/^«|»$/g, ''), keeper: { name: who, role: tr(kindName(S.kind)) + (p ? ' · ' + tr(p.name) : ''), svg: window.JOURNAL ? JOURNAL.portrait('keeper', /^(Mestressa|La )/.test(who), i) : '' } };
+    },
     near(t) {
       let best = null;
       for (const S of D().shops || []) { const d = Math.hypot(S.x - t[0], S.y - t[1]); if (d < SHOP_R && (!best || d < best.d)) best = { k: 'mkt', x: S.x, y: S.y, d, shop: S }; }
@@ -477,6 +489,7 @@
   // ---------- Biberon knows where to go, and the market towns announce their trades ----------
   let said = {}, inTown = null;
   function tick(dt, h) {
+    if (!feat('shops')) return;                                            // the shops still sleep (world.js): nobody points to them yet
     const St = WD().state().stats;
     const warn = (key, cond, reset, kind, text) => {
       if (cond && !said[key]) {

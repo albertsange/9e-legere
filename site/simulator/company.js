@@ -160,7 +160,7 @@
     sync();
     // Biberon tells, now and then, what the company screen can mend
     warnT -= dt;
-    if (warnT <= 0 && inWorld() && IL() && IL().state.t >= IL().state.busy) {
+    if (warnT <= 0 && inWorld() && IL() && IL().state.t >= IL().state.busy && (!window.WORLD.feat || window.WORLD.feat('company'))) {   // the company screen awake (world.js, piece C)
       warnT = 25;
       const P = M.filter(present), t = IL().state.t, ok = k => !said[k] || t - said[k] > 240;
       const shoe = P.filter(m => m.sh < 20).sort((a, b) => a.sh - b.sh)[0], sick = P.filter(m => m.hp < 40)[0];

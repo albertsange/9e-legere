@@ -69,7 +69,7 @@
 
   function storyLine(i) {
     S.i = i; S.lineT = S.t;
-    const [pose, who, text] = STORY[i];
+    const [pose, who, text] = LN[i];
     lineEl.style.opacity = 0;
     setTimeout(() => {
       if (S.i !== i) return;
@@ -77,8 +77,8 @@
       lineEl.style.opacity = 1;
     }, 260);
   }
-  function storyChoice() { if (S.i !== STORY.length - 1) storyLine(STORY.length - 1); S.choice = true; el.classList.add('choice'); }   // Biberon's question stays below the choice
-  function storyNext() { if (S.choice) return; if (S.i + 1 < STORY.length) storyLine(S.i + 1); else storyChoice(); }
+  function storyChoice() { if (S.i !== LN.length - 1) storyLine(LN.length - 1); S.choice = true; el.classList.add('choice'); }   // Biberon's question stays below the choice
+  function storyNext() { if (S.choice) return; if (S.i + 1 < LN.length) storyLine(S.i + 1); else storyChoice(); }
   function storyAim() {                      // a slow orbit round the company, closing in for the captain, wider for Biberon
     const c = S.c, bib = S.i >= 2, a = S.a0 + S.t * 0.06, k = ease(Math.min(1, S.t / 12));
     const R = bib ? lerp(14, 21, ease(Math.min(1, (S.t - 2 * LINE_T) / 6))) : lerp(22, 13, k), h = bib ? 6.5 : lerp(9, 3.4, k);
@@ -91,8 +91,19 @@
     storyAim();
     S.raf = requestAnimationFrame(storyFrame);
   }
-  function storyPlay() {
+  // The depot (depot.js) plays the closing in Longwy with its own lines, head and one button: opts = { lines, head,
+  // title, btn, onGo }. Without opts, the scene is the one above, with its choice of the walk or the campaign map.
+  let LN = STORY, GO = null;
+  const pickEl = el.querySelector('.pick'), PICK0 = pickEl.innerHTML, HEAD0 = el.querySelector('.head small').textContent;
+  function storyPlay(opts) {
     if (!level || typeof unitCentre !== 'function') return;
+    const o = opts && opts.lines ? opts : null;
+    LN = o ? o.lines : STORY; GO = o ? o.onGo || null : null;
+    el.querySelector('.head small').textContent = tr(o && o.head ? o.head : HEAD0);
+    pickEl.innerHTML = PICK0;
+    if (o) { pickEl.querySelector('h4').textContent = tr(o.title || ''); pickEl.querySelector('[data-go="walk"]').textContent = tr(o.btn || 'Continuar ▸');
+      for (const q of pickEl.querySelectorAll('small, [data-go="map"]')) q.remove(); }
+    pickBind();
     document.getElementById('endmsg').classList.remove('show');
     document.getElementById('reac').classList.remove('show');
     const c = unitCentre(), h = co.members.length ? co.members[0].h : 0;
@@ -111,8 +122,12 @@
   window.storyPlay = storyPlay;
   el.onclick = e => { if (e.target.closest('.pick') || e.target.closest('.skip')) return; storyNext(); };
   el.querySelector('.skip').onclick = e => { e.stopPropagation(); storyChoice(); };
-  el.querySelector('[data-go="walk"]').onclick = () => { storyEnd(); startLevel('int1'); };
-  el.querySelector('[data-go="map"]').onclick = () => { storyEnd(); showScreen('camp'); };
+  function pickBind() {
+    const w = pickEl.querySelector('[data-go="walk"]'), m = pickEl.querySelector('[data-go="map"]');
+    w.onclick = () => { const f = GO; storyEnd(); if (f) f(); else startLevel('int1'); };
+    if (m) m.onclick = () => { storyEnd(); showScreen('camp'); };
+  }
+  pickBind();
   addEventListener('keydown', e => {
     if (!S.on) return;
     if (e.key === ' ' || e.key === 'Enter') storyNext(); else if (e.key === 'Escape') storyChoice();
@@ -123,6 +138,7 @@
   const btn = document.createElement('button'); btn.id = 'btnStory'; btn.className = 'btn-main'; btn.type = 'button'; btn.textContent = 'Continuar ▸'; btn.style.display = 'none';
   document.querySelector('#endmsg .row').appendChild(btn);
   btn.onclick = () => storyPlay();
+  window.storyEnd = storyEnd;
 
   // ======================================================================================================
   // 2. The walks: the country of a route
@@ -130,6 +146,11 @@
   const W = 200, H = 100, TAU = Math.PI * 2;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const rng = seed => { let s = (seed % 2147483646) + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+  // The depot of Longwy (campaign/c0-depot.js, depot.js): the tutorial's own small open world, a route as the walks are,
+  // so that it is built, loaded and entered as they are (piece B, 4 December 2026).
+  if (window.WALK_ROUTES && !WALK_ROUTES.some(R => R.id === 'dep0')) WALK_ROUTES.push({ id: 'dep0', next: null, hours: [9, 9], title: 'El dipòsit de Longwy',
+    tag: 'Tutorial · Longwy · 1791 – 1792', seed: 1791, desc: 'El dipòsit del 9e a Longwy: la plaça d\'armes, la vall de la Chiers i els deu llocs de la instrucció.',
+    from: 'Longwy', village: 'Longwy-Bas', dest: { kind: 'town', name: 'Longwy-Haut' }, guard: 'La guàrdia del dipòsit', world: true, arrive: ['', ''] });
   const ROUTES = {}; for (const R of window.WALK_ROUTES || []) ROUTES[R.id] = R;
   const ST = {};
   let G = null;                              // the route being walked: { R, PATH, L, S0, sV0, sV1, sR, sPost, sW0, sW1, ... }
@@ -470,6 +491,15 @@
         : [[T(-rc, -g), V(210), V(270), V(330), V(30), V(90), V(150), T(-rc, g)]];
       for (const Wl of L) { walls.push(Wl); line(Wl, 1.8, 3); }
     }
+    // the depot's fortress (campaign/c0-depot.js, D.vauban, drawn by country.js): its rampart, ditch, covered way and glacis
+    // stand between the glacis' foot and the inner foot of the rampart, crossed only by the passages of its gates; and the
+    // footprints of the buildings country.js draws itself (D.solids: [x, y, w, h, rot])
+    if (D.vauban) {
+      const V = D.vauban, [x0, y0, x1, y1] = box(V.outer);
+      const gate = (x, y) => V.gates.some(q => { const dx = x - V.c[0], dy = y - V.c[1], u = dx * q.n[0] + dy * q.n[1], v = Math.abs(-dx * q.n[1] + dy * q.n[0]); return u > 0 && v < (u < q.d + 2 ? 2.2 : 3.2); });
+      mark(x0, y0, x1, y1, (x, y) => inPoly(x, y, V.outer) && !inPoly(x, y, V.inner) && !gate(x, y), 3);
+    }
+    for (const [x, y, w, h, r = 0] of D.solids || []) rect(x, y, w, h, r, 0.8, 3);
     for (const b of houses) rect(b.x, b.y, b.w, b.h, b.rot, 1.2, 3);
     // the camps: rows of tents by the road, a fire with its kettle and three men between every two rows
     const camp = (x, y, h, cols, rows) => {
@@ -520,7 +550,7 @@
       const corner = (u, v) => [cx + Math.cos(a) * u - Math.sin(a) * v, cyy + Math.sin(a) * u + Math.cos(a) * v];
       const P = [corner(-hw, -hh2), corner(hw, -hh2), corner(hw, hh2), corner(-hw, hh2)];
       const ok = P.concat([[cx, cyy], corner(0, -hh2), corner(0, hh2)]).every(([x, y]) => { const i = Math.floor(y) * W + Math.floor(x); return x > 2 && y > 2 && x < W - 2 && y < H - 2 && (!grid[i] || grid[i] === 1) && !near[i] && wetNear(x, y) > 6 && !onHill(x, y); });
-      if (!ok || rnd() < 0.22) continue;
+      if (!ok || rnd() < 0.22 || (D.nofield || []).some(Q => inPoly(cx, cyy, Q))) continue;
       const reg = D.regions ? D.regions.find(q => cx > q.box[0] && cx < q.box[2] && cyy > q.box[1] && cyy < q.box[3]) : null;
       // the open world's country between the walks (visual audit, 3 December 2026): its fields follow the region
       // (biome.js): hedged meadows in the bocage, open crops in Brabant, wet meadows by the marsh, few in the forest
@@ -555,6 +585,7 @@
       for (const c of w.cross) if (c.hw === 2.4) sc.push(a_.bridge(c.x, c.y, c.h, { span: w.width + 2, width: 4.4, stone: true }));
         else sc.push(a_.ford(c.x, c.y, c.h, { n: Math.ceil((w.width + 2) / 0.85), step: 0.85, seed: 5 }));
     }
+    for (const [x, y, w, h, o] of D.plazas || []) sc.push(a_.plaza(x, y, w, h, o || {}));   // the depot's place d'armes
     for (const r of D.roads) sc.push(a_.road(r.pts, { kind: r.kind }));
     for (const b of houses) sc.push(a_.building({ x: b.x, y: b.y, w: b.w, h: b.h, rot: b.rot, kind: b.kind }));
     if (D._wall) sc.push(a_.wall(D._wall));
@@ -598,7 +629,9 @@
     ST.trail = N; const a = N.pts[N.pts.length - 2], b = N.pts[N.pts.length - 1]; ST.hd = Math.atan2(b[1] - a[1], b[0] - a[0]);
     placeOpen(c);
   }
-  const WH = () => window.WORLD_HOOKS || null;   // world.js: the open world's missions, collectables and state (campaign/c1-world.js)
+  // world.js: the open world's missions, collectables and state (campaign/c1-world.js); a walk that names its own hooks
+  // (the depot: D.hooks = 'DEPOT_HOOKS', depot.js) is served by those
+  const WH = () => { const D = O && O.D; return (D && D.hooks ? window[D.hooks] : window.WORLD_HOOKS) || null; };
   function buildOpen(id) {
     const R = ROUTES[id], D = OPEN[id], gen = genOpen(R, D);
     const g = { R, D, open: true, PATH: null, L: 0, grid: gen.grid, roads: gen.roads, W: D.w, H: D.h };
@@ -609,6 +642,7 @@
     const poiN = D.pois.length;
     return {
       w: D.w, h: D.h, pad: 16, open: true, files: 10, start: { x: st[0] - 3, y: st[1] }, obstacles: [], scene: MapKit.scene(gen.sc), zone: null, musket: true, goalHeading: 0,
+      vauban: D.vauban, grounds: D.grounds, rocks: D.rocks,                  // the depot's fortress, trodden grounds and boulders (country.js)
       driftScale: 0, interlude: true, walk: id, world: !!D.world, region: D.region, biomes: D.biomes, props: gen.props, civils: gen.civils, walkers: gen.walkers, mills: gen.mills, animals: gen.animals, mounds: gen.mounds,
       rain: !!R.rain, riders: [], wagon: () => null,
       tod: () => { if (D.world && WH()) return WH().tod(); const c = ST.col; if (!c || !ST.trail) return D.hours[0]; const t = ST.trail.pts[ST.trail.pts.length - 1], k = clamp(1 - Math.hypot(D.post[0] - t[0], D.post[1] - t[1]) / g.d0, 0, 1);
@@ -620,7 +654,7 @@
         return out;
       },
       tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 0 },
-      goalText: D.world ? tr('Seguir l\'ordre del dia: l\'estrella vermella (★) de la brúixola i del mapa (M).') : tr('Arribar a') + ' ' + tr(R.dest.name),
+      goalText: D.world ? tr(D.goal || 'Seguir l\'ordre del dia: l\'estrella vermella (★) de la brúixola i del mapa (M).') : tr('Arribar a') + ' ' + tr(R.dest.name),
       endText: R.arrive[1],
       objectives: D.world ? null : [                          // the world has no checklist: the order of the day leads (world.js)
         { t: tr('Passar per') + ' ' + R.village + ' ' + tr('amb les files serrades'), ok: () => ST.village },
@@ -963,7 +997,9 @@
 
   // ---- Biberon's voice: one line at a time ----
   function say(pose, text, ms = 9000) { ST.q.push([pose, text, ms]); }
-  function sayNow(pose, text, ms) { reac(pose, '<b>Biberon:</b> ' + tr(text), ms); ST.busy = ST.t + ms / 1000 + 0.8; ST.quiet = 0; }
+  function sayNow(pose, text, ms) {                // a world's hooks may lend the line another voice (the depot: Captain Le Jay)
+    const v = O && O.D.world && WH() && WH().voice ? WH().voice(pose) : null;
+    reac(v ? v[0] : pose, '<b>' + tr(v ? v[1] : 'Biberon') + ':</b> ' + tr(text), ms); ST.busy = ST.t + ms / 1000 + 0.8; ST.quiet = 0; }
   function speechTick(dt) {
     ST.quiet += dt;
     if (ST.q.length && ST.t >= ST.busy && !tutOpen()) { const [pose, text, ms] = ST.q.shift(); sayNow(pose, text, ms); }
@@ -1285,7 +1321,8 @@
   checkLevel = function () {
     const was = document.getElementById('endmsg').classList.contains('show'), r = _check.apply(this, arguments);
     if (!was && document.getElementById('endmsg').classList.contains('show')) {
-      const on = lastTut(); btn.style.display = on ? '' : 'none';
+      // not in the levels mode, nor from the depot, which plays the closing in Longwy itself (depot.js)
+      const on = lastTut() && !(window.STORY && (STORY.mode === 'levels' || STORY.origin === 'depot')); btn.style.display = on ? '' : 'none';
       if (on) nextBtn.style.display = 'none';
       const nx = typeof curLevel === 'string' && typeof campNextId === 'function' ? campNextId() : null, w = nx && CAMP_WALK[nx];
       walkBtn.style.display = w ? '' : 'none';

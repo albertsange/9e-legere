@@ -175,7 +175,9 @@
   }
   const PICK_R = 6.5, RENEW = 4;
   const free = p => { const g = W().picked || {}; return !(p.k in g) || W().day - g[p.k] >= RENEW && !I[p.id].once; };
+  const awake = () => !WD().feat || WD().feat('items');                    // the awakening of the world (world.js, piece C)
   function tick(dt, h) {
+    if (!awake()) return;                                                   // the things by the road still sleep: nobody picks them up
     for (const p of spots()) {
       if (Math.abs(p.x - h[0]) > PICK_R || Math.abs(p.y - h[1]) > PICK_R || !free(p) || Math.hypot(p.x - h[0], p.y - h[1]) > PICK_R) continue;
       if (['compass', 'spyglass', 'medal'].includes(p.id) && count(p.id) > 0) { W().picked = W().picked || {}; W().picked[p.k] = W().day; continue; }
@@ -190,6 +192,9 @@
   }
   // the spot provider for world.js: the marks over the view, the map and the minimap (with the compass, every spot near)
   WD() && WD().spot({
+    feat: 'items',
+    // asleep: the first thing by the road near the column (Lefon sees it) awakens them, with the company's store
+    wake(t) { for (const p of spots()) if (free(p) && Math.abs(p.x - t[0]) < 24 && Math.abs(p.y - t[1]) < 24 && Math.hypot(p.x - t[0], p.y - t[1]) < 24) { W().pickTold = 1; return { names: ['items', 'stores'], item: p.id }; } return null; },
     near: () => null,
     icons(t) {
       const out = [], r = count('compass') ? 60 : 35;

@@ -27,6 +27,7 @@
   box.className = 'benchbox';
 
   function start() {
+    window.V3D_BENCH = true;                                                   // no automatic quality while measuring
     if (preset && PRESETS[preset]) V3D_GFX.setAll(Object.assign({}, V3D_GFX.all(), PRESETS[preset]));
     const tq = /[?&]terrain=(relief|flat|off)\b/.exec(location.search);                 // «?terrain=off» measures a preset without the ground's textures
     if (tq) V3D_GFX.set('terrain', tq[1]);

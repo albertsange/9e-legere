@@ -536,6 +536,13 @@
   // ---------- the spot provider (world.js): E, the hint, the marks ----------
   const TALK_R = 10;
   WD() && WD().spot({
+    feat: 'errands',
+    // asleep (world.js, piece C): a giver with a favour to ask, near the column, calls it, and the errands awaken
+    wake(t) {
+      for (const A of ACT) if (A.vis && A.key === 'g' && !A.obj && Math.hypot(A.x - t[0], A.y - t[1]) < 28 && wantsTalk(A))
+        return { names: ['errands'], mil: A.role === 'soldier', who: who(A) };
+      return null;
+    },
     near(t) {
       let best = null;
       for (const A of ACT) {

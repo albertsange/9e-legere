@@ -210,7 +210,7 @@
   // camera and still present far away). The Baixa preset turns them all off.
   // terrain (2026-12-03): the ground's detail textures (section 8, TERRAIN): 'relief' (detail and normal maps), 'flat'
   // (detail only) or 'off' (the painted ground alone, nothing downloaded).
-  const GFX_KEY = 'web3d.gfx', GFX_DEF = { men: 'model', outline: true, light: 'gold', shadows: 'csm', res: 'high', dynres: false, grass: true, stones: true, birds: true, wind: true, water: true, sky: true, reflect: true, terrain: 'relief', trees: 'rich', treeLod: 'far', flora: 'rich',
+  const GFX_KEY = 'web3d.gfx', GFX_DEF = { men: 'model', outline: true, light: 'gold', shadows: 'csm', res: 'high', dynres: true, far: 'far', autoq: true, grass: true, stones: true, birds: true, wind: true, water: true, sky: true, reflect: true, terrain: 'relief', trees: 'rich', treeLod: 'far', flora: 'rich',
     ao: true, bloom: true, grade: true, dof: true };
   // trees (3 December 2026, flora.js): 'rich' (layered crowns, large woods in the country) or 'simple' (one crown); treeLod:
   // where a tree changes to its far shape, 'far' (95 m) or 'near' (55 m); flora: 'rich' (the plants by the kind of ground)
@@ -220,6 +220,42 @@
   const ANIM = { uTime: TSL.uniform(0), uWind: TSL.uniform(1), uWater: TSL.uniform(1), uRefl: TSL.uniform(1) };   // shared by the wind and water node materials
   const gfx = Object.assign({}, GFX_DEF, (() => { try { return JSON.parse(localStorage.getItem(GFX_KEY)) || {}; } catch (e) { return {}; } })());
   if (gfx.detail === 'low') gfx.grass = gfx.stones = false; delete gfx.detail;                 // the earlier single Detall option
+  try { const o = JSON.parse(localStorage.getItem(GFX_KEY) || 'null'); if (o && !('autoq' in o)) gfx.dynres = true; } catch (e) { /* none */ }   // settings saved before 9 December 2026: the dynamic resolution on, as in every preset now
+  // The quality presets (config.js, bench.js and the automatic quality below read them from here). Every preset keeps
+  // the dynamic resolution on (owner, 9 December 2026: a fanless laptop slows down once it is warm). far: how far the
+  // large open maps draw their trees and houses ('far' 430 m, 'near' 260 m, the haze closing before).
+  const PRESETS = [
+    ['Baixa', { men: 'model', res: 'normal', dynres: true, far: 'near', shadows: 'off', outline: false, grass: false, stones: false, birds: false, wind: false, water: false, sky: false, reflect: false, terrain: 'off', trees: 'simple', treeLod: 'near', flora: 'plain', ao: false, bloom: false, grade: false, dof: false }],
+    ['Mitjana', { men: 'model', res: 'normal', dynres: true, far: 'far', shadows: 'simple', outline: true, grass: false, stones: true, birds: true, wind: false, water: true, sky: true, reflect: true, terrain: 'flat', trees: 'rich', treeLod: 'near', flora: 'plain', ao: false, bloom: true, grade: true, dof: false }],
+    ['Alta', { men: 'model', res: 'normal', dynres: true, far: 'far', shadows: 'csm', outline: true, grass: true, stones: true, birds: true, wind: true, water: true, sky: true, reflect: true, terrain: 'relief', trees: 'rich', treeLod: 'far', flora: 'rich', ao: true, bloom: true, grade: true, dof: true }],
+    ['HD', { men: 'model', res: 'high', dynres: true, far: 'far', shadows: 'csm', outline: true, grass: true, stones: true, birds: true, wind: true, water: true, sky: true, reflect: true, terrain: 'relief', trees: 'rich', treeLod: 'far', flora: 'rich', ao: true, bloom: true, grade: true, dof: true }]];
+  const presetOf = () => PRESETS.findIndex(([, o]) => Object.keys(o).every(k => gfx[k] === o[k]));
+  // The first time (no saved settings), the quality is chosen from the graphics card (owner, 9 December 2026: the game
+  // always started at HD and crawled on simpler computers). HD is never chosen by itself; the measure below adjusts it.
+  const AQ_KEY = 'web3d.gfxAuto';
+  let AQ = (() => { try { return JSON.parse(localStorage.getItem(AQ_KEY)) || null; } catch (e) { return null; } })();
+  function gpuTier() {
+    let id = '';
+    try { const B = R3.backend, d = B && B.device; const i = (d && d.adapterInfo) || (B && B.adapter && B.adapter.info) || {}; id = [i.vendor, i.architecture, i.device, i.description].join(' '); } catch (e) { /* no adapter info */ }
+    try { const gl = R3.backend && R3.backend.gl; if (gl) { const x = gl.getExtension('WEBGL_debug_renderer_info'); id += ' ' + (x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) + ' ' + gl.getParameter(x.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.RENDERER)); } } catch (e) { /* hidden */ }
+    id = id.toLowerCase();
+    const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 8;
+    const mobile = /android|iphone|ipad|mobile/i.test(navigator.userAgent) || (matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) < 820);
+    let t;
+    if (/swiftshader|llvmpipe|softpipe|software|basic render|microsoft basic/.test(id) || mobile) t = 0;
+    else if (/nvidia|geforce|rtx|gtx|quadro|radeon (rx|pro)|\brx ?[5-9]\d{2,3}\b/.test(id)) t = 2;
+    else if (/intel/.test(id)) t = /iris|arc|xe/.test(id) ? 1 : 0;
+    else t = 1;                                                              // Apple and the rest: Mitjana; the measure moves it
+    if (window.V3D_BACKEND !== 'webgpu') t = Math.min(t, 1);
+    if (cores <= 4 || mem <= 4) t = Math.max(0, t - 1);
+    return { t, id: id.trim().slice(0, 120) };
+  }
+  if (!localStorage.getItem(GFX_KEY) && !/[?&]bench\b|#bench/.test(location.href)) {
+    const g = gpuTier(); Object.assign(gfx, PRESETS[g.t][1]);
+    AQ = { first: PRESETS[g.t][0], gpu: g.id, down: 0, up: 0 };
+    try { localStorage.setItem(AQ_KEY, JSON.stringify(AQ)); localStorage.setItem(GFX_KEY, JSON.stringify(gfx)); } catch (e) { /* private window */ }
+    console.info('web3d: first quality ' + PRESETS[g.t][0] + ' for «' + g.id + '»');
+  }
   const LIGHTS = {
     neutral: { sky: '#fff0dc', ground: '#7f8f4e', hemi: 1.55, sun: '#ffd7a6', power: 3.4, exp: 1.05, haze: '#f4dcc2', stops: ['#efc9a6', '#f6dcc0', '#fbeedd'], zen: '#c4d0d8', cover: 0.45 },
     gold: { sky: '#ffe3bd', ground: '#6d7c3b', hemi: 1.3, sun: '#ffbd70', power: 3.9, exp: 1.08, haze: '#f0cd9e', stops: ['#e6b07c', '#f2cd9e', '#f8e4c4'], zen: '#ddd3be', cover: 0.5, cloud: ['#fff3df', '#b9b2ab'] }
@@ -291,6 +327,77 @@
     else if (DYN.quick > 2000 && k < 1) k = Math.min(1, k / 0.85);
     if (k !== DYN.k) { DYN.k = k; DYN.slow = DYN.quick = 0; R3.setPixelRatio(basePR() * k); }
   }
+  // The automatic quality (owner, 9 December 2026): while a level, a walk or the open world is played, the frames are
+  // timed in windows of 8 s (the first 6 s after a level starts, a hidden tab and the long stalls of loading are left
+  // out). Two slow windows in a row (under 38 frames a second, with the dynamic resolution already at its floor or off)
+  // step the quality down one preset, with a notice that can undo it; three quick ones (over 80, full resolution) step
+  // it up one, at most to Alta and never again after a step down (a warm laptop would swing). Only while the settings
+  // are one of the presets and «Ajust automàtic» is on.
+  const AQW = { t0: 0, n: 0, busy: 0, slow: 0, quick: 0, lv: null, lvT: 0, last: 0, cool: 0 };
+  function autoQ(now) {
+    const dt = AQW.last ? now - AQW.last : 0; AQW.last = now;
+    if (!gfx.autoq || document.hidden || typeof screen === 'undefined' || screen !== 'game' || window.V3D_BENCH) { AQW.t0 = 0; return; }
+    const L = typeof level !== 'undefined' ? level : null;
+    if (L !== AQW.lv) { AQW.lv = L; AQW.lvT = now; AQW.t0 = 0; }
+    if (now - AQW.lvT < 6000 || now < AQW.cool) { AQW.t0 = 0; return; }   // (a paused game is still drawn: it counts)
+    if (!AQW.t0) { AQW.t0 = now; AQW.n = 0; AQW.busy = 0; return; }
+    if (dt > 250) AQW.busy += dt; else AQW.n++;
+    const span = now - AQW.t0 - AQW.busy;
+    if (span < 8000) return;
+    const fps = AQW.n * 1000 / Math.max(1, span); AQW.t0 = 0;
+    if (AQW.busy > 2500) return;                                             // a window spent loading says nothing
+    const floor = !gfx.dynres || DYN.k <= 0.55, pi = presetOf();
+    AQW.slow = fps < 38 && floor ? AQW.slow + 1 : 0;
+    AQW.quick = fps > 80 && DYN.k >= 1 ? AQW.quick + 1 : 0;
+    if (pi < 0) return;
+    if (AQW.slow >= 2 && pi > 0) stepQ(pi, pi - 1, fps);
+    else if (AQW.quick >= 3 && pi < 2 && !(AQ && AQ.down)) stepQ(pi, pi + 1, fps);
+  }
+  function stepQ(from, to, fps) {
+    AQW.slow = AQW.quick = 0; AQW.cool = performance.now() + 20000;
+    const keep = { light: gfx.light, men: gfx.men };
+    for (const [k, v] of Object.entries(PRESETS[to][1])) gfx[k] = v;
+    Object.assign(gfx, keep); DYN.k = 1; applyGfx(); if (world) world.at = null;
+    if (V3D_GFX.onChange) V3D_GFX.onChange();
+    AQ = Object.assign({ down: 0, up: 0 }, AQ || {}); if (to < from) AQ.down++; else AQ.up++;
+    try { localStorage.setItem(GFX_KEY, JSON.stringify(gfx)); localStorage.setItem(AQ_KEY, JSON.stringify(AQ)); } catch (e) { /* private window */ }
+    console.info('web3d: quality ' + PRESETS[from][0] + ' → ' + PRESETS[to][0] + ' (' + fps.toFixed(0) + ' fps)');
+    qNotice(from, to);
+  }
+  function qNotice(from, to) {
+    const tr = s => (typeof i18nTr === 'function' ? i18nTr(s) : s);
+    let el = document.getElementById('v3dQ');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'v3dQ';
+      el.style.cssText = 'position:fixed;left:50%;top:128px;transform:translateX(-50%);z-index:60;display:flex;gap:14px;align-items:center;padding:9px 14px;border-radius:10px;background:rgba(20,24,30,.86);color:#f2ece0;font:600 13px/1.35 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);backdrop-filter:blur(8px);transition:opacity .4s';
+      document.body.appendChild(el);
+    }
+    const down = to < from, nm = tr(PRESETS[to][0]);
+    el.innerHTML = '<span></span><button type="button" style="font:inherit;color:#f2ece0;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:3px 10px;cursor:pointer"></button>';
+    el.firstChild.textContent = down ? tr('Qualitat %s perquè el joc vagi fluid').replace('%s', nm) : tr('El joc va sobrat: qualitat %s').replace('%s', nm);
+    el.lastChild.textContent = tr('Desfer');
+    el.lastChild.onclick = () => {                                           // back to the preset before, and no more automatic steps
+      for (const [k, v] of Object.entries(PRESETS[from][1])) if (k !== 'light' && k !== 'men') gfx[k] = v;
+      gfx.autoq = false; DYN.k = 1; applyGfx(); if (world) world.at = null;
+      try { localStorage.setItem(GFX_KEY, JSON.stringify(gfx)); } catch (e) { /* private window */ }
+      if (V3D_GFX.onChange) V3D_GFX.onChange();
+      el.style.opacity = 0; setTimeout(() => el.remove(), 400);
+    };
+    el.style.opacity = 1; clearTimeout(qNotice.t); qNotice.t = setTimeout(() => { el.style.opacity = 0; setTimeout(() => el.remove(), 400); }, 9000);
+  }
+  // Instanced meshes are filled up to their count each frame, but three uploads the whole buffer (a few hundred KB a
+  // frame in the open world): before each render, a buffer that changed is uploaded only up to its count.
+  const INSTV = new WeakMap();
+  function trimUploads() {
+    scene.traverseVisible(o => {
+      if (!o.isInstancedMesh) return;
+      for (const [a, w] of [[o.instanceMatrix, 16], [o.instanceColor, 3]]) {
+        if (!a || a.version === INSTV.get(a)) continue; INSTV.set(a, a.version);
+        if (a.updateRanges.length) continue;
+        a.addUpdateRange(0, Math.max(1, Math.min(o.count, a.count)) * w);
+      }
+    });
+  }
   const FOGP = { on: false, r: 24, c: new T3.Vector2() };
   function applyLight() {
     const L = ATM || LIGHTS[gfx.light] || LIGHTS.gold;
@@ -330,6 +437,7 @@
   }
   function setGfx(k, v) {
     if (!(k in GFX_DEF)) return; gfx[k] = v; applyGfx();
+    if (k === 'far' && world) world.at = null;                               // the open map streams again at the new distance
     try { localStorage.setItem(GFX_KEY, JSON.stringify(gfx)); } catch (e) { /* private window */ }
   }
 
@@ -433,7 +541,7 @@
       } };
   })();
   function render() {
-    drawn = true; dynRes(performance.now());
+    drawn = true; { const t = performance.now(); dynRes(t); autoQ(t); }
     if (csm && csm.camera) {                                    // the cascades follow the view's projection and reach to the haze
       const mf = Math.min(cam3.far, scene.fog.far), k = [cam3.near, cam3.far, cam3.fov, cam3.aspect, mf].map(v => v.toFixed(3)).join();
       if (k !== csmKey) {
@@ -441,6 +549,7 @@
         for (const l of csm.lights) { l.shadow.camera.near = 1; l.shadow.camera.far = 80 + 2.5 * mf; l.shadow.camera.updateProjectionMatrix(); }
       }
     }
+    trimUploads();
     const dof = gfx.dof && CINE.focus > 0;
     if (!gfx.outline && !FOGP.on && !gfx.ao && !gfx.bloom && !gfx.grade && !dof) { R3.render(scene, cam3); return; }
     PP.use({ ao: gfx.ao, bloom: gfx.bloom, dof });
@@ -460,7 +569,7 @@
     POST.render();
   }
   applyGfx();
-  window.V3D_GFX = { get: k => gfx[k], set: setGfx, all: () => Object.assign({}, gfx), setAll(o) { for (const k of Object.keys(o)) if (k in GFX_DEF) gfx[k] = o[k]; setGfx('outline', gfx.outline); } };                    // for Menú → Gràfics (ui.js)
+  window.V3D_GFX = { PRESETS, auto: () => AQ, aqw: AQW, get: k => gfx[k], set: setGfx, all: () => Object.assign({}, gfx), setAll(o) { for (const k of Object.keys(o)) if (k in GFX_DEF) gfx[k] = o[k]; setGfx('outline', gfx.outline); } };                    // for Menú → Gràfics (ui.js)
 
   // Camera tilt (owner decision for the 3D port, docs/PORT_AUDIT.md §10): ↑ towards top-down, ↓ towards third person.
   const TILT_MIN = 18 * Math.PI / 180, TILT_MAX = 89.5 * Math.PI / 180;
@@ -1774,7 +1883,7 @@
   // ---------- 8. The level: ground texture painted from the web map items, and the props in 3D ----------
   const PAD = 40; let GPX = 12;                 // ground texture: 40 m of country around the map, 12 px per metre (fewer on a large map: see buildWorld)
   let OVPX = 6;                                 // overlay texture (orders' marks): px per metre (fewer on a large map)
-  const TILE_G = 128, TPX = 8, TILE_NEAR = 80, TILE_FAR = 190, SEE_FAR = 430;   // a large map: ground tiles, their fine texture (px per metre), when a tile takes it and lets it go; trees and houses drawn within SEE_FAR
+  const TILE_G = 128, TPX = 8, TILE_NEAR = 80, TILE_FAR = 190; let SEE_FAR = 430;   // a large map: ground tiles, their fine texture (px per metre), when a tile takes it and lets it go; trees and houses drawn within SEE_FAR
   let world = null, builtFor = null;
   // Ground height, for the eye only: a gentle swell inside the map (±0.5 m) and hills rising outside it.
   // A level may raise mounds (level.mounds: [{x, y, r, h}], e.g. the tumulus of Middelwinden); for the eye only too.
@@ -2760,12 +2869,22 @@
   function streamTick(tx, tz) {
     const a = world.at; if (a && Math.hypot(a[0] - tx, a[1] - tz) < 40) return;
     world.at = [tx, tz];
+    SEE_FAR = gfx.far === 'near' ? 260 : 430;
     const G = world.ghost, R2 = SEE_FAR * SEE_FAR;
     for (const k in G) { G[k].gm.count = G[k].sm.count = 0; G[k].gm.visible = G[k].sm.visible = false; }
     world.ghosted = new Set();
     world.live = world.trees.filter(t => { const dx = t.x - tx, dz = t.y - tz; return dx * dx + dz * dz <= R2; });
     layoutTrees();
     for (const h of world.houses) h.visible = Math.hypot(h.position.x - tx, h.position.z - tz) < SEE_FAR + 20;
+    // Every other piece of the map's scenery (fences, walls, merged props, bank stones, road ribbons...) is hidden too
+    // beyond SEE_FAR (owner, 9 December 2026: about 3 000 of them were drawn far into the haze, each a draw call).
+    if (!world.cull) {
+      const H = new Set(world.houses), box = new T3.Box3(), sp = new T3.Sphere(); world.cull = [];
+      const take = o => { if (H.has(o) || o.isInstancedMesh || !o.visible) return; box.setFromObject(o); if (box.isEmpty()) return; box.getBoundingSphere(sp); world.cull.push({ o, x: sp.center.x, z: sp.center.z, r: sp.radius }); };
+      world.root.updateMatrixWorld(true);
+      for (const c of world.root.children) { if (c.name === 'roads3d' || (c.isGroup && c.children.length > 40)) c.children.forEach(take); else take(c); }
+    }
+    for (const q of world.cull) q.o.visible = Math.hypot(q.x - tx, q.z - tz) - q.r < SEE_FAR + 30;
   }
 
   // ---------- 10. Each frame ----------

@@ -12,8 +12,8 @@
 // (WALK_PACK) are not loaded at the start: they are fetched when a walk is started, and in the background once a
 // campaign level has been opened, so that the walk that follows starts at once.
 const VIEW = ['web3d.js', 'country.js', 'lowpoly-kit.js', 'flora.js', 'biome.js', 'roads3d.js', 'ui.js', 'minimap.js', 'campaign/cap01.js', 'campaign/cap01-levels.js', 'campaign/cap01-walks.js',
-  'campmap.js', 'cinema.js', 'context.js', 'interlude.js', 'icons.js', 'world.js', 'loading.js', 'company.js', 'items.js', 'bivouac.js', 'shops.js', 'journal.js', 'people.js', 'quests.js', 'stories.js', 'wildlife.js', 'ambience.js', 'files.js', 'config.js', 'bench.js'];
-const WALK_PACK = ['campaign/cap01-int1.js', 'campaign/cap01-open.js', 'campaign/c1-world.js', 'campaign/c1-life.js', 'histmap.js'];   // c1-world.js builds the open world from the walks
+  'campmap.js', 'cinema.js', 'context.js', 'interlude.js', 'icons.js', 'world.js', 'depot.js', 'loading.js', 'company.js', 'items.js', 'bivouac.js', 'shops.js', 'journal.js', 'people.js', 'quests.js', 'stories.js', 'wildlife.js', 'ambience.js', 'files.js', 'config.js', 'story.js', 'bench.js'];
+const WALK_PACK = ['campaign/c0-depot.js', 'campaign/cap01-int1.js', 'campaign/cap01-open.js', 'campaign/c1-world.js', 'campaign/c1-life.js', 'histmap.js'];   // c1-world.js builds the open world from the walks
 const VER = typeof GAME_VERSION === 'string' ? '?v=' + GAME_VERSION : '';
 // three.js is pinned in the import map of index.html (r180), so that boot3d.js and the add-ons share one copy.
 // The add-ons (2026-12-03): ambient occlusion (GTAO), bloom and depth of field (TSL post-processing nodes) and the
@@ -70,7 +70,7 @@ const idle = f => window.requestIdleCallback ? requestIdleCallback(f, { timeout:
 if (typeof startLevel === 'function') {
   const _start = startLevel;
   startLevel = function (i) {
-    if (i === 'mon1' && window.V3D_LOADSCR) V3D_LOADSCR.show();         // the open world's loading screen (loading.js)
+    if ((i === 'mon1' || i === 'dep0') && window.V3D_LOADSCR) V3D_LOADSCR.show(i);         // the open world's loading screen (loading.js)
     if (isWalk(i) && !window.HISTMAP) { const a = arguments, me = this; loadWalkPack().then(() => _start.apply(me, a)); return; }
     if (typeof i === 'string') idle(loadWalkPack);
     return _start.apply(this, arguments);

@@ -36,11 +36,13 @@
   card.id = 'titleCard';
   for (const n of [...title.childNodes]) card.appendChild(n);
   title.appendChild(card);
-  const SUB = { btnLevels: '10 nivells: de la plaça d\'armes a la batalla', btnFree: 'Un camp buit amb la unitat: prova-ho tot',
-    btnCampaign: 'La història del 9e Léger (1792-1815)', btnRank: 'Les millors puntuacions de cada nivell' };
-  for (const id of ['btnLevels', 'btnFree', 'btnCampaign', 'btnRank']) {          // the glass menu's order
+  // The entries (owner, 4 December 2026, docs/STORY_MODE.md): Jugar (the story) with the card of where the story
+  // stands just under it (story.js fills both), then Nivells, Mode lliure and Rànquing; config.js adds Configuració.
+  const SUB = { btnPlay: 'La història del 9e Léger', btnLevels: 'La instrucció i el capítol I, nivell a nivell', btnFree: 'Un camp buit amb la unitat: prova-ho tot',
+    btnRank: 'Les millors puntuacions de cada nivell' };
+  for (const id of ['btnPlay', 'storyCard', 'btnLevels', 'btnFree', 'btnRank']) {
     const b = document.getElementById(id); if (!b) continue;
-    const s = document.createElement('small'); s.textContent = SUB[id]; b.appendChild(s);
+    if (SUB[id]) { const s = document.createElement('small'); s.textContent = SUB[id]; b.appendChild(s); }
     card.insertBefore(b, document.getElementById('verTitle'));
   }
   const fade = document.createElement('div'); fade.id = 'cineFade'; document.body.appendChild(fade);

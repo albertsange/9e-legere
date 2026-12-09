@@ -204,7 +204,7 @@
   function build(L, items, root) {
     const t0 = performance.now();
     const BIO = window.V3D_BIOMES && V3D_BIOMES.active() ? V3D_BIOMES : null, NAMES = BIO ? BIO.NAMES : [];
-    const D = window.WALK_OPEN && WALK_OPEN.mon1, towns = D ? D.places.filter(p => p.k === 'town') : [];
+    const D = window.WALK_OPEN && WALK_OPEN[L.walk || 'mon1'], towns = D ? D.places.filter(p => p.k === 'town') : [];
     const rain = !!(L.rain || (window.WORLD && WORLD.state && (WORLD.state() || {}).rain));
     // the waters, as segments in a grid of 16 m cells (a road is cut where it crosses one)
     const WG = new Map(), WC = 16;

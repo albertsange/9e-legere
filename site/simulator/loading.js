@@ -31,6 +31,18 @@
     ['La companyia', 'A la Companyia (P) hi ha els vint homes, un per un: les sabates, el capot, el fusell, la salut, la fatiga i la moral. Des d\'allà els dones sabates noves o els envies al cirurgià.']
   ];
 
+  // The depot of Longwy (depot.js, 4 December 2026) has its own title, picture and advice.
+  const DEPOT = {
+    small: 'Tutorial · Longwy', title: 'El dipòsit del 9e', years: '1791 – 1792', pic: 'river-village', caption: 'Longwy-Bas i la Chiers',
+    tips: [
+      ['El dipòsit', 'Longwy-Haut és una plaça forta de Vauban sobre la roca; a sota hi ha Longwy-Bas, la Chiers, el pont, el gual i el molí. Aquí la companyia aprèn l\'ofici abans d\'anar a la frontera.'],
+      ['Les ordres del capità', 'El capità Le Jay dona l\'ordre del dia: l\'estrella vermella ★ de la brúixola i del minimapa porta al lloc de la lliçó. Quan hi arribis, fes Halte (S).'],
+      ['Caminar', 'W marxa, A i D giren la columna, S fa alto. També pots clicar un lloc o una estrella per anar-hi tot sol.'],
+      ['Les portes', 'Les portes de la plaça són estretes: s\'hi passa amb les files serrades (2). Fora, Pas de route (1) torna a obrir les files.'],
+      ['Les lliçons', 'Hi ha deu lliçons. Les tres primeres es fan a la plaça d\'armes; les altres, a la clariana del bosc, a la vall, al camp de tir, als horts, als closos, al gual i al camp de maniobres. Una lliçó guanyada es pot tornar a fer.']
+    ]
+  };
+  let kind = 'mon1';
   const css = document.createElement('style');
   css.textContent = `
     #wLoad{position:fixed;inset:0;z-index:200;display:none;background:#0c0f16 center/cover no-repeat;font-family:var(--glab,"Barlow Semi Condensed",sans-serif);color:#f4f1e8;overflow:hidden}
@@ -63,18 +75,23 @@
 
   let on = false, t0 = 0, tipI = 0, tipT = 0, good = 0, last = 0, prog = 0, picI = -1;
   const $ = s => el.querySelector(s);
+  const tipsNow = () => kind === 'dep0' ? DEPOT.tips : TIPS;
   function tip(i) {
-    const [h, p] = TIPS[i % TIPS.length], box = $('.tip');
+    const TIPS = tipsNow(), [h, p] = TIPS[i % TIPS.length], box = $('.tip');
     box.classList.add('fade');
     setTimeout(() => { $('.tip h4').textContent = tr(h); $('.tip p').textContent = tr(p); $('.dots').innerHTML = TIPS.map((_, k) => '<i class="' + (k === i % TIPS.length ? 'on' : '') + '"></i>').join(''); box.classList.remove('fade'); }, on ? 350 : 0);
   }
   function stage(txt, k) { $('.st').textContent = tr(txt); prog = Math.max(prog, k); $('.bar i').style.width = (prog * 100).toFixed(0) + '%'; }
-  function show() {
+  function show(which) {
     if (on) return; on = true; t0 = performance.now(); LOG.push(['show', Math.round(t0)]); good = 0; last = 0; prog = 0;
-    picI = (picI + 1 + Math.floor(Math.random() * (PICS.length - 1))) % PICS.length;
-    const k = PICS[picI]; $('.bg').style.backgroundImage = 'url("img/loading/' + k + '.jpg")'; $('.cap').textContent = tr(CAPTION[k] || '');
-    tipI = Math.floor(Math.random() * TIPS.length); tip(tipI); clearInterval(tipT); tipT = setInterval(() => tip(++tipI), 6500);
-    el.classList.remove('out'); el.classList.add('lon'); stage('Carregant el país…', 0.08);
+    kind = which === 'dep0' ? 'dep0' : 'mon1';
+    const dep = kind === 'dep0', T = el.querySelector('.ttl');
+    T.querySelector('small').textContent = tr(dep ? DEPOT.small : 'Campanya I · el món obert'); T.querySelector('b').textContent = tr(dep ? DEPOT.title : 'Flandes i les Ardenes');
+    T.querySelector('i').textContent = dep ? DEPOT.years : '1792 – 1794';
+    if (!dep) picI = (picI + 1 + Math.floor(Math.random() * (PICS.length - 1))) % PICS.length;
+    const k = dep ? DEPOT.pic : PICS[picI]; $('.bg').style.backgroundImage = 'url("img/loading/' + k + '.jpg")'; $('.cap').textContent = tr(dep ? DEPOT.caption : CAPTION[k] || '');
+    tipI = dep ? 0 : Math.floor(Math.random() * TIPS.length); tip(tipI); clearInterval(tipT); tipT = setInterval(() => tip(++tipI), 6500);
+    el.classList.remove('out'); el.classList.add('lon'); stage(dep ? 'Carregant el dipòsit…' : 'Carregant el país…', 0.08);
     requestAnimationFrame(watch);
   }
   function hide() {
@@ -86,11 +103,11 @@
     if (!on) return;
     requestAnimationFrame(watch);
     const dt = last ? ts - last : 0; last = ts;
-    const lv = typeof level !== 'undefined' && level, inW = lv && lv.walk === 'mon1' && typeof screen !== 'undefined' && screen === 'game';
+    const lv = typeof level !== 'undefined' && level, inW = lv && lv.walk === kind && typeof screen !== 'undefined' && screen === 'game';
     const built = inW && window.V3D_MINI && V3D_MINI.L === lv;
     const el_ = performance.now() - t0;
-    if (!inW) stage('Carregant el país…', Math.min(0.35, 0.08 + el_ / 20000));
-    else if (!built) stage('Aixecant els pobles i plantant els boscos…', 0.5);
+    if (!inW) stage(kind === 'dep0' ? 'Carregant el dipòsit…' : 'Carregant el país…', Math.min(0.35, 0.08 + el_ / 20000));
+    else if (!built) stage(kind === 'dep0' ? 'Aixecant la plaça forta…' : 'Aixecant els pobles i plantant els boscos…', 0.5);
     else { stage('Pintant el terreny…', Math.min(0.95, 0.7 + good * 0.08)); good++; }
     // owner, 4 December 2026 ("es queda molt penjada"): it closes once the world has drawn a few frames, whatever their
     // speed (counting only smooth frames kept it up to the 30 s limit on slower machines)
@@ -101,6 +118,6 @@
   window.V3D_LOADSCR = { show, hide, on: () => on, log: LOG };
   if (typeof startLevel === 'function') {
     const _s = startLevel;
-    startLevel = function (i) { if (i === 'mon1') show(); return _s.apply(this, arguments); };
+    startLevel = function (i) { if (i === 'mon1' || i === 'dep0') show(i); return _s.apply(this, arguments); };   // and the depot
   }
 })();

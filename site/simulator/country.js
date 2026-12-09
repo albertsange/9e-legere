@@ -325,6 +325,19 @@
       for (let i = 0; i < w * h / 3; i++) { g.fillStyle = R() < 0.5 ? 'rgba(150,125,80,.18)' : 'rgba(235,220,180,.2)'; g.fillRect(x0 + R() * w, y0 + R() * h, 0.5 + R(), 0.3 + R() * 0.5); }
       g.restore();
     }
+    // the depot (campaign/c0-depot.js): the dry ditch of the fortress, the trodden ground inside it, the exercise ground
+    // and the range (level.grounds: [polygon, colour, alpha])
+    if (L && L.vauban) {
+      const V = L.vauban;
+      g.save(); poly(g, V.star); poly(g, V.mag); g.fillStyle = 'rgba(104,118,64,.5)'; g.fill('evenodd'); g.restore();
+      g.save(); poly(g, V.inner); g.fillStyle = 'rgba(178,160,118,.32)'; g.fill(); g.restore();
+    }
+    for (const [pts, c, a = 0.5] of (L && L.grounds) || []) {
+      g.save(); poly(g, pts); g.globalAlpha = a; g.fillStyle = c; g.lineJoin = 'round'; g.lineWidth = 2.4; g.strokeStyle = c; g.globalAlpha = a * 0.5; g.stroke(); g.globalAlpha = a; g.fill(); g.clip();
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+      g.globalAlpha = 1; for (let i = 0; i < (x1 - x0) * (y1 - y0) / 4; i++) { g.fillStyle = R() < 0.5 ? 'rgba(120,100,64,.16)' : 'rgba(236,222,186,.18)'; g.fillRect(x0 + R() * (x1 - x0), y0 + R() * (y1 - y0), 0.5 + R(), 0.3 + R() * 0.5); }
+      g.restore();
+    }
     // level 1: the camp's trampled earth
     if (isCamp(items)) for (const [x, y, w, h, a, e] of CAMP_GROUND) softRect(g, x, y, w, h, 'rgba(176,150,104,A)', a, e);
     // water: sand banks and a dark bed under the ribbon
@@ -448,6 +461,207 @@
     for (const t of tri) for (const k of t) put(inner[k], 1);
     const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(V, 3)); g.setAttribute('shore', new T3.Float32BufferAttribute(S, 1)); g.setAttribute('flow', new T3.Float32BufferAttribute(new Float32Array(S.length).fill(-1), 1)); g.computeVertexNormals(); return g;
   }
+  // ---------- the depot of Longwy (campaign/c0-depot.js, depot.js, 4 December 2026): the fortress and its buildings ----------
+  // Longwy-Haut after Vauban's first system on a hexagon (level.vauban, traced in campaign/c0-depot.js): the scarp in
+  // the yellow stone of Lorraine with its cordon, the earth parapet with its banquette, full bastions and the terreplein,
+  // the inner talus; the dry ditch (painted), the counterscarp, the covered way and the glacis down to the country. The
+  // two gates are vaulted passages through the rampart, the Porte de France with its pediment. View only: genOpen keeps
+  // the column off the works (interlude.js).
+  const FC_ = { stone: '#bfb08f', stone2: '#b0a181', cordon: '#d6caab', grass: '#7c934d', grass2: '#86995a', banq: '#a39470', talus: '#74894a',
+    dark: '#4d463a', vault: '#6c6352', glacis: '#8aa456', cw: '#a59a74', cwall: '#a89a7c' };
+  function fbuf() {                                                          // triangles gathered by colour, each turned to face `want`
+    const B = new Map();
+    return {
+      add(hex, pts, want) {
+        const [a, b, c] = pts, n0 = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), n1 = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), n2 = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        const P = n0 * want[0] + n1 * want[1] + n2 * want[2] < 0 ? pts.slice().reverse() : pts;
+        let v = B.get(hex); if (!v) B.set(hex, v = []);
+        if (P.length === 4) v.push(...P[0], ...P[1], ...P[2], ...P[0], ...P[2], ...P[3]); else v.push(...P[0], ...P[1], ...P[2]);
+      },
+      flush(out) { for (const [hex, v] of B) { const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); out.push(piece(g, hex)); } }
+    };
+  }
+  const UPV = [0, 1, 0], DNV = [0, -1, 0];
+  const v3 = (p, z) => [p[0], z, p[1]];
+  const polyArea = P => { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
+  function inset(P, d) {                                                     // the polygon d metres inside (mitred corners)
+    const s = polyArea(P) > 0 ? 1 : -1, n = P.length, N = [];
+    for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; N.push([-(b[1] - a[1]) / L * s, (b[0] - a[0]) / L * s]); }
+    return P.map((p, i) => { const n1 = N[(i + n - 1) % n], n2 = N[i], k = d / (1 + n1[0] * n2[0] + n1[1] * n2[1]); return [p[0] + (n1[0] + n2[0]) * k, p[1] + (n1[1] + n2[1]) * k]; });
+  }
+  const segDist = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)); return Math.hypot(x - a[0] - dx * k, y - a[1] - dy * k); };
+  function fortress(V, out) {
+    const F = fbuf(), C = V.c, B = hgt(C[0], C[1]), H = V.H, GW = 2.5, GH = 4.0;
+    const mag = V.mag, roots = V.roots, inw = polyArea(mag) > 0 ? 1 : -1;
+    const edgeN = (a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / L * inw, -(b[0] - a[0]) / L * inw]; };   // outward
+    // the gates: their curtain in the magistral (FA→FB of side k: points 5k+2, 5k+3) and in the roots (2k, 2k+1)
+    const gate = {}; for (const g of V.gates) gate[g.k] = g;
+    const split = (a, b, g) => { const t = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(t[0], t[1]); t[0] /= L; t[1] /= L;
+      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return [[m[0] - t[0] * GW, m[1] - t[1] * GW], [m[0] + t[0] * GW, m[1] + t[1] * GW]]; };
+    // the scarp (battered 0.35 m), its cordon, and the parapet: a profile [inset, height above the scarp's top] mitred round the magistral
+    const PROF = [[0, 0.15, FC_.grass2], [1.0, 1.35, FC_.grass2], [2.4, 1.35, FC_.grass], [2.7, 0.5, FC_.banq], [3.2, 0.5, FC_.grass], [3.3, 0, null]];
+    const rings = PROF.map(([d]) => inset(mag, d)), foot = inset(mag, -0.35), cord = inset(mag, -0.22);
+    for (let i = 0; i < mag.length; i++) {
+      const j = (i + 1) % mag.length, o = edgeN(mag[i], mag[j]), k = Math.floor(i / 5), g = i % 5 === 2 && gate[k];
+      const wall = (p, q, fp, fq, z0, z1) => F.add(FC_.stone, [v3(fp, z0), v3(fq, z0), v3(q, z1), v3(p, z1)], [o[0], 0, o[1]]);
+      if (g) {
+        const [l, r] = split(mag[i], mag[j], g), [fl, fr] = split(foot[i], foot[j], g);
+        wall(mag[i], l, foot[i], fl, B - 0.3, B + H + 0.15); wall(r, mag[j], fr, foot[j], B - 0.3, B + H + 0.15);
+        F.add(FC_.stone, [v3(l, B + GH), v3(r, B + GH), v3(r, B + H + 0.15), v3(l, B + H + 0.15)], [o[0], 0, o[1]]);
+      } else wall(mag[i], mag[j], foot[i], foot[j], B - 0.3, B + H + 0.15);
+      // the cordon: a rounded moulding a little below the top
+      F.add(FC_.cordon, [v3(cord[i], B + H - 0.55), v3(cord[j], B + H - 0.55), v3(cord[j], B + H - 0.3), v3(cord[i], B + H - 0.3)], [o[0], 0, o[1]]);
+      F.add(FC_.cordon, [v3(cord[i], B + H - 0.3), v3(cord[j], B + H - 0.3), v3(mag[j], B + H - 0.3), v3(mag[i], B + H - 0.3)], UPV);
+      for (let s = 0; s + 1 < PROF.length; s++) {
+        const A = rings[s], Bq = rings[s + 1], za = B + H + PROF[s][1], zb = B + H + PROF[s + 1][1];
+        F.add(PROF[s][2], [v3(A[i], za), v3(A[j], za), v3(Bq[j], zb), v3(Bq[i], zb)], UPV);
+      }
+    }
+    // the terreplein: inside the parapet, round the hole of the town (the roots' polygon 8 m in)
+    const T0 = rings[rings.length - 1], hole = inset(roots, 8), base = inset(roots, 16);
+    { const tris = T3.ShapeUtils.triangulateShape(T0.map(p => new T3.Vector2(p[0], p[1])), [hole.map(p => new T3.Vector2(p[0], p[1]))]), all = T0.concat(hole);
+      for (const t of tris) F.add(FC_.grass, t.map(k => v3(all[k], B + H)), UPV); }
+    // the inner talus, down to the town; over a gate only its top, above the vault, and the wing walls of the passage
+    for (let i = 0; i < roots.length; i++) {
+      const j = (i + 1) % roots.length, k = i >> 1, g = i % 2 === 0 && gate[k];
+      const q = (p1, p2, p3, p4) => F.add(FC_.talus, [v3(p1, B + H), v3(p2, B + H), v3(p3, B), v3(p4, B)], UPV);
+      if (!g) { q(hole[i], hole[j], base[j], base[i]); continue; }
+      const [h1, h2] = split(hole[i], hole[j], g), [b1, b2] = split(base[i], base[j], g), mid = inset(roots, 10.4), [m1, m2] = split(mid[i], mid[j], g), zm = B + H * (16 - 10.4) / 8;
+      q(hole[i], h1, b1, base[i]); q(h2, hole[j], base[j], b2);
+      F.add(FC_.talus, [v3(h1, B + H), v3(h2, B + H), v3(m2, zm), v3(m1, zm)], UPV);
+      const inV = [-g.n[0], 0, -g.n[1]], ax = [g.n[1], 0, -g.n[0]];
+      F.add(FC_.stone, [v3(m1, B + GH), v3(m2, B + GH), v3(m2, zm), v3(m1, zm)], inV);   // the headwall over the inner mouth
+      // the wing walls, each facing the passage
+      const side = (m, b, p) => { const dx = p[0] - (m[0] + b[0]) / 2, dy = p[1] - (m[1] + b[1]) / 2; return [dx, 0, dy]; };
+      F.add(FC_.stone2, [v3(m1, B), v3(m1, zm), v3(b1, B)], side(m1, b1, g.p)); F.add(FC_.stone2, [v3(m2, B), v3(m2, zm), v3(b2, B)], side(m2, b2, g.p));
+      // the vault: its walls and ceiling from the façade to the inner mouth
+      const [l, r] = split(mag[5 * k + 2], mag[5 * k + 3], g);
+      F.add(FC_.vault, [v3(l, B), v3(m1, B), v3(m1, B + GH), v3(l, B + GH)], side(l, m1, g.p)); F.add(FC_.vault, [v3(r, B), v3(m2, B), v3(m2, B + GH), v3(r, B + GH)], side(r, m2, g.p));
+      F.add(FC_.dark, [v3(l, B + GH), v3(r, B + GH), v3(m2, B + GH), v3(m1, B + GH)], DNV);
+    }
+    // the ditch's far side: the counterscarp, the covered way and its crest, the glacis down to the country; swept
+    // ray by ray from the centre, with the true distance to the counterscarp (rounded before the bastions' points)
+    const S = V.star, dS = (x, y) => { let d = 1e9; for (let i = 0; i < S.length; i++) d = Math.min(d, segDist(x, y, S[i], S[(i + 1) % S.length])); return d; };
+    const rayHit = a => { const d = [Math.cos(a), Math.sin(a)]; let best = 0;
+      for (let i = 0; i < S.length; i++) { const p = S[i], q = S[(i + 1) % S.length], s = [q[0] - p[0], q[1] - p[1]], den = d[0] * s[1] - d[1] * s[0]; if (Math.abs(den) < 1e-9) continue;
+        const ap = [p[0] - C[0], p[1] - C[1]], t = (ap[0] * s[1] - ap[1] * s[0]) / den, u = (ap[0] * d[1] - ap[1] * d[0]) / den; if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t > best) best = t; }
+      return best; };
+    const at_ = (a, dist, r0) => { let lo = r0, hi = r0 + dist * 3 + 6; for (let n = 0; n < 26; n++) { const m = (lo + hi) / 2; if (dS(C[0] + Math.cos(a) * m, C[1] + Math.sin(a) * m) < dist) lo = m; else hi = m; } return lo; };
+    const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+    const GAPS = V.gates.map(g => { const a = Math.atan2(g.n[1], g.n[0]); return { a, d: Math.asin(3.6 / rayHit(a)), g }; });
+    const ang = []; for (let k = 0; k < 360; k++) ang.push(k * Math.PI / 180);
+    for (const p of S) ang.push(Math.atan2(p[1] - C[1], p[0] - C[0]));
+    for (const q of GAPS) ang.push(q.a - q.d, q.a + q.d);
+    const A = [...new Set(ang.map(a => +(((a % TAU) + TAU) % TAU).toFixed(6)))].sort((a, b) => a - b);
+    const prof = A.map(a => { const r0 = rayHit(a), P = r => [C[0] + Math.cos(a) * r, C[1] + Math.sin(a) * r], g = P(at_(a, 38, r0));
+      return { a, s: P(r0), w: P(at_(a, 7, r0)), c: P(at_(a, 8, r0)), g, zg: hgt(g[0], g[1]) + 0.03 }; });
+    const CWZ = B + 1.2, CRZ = B + 2.6;
+    for (let i = 0; i < prof.length; i++) {
+      const p = prof[i], q = prof[(i + 1) % prof.length], am = p.a + wrap(q.a - p.a) / 2;
+      if (GAPS.some(G => Math.abs(wrap(am - G.a)) < G.d)) continue;
+      const toC = [-Math.cos(am), 0, -Math.sin(am)];
+      F.add(FC_.cwall, [v3(p.s, B - 0.2), v3(q.s, B - 0.2), v3(q.s, CWZ), v3(p.s, CWZ)], toC);
+      F.add(FC_.cw, [v3(p.s, CWZ), v3(q.s, CWZ), v3(q.w, CWZ), v3(p.w, CWZ)], UPV);
+      F.add(FC_.grass2, [v3(p.w, CWZ), v3(q.w, CWZ), v3(q.c, CRZ), v3(p.c, CRZ)], UPV);
+      F.add(FC_.glacis, [v3(p.c, CRZ), v3(q.c, CRZ), v3(q.g, q.zg), v3(p.g, p.zg)], UPV);
+    }
+    for (const G of GAPS) for (const sg of [-1, 1]) {                       // the sides of the cut through the covered way and the glacis
+      const a = G.a + sg * G.d, p = prof.reduce((b, x) => Math.abs(wrap(x.a - a)) < Math.abs(wrap(b.a - a)) ? x : b), want = [-Math.cos(G.a + sg * Math.PI / 2), 0, -Math.sin(G.a + sg * Math.PI / 2)];
+      F.add(FC_.cwall, [v3(p.s, B - 0.2), v3(p.w, B - 0.2), v3(p.w, CWZ), v3(p.s, CWZ)], want);
+      F.add(FC_.cwall, [v3(p.w, B - 0.2), v3(p.c, B - 0.2), v3(p.c, CRZ), v3(p.w, CWZ)], want);
+      F.add(FC_.cwall, [v3(p.c, B - 0.2), v3(p.g, p.zg - 0.2), v3(p.c, CRZ)], want);
+    }
+    F.flush(out);
+    // the gates' stonework: the Porte de France (pilasters, entablature, pediment, the sun) and the Porte de Bourgogne
+    for (const g of V.gates) {
+      const door = Math.atan2(g.n[1], g.n[0]), o = [], rich = /France/.test(g.name);
+      for (const sz of [-1, 1]) o.push(piece(box(0.45, GH + 0.9, 0.75), FC_.cordon, 0.2, (GH + 0.9) / 2, sz * (GW + 0.38)));
+      o.push(piece(box(0.55, 0.85, 2 * GW + 1.9), FC_.cordon, 0.25, GH + 0.42, 0), piece(box(0.5, 0.5, 0.7), '#e2d8bd', 0.22, GH - 0.15, 0));   // entablature and keystone
+      if (rich) {
+        const pd = prism(2 * GW + 2.1, 0.6, 1.35); pd.rotateY(Math.PI / 2); o.push(piece(pd, FC_.cordon, 0.25, GH + 0.85, 0));
+        o.push(piece(cyl(0.42, 0.42, 0.08, 12), '#c9a44a', 0.56, GH + 1.35, 0, 0, 0, Math.PI / 2));
+        for (const sz of [-1, 1]) o.push(piece(box(0.5, 0.5, 0.5), FC_.cordon, 0.25, GH + 1.1, sz * (GW + 1.15)), piece(new T3.SphereGeometry(0.28, 6, 4), '#d9cdae', 0.25, GH + 1.55, sz * (GW + 1.15)));
+      }
+      at(o, out, g.p[0], g.p[1], door, B - hgt(g.p[0], g.p[1]));
+      // the inner mouth: a plain frame
+      const m = [g.p[0] - g.n[0] * 10.4, g.p[1] - g.n[1] * 10.4], f = [];
+      for (const sz of [-1, 1]) f.push(piece(box(0.4, GH + 0.5, 0.6), FC_.stone2, -0.2, (GH + 0.5) / 2, sz * (GW + 0.3)));
+      f.push(piece(box(0.45, 0.55, 2 * GW + 1.2), FC_.stone2, -0.22, GH + 0.27, 0));
+      at(f, out, m[0], m[1], door, B - hgt(m[0], m[1]));
+    }
+    // the échauguettes at the bastions' points: a corbelled turret with a stone dome
+    for (let k = 0; k < 6; k++) {
+      const p = mag[5 * k], dx = p[0] - C[0], dy = p[1] - C[1], L = Math.hypot(dx, dy);
+      const x = p[0] - dx / L * 0.4, y = p[1] - dy / L * 0.4, o = [];
+      o.push(piece(new T3.ConeGeometry(0.85, 1.2, 8), FC_.stone2, 0, -0.6, 0, Math.PI, 0, 0), piece(cyl(0.85, 0.85, 1.9, 8), FC_.stone, 0, 0.95, 0),
+        piece(new T3.SphereGeometry(0.95, 8, 4, 0, TAU, 0, Math.PI / 2), FC_.stone2, 0, 1.9, 0), piece(box(0.12, 0.6, 0.25), FC_.dark, 0.82, 1.1, 0), piece(cyl(0.06, 0.06, 0.5, 5), FC_.stone2, 0, 2.95, 0));
+      at(o, out, x, y, Math.atan2(dy, dx), B + H - 0.4 - hgt(x, y));
+    }
+  }
+
+  // The depot's buildings (props, local +x = the front): Saint-Dagobert with its porch tower, the barracks, the
+  // governor's house, the powder magazine, the well, the flagpole, a sentry box, the chapel of Longwy-Bas, and the
+  // range's butts and targets.
+  const WALL = '#e4d9bf', WALL2 = '#d8ccb0', SLATE = '#5f6872', TILE = '#9b5b3f', WIN = '#3a3f47', DOORC = '#4b3524';
+  const windows = (o, x, z0, z1, ys, n, w = 0.9, h = 1.4) => { for (const y of ys) for (let k = 0; k < n; k++) { const z = z0 + (z1 - z0) * (k + 0.5) / n; o.push(piece(box(0.12, h, w), WIN, x, y, z), piece(box(0.16, 0.12, w + 0.25), '#cbbd9c', x, y - h / 2 - 0.06, z)); } };
+  Object.assign(P, {
+    church() {
+      const o = [piece(box(17, 9, 10), WALL, -3.5, 4.5, 0), piece(prism(17.4, 10.8, 4.6), SLATE, -3.5, 9, 0)];
+      o.push(piece(new T3.CylinderGeometry(4.6, 4.6, 8, 10, 1, false, Math.PI, Math.PI), WALL2, -12, 4, 0), piece(new T3.ConeGeometry(4.9, 3.6, 10, 1, false, Math.PI, Math.PI), SLATE, -12, 9.8, 0));   // the apse
+      for (const z of [-5.06, 5.06]) for (let k = 0; k < 4; k++) o.push(piece(box(1.4, 3.2, 0.12), WIN, -10 + k * 4, 5.2, z), piece(box(0.6, 7, 0.6), WALL2, -11.8 + k * 4, 3.5, z * 1.06));
+      o.push(piece(box(7, 19, 7), WALL2, 8.5, 9.5, 0), piece(box(7.3, 0.5, 7.3), '#cfc2a4', 8.5, 12.2, 0), piece(box(7.3, 0.5, 7.3), '#cfc2a4', 8.5, 19.1, 0));
+      const sp = new T3.ConeGeometry(4.6, 8.5, 4); sp.rotateY(Math.PI / 4); o.push(piece(sp, SLATE, 8.5, 23.6, 0), piece(cyl(0.06, 0.06, 1.6, 4), IRON, 8.5, 28.4, 0), piece(box(0.06, 0.06, 0.8), IRON, 8.5, 28.6, 0));
+      for (const [x, z, ry] of [[12.06, 0, 0], [8.5, 3.56, Math.PI / 2], [8.5, -3.56, Math.PI / 2], [4.94, 0, 0]]) o.push(piece(box(0.12, 2.6, 1.2), WIN, x, 16.4, z, 0, ry, 0));   // the belfry
+      o.push(piece(cyl(1.05, 1.05, 0.12, 14), '#f1ead6', 12.08, 13.6, 0, 0, 0, Math.PI / 2), piece(box(0.06, 0.8, 0.08), '#222', 12.16, 13.85, 0), piece(box(0.06, 0.08, 0.6), '#222', 12.16, 13.6, 0.2));   // the clock
+      o.push(piece(box(0.2, 3.6, 2.2), DOORC, 12.06, 1.8, 0), piece(box(0.3, 0.5, 3.0), '#cfc2a4', 12.1, 3.9, 0), piece(box(0.6, 0.3, 4), '#a59a84', 12.6, 0.15, 0));
+      return o;
+    },
+    barracks() {
+      const L = 42, o = [piece(box(10, 10, L), WALL, 0, 5, 0)], rf = prism(L + 0.4, 10.6, 3.8); rf.rotateY(Math.PI / 2); o.push(piece(rf, SLATE, 0, 10, 0));
+      windows(o, 5.04, -L / 2, L / 2, [2.2, 5.3, 8.3], 14); windows(o, -5.04, -L / 2, L / 2, [5.3, 8.3], 14);
+      for (const z of [-8, 8]) o.push(piece(box(0.2, 2.8, 1.8), DOORC, 5.08, 1.4, z), piece(box(0.4, 0.4, 2.4), '#cfc2a4', 5.1, 3.0, z));
+      for (const z of [-15, -5, 5, 15]) o.push(piece(box(0.9, 2.2, 1.2), '#b8aa8c', 0, 12.6, z));
+      o.push(piece(box(10.2, 0.3, L + 0.2), '#cfc2a4', 0, 0.15, 0));
+      return o;
+    },
+    govHouse() {
+      const o = [piece(box(9, 8, 14), WALL2, 0, 4, 0), piece((() => { const g = prism(14.4, 9.6, 3.6); g.rotateY(Math.PI / 2); return g; })(), TILE, 0, 8, 0)];
+      windows(o, 4.54, -7, 7, [2.4, 5.6], 5); o.push(piece(box(0.2, 2.6, 1.6), DOORC, 4.58, 1.3, 0), piece(box(1.2, 0.3, 3), '#b5aa92', 5.0, 0.15, 0), piece(box(0.8, 1.8, 0.9), '#a89a7c', 0, 9.6, 4.5));
+      return o;
+    },
+    magazine() {
+      const o = [piece(box(7, 4.2, 10), '#b9aa8a', 0, 2.1, 0)], rf = prism(10.4, 8.2, 3.2); rf.rotateY(Math.PI / 2); o.push(piece(rf, '#a79878', 0, 4.2, 0));
+      for (const z of [-3.4, 0, 3.4]) for (const sx of [-1, 1]) o.push(piece(box(1.2, 3.2, 0.9), '#a99b7c', sx * 4.0, 1.6, z));
+      o.push(piece(box(0.2, 2.2, 1.3), '#3d2f22', 3.56, 1.1, 0), piece(box(0.12, 0.25, 0.5), WIN, 3.56, 3.3, -2.5), piece(box(0.12, 0.25, 0.5), WIN, 3.56, 3.3, 2.5));
+      return o;
+    },
+    well() {
+      return [piece(cyl(1.0, 1.05, 0.9, 12), '#b3a78c', 0, 0.45, 0), piece(cyl(0.78, 0.78, 0.05, 12), '#2f3a3e', 0, 0.88, 0),
+        rod(0.07, WOOD2, [0, 0, -0.95], [0, 2.3, -0.95]), rod(0.07, WOOD2, [0, 0, 0.95], [0, 2.3, 0.95]), rod(0.05, WOOD2, [0, 1.9, -1.0], [0, 1.9, 1.0]),
+        piece(prism(0.9, 2.6, 0.7), TILE, 0, 2.3, 0, 0, Math.PI / 2, 0), piece(cyl(0.18, 0.15, 0.3, 8), WOOD, 0.1, 1.45, 0)];
+    },
+    flagpole() {
+      const o = [piece(box(1.2, 0.4, 1.2), '#b3a78c', 0, 0.2, 0), rod(0.08, '#efe8d8', [0, 0.4, 0], [0, 12, 0], 6), piece(new T3.SphereGeometry(0.14, 6, 4), '#c9a44a', 0, 12.1, 0)];
+      [['#1f3a78', 0.5], ['#f4f1e8', 1.5], ['#b0392e', 2.5]].forEach(([c, x]) => o.push(piece(box(1.0, 2.1, 0.03), c, 0, 10.85, x)));
+      return o;
+    },
+    sentry() { return [piece(box(1.1, 2.3, 1.1), '#d6c8a2', 0, 1.15, 0), piece(prism(1.3, 1.3, 0.55), '#5f6872', 0, 2.3, 0), piece(box(0.06, 1.8, 0.7), '#3a2e22', 0.56, 1.0, 0),
+      piece(box(1.12, 0.3, 1.12), '#2f5a8a', 0, 1.9, 0), piece(box(1.12, 0.3, 1.12), '#b0392e', 0, 1.4, 0)]; },
+    chapel() {
+      const o = [piece(box(8, 5.2, 5), WALL, 0, 2.6, 0), piece(prism(8.3, 5.6, 2.8), SLATE, 0, 5.2, 0), piece(box(0.5, 2.4, 1.6), WALL2, 4.1, 7.0, 0), piece(box(0.14, 1.0, 0.7), WIN, 4.36, 7.1, 0)];
+      o.push(piece(box(0.16, 2.4, 1.4), DOORC, 4.04, 1.2, 0), piece(box(0.05, 0.9, 0.08), IRON, 4.3, 8.8, 0), piece(box(0.05, 0.08, 0.5), IRON, 4.3, 9.0, 0));
+      windows(o, 0, -3, 3, [3], 2, 0.7, 1.4); return o;
+    },
+    butts() {                                                                // the range's earth bank, its timber face toward the firing line
+      const g = prism(22, 7, 3.4); return [piece(g, '#8e7a55'), piece(box(22, 0.4, 7), '#7f6e4c', 0, 0.2, 0)];
+    },
+    target() {
+      const o = [rod(0.06, WOOD2, [0, 0, -0.5], [0, 2.1, -0.5]), rod(0.06, WOOD2, [0, 0, 0.5], [0, 2.1, 0.5]), piece(box(0.06, 1.7, 1.2), '#efe6cf', 0, 1.25, 0)];
+      o.push(piece(box(0.07, 0.6, 0.6), '#2c2a28', 0, 1.35, 0), piece(box(0.08, 0.2, 0.2), '#efe6cf', 0, 1.35, 0));
+      return o;
+    }
+  });
+
   K.build = function (L, items, root) {
     WIDE = !!(L && L.world);
     const R = seeded(97), RS = seeded(211), parts = [], glow = [];   // RS: the bank stones, apart so the rest keeps its layout
@@ -526,7 +740,8 @@
     // any level may list props of its own (level.props: [kind, x, y, heading]), e.g. the first interlude's camp and cart
     for (const [k, x, y, door] of L.props || []) if (P[k]) at(P[k](), k === 'flame' ? glow : parts, x, y, door || 0);
     // the open world's boulders (campaign/c1-world.js): on the Ardennes heights, by the walls, in the fields
-    if (L && L.world && window.WALK_OPEN && WALK_OPEN.mon1) { const RR = seeded(401); for (const [x, y, sz] of WALK_OPEN.mon1.rocks || []) parts.push(bankRock(RR, x, y, sz)); }
+    { const RK = L && (L.rocks || (L.world && window.WALK_OPEN && WALK_OPEN.mon1 && WALK_OPEN.mon1.rocks)); if (RK) { const RR = seeded(401); for (const [x, y, sz] of RK) parts.push(bankRock(RR, x, y, sz)); } }   // the walk's own (the depot's escarpment)
+    if (L && L.vauban) fortress(L.vauban, parts);                           // the depot's fortress of Longwy-Haut
     if (L && L.world) causeways(items, parts);
     buildMarsh(items, root, parts);
     if (parts.length) { const m = new T3.Mesh(merge(parts), MAT); m.castShadow = m.receiveShadow = true; root.add(m); }

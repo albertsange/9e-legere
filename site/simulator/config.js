@@ -119,14 +119,11 @@
   // light is a matter of taste, not of speed, so the presets leave it); below, each one on its own, in three groups.
   const G = window.V3D_GFX;
   const YN = [[true, 'Sí'], [false, 'No']];
-  const PRESETS = [
-    ['Baixa', { men: 'model', res: 'normal', dynres: true, shadows: 'off', outline: false, grass: false, stones: false, birds: false, wind: false, water: false, sky: false, reflect: false, terrain: 'off', trees: 'simple', treeLod: 'near', flora: 'plain', ao: false, bloom: false, grade: false, dof: false }],
-    ['Mitjana', { men: 'model', res: 'normal', dynres: true, shadows: 'simple', outline: true, grass: false, stones: true, birds: true, wind: false, water: true, sky: true, reflect: true, terrain: 'flat', trees: 'rich', treeLod: 'near', flora: 'plain', ao: false, bloom: true, grade: true, dof: false }],
-    ['Alta', { men: 'model', res: 'normal', dynres: false, shadows: 'csm', outline: true, grass: true, stones: true, birds: true, wind: true, water: true, sky: true, reflect: true, terrain: 'relief', trees: 'rich', treeLod: 'far', flora: 'rich', ao: true, bloom: true, grade: true, dof: true }],
-    ['HD', { men: 'model', res: 'high', dynres: false, shadows: 'csm', outline: true, grass: true, stones: true, birds: true, wind: true, water: true, sky: true, reflect: true, terrain: 'relief', trees: 'rich', treeLod: 'far', flora: 'rich', ao: true, bloom: true, grade: true, dof: true }]];
+  const PRESETS = G ? G.PRESETS : [];                                       // web3d.js keeps them (the automatic quality uses them too)
   const GROUPS = [
     ['Imatge', [['res', 'Resolució', 'Alta dibuixa el doble de punts en una pantalla Retina; Normal és molt més lleugera', [['high', 'Alta'], ['normal', 'Normal']]],
       ['dynres', 'Resolució dinàmica', 'Si el joc va lent, dibuixa menys punts fins que torna a anar fluid', YN],
+      ['autoq', 'Ajust automàtic', 'El joc mesura com va i, si va lent, baixa la qualitat un graó (i la puja si va molt sobrat)', YN],
       ['shadows', 'Ombres', 'Nítides: definides a prop i presents fins lluny (dos mapes en cascada); suaus, simples (més lleugeres) o cap', [['csm', 'Nítides'], ['soft', 'Suaus'], ['simple', 'Simples'], ['off', 'No']]],
       ['men', 'Soldats', 'Models: els soldats modelats i animats (caçadors, austríacs i jägers); Simples: les figures d\'abans, més lleugeres', [['model', 'Models'], ['simple', 'Simples']]],
       ['outline', 'Contorn', 'Línia fosca al voltant dels homes, els arbres i les cases', YN],
@@ -139,6 +136,7 @@
        ['grass', 'Herba i flors', 'Mates d\'herba i flors pel camp', YN], ['stones', 'Pedres', 'Pedres pel camp', YN], ['birds', 'Ocells', 'Estols d\'ocells que volen per sobre del mapa', YN],
       ['sky', 'Cel', 'Un cel pintat amb núvols que passen a poc a poc, segons l\'hora i el temps', YN], ['reflect', 'Reflexos', 'L\'aigua reflecteix el cel i les ribes, amb una vora suau', YN],
       ['trees', 'Arbres', 'Detallats: els arbres del kit low-poly (roures, pins i pins pinyers) i boscos grans pels voltants; Simples: una sola capçada', [['rich', 'Detallats'], ['simple', 'Simples']]],
+      ['far', 'Distància', 'Fins on es dibuixen els arbres i les cases al món obert: Lluny (430 m) o A prop (260 m, més lleuger)', [['far', 'Lluny'], ['near', 'A prop']]],
       ['treeLod', 'Arbres llunyans', 'On els arbres passen a la forma senzilla de lluny: Lluny (95 m) o A prop (55 m, més lleuger)', [['far', 'Lluny'], ['near', 'A prop']]],
       ['flora', 'Plantes', 'Rica: falgueres, bolets, herba alta, julivert bord i didaleres segons el terreny; Simple: les mates i flors d\'abans', [['rich', 'Rica'], ['plain', 'Simple']]]]],
     ['Animació', [['wind', 'Vent', 'Els arbres, els matolls, l\'herba i les flors es mouen amb el vent', YN], ['water', 'Aigua', 'Reflexos que es mouen pel riu i els estanys', YN]]]];
@@ -165,6 +163,7 @@
       }
     }
     markAll();
+    G.onChange = markAll;                                                     // the automatic quality changed the settings
   }
 
   if (glang) pop.insertBefore(mk('<div class="sec3">Idioma del joc</div>', 'idioma'), glang);

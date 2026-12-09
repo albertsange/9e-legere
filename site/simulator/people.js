@@ -300,6 +300,10 @@
     }
     trafficTick(dt, head);
     cowTick(dt, head);
+    if (!errAwake() && WD().wake) {                                          // a villager with a favour, near the column: the errands awaken
+      for (const P of live) if (P.on && Math.hypot(P.x - head[0], P.y - head[1]) < 28) { const q = errandRaw(P); if (q && q.give) {
+        WD().wake(['errands'], { who: { name: P.name, role: roleName(P) + (P.tname ? ' · ' + tr(P.tname) : ''), svg: JOURNAL.portrait(P.role, P.f, hashS(P.name || 'x')) } }); break; } }
+    }
   }
 
   // ---------- the lost cow ----------
@@ -342,7 +346,10 @@
   const roleName = P => tr(ROLE[P.role + (P.f && ROLE[P.role + 'F'] ? 'F' : '')] || ROLE[P.role] || '');
   const unq = s => tr(s).replace(/^«|»$/g, '');
   const giver = id => (WD().state().errGiver || {})[id];
-  function errandHere(P) {
+  // the errands sleep until the world wakes them (world.js, piece C): first the villager with a favour calls the column
+  const errAwake = () => !WD().feat || WD().feat('errands');
+  function errandHere(P) { return errAwake() ? errandRaw(P) : null; }
+  function errandRaw(P) {
     for (const id in ERR) {
       const e = ERR[id], s = errOf(id), g = giver(id);
       if (s === 'done' || P.role === 'child' || P.role === 'refugee') continue;

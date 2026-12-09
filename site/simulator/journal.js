@@ -108,6 +108,14 @@
     #wMenu button.off{opacity:.38} #wMenu button.lit{border-color:var(--ga);background:var(--gch);color:var(--ga);animation:wmlit 1.4s ease-in-out infinite}
     @keyframes wmlit{50%{box-shadow:0 0 0 4px rgba(227,193,114,.18)}}
     #wMenu hr{border:0;border-top:1px solid var(--grule);margin:2px 6px}
+    #wMenu button.zz{display:none} #wMenu button.nw{border-color:var(--ga);color:var(--ga);animation:wmnew 1.1s ease-in-out infinite}
+    @keyframes wmnew{50%{box-shadow:0 0 0 6px rgba(227,193,114,.28);transform:scale(1.06)}}
+    #wWake{position:fixed;left:50%;top:132px;transform:translate(-50%,-12px);z-index:42;display:flex;flex-direction:column;gap:8px;padding:12px 18px 14px;border-radius:16px;opacity:0;pointer-events:none;transition:opacity .4s,transform .4s;min-width:300px}
+    #wWake.on{opacity:1;transform:translate(-50%,0)}
+    #wWake>b{font:700 11.5px var(--glab);letter-spacing:.12em;text-transform:uppercase;color:var(--gtm);text-align:center}
+    #wWake .r{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 16px}
+    #wWake .f{display:flex;align-items:center;gap:9px} #wWake .f .ic{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--gc);border:1px solid var(--ge);color:var(--ga)}
+    #wWake .f .ic svg.i{width:20px;height:20px} #wWake .f span{font:italic 600 19px/1.1 var(--ghead);color:var(--ga)} #wWake .f small{display:block;font:700 11px var(--glab);letter-spacing:.06em;color:var(--gtm);font-style:normal}
 
     /* the book */
     #jPanel{position:fixed;inset:0;z-index:97;display:none;align-items:center;justify-content:center;background:rgba(6,10,20,.34)}
@@ -182,9 +190,12 @@
   document.head.appendChild(css);
 
   const mk = (tag, id, cls, html) => { const e = document.createElement(tag); if (id) e.id = id; if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
-  const menu = mk('div', 'wMenu', 'g3'), book = mk('div', 'jPanel', '', '<div class="jc"></div>'), dlg = mk('div', 'wDlg', 'g3p'), note = mk('div', 'wNote', 'g3p');
+  const menu = mk('div', 'wMenu', 'g3'), book = mk('div', 'jPanel', '', '<div class="jc"></div>'), dlg = mk('div', 'wDlg', 'g3p'), note = mk('div', 'wNote', 'g3p'), wnote = mk('div', 'wWake', 'g3p');
   (document.getElementById('g3') || document.body).appendChild(menu);
-  document.body.append(book, dlg, note);
+  document.body.append(book, dlg, note, wnote);
+  // the awakening of the world (world.js, piece C of docs/STORY_MODE.md): what each button and tab needs awake
+  const NEED = { company: 'company', stores: 'stores', finds: 'letters', camp: 'camp' };
+  const awake = m => !NEED[m] || !WD() || !WD().feat || WD().feat(NEED[m]);
 
   // ---------- the errands and the order: what the diary shows ----------
   // quest: { id, title, kind: 'errand', giver() → 'name, role', place, text, quote, steps: [text…], step() → -1 not given |
@@ -227,10 +238,10 @@
     ['act', 'Acció', 'E', 'Parlar, comprar o pujar al que tens a prop']
   ];
   menu.innerHTML = ITEMS.map(it => it ? '<button type="button" data-m="' + it[0] + '">' + icon(it[0]) + '<kbd>' + it[2] + '</kbd><span class="tip">' + tr(it[1]) + ' (' + it[2] + ')<small>' + tr(it[3]) + '</small></span></button>' : '<hr>').join('');
-  menu.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) run(b.dataset.m); });
+  menu.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { b.classList.remove('nw'); run(b.dataset.m); } });
   function run(m) {
     if (!inWorld()) return;
-    if (DLG.on()) return;
+    if (DLG.on() || !awake(m)) return;
     if (m === 'map') { closeBook(); WD().mapOpen(); return; }
     if (m === 'camp' || m === 'act') { closeBook(); IL().order(m === 'camp' ? 'camp' : 'act'); return; }
     openBook(m);
@@ -246,6 +257,7 @@
     set('company', 'dot', A && (A.sick > 0.15 || A.badShoes > 0.25));
     const near = WD().near && WD().near();
     set('act', 'lit', !!near); set('act', 'off', !near);
+    for (const m in NEED) set(m, 'zz', !awake(m));
   }
   let miniW = 0;                                                              // the larger minimap of the open world: rebuild it at its size
   (function loop() {
@@ -257,14 +269,14 @@
   // ---------- the book ----------
   let tab = 'diary', sel = null;
   const TABS = [['diary', 'Diari', 'L'], ['company', 'Companyia', 'P'], ['stores', 'Magatzem', 'I'], ['finds', 'Troballes', 'O']];
-  const tabsHtml = on => '<div class="qtabs">' + TABS.map(([k, l, key]) => '<button type="button" class="qt' + (k === on ? ' on' : '') + '" data-q="' + k + '">' + icon(k) + tr(l) + ' <kbd>' + key + '</kbd></button>').join('') +
+  const tabsHtml = on => '<div class="qtabs">' + TABS.filter(([k]) => awake(k)).map(([k, l, key]) => '<button type="button" class="qt' + (k === on ? ' on' : '') + '" data-q="' + k + '">' + icon(k) + tr(l) + ' <kbd>' + key + '</kbd></button>').join('') +
     '<span class="sp"></span><span class="day">' + tr('Dia') + ' ' + (W().day + 1) + ' · ' + clock() + '</span><button type="button" class="qx" data-q="x" title="' + tr('Tancar') + ' (Esc)">' + icon('close') + '</button></div>';
   const clock = () => { const h = ((W().hour % 24) + 24) % 24; return String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0'); };
   const bookOn = () => book.classList.contains('show') || (window.COMPANY && COMPANY.isOpen());
   function openBook(t) {
     if (DLG.on()) return;
     if (WD().cardOn && WD().cardOn()) WD().closeCard();
-    tab = t || tab;
+    tab = t || tab; if (!awake(tab)) tab = 'diary';
     if (tab === 'company') { book.classList.remove('show'); paused = false; if (!COMPANY.isOpen()) IL().order('company'); return; }
     if (window.COMPANY && COMPANY.isOpen()) COMPANY.close();
     if (tab === 'diary') { W().diaryNew = false; WD().save(); menuSync(true); }
@@ -301,16 +313,17 @@
     const row = q => '<button type="button" class="it ' + q.kind + (q.id === sel ? ' on' : '') + (qDone(q) ? ' done' : '') + '" data-sel="' + q.id + '">' + icon(q.kind) +
       '<span>' + esc(tr(q.title)) + '<small>' + esc(qDone(q) ? tr('Fet') : tr(q.place || '')) + '</small></span>' + (tracked() === q.id && !qDone(q) ? '<span class="tk" title="' + tr('Seguint') + '">' + icon('track') + '</span>' : '') + '</button>';
     const errOpen = open.filter(q => q.kind === 'errand'), hidden = QUESTS.filter(q => q.step() < 0).length;
-    let left = '<div class="sec">' + tr('Ordre del dia') + '</div>' + (open.filter(q => q.kind === 'order').map(row).join('') || '<div class="empty" style="margin:6px 0 10px;font-size:15px">' + tr('Cap ordre ara mateix.') + '</div>') +
+    const fE = !WD().feat || WD().feat('errands'), fF = !WD().feat || WD().feat('letters');
+    let left = '<div class="sec">' + tr('Ordre del dia') + '</div>' + (open.filter(q => q.kind === 'order').map(row).join('') || '<div class="empty" style="margin:6px 0 10px;font-size:15px">' + tr('Cap ordre ara mateix.') + '</div>') + (!fE ? '' :
       // the errands: the service tasks first, then the people's errands by region (quests.js gives q.mil and q.region)
       (errOpen.some(q => q.mil) ? '<div class="sec">' + tr('Encàrrecs de servei') + '</div>' + errOpen.filter(q => q.mil).map(row).join('') : '') +
       '<div class="sec">' + tr('Encàrrecs') + '</div>' + (errOpen.filter(q => !q.mil).length ? [...new Set(errOpen.filter(q => !q.mil).map(q => q.region || ''))].map(rg => (rg ? '<div class="rg" style="font:700 10.5px var(--glab);letter-spacing:.1em;text-transform:uppercase;color:var(--gtm);margin:8px 0 2px">' + esc(tr(rg)) + '</div>' : '') + errOpen.filter(q => !q.mil && (q.region || '') === rg).map(row).join('')).join('') : '<div class="empty" style="margin:6px 0 10px;font-size:15px">' + tr('Cap encàrrec acceptat.') + '</div>') +
-      (hidden ? '<div class="it" style="cursor:default;opacity:.75">' + icon('errand') + '<span>' + hidden + ' ' + tr('encàrrecs per descobrir') + '<small>' + tr('Parla amb la gent dels pobles: qui té un problema porta ❗ sobre el cap.') + '</small></span></div>' : '') +
+      (hidden ? '<div class="it" style="cursor:default;opacity:.75">' + icon('errand') + '<span>' + hidden + ' ' + tr('encàrrecs per descobrir') + '<small>' + tr('Parla amb la gent dels pobles: qui té un problema porta ❗ sobre el cap.') + '</small></span></div>' : '')) +
       (done.length ? '<div class="sec">' + tr('Fets') + '</div>' + done.map(row).join('') : '');
     const q = L.find(x => x.id === sel);
     let right = '<div class="legend"><span>★</span><span><b>' + tr('Ordres') + '</b> — ' + tr('les missions de la campanya. Són obligatòries i van una darrere l\'altra: marxa fins a l\'estrella vermella i fes Halte davant de la guàrdia.') + '</span>' +
-      '<span>❗</span><span><b>' + tr('Encàrrecs') + '</b> — ' + tr('favors que et demana la gent dels pobles. Són opcionals: els acceptes parlant-hi (E) i et donen pa, moral o sous.') + '</span>' +
-      '<span>◆</span><span><b>' + tr('Troballes') + '</b> — ' + tr('coses per descobrir pel camí: històries d\'en Biberon, cartes dels homes, miradors i trofeus. Són a la pestanya Troballes (O).') + '</span></div>';
+      (fE ? '<span>❗</span><span><b>' + tr('Encàrrecs') + '</b> — ' + tr('favors que et demana la gent dels pobles. Són opcionals: els acceptes parlant-hi (E) i et donen pa, moral o sous.') + '</span>' : '') +
+      (fF ? '<span>◆</span><span><b>' + tr('Troballes') + '</b> — ' + tr('coses per descobrir pel camí: històries d\'en Biberon, cartes dels homes, miradors i trofeus. Són a la pestanya Troballes (O).') + '</span>' : '') + '</div>';
     if (q) {
       right += '<span class="kind ' + q.kind + '">' + (q.kind === 'order' ? '★ ' + tr('Ordre') : '❗ ' + tr('Encàrrec · opcional')) + '</span>' +
         '<h3 style="margin:10px 0 2px">' + esc(tr(q.title)) + '</h3><div class="who">' + esc(tr(q.who || '')) + (q.place ? ' · ' + esc(tr(q.place)) : '') + '</div>' +
@@ -416,20 +429,32 @@
     if (DLG.on()) return DLG.key(e, k);
     if (book.classList.contains('show')) {
       if (k === 'escape' || (k === 'l' && tab === 'diary') || (k === 'i' && tab === 'stores') || (k === 'o' && tab === 'finds')) closeBook();
-      else if (k === 'l') openBook('diary'); else if (k === 'i') openBook('stores'); else if (k === 'o') openBook('finds'); else if (k === 'p') openBook('company');
+      else if (k === 'l') openBook('diary'); else if (k === 'i' && awake('stores')) openBook('stores'); else if (k === 'o' && awake('finds')) openBook('finds'); else if (k === 'p' && awake('company')) openBook('company');
       else if (k === 'm') { closeBook(); WD().mapOpen(); }
       e.preventDefault(); e.stopImmediatePropagation(); return true;
     }
-    if (window.COMPANY && COMPANY.isOpen() && (k === 'l' || k === 'i' || k === 'o')) { openBook({ l: 'diary', i: 'stores', o: 'finds' }[k]); e.preventDefault(); e.stopImmediatePropagation(); return true; }
+    if (window.COMPANY && COMPANY.isOpen() && (k === 'l' || (k === 'i' && awake('stores')) || (k === 'o' && awake('finds')))) { openBook({ l: 'diary', i: 'stores', o: 'finds' }[k]); e.preventDefault(); e.stopImmediatePropagation(); return true; }
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return false;
     if (WD().cardOn && WD().cardOn()) return false;
     if (window.COMPANY && COMPANY.isOpen()) return false;
-    if (k === 'l' || k === 'i' || k === 'o') { openBook({ l: 'diary', i: 'stores', o: 'finds' }[k]); e.preventDefault(); e.stopImmediatePropagation(); return true; }
+    if (k === 'l' || (k === 'i' && awake('stores')) || (k === 'o' && awake('finds'))) { openBook({ l: 'diary', i: 'stores', o: 'finds' }[k]); e.preventDefault(); e.stopImmediatePropagation(); return true; }
     return false;
   }
   const _show = showScreen;
   showScreen = function (name) { if (name !== 'game') { book.classList.remove('show'); if (DLG.on()) DLG.close(); } return _show.apply(this, arguments); };
 
   window.DLG = DLG;
-  window.JOURNAL = { quest: q => { QUESTS.push(q); }, notify, tracked, key, open: openBook, close: closeBook, isOpen: bookOn, list: questList, menuSync, portrait, icon };
+  // ---------- the awakening's notice (world.js): the new keys and buttons, and their buttons pulse for a while ----------
+  // L: [[drawn kind (icons.js) or a menu icon of this file, label, key or place]]
+  let wnT = 0;
+  function wakeNote(L) {
+    if (!L || !L.length) return;
+    const ic = k => ICON[k] ? icon(k) : window.PICTO && PICTO.KINDS.includes(k) ? PICTO.svg(k, 30) : icon('finds');
+    wnote.innerHTML = '<b>' + tr('Nou al teu abast') + '</b><div class="r">' + L.map(([k, l, w]) => '<div class="f"><div class="ic">' + ic(k) + '</div><div><span>' + esc(tr(l)) + '</span><small>' + esc(tr(w)) + '</small></div></div>').join('') + '</div>';
+    wnote.classList.add('on'); clearTimeout(wnT); wnT = setTimeout(() => wnote.classList.remove('on'), 7500);
+    if (window.SFX && SFX.chime) SFX.chime();
+    menuSync(true);
+    for (const [k] of L) { const b = menu.querySelector('[data-m="' + k + '"]'); if (b) { b.classList.add('nw'); setTimeout(() => b.classList.remove('nw'), 25000); } }
+  }
+  window.JOURNAL = { wakeNote, quest: q => { QUESTS.push(q); }, notify, tracked, key, open: openBook, close: closeBook, isOpen: bookOn, list: questList, menuSync, portrait, icon };
 })();
