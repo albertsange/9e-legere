@@ -41,6 +41,7 @@
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1], crs = (a, b) => a[0] * b[1] - a[1] * b[0], len = a => Math.hypot(a[0], a[1]);
   const nrm = a => { const l = Math.hypot(a[0], a[1]) || 1; return [a[0] / l, a[1] / l]; }, lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
   const perp = a => [-a[1], a[0]];
+  const lerp1 = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
   function lineX(p, d, q, e) { const den = crs(d, e); if (Math.abs(den) < 1e-9) return null; const t = crs(sub(q, p), e) / den; return [p[0] + d[0] * t, p[1] + d[1] * t, t]; }
   const segD = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, k = q ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / q)) : 0; return Math.hypot(x - a[0] - k * dx, y - a[1] - k * dy); };
   function inPoly(x, y, P) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
@@ -743,7 +744,13 @@
     if (opts.near === 'all') for (const c of TCHUNKS.slice(t0t)) tuftOn(c, true);
     plan.masonry = { patches: ctx.skin.length, chunks: chunks.length, trisFar: F.count, msFar: Math.round(performance.now() - tm) };
     plan.masonry.tuftChunks = ntc; plan.masonry.tufts = TCHUNKS.slice(t0t).reduce((a, c) => a + c.pts.length / 6, 0);
-    if (W.count) { const wm = W.mesh(moatMat(KIT, T3)); wm.castShadow = false; wm.name = 'fort-water'; group.add(wm); }
+    if (W.count) {
+      // (owner, 10 December 2026: «l'aigua no es veu bé», a flat dark-green plate) the wet ditch takes the rivers' water
+      // (country.js K.WATER_O: facets that rock, the sky and the banks mirrored), still and of a middling depth
+      const useRiver = !!(KIT.WATER_O && KIT.waterGeo), wm = W.mesh(useRiver ? KIT.WATER_O : moatMat(KIT, T3));
+      if (useRiver) { const g = wm.geometry, n = g.attributes.position.count; g.setAttribute('shore', new T3.Float32BufferAttribute(new Float32Array(n).fill(1), 1)); g.setAttribute('depth', new T3.Float32BufferAttribute(new Float32Array(n).fill(0.62), 1)); g.setAttribute('flow', new T3.Float32BufferAttribute(new Float32Array(n).fill(-1), 1)); g.setAttribute('foam', new T3.Float32BufferAttribute(new Float32Array(n), 1)); }
+      wm.castShadow = false; wm.receiveShadow = true; wm.name = 'fort-water'; group.add(wm);
+    }
     plan.built = { ms: Math.round(performance.now() - t0), tris: B.count + W.count + F.count };
     return group;
   }
@@ -1289,13 +1296,19 @@
     for (const pg of parts) fan(B, T3, pg, (x, y) => G(x, y) + Hr + 0.2, COL.grass);
     // the cut's cheeks: along each road's own line (round 3; straight lines from each crossing ran across the
     // ravelin where a road enters it at a slant or clips a shoulder)
+    // (owner, 10 December 2026: tilted green slabs over the passage) the cheek rises with the parapet it cuts: its top
+    // follows the ravelin's profile (the parapet on the faces, 1.15-1.35 m, the top of the rampart elsewhere), so that the
+    // parapet's cut end is closed by the cheek instead of standing open over the road
+    const prof = p => { let bi = 0, bd = 1e9; for (let i = 0; i < 4; i++) { const d = segD(p[0], p[1], R[i], R[(i + 1) % 4]); if (d < bd) { bd = d; bi = i; } }
+      const hi = faces(bi) ? 1 : 0, a = hi ? [0.12, 1.15, 1.35] : [0.12, 0.3, 0.3];
+      return bd < 0.8 ? lerp1(a[0], a[1], bd / 0.8) : bd < 2.6 ? lerp1(a[1], a[2], (bd - 0.8) / 1.8) : bd < 3.1 ? lerp1(a[2], 0.2, (bd - 2.6) / 0.5) : 0.2; };
     if (cuts.length) for (const L of plan.roads) {
       const S = []; for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], n = Math.max(1, Math.ceil(len(sub(b, a)))), e = nrm(sub(b, a)); for (let k = 0; k < n; k++) S.push([lerp(a, b, k / n), e]); }
       if (!S.some(([p]) => inPoly(p[0], p[1], R))) continue;
       for (const side of [-1, 1]) {
         let run = [], qo = null;
         const flush = () => { if (run.length > 1) cheekWall(ctx, run, qo); run = []; };
-        for (const [m, e] of S) { const q = perp(e), p = add(m, mul(q, side * hw)); if (!inPoly(p[0], p[1], R)) { flush(); continue; } qo = [-side * q[0], -side * q[1]]; run.push([p[0], p[1], G(p[0], p[1]) + Hr + 0.2]); }
+        for (const [m, e] of S) { const q = perp(e), p = add(m, mul(q, side * hw)); if (!inPoly(p[0], p[1], R)) { flush(); continue; } qo = [-side * q[0], -side * q[1]]; run.push([p[0], p[1], G(p[0], p[1]) + Hr + prof(p)]); }
         flush();
       }
     }
@@ -1306,7 +1319,7 @@
     const { plan, G, B } = ctx, cuts = outerCuts(plan, plan.C), P = plan.P;
     for (const k of cuts) for (const side of [-1, 1]) {
       const q = perp(k.d), base = add(k.p, mul(q, side * 3.4)), pts = [];
-      for (const Pp of R) { const t = rayHit(add(base, mul(k.d, -12)), k.d, Pp); if (t == null) break; pts.push(add(add(base, mul(k.d, -12)), mul(k.d, t))); }
+      for (const Pp of R) { const t = rayHit(add(base, mul(k.d, -12)), k.d, Pp); if (t == null || t > 45) break; pts.push(add(add(base, mul(k.d, -12)), mul(k.d, t))); }   // (10 December 2026) a ray that misses the near side of a row found the far side of the fort, 150 m off: a long beam across the ditch
       if (pts.length > 1) cheekWall(ctx, pts.map((a, r) => [a[0], a[1], G(a[0], a[1]) + hs[r]]), [-side * q[0], -side * q[1]]);
     }
   }

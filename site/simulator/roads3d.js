@@ -517,7 +517,10 @@
             else if (kind0 === 'fray') toEdge = Math.max(toEdge, 1 - smooth01((d - cd.hwo - 0.3) / 1.0));
           }
           al *= keep; if (toEdge > 0) { kind = 'edge'; al += (1 - al) * toEdge * keep; }
-          if (FTr) { const z = V3D_FORT.zone(FTr, vx, vy); if (z === 3) { al = 0; keep = 0; } else if ((z || fz) && (outer || kind0 === 'fray')) al = 0; }
+          if (FTr) { const z = V3D_FORT.zone(FTr, vx, vy), zb = z === 6 && FTr.R.base ? V3D_FORT.zone({ R: { x0: FTr.R.x0, y0: FTr.R.y0, w: FTr.R.w, h: FTr.R.h, a: FTr.R.base } }, vx, vy) : z;
+            // (owner, 10 December 2026: «el camí entra raro») over the ditch and through the rampart the fortress lays its own
+            // bridge deck and paved passage: the ribbon, draped on the ground below them, is not drawn there
+            if (z === 3 || zb === 3 || zb === 4) { al = 0; keep = 0; } else if ((z || fz) && (outer || kind0 === 'fray')) al = 0; }
           let vy3 = H(vx, vy) + lift + (al0 === 1 && kind0 !== 'wet' ? (hash(vx * 7.3 + vy * 3.7) - 0.5) * 0.035 : 0);
           if (BRr) {                                                             // on the deck, just above its stones; off its ends, a short ramp
             const b = BRr.b, dx = vx - b.x, dy = vy - b.y, u = dx * b.c + dy * b.s, v = -dx * b.s + dy * b.c, au = Math.abs(u) - b.Ld / 2;

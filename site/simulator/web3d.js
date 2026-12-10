@@ -470,9 +470,14 @@
       if (o.count === 0) { if (o.layers.mask !== 1 << EMPTY_LAYER) { o.userData.v3dMask = o.layers.mask; o.layers.set(EMPTY_LAYER); } return; }
       if (o.layers.mask === 1 << EMPTY_LAYER && o.userData.v3dMask != null) { o.layers.mask = o.userData.v3dMask; o.userData.v3dMask = null; }
       for (const [a, w] of [[o.instanceMatrix, 16], [o.instanceColor, 3]]) {
-        if (!a || a.version === INSTV.get(a)) continue; INSTV.set(a, a.version);
-        if (a.updateRanges.length) continue;
-        a.addUpdateRange(0, Math.max(1, Math.min(o.count, a.count)) * w);
+        // the range is set afresh at every change (owner, 10 December 2026, «arbres flotants»): three's WebGPU renderer
+        // copies the ranges into its own buffer and clears only that copy, so a range once set stayed at the first count
+        // and the instances added later (fruit trees, shrubs, animals) kept the matrices of earlier frames
+        if (!a) continue;
+        const n = Math.max(1, Math.min(o.count, a.count)), key = a.version * 1e6 + n;
+        if (key === INSTV.get(a)) continue; INSTV.set(a, key);
+        a.clearUpdateRanges();
+        a.addUpdateRange(0, n * w);
       }
     });
   }
