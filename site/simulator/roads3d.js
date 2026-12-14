@@ -305,6 +305,15 @@
     for (const p of FP) if (p.R) pput('p', p, p.R.x0 - 8, p.R.y0 - 8, p.R.x0 + p.R.w + 8, p.R.y0 + p.R.h + 8);
     const fortNear = (x, y) => { const e = near4(x, y); if (!e) return null; for (const p of e.p) { const Rr = p.R; if (Rr && x > Rr.x0 - 8 && y > Rr.y0 - 8 && x < Rr.x0 + Rr.w + 8 && y < Rr.y0 + Rr.h + 8) return p; } return null; };
     const onDeck = (x, y, tx, ty) => { const q = bridgeAt(x, y, tx, ty); return !!q && Math.abs(q.u) <= q.b.Ld / 2 + 0.3; };
+    // the marsh (14 December 2026): across a swamp a way is a raised causeway of planks, laid here on the drawn line
+    // (country.js laid them on the data's line, over the ribbon, which showed in slanting strips beside and under the
+    // planks); no ribbon is drawn under the deck. The swamps are the marsh fields of 600 m² and more (country.js marsh)
+    const SW = [];
+    for (const it of items) if (it._k === 'field' && (it._a[1] || {}).kind === 'marsh') { const p = it._a[0]; let ar = 0, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (let i = 0, j = p.length - 1; i < p.length; j = i++) { ar += (p[j][0] + p[i][0]) * (p[j][1] - p[i][1]); x0 = Math.min(x0, p[i][0]); y0 = Math.min(y0, p[i][1]); x1 = Math.max(x1, p[i][0]); y1 = Math.max(y1, p[i][1]); }
+      if (Math.abs(ar) / 2 >= 600) SW.push({ p, x0, y0, x1, y1 }); }
+    const inSwamp = (x, y) => { for (const w of SW) { if (x < w.x0 || x > w.x1 || y < w.y0 || y > w.y1) continue; let c = false; const p = w.p;
+      for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; if (c) return true; } return false; };
     const fordAt = (x, y) => { const e = near4(x, y); if (!e) return null; for (const f of e.f) { const dx = x - f.x, dy = y - f.y, u = dx * f.c + dy * f.s, v = -dx * f.s + dy * f.c; if (Math.abs(v) < 4 && Math.abs(u) < f.half + 7) return f; } return null; };
 
     // 1. the lines
@@ -470,6 +479,7 @@
         // inside a fortress's works (zones 1-6: glacis to the gate road) the way keeps to the walked line (see baseLines),
         // its edges do not wander and it has no verge, ditch or frayed band (the green verge showed over the moat)
         const fz = FTr && V3D_FORT.zone(FTr, x, y) > 0 ? 1 : 0;
+        const cw = SW.length && !BRr && !fz && !FOr && town < 0.5 && inSwamp(x, y) ? 1 : 0;   // on the marsh causeway: no ribbon, planks (below)
         const kap = K[k], inner = Math.min(0.9, (S.w * S.w / 2) * Math.abs(kap) * 0.6) * (1 - bk) * (1 - fz), sideIn = Math.sign(kap);
         // each edge on its own: noise at three lengths, the grass biting in, the wheels spilling over
         const ED = [-1, 1].map(side => {
@@ -521,6 +531,7 @@
             // (owner, 10 December 2026: «el camí entra raro») over the ditch and through the rampart the fortress lays its own
             // bridge deck and paved passage: the ribbon, draped on the ground below them, is not drawn there
             if (z === 3 || zb === 3 || zb === 4) { al = 0; keep = 0; } else if ((z || fz) && (outer || kind0 === 'fray')) al = 0; }
+          if (cw) { al = 0; keep = 0; }
           let vy3 = H(vx, vy) + lift + (al0 === 1 && kind0 !== 'wet' ? (hash(vx * 7.3 + vy * 3.7) - 0.5) * 0.035 : 0);
           if (BRr) {                                                             // on the deck, just above its stones; off its ends, a short ramp
             const b = BRr.b, dx = vx - b.x, dy = vy - b.y, u = dx * b.c + dy * b.s, v = -dx * b.s + dy * b.c, au = Math.abs(u) - b.Ld / 2;
@@ -548,7 +559,7 @@
         prev = { c, row, m, off: OFF };
         // the banks, hedges and stones give way to the other ways (sup) and to a bridge
         let sup = 1 - bk; for (const cd of cands) sup *= smooth01((cd.dC - cd.woe - h - 2.0) / 3);
-        ln.rows.push({ x, y, nx, ny, s, town, hw: h * nb, i, alpha, jk, eL: ED[0].eo, eR: ED[1].eo, sup, bk, ford: !!FOr || wetk > 0, prim: cands.filter(cd => cd.prim) });
+        ln.rows.push({ x, y, nx, ny, s, town, hw: h * nb, i, alpha, jk, eL: ED[0].eo, eR: ED[1].eo, sup, bk, cw, ford: !!FOr || wetk > 0, prim: cands.filter(cd => cd.prim) });
 
         // the sunken lanes of the bocage and the Ardennes: an earth bank each side with a hedge on top, a gap for each
         // field gate; elsewhere in the bocage a hedge along the lane now and then
@@ -684,6 +695,29 @@
     const grey = [col('#a7a39b'), col('#b9b2a4'), col('#8f8b85'), col('#c4bba9')];
     const pudC = col('#5d625c'), pudRim = col('#665a47');   // muddy water (a pale blue sheet read as a stone slab)
     const puddles = [];
+    // the marsh causeways (14 December 2026, from country.js, now on the drawn line): planks across the way every
+    // 0.42 m, 0.32 m above the mud, a beam under each side every third plank and a post every ninth; a footpath gets a
+    // narrow boardwalk. The ribbon is not drawn under them (cw, above)
+    const PLK = [col('#7d6c55'), col('#6f5f4a'), col('#86775e')], BEAM = col('#5e4f3d'), POST = col('#5d4430');
+    const putPiece = (c, g, colr, px, py, rot) => { g.rotateY(-rot); g.translate(px, 0, py); const at = g.attributes, o2 = c.sP.length / 3, P_ = at.position.array;
+      for (let q = 0; q < at.position.count; q++) { c.sP.push(P_[q * 3], P_[q * 3 + 1] + H(px, py), P_[q * 3 + 2]); c.sC.push(colr.r, colr.g, colr.b); }
+      if (g.index) for (const q of g.index.array) c.sI.push(o2 + q); else for (let q = 0; q < at.position.count; q++) c.sI.push(o2 + q); };
+    let nPlank = 0;
+    for (const ln of lines) {
+      const S = ln.S, rows = ln.rows, dw = S.look === 'path' ? 1.6 : Math.max(4.4, S.w + 0.6); let next = 0, kk = 0;
+      for (let k = 1; k < rows.length; k++) {
+        const a = rows[k - 1], b = rows[k]; if (!a.cw || !b.cw) { next = b.s; continue; }
+        const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, rot = Math.atan2(dy, dx);
+        while (next <= b.s) {
+          const f = (next - a.s) / ((b.s - a.s) || 1), x = a.x + dx * f, y = a.y + dy * f, sh = R(), nx = -dy / d, ny = dx / d;
+          const g = new T3.BoxGeometry(0.36, 0.08, dw + (sh - 0.5) * 0.3); g.rotateX((R() - 0.5) * 0.06); g.translate(0, 0.32, (sh - 0.5) * 0.12);
+          putPiece(chunk(x, y), g, PLK[sh < 0.4 ? 0 : sh < 0.8 ? 1 : 2], x, y, rot); nPlank++;
+          if (kk % 3 === 0) for (const sz of [-1, 1]) { const gb = new T3.BoxGeometry(1.3, 0.12, 0.16); gb.translate(0, 0.22, sz * (dw / 2 + 0.05)); putPiece(chunk(x, y), gb, BEAM, x, y, rot); }
+          if (kk % 9 === 0) for (const sz of [-1, 1]) { const gp = new T3.BoxGeometry(0.14, 0.7, 0.14); gp.translate(0, 0.02, sz * (dw / 2 + 0.1)); putPiece(chunk(x, y), gp, POST, x, y, rot); }
+          kk++; next += 0.42;
+        }
+      }
+    }
     for (const ln of lines) {
       const S = ln.S, rows = ln.rows; if (S.look === 'path') continue;
       let nextStone = 3 + R() * 6, nextSett = 0, nextPud = 15 + R() * 30;
@@ -692,6 +726,7 @@
       for (let k = 0; k < rows.length; k++) {
         const r = rows[k], c = chunk(r.x, r.y), tx = r.ny, ty = -r.nx;   // (tx, ty): along the road
         const inPrim = (px, py, m) => { for (const cd of r.prim) if (minD(cd, px, py) < cd.hwo + m) return true; return false; };   // inside the carriageway of the way this one meets
+        if (r.cw) { nextSett = r.s; continue; }                                   // on the causeway: planks only (above)
         if (r.town > 0.5) {
           // setts: rows 0.55 m long of stones 0.6 m wide, staggered, a little proud of the mortar, between this row
           // and the one before (no kerbs: the village streets of the 1790s had none)
@@ -789,7 +824,7 @@
     }
     root.add(group);
     const looks = {}, rowsN = {}; for (const ln of lines) { looks[ln.look] = (looks[ln.look] || 0) + ln.P.length; rowsN[ln.look] = (rowsN[ln.look] || 0) + ln.rows.length; }
-    last = { ms: Math.round(performance.now() - t0), msLine: Math.round(tLine0 - t0), msGround: Math.round(tLine - tLine0), msStrip: Math.round(tStrip - tLine), msFinish: Math.round(tFin - tStrip), lines: lines.length, metres: looks, rows: rowsN, chunks: group.children.length, verts: nVert, tris: nTri, banks: nBank, bushes: nBush, trees: rowTreesN, stones: nStone, pebbles: nPeb, setts: nSett, puddles: nPud, milestones: nMile, gates: nGate, fencePosts: nFence, junctions: junctions.length, crossings: junctions.filter(j => j.cross).length, wedges: nWedge, bridges: BR.length, fords: FO.length, sunkAt, junctions_: junctions, treesAt: rowTreesAt, group, lines_: lines, raw };
+    last = { ms: Math.round(performance.now() - t0), msLine: Math.round(tLine0 - t0), msGround: Math.round(tLine - tLine0), msStrip: Math.round(tStrip - tLine), msFinish: Math.round(tFin - tStrip), lines: lines.length, metres: looks, rows: rowsN, chunks: group.children.length, verts: nVert, tris: nTri, banks: nBank, bushes: nBush, trees: rowTreesN, stones: nStone, pebbles: nPeb, setts: nSett, puddles: nPud, planks: nPlank, milestones: nMile, gates: nGate, fencePosts: nFence, junctions: junctions.length, crossings: junctions.filter(j => j.cross).length, wedges: nWedge, bridges: BR.length, fords: FO.length, sunkAt, junctions_: junctions, treesAt: rowTreesAt, group, lines_: lines, raw };
     console.info('roads3d: ' + lines.length + ' lines, ' + group.children.length + ' meshes, ' + nVert + ' vertices, ' + last.ms + ' ms');
   }
 

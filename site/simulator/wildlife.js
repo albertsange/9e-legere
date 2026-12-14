@@ -18,6 +18,8 @@
 //   leave the column, stalk the beast, shoot (the musket's sound and smoke), and by a chance of the beast's and the men's
 //   state bring back the yield (ITEMS: venison, deerhide, hare, pelts, tusk, feathers). A shot near a village lowers the
 //   morale a little. The hunting grounds (WILDLIFE.grounds) can be revealed by the tavern's rumours (shops.js).
+// - Calls (14 December 2026): the beasts near the column call now and then, by species and hour, and the wild ones give
+//   an alarm call when they flee; positional, through the sound effects' volume and switch (see «the calls» below).
 // View and world layer only: nothing here changes the web game's rules or drill.js. The hunters are figures of their own
 // (level.civils, as people.js does); the company's members are not moved.
 //
@@ -232,6 +234,7 @@
       for (let i = 0; i < 16; i++) { const a = q() * TAU, d = 0.7 + q() * 0.45, y = 1.9 + q() * 0.9; p.push(piece(ico(0.06), fc, Math.cos(a) * d * 1.1, y, Math.sin(a) * d)); }
       return p; };
     const nest = [piece(new T3.CylinderGeometry(0.55, 0.45, 0.28, 8), '#6b5030', 0, 0.14, 0), piece(new T3.CylinderGeometry(0.4, 0.4, 0.03, 8), '#4a3820', 0, 0.28, 0)];
+    nest.push(piece(new T3.CylinderGeometry(0.45, 0.06, 0.42, 8), '#6b5030', 0, -0.21, 0));   // the twigs packed down astride the ridge: the slopes cut it, so no gap shows under the nest
     for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; nest.push(R(0.02, '#7a6040', [Math.cos(a) * 0.5, 0.25, Math.sin(a) * 0.5], [Math.cos(a + 0.9) * 0.62, 0.12, Math.sin(a + 0.9) * 0.62], 3)); }
     return { bramble, rose, shrub, reeds, bracken, thistle, nettle, poppies, cornfl, daisies, apple: fruit('#c8402c'), pear: fruit('#cdb848'), nest };
   }
@@ -384,6 +387,7 @@
       for (const q of TH) { if (q[3] && a.hunted) continue; const d = Math.hypot(q[0] - a.x, q[1] - a.y); if (!th || d / q[2] < th.d / th.q[2]) th = { q, d }; }
       const fleeR = S.flee ? S.flee * th.q[2] * (hr >= 21 || hr < 5 ? 0.8 : 1) : 0;
       if (S.flee && !a.hunted && th.d < fleeR && a.st !== 'flee') {
+        alarmCall(a);
         if (S.bird) { a.st = 'fly'; a.h = Math.atan2(a.y - th.q[1], a.x - th.q[0]) + (RND() - 0.5) * 0.8; a.z = Math.max(a.z, 0.05); a.fly = 0; continue; }
         a.st = 'flee'; const ang = Math.atan2(a.y - th.q[1], a.x - th.q[0]) + (RND() - 0.5) * 0.7, L = 45 + RND() * 30;
         a.tx = a.x + Math.cos(ang) * L; a.ty = a.y + Math.sin(ang) * L; a.ft = 9; a.zig = 0;
@@ -516,12 +520,13 @@
         }
       } else if (o.t === 'house' && inC(o.x, o.y) && o.kind !== 'church' && o.kind !== 'ruin') {   // a stork's nest on some roofs of Flanders and of the marsh
         const rg = reg(o.x, o.y); if ((rg !== 'flanders' && rg !== 'marsh') || hashN(o.x * 10 | 0, o.y * 10 | 0) % 100 > 26) continue;
-        const NS = window.V3D_HOUSES && V3D_HOUSES.nest(o);                       // the ridge of houses3d.js: its height and length vary
-        const along = o.w >= o.h, Lz = along ? o.h : o.w, Lx = along ? o.w : o.h, sg = hashN(o.x | 0, 3) % 2 ? 1 : -1, ridge = NS ? NS.h : 2.95 + 0.25 + Lz * 0.45, e = NS ? NS.x + NS.e * sg : Lx * 0.32 * sg;
-        // the ridge runs along the long side: local x of the house, turned by -rot in the view (as country.js places its props)
-        const c = Math.cos(o.rot), s = Math.sin(o.rot), ex = along ? c * e : -s * e, ey = along ? s * e : c * e;
-        add('nest', o.x + ex, o.y + ey, 1, r() * TAU, ridge - 0.1);
-        add('stork', o.x + ex, o.y + ey, 1, r() * TAU, ridge + 0.17);
+        // houses3d.js says where on the ridge (world x, y and the height of the nest's underside), or that this roof
+        // has no room for one (a short hipped ridge with its chimney, a cupola): then no nest
+        const NS = window.V3D_HOUSES && V3D_HOUSES.nest ? V3D_HOUSES.nest(o) : null, yaw = r() * TAU, ys = r() * TAU;   // (drawn either way: the chunk's other plants keep their places)
+        if (!NS || NS.base == null) continue;
+        const dy = NS.base - hgt(NS.x, NS.y);
+        add('nest', NS.x, NS.y, 1, yaw, dy);
+        add('stork', NS.x, NS.y, 1, ys, dy + 0.27);                              // standing on the nest's floor (0.28 m up)
       }
     }
     // open ground: a few bushes and wild flowers
@@ -675,6 +680,126 @@
   });
 
   // ---------- the hooks ----------
+  // ---------- the calls (14 December 2026) ----------
+  // Every beast near the column calls now and then, and the wild ones give an alarm call when they flee or fly off.
+  // Positional: a gain by the distance from the column's head (fall), a stereo pan by the camera's right, and a lowpass
+  // that dulls a far call. Day and night: the day birds (day:) are silent at night, the fox calls only at dusk and at
+  // night, the boar more at night (night:), the farm beasts little at night. Light: at most CALL_MAX voices at once (2 on
+  // a preset without shadows, the lowest), a per-species pause, one look at the pool every 0.25 s. Sound: everything
+  // goes through the sound effects' master gain (SFX.graph(), index.html), so the switch and the volume of Configuració →
+  // Àudio and «?mute=1» apply; with the sound off nothing is built. The duck, the heron and the dog use the ambience's
+  // files in audio/amb/ when they are there; every other call (and those three without their file) is synthesised.
+  // rate: the mean seconds between one beast's calls when the column is near (0: no idle call); g: its level;
+  // alarm: the chance of an alarm call when it flees (a group calls once: the species pause).
+  const CALL = {
+    roe:   { rate: 140, g: 0.55, alarm: 0.8 },  red: { rate: 160, g: 0.7, alarm: 0.7 },  boar: { rate: 45, g: 0.6, alarm: 0.9 },
+    hare:  { rate: 0, g: 0, alarm: 0 },          fox: { rate: 90, g: 0.5, alarm: 0.4 },  duck: { rate: 40, g: 0.5, alarm: 1, file: 'duck' },
+    heron: { rate: 110, g: 0.55, alarm: 0.9, file: 'heron' }, crow: { rate: 30, g: 0.45, alarm: 1 }, stork: { rate: 70, g: 0.5, alarm: 0.5 },
+    pig:   { rate: 35, g: 0.5, alarm: 0 },       goat: { rate: 45, g: 0.5, alarm: 0 },   dog: { rate: 14, g: 0.55, alarm: 0, file: 'dog' }
+  };
+  const CALL_MAX = 3, CALL_NEAR = 22, CALL_FAR = 95;
+  const CS = { t: 0, A: null, until: [], pause: {}, files: {}, log: { idle: 0, alarm: 0, file: 0, synth: 0, capped: 0, by: {} } };
+  function cgraph() {                                                              // the calls' bus on the master gain (null while the sound is off)
+    if (typeof SFX === 'undefined' || !SFX.graph) return null;
+    const g = SFX.graph(); if (!g) return null;
+    if (CS.A && CS.A.ac === g.ac) return CS.A;
+    const bus = g.ac.createGain(); bus.gain.value = 0.6; bus.connect(g.master);
+    return (CS.A = { ac: g.ac, noise: g.noise, bus });
+  }
+  function cfile(id) {                                                             // a file of audio/amb/, fetched once (null until it is there)
+    const F = CS.files[id]; if (F) return F.buf || null;
+    const E = CS.files[id] = { buf: null }, ac = CS.A.ac;
+    (async () => { for (const ext of ['.ogg', '.mp3']) { try { const r = await fetch('audio/amb/' + id + ext); if (!r.ok) return; E.buf = await ac.decodeAudioData(await r.arrayBuffer()); return; } catch (e) { /* the .mp3, or nothing */ } } })();
+    return null;
+  }
+  // the synthesis: a burst of filtered noise and a tone with a glide (each node into `o`, the call's outlet)
+  const rr = (a, b) => a + RND() * (b - a);
+  function cnz(o, t, dur, f, q, gain, at = 0.003) {
+    const ac = CS.A.ac, s = ac.createBufferSource(); s.buffer = CS.A.noise;
+    const fl = ac.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = f; fl.Q.value = q;
+    const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + at); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(fl); fl.connect(g); g.connect(o); s.start(t, RND(), dur + 0.05);
+  }
+  function ctn(o, t, f0, f1, dur, gain, type = 'sawtooth', bp = 0, q = 1.5, vib = 0, vibF = 8, at = 0.008) {
+    const ac = CS.A.ac, s = ac.createOscillator(); s.type = type; s.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) s.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    if (vib) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = vibF; lg.gain.value = f0 * vib; l.connect(lg); lg.connect(s.frequency); l.start(t); l.stop(t + dur + 0.05); }
+    const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + at); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    let last = s; if (bp) { const fl = ac.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = bp; fl.Q.value = q; s.connect(fl); last = fl; }
+    last.connect(g); g.connect(o); s.start(t); s.stop(t + dur + 0.05);
+  }
+  // each returns its length in seconds; alarm: the call of a beast that flees
+  const VOICE = {
+    roe(o, t, al) { const n = al ? 2 + (RND() * 3 | 0) : 1 + (RND() * 2 | 0); for (let i = 0; i < n; i++) { const s = t + i * rr(0.7, 1.1), f = rr(330, 400); ctn(o, s, f, f * 0.6, 0.2, 0.22, 'sawtooth', 850, 1.2); cnz(o, s, 0.16, 1200, 0.9, 0.12); } return n; },
+    red(o, t, al) {
+      if (al) { const f = rr(240, 280); ctn(o, t, f, f * 0.65, 0.24, 0.25, 'sawtooth', 650, 1.2); cnz(o, t, 0.2, 900, 0.9, 0.12); return 0.4; }
+      const n = 2 + (RND() * 2 | 0); for (let i = 0; i < n; i++) { const s = t + i * 1.3, f = rr(95, 115); ctn(o, s, f, f * 0.85, 1.05, 0.26, 'sawtooth', 420, 1.0, 0.06, 11, 0.12); cnz(o, s, 1, 500, 0.8, 0.06, 0.1); } return n * 1.3; },
+    boar(o, t, al) {
+      if (al) { cnz(o, t, 0.3, 700, 1, 0.3, 0.01); const f = rr(380, 460); ctn(o, t + 0.25, f, f * 1.3, 0.35, 0.16, 'sawtooth', 1300, 2); return 0.7; }
+      const n = 3 + (RND() * 4 | 0); let s = t; for (let i = 0; i < n; i++) { const f = rr(85, 120); ctn(o, s, f, f * 0.8, 0.13, 0.3, 'sawtooth', 330, 1.3); cnz(o, s, 0.1, 260, 1, 0.12); s += rr(0.18, 0.35); } return s - t; },
+    fox(o, t, al) { const n = al ? 1 : 2 + (RND() * 2 | 0); for (let i = 0; i < n; i++) { const s = t + i * rr(0.5, 0.8), f = rr(620, 760); ctn(o, s, f, f * 0.7, 0.28, 0.2, 'sawtooth', 1300, 1.6, 0.05, 30); cnz(o, s, 0.25, 1800, 1, 0.07); } return n * 0.8; },
+    duck(o, t, al) { const n = (al ? 5 : 3) + (RND() * 3 | 0), f = rr(260, 320); for (let i = 0; i < n; i++) ctn(o, t + i * (al ? 0.15 : 0.22), f, f * 0.78, 0.14, 0.2 * (1 - i * 0.08), 'sawtooth', 1100, 2.5, 0, 8, 0.006); if (al) for (let i = 0; i < 10; i++) cnz(o, t + 0.1 + i * 0.07, 0.05, 900, 0.7, 0.08); return n * 0.22; },
+    heron(o, t) { ctn(o, t, 400, 240, 0.5, 0.26, 'sawtooth', 900, 1.2, 0.12, 55, 0.01); return 0.6; },
+    crow(o, t, al) { const n = (al ? 3 : 2) + (RND() * 2 | 0); for (let i = 0; i < n; i++) { const s = t + i * rr(0.4, 0.55), f = rr(560, 680); ctn(o, s, f, f * 0.85, 0.3, 0.2, 'sawtooth', 1250, 2, 0.04, 40); cnz(o, s, 0.28, 1600, 1.2, 0.08, 0.01); } return n * 0.5; },
+    stork(o, t, al) { if (al) { for (let i = 0; i < 6; i++) cnz(o, t + i * 0.12, 0.09, 700, 0.6, 0.12, 0.03); return 0.8; }   // the wings' whoosh: a stork is mute
+      const n = 14 + (RND() * 10 | 0); let s = t, d = 0.07; for (let i = 0; i < n; i++) { cnz(o, s, 0.02, rr(1300, 1700), 4, 0.3, 0.001); s += d; d *= 0.985; } return s - t; },   // the bill's clatter
+    pig(o, t) { const n = 1 + (RND() * 3 | 0); let s = t; for (let i = 0; i < n; i++) { const f = rr(130, 170); ctn(o, s, f, f * 0.75, 0.2, 0.26, 'sawtooth', 520, 1.4); cnz(o, s, 0.16, 400, 1, 0.1); s += rr(0.25, 0.45); } return s - t; },
+    goat(o, t) { const f = rr(330, 420); ctn(o, t, f, f * 0.95, 0.65, 0.2, 'sawtooth', 1000, 1.5, 0.1, 9, 0.04); return 0.7; },
+    dog(o, t) { const n = 2 + (RND() * 2 | 0), f = rr(320, 480); for (let i = 0; i < n; i++) { const s = t + i * rr(0.28, 0.4); ctn(o, s, f, f * 0.7, 0.15, 0.26, 'sawtooth', 750, 1.5, 0, 8, 0.006); cnz(o, s, 0.12, 900, 1, 0.12); } return n * 0.4; }
+  };
+  const nightAt = hr => hr >= 21 || hr < 5;
+  // how often a beast calls at this hour (0: silent)
+  function callRate(a, S, C, hr) {
+    if (!C.rate) return 0;
+    const night = nightAt(hr), dusk = hr >= 19 || hr < 6;
+    if (S.day && night) return 0;
+    if (a.k === 'fox') return dusk ? 1 : 0;
+    if (a.k === 'red') return dusk ? 1.5 : 0.4;                                    // the stags roar at dusk and at night
+    if (S.farm) return night ? 0.25 : 1;
+    if (S.night) return night ? S.night : 1;
+    if (a.k === 'duck') return night ? 0.4 : 1;
+    if (a.k === 'dog') return a.look > 0.2 ? 3 : 0.5;                              // the dogs bark at the soldiers who pass
+    return 1;
+  }
+  const cbusy = now => { CS.until = CS.until.filter(u => u > now); return CS.until.length; };
+  const cmax = () => { const V = window.V3D_GFX; return V && V.get && V.get('shadows') === 'off' ? 2 : CALL_MAX; };
+  function callOne(a, h, alarm) {
+    const C = CALL[a.k], A = cgraph(); if (!A || !C || !C.g) return false;
+    const now = A.ac.currentTime, d = Math.hypot(a.x - h[0], a.y - h[1]);
+    const g = d >= CALL_FAR ? 0 : C.g / (1 + (d / CALL_NEAR) * (d / CALL_NEAR)) * (1 - d / CALL_FAR);
+    if (g < 0.02) return false;
+    if (cbusy(now) >= cmax()) { CS.log.capped++; return false; }
+    if (now < (CS.pause[a.k] || 0)) return false;
+    // the outlet: a lowpass that dulls a far call, the gain, the pan by the camera's right
+    const ac = A.ac, o = ac.createGain(); o.gain.value = g;
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 9000 / (1 + d / 25); lp.Q.value = 0.5;
+    o.connect(lp);
+    let pan = 0; const cam = VIEW() && VIEW().cam3;
+    if (cam) { const e = cam.matrixWorld.elements; pan = clamp(((a.x - h[0]) * e[0] + (a.y - h[1]) * e[2]) / (d + 6), -0.85, 0.85); }
+    if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; lp.connect(p); p.connect(A.bus); } else lp.connect(A.bus);
+    const t = now + 0.03, buf = C.file && !alarm ? cfile(C.file) : null;
+    let len;
+    if (buf) { const s = ac.createBufferSource(); s.buffer = buf; s.playbackRate.value = rr(0.94, 1.06); s.connect(o); s.start(t); len = buf.duration; CS.log.file++; }
+    else { len = VOICE[a.k](o, t, alarm); CS.log.synth++; }
+    CS.until.push(now + len + 0.1); CS.pause[a.k] = now + len + (alarm ? 1.5 : 3 + RND() * 4);
+    CS.log[alarm ? 'alarm' : 'idle']++; CS.log.by[a.k] = (CS.log.by[a.k] || 0) + 1;
+    return true;
+  }
+  // an alarm: when a wild beast starts to flee or to fly off (animalTick)
+  function alarmCall(a) { const C = CALL[a.k], h = WD().head(); if (C && C.alarm && RND() < C.alarm) callOne(a, h, true); }
+  function callTick(dt, h) {
+    CS.t -= dt; if (CS.t > 0) return; CS.t = 0.25;
+    if (!cgraph()) return;
+    const hr = hour();
+    for (const a of AN) {
+      if (a.st === 'dead' || a.st === 'gone' || a.st === 'fly' || a.st === 'flee') continue;
+      const S = SP[a.k], C = CALL[a.k], d = Math.hypot(a.x - h[0], a.y - h[1]);
+      if (!C || d > CALL_FAR * 0.8) continue;
+      const k = callRate(a, S, C, hr); if (!k) continue;
+      if (RND() < 0.25 * k / C.rate && callOne(a, h, false)) break;               // one new call a look at most
+    }
+  }
+
   function clear() {
     if (HUNT) dropMen(); HUNT = null; AN = []; first = true; spawnT = 0; CHUNKS = new Map(); cKey = null; want = []; IX = null; GROUNDS = null;
     if (G) { for (const k in G.plants) G.plants[k].count = 0; for (const k of KINDS) G.body[k].count = 0; G.legs.count = G.wings.count = 0; }
@@ -690,7 +815,7 @@
       if (!V2) V2 = new G.T3.Vector3();
       dt = Math.min(dt, 0.1); T += dt;
       const t1 = performance.now();
-      spawnTick(dt, h); animalTick(dt); huntTick(dt); draw(); plantTick(h);
+      spawnTick(dt, h); animalTick(dt); huntTick(dt); draw(); plantTick(h); callTick(dt, h);
       const dt1 = performance.now() - t1; PERF.n++; PERF.ms += dt1; PERF.max = Math.max(PERF.max || 0, dt1);
     };
   }
@@ -703,7 +828,7 @@
     near: (x, y, r) => AN.filter(a => a.st !== 'gone' && Math.hypot(a.x - x, a.y - y) < r).map(a => ({ k: a.k, name: SP[a.k].name, x: a.x, y: a.y, game: !!SP[a.k].game, a })),
     get grounds() { return grounds(); },
     reveal(g) { if (!g || !g.id) return false; const S = WS().seen, was = !!S[g.id]; S[g.id] = 1; WD().save(); return !was; },
-    stats: () => { const c = { _n: PERF.n, _card: !!(WD().cardOn && WD().cardOn()), _men: HUNT ? HUNT.men.map(m => Math.round(m.x) + ',' + Math.round(m.y)).join(' ') : '' }; for (const a of AN) c[a.k] = (c[a.k] || 0) + 1; const p = {}; if (G) for (const k in G.plants) p[k] = G.plants[k].count; return { animals: AN.length, kinds: c, plants: p, chunks: CHUNKS.size, ms: PERF.n ? +(PERF.ms / PERF.n).toFixed(3) : 0, build: PERF.build, max: +(PERF.max || 0).toFixed(1), hunt: HUNT ? HUNT.ph : null }; },
+    stats: () => { const c = { _n: PERF.n, _card: !!(WD().cardOn && WD().cardOn()), _men: HUNT ? HUNT.men.map(m => Math.round(m.x) + ',' + Math.round(m.y)).join(' ') : '' }; for (const a of AN) c[a.k] = (c[a.k] || 0) + 1; const p = {}; if (G) for (const k in G.plants) p[k] = G.plants[k].count; return { animals: AN.length, kinds: c, plants: p, chunks: CHUNKS.size, ms: PERF.n ? +(PERF.ms / PERF.n).toFixed(3) : 0, build: PERF.build, max: +(PERF.max || 0).toFixed(1), hunt: HUNT ? HUNT.ph : null, calls: Object.assign({}, CS.log, { by: Object.assign({}, CS.log.by) }) }; },
     // for the checks: one of each kind standing in a row (x, y: the first; h: the row's direction)
     _lineup(x, y, h = 0) { AN = []; KINDS.forEach((k, i) => { const a = { k, x: x + Math.cos(h) * i * 2.2, y: y + Math.sin(h) * i * 2.2, h: h + Math.PI / 2, st: 'idle', wait: 1e9, ph: 0, z: 0, sc: 1, gr: 0, fl: 0, look: 0, id: ++uid, tint: (TINTS[k] || ['#fff'])[1] || '#fff', hunted: true }; a.x0 = a.x; a.y0 = a.y; AN.push(a); }); spawnT = 1e9; },
     SP, _an: () => AN, _ix: () => index(), _gen: (i, j) => genChunk(i, j)

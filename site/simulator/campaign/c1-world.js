@@ -112,6 +112,33 @@
   // were, and near the ends.
   const hash = (i, k = 0) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
   // step: the spacing of the points (m); ends: the length over which the swing fades in at each end (m)
+  // the drawing's smallest radius per look of way (roads3d.js SPEC.rmin)
+  const RMIN = { high: 28, road: 15, lane: 9, track: 6, path: 3.5 };
+  // the nearest point of a block's main road within `max` m of p: { d, q } or null
+  function nearMainLine(roads, p, max) {
+    let best = null;
+    for (const r of roads) if (r.block && r.kind === 'main') for (let i = 1; i < r.pts.length; i++) {
+      const a = r.pts[i - 1], b = r.pts[i], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)), q = [a[0] + dx * t, a[1] + dy * t], d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (d < max && (!best || d < best.d)) best = { d, q };
+    }
+    return best;
+  }
+  // rounds the corner at P[i] to a bend of radius about R: the line is cut at the tangent length either side (across
+  // shorter segments if need be, never past the two ends) and joined by a quadratic curve through the corner, a point
+  // every 2 m; a corner of under 25 degrees is left as it is
+  function fillet(P, i, R) {
+    if (i < 1 || i > P.length - 2) return P;
+    const c = P[i], a = P[i - 1], b = P[i + 1], ux = c[0] - a[0], uy = c[1] - a[1], vx = b[0] - c[0], vy = b[1] - c[1];
+    const lu = Math.hypot(ux, uy) || 1, lv = Math.hypot(vx, vy) || 1, th = Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / (lu * lv))));
+    if (th < 25 * Math.PI / 180) return P;
+    const len = (from, dir) => { let s = 0; for (let j = from; j + dir >= 0 && j + dir < P.length; j += dir) s += Math.hypot(P[j + dir][0] - P[j][0], P[j + dir][1] - P[j][1]); return s; };
+    const t = Math.min(R * Math.tan(th / 2), 0.8 * len(i, -1), 0.8 * len(i, 1));
+    const walk = (dir) => { let s = 0, j = i; for (;;) { const n = P[j + dir], d = Math.hypot(n[0] - P[j][0], n[1] - P[j][1]); if (s + d >= t) { const f = (t - s) / (d || 1); return { j, q: [P[j][0] + (n[0] - P[j][0]) * f, P[j][1] + (n[1] - P[j][1]) * f] }; } s += d; j += dir; } };
+    const A = walk(-1), B = walk(1), n = Math.max(2, Math.ceil(2 * t / 2)), arc = [];
+    for (let k = 0; k <= n; k++) { const s = k / n, w0 = (1 - s) * (1 - s), w1 = 2 * s * (1 - s), w2 = s * s; arc.push([w0 * A.q[0] + w1 * c[0] + w2 * B.q[0], w0 * A.q[1] + w1 * c[1] + w2 * B.q[1]]); }
+    return P.slice(0, A.j).concat(arc, P.slice(B.j + 1));
+  }
   function bend(pts, amp, waves, keep, step = 16, ends = 50) {
     const out = []; let s0 = 0; const Ltot = pts.slice(1).reduce((t, b, i) => t + Math.hypot(b[0] - pts[i][0], b[1] - pts[i][1]), 0);
     for (let i = 1; i < pts.length; i++) {
@@ -241,11 +268,19 @@
     for (const r of out.roads) if (!r.block) for (const end of [0, 1]) {
       const k = end ? r.pts.length - 1 : 0, p = r.pts[k]; let best = null, bd = 60;   // (the last index is read after the first end has grown)
       for (const e of ends) { const d = Math.hypot(e[0] - p[0], e[1] - p[1]); if (d < bd) { bd = d; best = e; } }
+      // (14 December 2026) an end that already lies within 15 m of a block's main road meets it there, at the nearest
+      // point of its line, and is not carried along beside it to that road's far end: the lane east of the Wervicq block
+      // ran 55 m parallel to the block's road, 8 m from it, to reach its end at (2100, 448)
+      const side = nearMainLine(out.roads, p, 15); if (best && side && side.d + 1 < bd) { best = side.q; bd = side.d; }
       if (best && bd > 1) {
         if (k === 0) r.pts.unshift(best.slice()); else r.pts.push(best.slice());
         // no hook: the points next to the new end that the way would turn back through (more than 100 degrees), or that lie within 15 m of it, go
         const back = (a, b, c) => { const ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1]; return (ux * vx + uy * vy) / ((Math.hypot(ux, uy) * Math.hypot(vx, vy)) || 1) < -0.17; };
         for (let n = 0; n < 6 && r.pts.length > 3; n++) { const Q = r.pts, i = k === 0 ? 1 : Q.length - 2; if (!back(Q[i - 1], Q[i], Q[i + 1]) && !(Math.hypot(Q[i][0] - Q[k === 0 ? 0 : Q.length - 1][0], Q[i][1] - Q[k === 0 ? 0 : Q.length - 1][1]) < 15)) break; Q.splice(i, 1); }
+        // (14 December 2026) the corner where the way turns onto its new end is rounded in the data, to the drawing's own
+        // smallest radius for its look: the drawing (roads3d.js relax) eased it while the column walked the sharp corner,
+        // 2 to 4 m off the drawn road (Louvain east, west of Wervicq, east of the Wervicq block)
+        r.pts = fillet(r.pts, k === 0 ? 1 : r.pts.length - 2, 1.3 * (RMIN[r.look] || 15));
       }
     }
     naturalWays(out, taken, riverD);

@@ -370,7 +370,7 @@
     const m = new T3.MeshPhongNodeMaterial({ color: '#5d8c8a', specular: '#3a3934', shininess: 34, flatShading: true, transparent: !opaque, opacity: 0.94, side: T3.DoubleSide });
     if (!K.ANIM) return m;
     const { Fn, vec2, vec3, vec4, float, floor, fract, step, sin, smoothstep, normalize, positionWorld, normalFlat, cameraViewMatrix,
-      cameraPosition, reflect, dot, max, min, abs, pow, mix, attribute, uniform, clamp } = T3.TSL;
+      cameraPosition, reflect, dot, max, min, abs, pow, mix, attribute, uniform, clamp, mod, If } = T3.TSL;
     const { uTime, uWater, uRefl } = K.ANIM;
     const wCell = Fn(() => {                                                // triangles of a grid turned 30 degrees, about 1.6 m a side
       const q = positionWorld.xz.div(1.6), p = vec2(q.x.mul(0.866).add(q.y.mul(0.5)), q.x.mul(-0.5).add(q.y.mul(0.866))), f = fract(p);
@@ -394,13 +394,40 @@
       return streak.mul(smoothstep(0.15, 0.6, depth)).mul(run).mul(uWater); };
     const froth = () => { const wc = wCell(); return clamp(foam.mul(sin(wc.x.mul(3.1).add(wc.y.mul(1.7)).add(uTime.mul(4))).mul(0.25).add(0.85)), 0, 1); };
     const body = () => { const d = clamp(depth, 0, 1); return mix(mix(cEdge, cShal, smoothstep(0, 0.18, d)), mix(cMid, cDeep, smoothstep(0.55, 1, d)), smoothstep(0.15, 0.55, d)); };
+    // The glints (open-world immersion, 14 December 2026: the canals' «light glints»; one shader, so the rivers, the
+    // canals, the moats, the ponds and the sea all have them). A second, finer grid of triangles (about 0.36 m, turned
+    // 17 degrees against the facets) gives each small triangle a ripple normal that sways on its own (two slow
+    // oscillations of random speed and phase, up to about 45 degrees). A triangle flashes while its normal crosses the
+    // half-vector between the view and the sun (K.SKY.dir, which follows the hour and turns to the moon at night), so
+    // a few triangles at a time light up and go out again, more of them towards the sun's mirror path. Their colour is
+    // the sun's (K.SKY.sun: pale gold by day, orange at dusk); at night a faint cool moonlight; none under an overcast
+    // sky (K.SKY.cover, rain). Held down near the banks, in foam and with distance (where so small a triangle would
+    // shimmer). Only with the water's movement and its reflection on (gfx.water and gfx.reflect): a real branch on the
+    // uniforms, so the Baixa preset (both off) does not compute them.
+    const SK = K.SKY, uCover = uniform(0.45).onRenderUpdate(() => (K.SKY && K.SKY.cover != null ? K.SKY.cover : 0.45));
+    const glint = () => {
+      const q = positionWorld.xz.div(0.36), p = vec2(q.x.mul(0.956).add(q.y.mul(0.292)), q.x.mul(-0.292).add(q.y.mul(0.956))), f = fract(p);
+      const c = mod(floor(p).add(step(f.x, f.y).mul(vec2(0.5, 0.37))), 289);   // (kept small: sin of a large argument loses its precision)
+      const h1 = fract(sin(dot(c, vec2(127.1, 311.7))).mul(43758.5)), h2 = fract(sin(dot(c, vec2(269.5, 183.3))).mul(43758.5)), h3 = fract(sin(dot(c, vec2(419.2, 371.9))).mul(43758.5));
+      const jx = sin(uTime.mul(h1.mul(0.9).add(0.5)).add(h2.mul(6.283))), jz = sin(uTime.mul(h2.mul(0.8).add(0.45)).add(h3.mul(6.283)).add(1.7));
+      const n = normalize(vec3(jx, 1, jz)), v = normalize(cameraPosition.sub(positionWorld)), hv = normalize(v.add(SK.dir));
+      const spark = smoothstep(0.9965, 0.9993, dot(n, hv)).mul(step(0.55, h1)).mul(pow(hv.y, 2).mul(0.6).add(0.4));   // nearly half the triangles can flash; more towards the sun's mirror path
+      const dist = positionWorld.sub(cameraPosition).length();
+      const keep = smoothstep(0.08, 0.35, depth).mul(float(1).sub(froth())).mul(smoothstep(170, 70, dist)).mul(float(1).sub(smoothstep(0.62, 0.95, uCover)));
+      const light = SK.sun.mul(float(1).sub(SK.night).mul(0.6)).add(vec3(0.62, 0.68, 0.8).mul(SK.night.mul(0.12))).mul(smoothstep(0.02, 0.14, SK.dir.y));
+      return light.mul(spark.mul(keep));
+    };
     m.colorNode = Fn(() => {
       const L = look(), wv = L.w1;
       const hc = fract(sin(dot(wCell(), vec2(12.9898, 78.233))).mul(43758.5)).sub(0.5);   // each facet its own shade: no regular lattice on the sea
       const c = body().mul(uWater.mul(0.045).mul(wv).add(hc.mul(0.05)).add(1)).add(vec3(0.035, 0.04, 0.035).mul(current()));   // facets a shade lighter or darker, and the current
       return mix(c, vec3(0.86, 0.89, 0.86), froth()).mul(float(1).sub(L.fres.mul(0.55).mul(uRefl)));
     })();
-    m.emissiveNode = Fn(() => { const L = look(); return L.refl.mul(L.fres.mul(0.7)).mul(uRefl).mul(float(1).sub(froth().mul(0.6))).add(vec3(0.06, 0.065, 0.06).mul(current())); })();
+    m.emissiveNode = Fn(() => {
+      const L = look(), e = L.refl.mul(L.fres.mul(0.7)).mul(uRefl).mul(float(1).sub(froth().mul(0.6))).add(vec3(0.06, 0.065, 0.06).mul(current())).toVar();
+      if (SK) If(uWater.mul(uRefl).greaterThan(0.5), () => { e.addAssign(glint()); });   // the glints (above): off on Baixa
+      return e;
+    })();
     if (!opaque) m.opacityNode = float(0.94).mul(mix(1, smoothstep(0, 0.45, shore), uRefl));
     return m;
   }
@@ -826,7 +853,7 @@
     // the open world's boulders (campaign/c1-world.js): on the Ardennes heights, by the walls, in the fields
     { const RK = L && (L.rocks || (L.world && window.WALK_OPEN && WALK_OPEN.mon1 && WALK_OPEN.mon1.rocks)); if (RK) { const RR = seeded(401); for (const [x, y, sz] of RK) if (!(window.V3D_FORT && V3D_FORT.covers(x, y, L))) parts.push(bankRock(RR, x, y, sz)); } }   // the walk's own (the depot's escarpment)
     if (L && L.vauban) fortress(L.vauban, parts);                           // the depot's fortress of Longwy-Haut
-    if (L && L.world) causeways(items, parts);
+    if (L && L.world && !window.V3D_ROADS) causeways(items, parts);       // (roads3d.js lays them on its drawn line when it is there)
     buildMarsh(items, root, parts);
     // a large map: one mesh per 96 m cell (V3D_PERF, perf3d.js), so that each is culled on its own; it was one mesh of
     // the whole open world (about 2.6 million triangles, drawn in every pass of every frame)

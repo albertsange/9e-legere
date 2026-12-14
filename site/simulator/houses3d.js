@@ -1744,7 +1744,7 @@
   // ---------- 9. Public: make, stream, nest ----------
   const live = [];                                                          // every house made since the last begin()
   let MATR = null, NEAR = 190, budgetMs = 5, lastScan = 0, queue = [], linked = false, STATS = { made: 0, full: 0, msFar: 0, msFull: 0, trisFull: 0, trisFar: 0 };
-  function begin(mat, L) { MATR = mat; LV = L || null; live.length = 0; queue = []; lastScan = 0; linked = false; STATS = { made: 0, full: 0, msFar: 0, msFull: 0, trisFull: 0, trisFar: 0 }; PLANS.clear(); }
+  function begin(mat, L) { MATR = mat; LV = L || null; live.length = 0; NESTG = null; queue = []; lastScan = 0; linked = false; STATS = { made: 0, full: 0, msFar: 0, msFull: 0, trisFull: 0, trisFar: 0 }; PLANS.clear(); }
   // the house's object: a group with its far mesh at once; the full mesh is added by stream() or full()
   function make(o, kind, region, Lx, Lz, opts) {
     const t0 = performance.now();
@@ -2009,9 +2009,31 @@
     const t0 = performance.now();
     while (queue.length && performance.now() - t0 < budgetMs) full(queue.shift()[1], true);
   }
-  function nest(o) {                                                         // where a stork's nest sits on the ridge (wildlife.js)
-    for (const kind of ['house', 'barn', 'church']) { const P = PLANS.get(seedOf(o) + ':' + kind); if (P && P.cover) return { e: Math.min(P.Lx * 0.32, Math.max(0, P.xr - 0.35)), h: P.ridge + (P.cover === 'thatch' ? 0.25 : 0.1), x: P.flip ? -P.body.cx : P.body.cx }; }
-    return null;
+  // Where a stork's nest sits on the ridge (wildlife.js), checked by eye on the v4 roofs (14 December 2026). The plan
+  // read is the house's current one (after link(): a terraced town house is planned again, so link() runs first). The
+  // nest stands on the ridge cap (its top: ridge + lift + radius, as roof() draws it), at least 0.95 m inside the ridge's
+  // end (the nest's twigs reach 0.62 m: nothing hangs over a gable, a hip or a parapet), on the half of the ridge away
+  // from the chimney and clear of it and of a town hall's cupola; a roof with no such place has no nest (null). The
+  // result is in world terms: x, y (the map's plane), base (the height of the nest's underside), yaw (the ridge's
+  // direction); e, h and x0 are the same place in the house's own terms.
+  let NESTG = null;                                                          // the houses by their seed (o may be a copy of the item)
+  function nest(o) {
+    if (!linked && live.length) link();
+    if (!NESTG || NESTG.n !== live.length) { NESTG = new Map(); NESTG.n = live.length; for (const q of live) if (q.userData.house) NESTG.set(seedOf(q.userData.house.o), q); }
+    const g = NESTG.get(seedOf(o));
+    const H = g && g.userData.house, P = H && H.P;
+    if (!P || !P.cover || !P.ridge || P.kind === 'ruin' || P.kind === 'church') return null;
+    const { cx, cz } = P.body, end = P.xr - 0.95;
+    if (end < 0) return null;
+    const C = P.chimney, sg = C ? (C.x >= cx ? -1 : 1) : (seedOf(o) % 2 ? 1 : -1);
+    let lx = cx + sg * Math.min(P.Lx * 0.3, end);
+    if (C && Math.abs(lx - C.x) < C.w / 2 + 0.85) return null;                 // a short ridge (a hip): the chimney takes it
+    if (P.civic === 'hall' && Math.abs(lx - cx) < 1.4) return null;            // the cupola astride the middle of the ridge
+    const cover = P.cover, lift = cover === 'thatch' ? 0.3 : 0.05, capR = cover === 'thatch' ? 0.24 : 0.17;
+    const h = P.ridge + lift + capR - 0.08;                                    // sunk a little into the cap, not into the roof
+    const a = g.rotation.y, c = Math.cos(a), sn = Math.sin(a);
+    return { x: g.position.x + lx * c + cz * sn, y: g.position.z - lx * sn + cz * c, base: g.position.y + h, yaw: a,
+      e: lx - cx, h, x0: cx, z0: cz, cover };
   }
 
   window.V3D_HOUSES = { begin, make, full, all, link, tick, nest, plan, millParts, mills: () => MILLS.map(m => Object.assign({}, m)), free: (x, y, m, self) => FREE ? FREE(x, y, m, self) : true, buildGeometry, rng, seedOf, MIX, get stats() { return Object.assign({ live: live.length, queue: queue.length }, STATS); }, set near(v) { NEAR = v; }, set budget(v) { budgetMs = v; } };

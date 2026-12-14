@@ -1,8 +1,8 @@
 // 9e Simulator · web3d prototype: the errands of the open world (docs/OPEN_WORLD_NEXT_LEVEL.md §6; owner, 4 December
 // 2026: "no veig masses missions, m'agradaria que n'hi hagues mes").
 //
-// A data-driven errand engine, beside people.js's four hand-made errands (the lost cow, the letter for Namur, the sick
-// child and the harvest), which keep their own words and code.
+// A data-driven errand engine for every errand of the open world, the first four too (the lost cow, the letter for Namur,
+// the sick child and the harvest, written in people.js until 14 December 2026 and moved here with their own words).
 // - Each errand (QDEF below) has a giver (a country person in a town or at a farm, or an officer at a post of the army),
 //   the giver's words, its steps, its reward (sous, morale, bread, things for the inventory) and its rumour (the line
 //   the taverns tell). Some lead to a second one (next), some wait for another (need) or for the campaign (after,
@@ -11,13 +11,15 @@
 //   person or an object in the country, marked roughly), hunt (game, pelts, a tusk: the hunt of wildlife.js), gather
 //   (mushrooms, herbs, firewood: the pick-ups of items.js), scout (climb viewpoints and report) and help (hours of work).
 // - Steps: talk (to the giver g or the receiver r), find (the target x: Halte and E beside it), have (ITEMS.count),
-//   view (a viewpoint climbed: W.views) and time (hours of work, done in the giver's talk, by day).
+//   view (a viewpoint climbed: W.views) and time (hours of work, done in the giver's talk, by day); and, for the first
+//   four errands, near, lead and buy (see OLD below).
 // - The people of the errands are figures of web3d.js's civilians (level.civils), as people.js's are: they stand at
 //   their door, at the farm or by the officers' post, and turn to face the column when it comes near. They are drawn
 //   only within reach of the company. Talks go through journal.js's talk box (window.DLG); the diary lists the errands
 //   through JOURNAL.quest; the marks over the view, on the compass, the minimap and the map come from the spot provider.
 // - window.QUESTS: list(), active(), rumour(town) (reveals one errand), board(town) (two or three errands posted at the
-//   tavern), accept(id) (taken from the notice board), reveal(id), defs.
+//   tavern), accept(id) (taken from the notice board), reveal(id), defs; for people.js, townTalk(P, back) and
+//   townWants(P) (an errand taken by any neighbour of a town) and wares(S), bought(w) (an errand's ware at a shop).
 // The state is kept in the world's save (W.quests[id] = { s: 'on' | 'done', i: the step, known }). The texts are in
 // Catalan; the English goes to i18n/en.json. Nothing here touches the web game's rules.
 (() => {
@@ -31,6 +33,10 @@
   const rng = seed => { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; };
   const hour = () => { const h = WD().state().hour % 24; return h < 0 ? h + 24 : h; };
   const ico = (k, px) => (window.PICTO ? PICTO.svg(k, px) : '');
+  // the way from a person to a point, in words (shops.js): «cap al nord», «a uns 300 metres»
+  const dirTo = (A, q) => SH().dirName(q[0] - A.x, q[1] - A.y);
+  const cap = d => d.startsWith('el ') ? 'al ' + d.slice(3) : 'a ' + d;
+  const mTo = (A, q) => SH().metres(Math.hypot(q[0] - A.x, q[1] - A.y));
 
   // ---------- the errands ----------
   // g: the giver, r: the receiver (deliver), x: what is to be found ({ obj: true } for a thing, else a person).
@@ -268,6 +274,76 @@
       back: ['Pochet! Viu i amb les dues cames. Al cirurgià, i d\'aquí a un mes, a la línia. Gràcies, chasseurs.'],
       rw: { mor: 8 }, rum: 'El comandant del 9e busca qui vagi a buscar un ferit que es va quedar als masos del sud d\'Hondschoote.' }
   ];
+  // ----- the first four errands (written in people.js until 14 December 2026; their words, steps and rewards unchanged) -----
+  // Their givers were any farmer, washerwoman or neighbour of the town; they are now named people standing at a door of
+  // that town, as every other giver. The letter for Namur is still taken by any neighbour of Namur (r: { any }), in
+  // people.js's talk (QUESTS.townTalk). Old saves (W.errands) are mapped onto W.quests by migrate() below. The extra
+  // fields they use: acc2 (the giver's words once accepted), fav (Biberon's words then), late (the words out of hours),
+  // lblB (the answer that brings the thing back), quote, text and rwT (the diary's), foundEnd (found has its own last
+  // line), and the steps near (done while the company is within r of an actor, a place or a shop), lead (a beast led
+  // on a rope behind the last file to a place) and buy (a ware bought at a shop, offered there while the step is due).
+  // old: true keeps them out of genLocal's count, so that the errands made for those towns stay the same.
+  const OLD = [
+    { id: 'vaca', old: true, kind: 'find', cat: 'encarrec', reg: 'Avesnois', t: 'La vaca perduda',
+      g: { at: 'w7:maroilles', role: 'farmer', uni: 'cvb', n: 'Jean-Baptiste Dubois', r: 'pagès' },
+      x: { beast: 'lostCow', kind: 'cow', n: 'La vaca', r: 12, ir: 70, exact: true, hint: 'La Blanqueta, la vaca perduda: fes <b>Halte</b> i prem <b>E</b> per lligar-la.' },
+      ask: ['Ai, soldats, que Déu us envia! Aquesta matinada la meva vaca, la Blanqueta, ha trencat la tanca i ha fugit pels prats.', 'És blanca, amb una esquella al coll. Jo no puc deixar la masia sola, amb tanta tropa pels camins… Me la tornaríeu? Us pagaria amb formatge de Maroilles, del bo.'],
+      acc: '«La buscarem. Cap on ha tirat?»',
+      acc2: [A => { const q = beastAt('vaca') || [A.x, A.y]; return 'Cap ' + cap(dirTo(A, q)) + ', a uns ' + mTo(A, q) + ' metres, pels prats de fora del poble. Quan la trobeu, lligueu-la amb una corda: us seguirà darrere l\'última fila.'; }],
+      fav: 'Capità, això no és una ordre: és un favor, i és nostre si el volem fer. L\'he apuntat al diari (tecla L). La brúixola marca la vaca amb ❗: hi anem, fem Halte al seu costat i premem E per lligar-la.',
+      quote: 'La Blanqueta s\'ha escapat del prat aquesta matinada. És blanca, amb una esquella al coll.',
+      text: 'Un pagès de Maroilles ha perdut la vaca. Pastura tota sola en un prat de fora del poble. Cal lligar-la i tornar-la a casa: un chasseur la porta amb una corda i segueix l\'última fila.',
+      steps: [{ k: 'near', a: 'x', r: 14, d: 'Trobar la Blanqueta als prats de fora de Maroilles (❗ a la brúixola).' },
+        { k: 'find', a: 'x', d: 'Fer Halte al seu costat i prémer E per lligar-la.' },
+        { k: 'lead', to: 'w7:maroilles', say: 'Ja som a Maroilles amb la Blanqueta. Ara busquem el pagès i hi parlem (E): ens deu un formatge.', d: 'Tornar a Maroilles amb la vaca: segueix l\'última fila.' },
+        { k: 'talk', a: 'g', d: 'Parlar amb el pagès (E) per tornar-li.' }],
+      found: ['Aquí la tenim: la Blanqueta! En Lefon li lliga una corda a les banyes i la vaca segueix l\'última fila.', 'Ara, cap a Maroilles: la brúixola hi marca ❗. Quan hi siguem, parlem amb el pagès (E).'], foundEnd: true,
+      rem: A => { const c = beastAt('vaca'); return c && stepAt(Q.vaca) < 2 ? 'Encara no l\'heu trobada? Mireu cap ' + cap(dirTo(A, c)) + ', a uns ' + mTo(A, c) + ' metres. És blanca i porta esquella.' : 'Ja la porteu? Que no s\'escapi, que és més tossuda que un sergent.'; },
+      lblB: '«Us portem la Blanqueta.»',
+      back: ['La Blanqueta! Que Déu us ho pagui… i jo també: aquí teniu formatge de Maroilles. Fa pudor, però alimenta.'],
+      rw: { pa: 2, mor: 4 }, rwT: 'Formatge de Maroilles: 2 racions de pa i +4 de moral.' },
+    { id: 'carta', old: true, kind: 'deliver', reg: 'Ardenes', t: 'Una carta per a Namur',
+      g: { at: 'givet', role: 'washer', f: 1, uni: 'cvw', n: 'Barbe Gilson', r: 'bugadera' },
+      r: { at: 'namur', any: true },
+      ask: ['Soldats, aneu cap al nord, cap a Namur? El meu fill és vicari a l\'església de Sant Joan Baptista, allà.', 'El correu ja no passa per la Meuse i ell no sap si som vius. Li portaríeu aquesta carta? A Namur, qualsevol veí sabrà on trobar-lo.'],
+      acc: '«Li portarem. Doneu-me-la.»',
+      acc2: ['Déu us ho pagui. Guardeu-la dins la casaca, que no es mulli.'],
+      fav: A => { const to = placeOf('namur'); return 'Una carta per a Namur, capità. És un encàrrec, no una ordre: quan hi passem, la donem a qualsevol veí. Ho tens al diari (L), i la brúixola marca Namur amb ❗' + (to ? ', a uns ' + mTo(A, [to.x, to.y]) + ' metres' : '') + '.'; },
+      quote: 'El meu fill és vicari a Sant Joan Baptista, a Namur. Doneu-li aquesta carta: és tot el que li puc dir, que som vius.',
+      text: 'Una dona de Givet no pot escriure al seu fill perquè el correu ja no passa. La carta l\'ha de rebre qualsevol veí de Namur, que la farà arribar al vicari.',
+      steps: [{ k: 'near', place: 'namur', r: 200, d: 'Marxar fins a Namur (❗ a la brúixola).' },
+        { k: 'talk', a: 'r', d: 'Fer Halte prop d\'un veí de Namur i donar-li la carta (E).' }],
+      rem: 'Encara la porteu? A Namur, a qualsevol veí. Que Déu us guiï.',
+      lbl: '«Portem una carta de Givet per al vicari.»',
+      rcv: ['Una carta de Givet? És de la mare del vicari! L\'hi duré de seguida. Teniu, per al camí: no és gaire, però és de cor.'],
+      rw: { mor: 5, sous: 3 }, rwT: '+5 de moral i 3 sous.' },
+    { id: 'nen', old: true, kind: 'fetch', reg: 'Entre-Sambre-et-Meuse', t: 'La nena malalta',
+      g: { at: 'int1:sautour', role: 'washer', f: 1, uni: 'cvx', n: 'Jeanne Martin', r: 'bugadera' },
+      ask: ['Soldats… perdoneu que us aturi. La meva petita crema de febre des de fa tres dies, i no menja.', 'A Philippeville hi ha un cirurgià de l\'exèrcit que té escorça de quina, el remei per a les febres. Jo no la puc deixar sola. Si me\'n portéssiu una mica…'],
+      acc: '«Hi anirem. Quant costa?»',
+      acc2: ['Dos sous, com a molt. No us els puc tornar ara… però Déu sí, que ho veu tot.'],
+      fav: 'Capità, és un encàrrec, no una ordre. Tres passos: al cirurgià de Philippeville, comprar l\'escorça de quina (2 sous), i tornar-la aquí, a Sautour. Ho tens al diari (L), amb ❗ a la brúixola.',
+      quote: 'La meva petita crema de febre des de fa tres dies. A Philippeville hi ha un cirurgià que té escorça de quina.',
+      text: 'Una mare de Sautour no pot deixar la filla malalta. L\'escorça de quina, el remei per a les febres, la ven el cirurgià de l\'exèrcit de Philippeville.',
+      steps: [{ k: 'near', shop: 'surgeon', from: 'int1:sautour', r: 40, d: 'Anar al cirurgià de Philippeville (❗ a la brúixola).' },
+        { k: 'buy', shop: 'surgeon', from: 'int1:sautour', ware: 'remei', buy: 'Escorça de quina per a la nena de Sautour', price: 2, d: 'Fer Halte davant del cirurgià, prémer E i comprar l\'escorça de quina (2 sous).' },
+        { k: 'talk', a: 'g', d: 'Tornar a Sautour i donar-la a la mare (E).' }],
+      rem: 'El cirurgià és a Philippeville. Correu, que la nena no millora.',
+      lblB: '«Us portem l\'escorça de quina.»',
+      back: ['Escorça de quina! Ara sí que s\'adormirà tranquil·la. No us oblidaré mai, a vosaltres els blaus.'],
+      rw: { mor: 8 }, rwT: '+8 de moral.' },
+    { id: 'collita', old: true, kind: 'help', reg: 'Brabant', t: 'La collita', hours: [7, 18],
+      g: { at: 'w2:tirlemont', role: 'farmer', uni: 'cvb', n: 'Pieter Peeters', r: 'pagès' },
+      ask: ['El blat ja és a punt i els meus fills són a l\'exèrcit… de l\'emperador, per desgràcia. Sol no el segaré mai a temps.', 'Si teniu dues hores i braços, us donaré pa per a tres dies. És feina de seguida: lligar garbes al camp del costat.'],
+      acc: '«Som-hi: dues hores de garbes.»',
+      late: 'Ara no, que no s\'hi veu. Torneu entre les set del matí i les quatre de la tarda.',
+      quote: 'El blat està a punt i els meus fills són a l\'exèrcit. Si teniu dues hores i braços…',
+      text: 'Un pagès de Tirlemont necessita mans per lligar garbes. Es fa de seguida, de dia: la companyia hi passa dues hores.',
+      steps: [{ k: 'time', h: 2, d: 'Lligar garbes dues hores al camp del pagès (de 7 a 16 h).' }],
+      work: 'La companyia lliga garbes dues hores al sol. Els homes tornen cansats, amb pa per a tres dies i rient:',
+      rw: { pa: 4, mor: 5, fat: 15 }, rwT: '3 dies de pa (4 racions) i +5 de moral; +15 de fatiga.' }
+  ];
+  for (const q of OLD) QDEF.push(q);
   const Q = {}; for (const q of QDEF) Q[q.id] = q;
 
   // ---------- the local errands (owner, 9 December 2026) ----------
@@ -550,7 +626,7 @@
     const viewOf = p => views.some(v => Math.hypot(v.x - p.x, v.y - p.y) < 90);
     // how many each town has already
     const have = {};
-    for (const q of QDEF) { const a = q.g && !q.g.same && q.g.at; if (!a || a.startsWith('post@')) continue; const id = a.includes('@') ? a.split('@')[1].split(',')[0] : a; have[id] = (have[id] || 0) + 1; }
+    for (const q of QDEF) { const a = q.g && !q.g.same && q.g.at; if (!a || a.startsWith('post@') || q.old) continue; const id = a.includes('@') ? a.split('@')[1].split(',')[0] : a; have[id] = (have[id] || 0) + 1; }
     const ctx = (p, p2, seed, bio) => {
       const R = rng(seed), F = NM[FLEM[regOf(p)] || (!regOf(p) && flem(bio)) ? 'fl' : 'wa'], v = { T: p.name, T2: p2 ? p2.name : '' };
       const pick = L => L[Math.floor(R() * L.length)];
@@ -607,7 +683,19 @@
 
 
   // ---------- the state ----------
-  const ST_ = () => { const W = WD().state(); if (!W.quests) W.quests = {}; return W.quests; };
+  const ST_ = () => { const W = WD().state(); if (!W.quests) W.quests = {}; if (W.errands || W.errGiver) migrate(W); return W.quests; };
+  // old saves: people.js kept its four errands in W.errands (id: '' | 'on' | 'got' | 'home' | 'done') and their givers
+  // in W.errGiver. They are mapped once onto W.quests, at the step each state stands for, and the old records removed.
+  const OLDSTEP = { vaca: { on: 0, got: 2, home: 3 }, carta: { on: 0 }, nen: { on: 0, got: 2 }, collita: { on: 0 } };
+  function migrate(W) {
+    const R = W.quests, E = W.errands || {};
+    for (const id in E) {
+      const st = E[id], q = Q[id]; if (!q || !st || (R[id] && R[id].s)) continue;
+      if (st === 'done') R[id] = Object.assign(R[id] || {}, { s: 'done', i: q.steps.length, seen: q.steps.length, known: 1 });
+      else if (OLDSTEP[id] && OLDSTEP[id][st] != null) { const i = OLDSTEP[id][st]; R[id] = Object.assign(R[id] || {}, { s: 'on', i, seen: i, known: 1 }); }
+    }
+    delete W.errands; delete W.errGiver; WD().save();
+  }
   const rec = id => ST_()[id] || null;
   const save = () => WD().save();
   const done = id => !!(rec(id) && rec(id).s === 'done');
@@ -689,7 +777,12 @@
     ACT = []; USED = []; PARTS = new Map();
     for (const q of QDEF) for (const key of ['g', 'r', 'x']) if (q[key]) { const r = refOf(q, key); if (!PARTS.has(r)) PARTS.set(r, []); PARTS.get(r).push({ q, key }); }
     for (const q of QDEF) for (const key of ['g', 'r', 'x']) {
-      const a = q[key]; if (!a || a.same) continue;
+      const a = q[key]; if (!a || a.same || a.any) continue;
+      if (a.beast) {                                                       // an animal of the country (bindBeasts finds it)
+        const L = D()[a.beast]; if (!L) continue;
+        ACT.push({ q, key, rid: q.id + '.' + key, def: a, x: L[0], y: L[1], h: 0, h0: 0, role: 'beast', name: a.n, rl: '', beast: true, ref: null, on: false, vis: false });
+        continue;
+      }
       const pos = locate(a.at, hashS(q.id + '.' + key) % 997); if (!pos) continue;
       USED.push(pos);
       ACT.push({ q, key, rid: q.id + '.' + key, def: a, x: pos[0], y: pos[1], h: pos[2] || 0, h0: pos[2] || 0, uni: a.uni || 'cvl', f: !!a.f, sc: a.sc, role: a.role || 'walker', name: a.n, rl: a.r || '', obj: !!a.obj, on: false, vis: false });
@@ -701,9 +794,23 @@
   function stepAt(q) {
     const r = rec(q.id); if (!r || !r.s) return -1; if (r.s === 'done') return q.steps.length;
     let i = r.i || 0;
-    while (i < q.steps.length) { const s = q.steps[i]; if (s.k === 'have' && IT() && IT().count(s.it) >= s.n) i++; else if (s.k === 'view' && viewDone(s)) i++; else break; }
+    while (i < q.steps.length) { const s = q.steps[i]; if (s.k === 'have' && IT() && IT().count(s.it) >= s.n) i++; else if (s.k === 'view' && viewDone(s)) i++; else if (s.k === 'near' && nearDone(q, s)) i++; else break; }
     return i;
   }
+  // the first step from the one reached that is not a near step (what may be done now, wherever the company is)
+  const dueAt = q => { const r = rec(q.id); if (!r || r.s !== 'on') return -1; let i = r.i || 0; while (q.steps[i] && q.steps[i].k === 'near') i++; return i; };
+  const placeXY = id => { const p = placeOf(id); return p ? [p.x, p.y] : null; };
+  const shopFrom = s => { const p = placeXY(s.from) || WD().head(), S = SH() && SH().nearestShop(s.shop, p); return S ? [S.x, S.y] : null; };
+  // where a near step's place is: an actor (the lost cow), a town or a shop
+  function nearTarget(q, s) {
+    if (s.a) { const A = actor(q, s.a); return A ? [A.x, A.y] : null; }
+    if (s.place) return placeXY(s.place);
+    if (s.shop) return shopFrom(s);
+    return null;
+  }
+  function nearDone(q, s) { const p = nearTarget(q, s), t = WD().head(); return !!(p && Math.hypot(p[0] - t[0], p[1] - t[1]) < s.r); }
+  // where a beast of an errand is (the lost cow), or null
+  function beastAt(id) { const A = Q[id] && actor(Q[id], 'x'); return A && A.ref ? [A.ref.x, A.ref.y] : null; }
   const viewDone = s => { const v = viewNear(s.near); return !!(v && WD().state().views[v.id]); };
   const curStep = q => q.steps[stepAt(q)] || null;
   const hourOk = A => { const h = hour(); return A.role === 'soldier' || (h >= 6 && h < 21.5); };
@@ -711,7 +818,7 @@
   // town), by day (the officers at all hours); a receiver once his errand is taken; the thing or person to find at its step
   function wanted(A) {
     for (const P of parts(A)) {
-      if (P.key === 'x') { const s = curStep(P.q); if (s && s.k === 'find') return true; continue; }
+      if (P.key === 'x') { const s = curStep(P.q); if (s && (s.k === 'find' || (s.k === 'near' && s.a === 'x')) && (!A.beast || A.ref)) return true; continue; }
       if (!hourOk(A)) continue;
       if (P.key === 'g' && (taken(P.q.id) || avail(P.q))) return true;
       if (P.key === 'r' && taken(P.q.id)) return true;
@@ -727,10 +834,12 @@
     }
     return false;
   }
-  function show(A) { if (A.on || A.obj) return; A.on = true; if (level && level.civils) level.civils.push(A); }
+  function show(A) { if (A.on || A.obj || A.beast) return; A.on = true; if (level && level.civils) level.civils.push(A); }
   function hide(A) { if (!A.on) return; A.on = false; const C = level && level.civils; if (C) { const i = C.indexOf(A); if (i >= 0) C.splice(i, 1); } }
   function tick(dt, head) {
+    leadTick(dt, head);
     for (const A of ACT) {
+      if (A.beast) { if (A.ref) { A.x = A.ref.x; A.y = A.ref.y; } A.vis = Math.hypot(A.x - head[0], A.y - head[1]) < 250 && wanted(A); continue; }
       const d = Math.hypot(A.x - head[0], A.y - head[1]), want = d < 250 && wanted(A);
       if (want && !A.on) { A.h = A.h0; show(A); } else if (!want && A.on) hide(A);
       A.vis = want;
@@ -740,8 +849,62 @@
     for (const q of QDEF) {
       const r = rec(q.id); if (!r || r.s !== 'on') continue;
       const i = stepAt(q), was = r.seen || 0;
-      if (i > was) { r.seen = i; save(); if (window.JOURNAL && q.steps[i]) JOURNAL.notify(tr('Pas complert'), tr(q.t), tr(q.steps[i].d)); }
+      if (i > was) { r.seen = i; save(); if (window.JOURNAL && q.steps[i] && q.steps[i - 1].k !== 'near') JOURNAL.notify(tr('Pas complert'), tr(q.t), tr(q.steps[i].d)); }
       else if (i < was) { r.seen = i; save(); }
+    }
+  }
+
+  // ---------- a beast led on a rope (the lost cow: a lead step) ----------
+  // the animal of each beast actor: the nearest of its kind to where the world put it (c1-life.js: D.lostCow), found again
+  // at every reset. While its errand is at the lead step it walks with the column (a reload: it is with the column at
+  // once); once led home, it grazes by its town.
+  function bindBeasts() {
+    for (const A of ACT) {
+      if (!A.beast) continue;
+      A.ref = null; A.ls = null; A.jump = false;
+      const L = D()[A.def.beast], An = level && level.animals; if (!L || !An) continue;
+      let best = null; for (const a of An) if (a.k === (A.def.kind || 'cow')) { const d = Math.hypot(a.x - L[0], a.y - L[1]); if (!best || d < best.d) best = { a, d }; }
+      if (!best || best.d >= 12) continue;
+      A.ref = best.a; A.x = A.ref.x; A.y = A.ref.y;
+      const q = A.q, li = q.steps.findIndex(s => s.k === 'lead'), r = rec(q.id); if (li < 0 || !r || !r.s) continue;
+      const i = r.s === 'done' ? q.steps.length : r.i || 0;
+      if (i === li) A.jump = true;
+      else if (i > li) { const p = placeOf(q.steps[li].to); if (p) { A.ref.x = A.ref.x0 = p.x + p.r + 12; A.ref.y = A.ref.y0 = p.y; A.x = A.ref.x; A.y = A.ref.y; } }
+    }
+  }
+  // a point of the column's trail (interlude.js: a point every half metre, cum = the length along it)
+  function trailAt(sv) {
+    const T = IL().state.trail; if (!T || !T.pts.length) return null;
+    let lo = 0, hi = T.cum.length - 1; sv = Math.max(T.cum[0], Math.min(T.len, sv));
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (T.cum[mid] < sv) lo = mid; else hi = mid; }
+    const a = T.pts[lo], b = T.pts[hi], L = T.cum[hi] - T.cum[lo] || 1, k = (sv - T.cum[lo]) / L;
+    return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+  }
+  // led behind the last file, along the way the column went (so it never meets a hedge or a wall); the step is done when
+  // the beast comes within reach of its town with the column near
+  function leadTick(dt, head) {
+    for (const A of ACT) {
+      if (!A.beast || !A.ref) continue;
+      const q = A.q, i = stepAt(q), s = q.steps[i]; if (!s || s.k !== 'lead' || rec(q.id).s !== 'on') continue;
+      const a = A.ref, home = placeOf(s.to), c = IL().state.col; if (!c || !c.s.length) continue;
+      const tailS = Math.min(...c.s) - 4;
+      if (A.jump) { A.jump = false; const p0 = trailAt(tailS); if (p0) { a.x = p0[0]; a.y = p0[1]; A.ls = tailS; } }   // a reload: the beast is with the column
+      if (A.ls !== null && (A.ls > tailS + 5 || A.ls < IL().state.trail.cum[0])) { const p0 = trailAt(tailS); if (p0) { a.x = p0[0]; a.y = p0[1]; } A.ls = tailS; }   // the column was moved (a new trail)
+      let p;
+      if (A.ls === null) { p = trailAt(tailS); if (p && Math.hypot(p[0] - a.x, p[1] - a.y) < 1.5) A.ls = tailS; }   // first to the column, across the field
+      else { A.ls += Math.max(0, Math.min(tailS - A.ls, 1.6 * dt)); if (tailS - A.ls > 60) A.ls = tailS - 60; p = trailAt(A.ls + 1.2); }
+      if (!p) continue;
+      const d = Math.hypot(p[0] - a.x, p[1] - a.y);
+      a.wait = 0; a.tx = p[0]; a.ty = p[1]; a.x0 = p[0]; a.y0 = p[1]; a.r = 0.3;
+      const turn = wrapA(Math.atan2(p[1] - a.y, p[0] - a.x) - a.h);
+      if (d > 0.4) a.h += Math.max(-dt * 1.5, Math.min(dt * 1.5, turn));         // it turns before it walks, as in country.js
+      if (d > 0.4 && Math.abs(turn) < 0.5) { const s2 = Math.min(d - 0.3, 1.7 * dt); a.x += Math.cos(a.h) * s2; a.y += Math.sin(a.h) * s2; }
+      A.x = a.x; A.y = a.y;
+      if (home && Math.hypot(a.x - home.x, a.y - home.y) < home.r + 30 && Math.hypot(a.x - head[0], a.y - head[1]) < 120) {
+        a.x0 = a.x; a.y0 = a.y; a.r = 4; a.tx = null; A.ls = null;
+        advance(q, i);
+        if (s.say && IL().sayNow) IL().sayNow('biberon_somriu', tr(s.say), 7000);
+      }
     }
   }
 
@@ -752,6 +915,7 @@
     if (rw.sous) L.push(rw.sous + ' sous');
     if (rw.pa) L.push(rw.pa + ' ' + tr('racions de pa'));
     if (rw.mor) L.push('+' + rw.mor + ' ' + tr('de moral'));
+    if (rw.fat) L.push('+' + rw.fat + ' ' + tr('de fatiga'));
     for (const id in rw.it || {}) { const I = IT() && IT().I[id]; L.push((I ? tr(I.n) : id) + (rw.it[id] > 1 && id !== 'flints' ? ' ×' + rw.it[id] : id === 'flints' ? ' (' + rw.it[id] + ')' : '')); }
     return L.join(', ');
   }
@@ -800,13 +964,20 @@
         if (first.k === 'time') {
           nodes[yes] = { who: 'b', on: () => { const h = hour(), H = q.hours || [7, 18]; if (h < H[0] || h + first.h > H[1]) return 'late_' + q.id; accept(q.id); WD().state().hour += first.h; const S = WD().state().stats; S.fat = Math.min(100, S.fat + (first.fat || 0)); rec(q.id).i = 1; finish(q); return null; },
             t: () => q.work + ' ' + rwText(q.rw) + '.', go: 'end' };
-          nodes['late_' + q.id] = { who: 'p', t: () => { const H = q.hours || [7, 18]; return 'Ara no, que no s\'hi veu. Torneu de dia, entre les ' + H[0] + ' i les ' + (H[1] - first.h) + '.'; }, on: () => { accept(q.id); return null; }, go: 'end' };
-        } else nodes[yes] = { who: 'b', on: () => { accept(q.id); return null; }, t: q.mil ? MIL : FAV, go: 'end' };
+          nodes['late_' + q.id] = { who: 'p', t: q.late || (() => { const H = q.hours || [7, 18]; return 'Ara no, que no s\'hi veu. Torneu de dia, entre les ' + H[0] + ' i les ' + (H[1] - first.h) + '.'; }), on: () => { accept(q.id); return null; }, go: 'end' };
+        } else {
+          // Biberon's words once it is taken; first, the giver's own (acc2), if he has more to say
+          const fav = { who: 'b', t: q.fav ? (typeof q.fav === 'function' ? () => q.fav(A) : q.fav) : q.mil ? MIL : FAV, go: 'end' };
+          if (q.acc2) {
+            q.acc2.forEach((l, k) => { nodes[k ? yes + '_' + k : yes] = { who: 'p', t: typeof l === 'function' ? () => l(A) : l, go: k === q.acc2.length - 1 ? yes + '_b' : yes + '_' + (k + 1) }; });
+            nodes[yes].on = () => { accept(q.id); return null; }; nodes[yes + '_b'] = fav;
+          } else { fav.on = () => { accept(q.id); return null; }; nodes[yes] = fav; }
+        }
         ch.push({ t: q.mil ? '«A les vostres ordres. Què passa?»' : '«Us veig preocupat. Què us passa?»', go: start, cls: 'em' });
       } else if (B.key === 'g' && taken(q.id) && !done(q.id) && s && s.k === 'time') {
         const id = 'w_' + q.id;
         nodes[id] = { who: 'b', on: () => { const h = hour(), H = q.hours || [7, 18]; if (h < H[0] || h + s.h > H[1]) return 'late_' + q.id; WD().state().hour += s.h; const S = WD().state().stats; S.fat = Math.min(100, S.fat + (s.fat || 0)); rec(q.id).i = 1; finish(q); return null; }, t: () => q.work + ' ' + rwText(q.rw) + '.', go: 'end' };
-        nodes['late_' + q.id] = { who: 'p', t: () => { const H = q.hours || [7, 18]; return 'Ara no, que no s\'hi veu. Torneu de dia, entre les ' + H[0] + ' i les ' + (H[1] - s.h) + '.'; }, go: 'end' };
+        nodes['late_' + q.id] = { who: 'p', t: q.late || (() => { const H = q.hours || [7, 18]; return 'Ara no, que no s\'hi veu. Torneu de dia, entre les ' + H[0] + ' i les ' + (H[1] - s.h) + '.'; }), go: 'end' };
         ch.push({ t: q.acc, go: id, cls: 'em' });
       } else if (s && s.k === 'talk' && s.a === B.key) {
         const lines = B.key === 'r' ? q.rcv : q.back, idx = i;
@@ -820,10 +991,10 @@
         if (B.key === 'r' && q.rcvB) tail = seq([q.rcvB], tail, 'b');
         const st = seq(lines, tail);
         nodes[st].on = () => { advance(q, idx); return null; };
-        const label = q.lbl && B.key === 'r' ? q.lbl : B.key === 'r' ? (q.mil ? '«Portem un bo de requisició.»' : q.give && q.give.letter ? '«Us portem una carta.»' : '«Venim de part vostra.»') : q.kind === 'find' ? '«Ja l\'hem trobat.»' : q.kind === 'scout' ? '«Ja hi hem pujat.»' : q.kind === 'deliver' ? '«Ja està fet.»' : '«Us portem el que demanàveu.»';
+        const label = q.lbl && B.key === 'r' ? q.lbl : q.lblB && B.key === 'g' ? q.lblB : B.key === 'r' ? (q.mil ? '«Portem un bo de requisició.»' : q.give && q.give.letter ? '«Us portem una carta.»' : '«Venim de part vostra.»') : q.kind === 'find' ? '«Ja l\'hem trobat.»' : q.kind === 'scout' ? '«Ja hi hem pujat.»' : q.kind === 'deliver' ? '«Ja està fet.»' : '«Us portem el que demanàveu.»';
         ch.push({ t: label, go: st, cls: 'em' });
       } else if (B.key === 'g' && taken(q.id) && !done(q.id)) {
-        nodes['rem_' + q.id] = { who: 'p', t: q.rem, go: 'menu' };
+        nodes['rem_' + q.id] = { who: 'p', t: typeof q.rem === 'function' ? () => q.rem(A) : q.rem, go: 'menu' };
         ch.push({ t: '«Sobre el vostre encàrrec…»', go: 'rem_' + q.id });
       }
     }
@@ -839,10 +1010,12 @@
     DLG.run({ who: { p: who(A), b: DLG.BIBERON }, start: ch.length === 1 && ch[0].go.startsWith('n') ? ch[0].go : 'hi', nodes });
   }
   function found(A) {
-    const q = A.q, i = stepAt(q);
+    const q = A.q; let i = stepAt(q);
+    if (q.steps[i] && q.steps[i].k !== 'find') { const j = q.steps.findIndex((s, k) => k >= i && s.k === 'find'); if (j >= 0) i = j; }
     advance(q, i); hide(A); A.vis = false;
+    if (A.beast) window.SFX && SFX.ding && SFX.ding();
     const L = q.found || ['Aquí és.'], nodes = {};
-    L.forEach((t, k) => { nodes['f' + k] = { who: 'b', t, go: k === L.length - 1 ? 'f9' : 'f' + (k + 1) }; });
+    L.forEach((t, k) => { nodes['f' + k] = { who: 'b', t, go: k === L.length - 1 ? (q.foundEnd ? 'end' : 'f9') : 'f' + (k + 1) }; });
     nodes.f9 = { who: 'b', t: 'Ara, cap a ' + giverPlace(q) + ': la brúixola hi porta.', go: 'end' };
     DLG.run({ who: { b: DLG.BIBERON }, start: 'f0', nodes });
   }
@@ -853,8 +1026,11 @@
   function roughOf(A) { const R = rng(hashS(A.q.id) + 5), a = R() * TAU, r = 10 + R() * 12; return [A.x + Math.cos(a) * r, A.y + Math.sin(a) * r]; }
   function targetOf(q) {
     const i = stepAt(q), s = q.steps[i]; if (!s) return null;
-    if (s.k === 'talk') { const A = actor(q, s.a); return A ? [A.x, A.y] : null; }
-    if (s.k === 'find') { const A = actor(q, 'x'); if (!A) return null; const t = WD().head(); return Math.hypot(A.x - t[0], A.y - t[1]) < 35 ? [A.x, A.y] : roughOf(A); }
+    if (s.k === 'talk') { const a = actorDef(q, s.a); if (a && a.any) return placeXY(a.at); const A = actor(q, s.a); return A ? [A.x, A.y] : null; }
+    if (s.k === 'near') return nearTarget(q, s);
+    if (s.k === 'lead') return placeXY(s.to);
+    if (s.k === 'buy') return shopFrom(s);
+    if (s.k === 'find') { const A = actor(q, 'x'); if (!A) return null; if (A.def.exact) return [A.x, A.y]; const t = WD().head(); return Math.hypot(A.x - t[0], A.y - t[1]) < 35 ? [A.x, A.y] : roughOf(A); }
     if (s.k === 'view') { const v = viewNear(s.near); return v ? [v.x, v.y] : null; }
     if (s.k === 'have' && s.shop && SH()) { const S = SH().nearestShop(s.shop, WD().head()); return S ? [S.x, S.y] : null; }
     if (s.k === 'time') { const A = actor(q, 'g'); return A ? [A.x, A.y] : null; }
@@ -864,7 +1040,6 @@
   function trackTarget() {
     const tk = window.JOURNAL ? JOURNAL.tracked() : null;
     if (tk && Q[tk] && !done(tk)) return targetOf(Q[tk]);
-    if (tk && tk !== 'order' && !Q[tk]) return null;                       // one of people.js's errands: its own mark
     if (tk === 'order') return null;                                      // the order is followed: its star is already there
     for (const q of activeList()) { const t = targetOf(q); if (t) return t; }
     return null;
@@ -892,18 +1067,18 @@
       let best = null;
       for (const A of ACT) {
         if (!A.vis) continue;
-        const d = Math.hypot(A.x - t[0], A.y - t[1]), r = A.key === 'x' ? (A.obj ? 9 : 11) : TALK_R;
+        const d = Math.hypot(A.x - t[0], A.y - t[1]), r = A.key === 'x' ? (A.def.r || (A.obj ? 9 : 11)) : TALK_R;
         if (d < r && (!best || d < best.d)) best = { k: A.key === 'x' ? 'qfind' : 'qtalk', x: A.x, y: A.y, d: d + 0.4, a: A };
       }
       return best;
     },
     act(o) { if (o.k === 'qfind') found(o.a); else talk(o.a); },
-    hint: o => o.k === 'qfind' ? tr(o.a.obj ? o.a.name : o.a.name) + ': ' + tr('fes <b>Halte</b> i prem <b>E</b>.') : tr(o.a.name) + ', ' + tr(o.a.rl) + ': ' + tr('fes <b>Halte</b> i prem <b>E</b> per parlar.'),
+    hint: o => o.k === 'qfind' && o.a.def.hint ? tr(o.a.def.hint) : o.k === 'qfind' ? tr(o.a.obj ? o.a.name : o.a.name) + ': ' + tr('fes <b>Halte</b> i prem <b>E</b>.') : tr(o.a.name) + ', ' + tr(o.a.rl) + ': ' + tr('fes <b>Halte</b> i prem <b>E</b> per parlar.'),
     icons(t) {
       const out = [];
       for (const A of ACT) {
         if (!A.vis) continue; const d = Math.hypot(A.x - t[0], A.y - t[1]);
-        if (A.key === 'x') { if (d < 30) out.push([A.x, A.y, A.obj ? 1 : 2.4, A.obj ? 'pickup' : 'errand', tr(A.name)]); }
+        if (A.key === 'x') { if (d < (A.def.ir || 30)) out.push([A.x, A.y, A.obj ? 1 : 2.4, A.obj ? 'pickup' : 'errand', tr(A.name)]); }
         else if (d < 45 && wantsTalk(A)) out.push([A.x, A.y, 2.4, 'errand', tr(A.name)]);
       }
       return out;
@@ -936,9 +1111,9 @@
     JOURNAL.quest({ id: q.id, title: q.t, region: q.reg, mil: !!q.mil,
       place: () => { const g = giverPlace(q), r = q.r ? placeName(actorDef(q, 'r').at) : ''; return r && r !== g ? g + ' → ' + r : g; },
       giver: () => { const a = actorDef(q, 'g'); return a.n + ', ' + a.r; },
-      quote: q.ask[q.ask.length - 1], text: q.rum || q.ask[0],
+      quote: q.quote || q.ask[q.ask.length - 1], text: q.text || q.rum || q.ask[0],
       steps: q.steps.map(s => s.d), step: () => stepAt(q),
-      target: () => targetOf(q), reward: rwText(q.rw || {}) });
+      target: () => targetOf(q), reward: q.rwT || rwText(q.rw || {}) });
   }
   if (window.JOURNAL) for (const q of QDEF) journalAdd(q);
 
@@ -948,24 +1123,56 @@
   const nearTown = (town, S) => { const p = placeOf(town) || D().places.find(o => o.k === 'town' && (o.name === town || tr(o.name) === town)); return p ? [p.x, p.y] : S ? [S.x, S.y] : WD().head(); };
   const offerable = q => !taken(q.id) && avail(q) && !q.chain && !!actor(q, 'g');
   function rumour(town, S) {
-    const c = nearTown(town, S), A = q => actor(q, 'g'), L = QDEF.filter(q => offerable(q) && !(rec(q.id) || {}).known && q.rum && Math.hypot(A(q).x - c[0], A(q).y - c[1]) < LOCAL_R);
+    const c = nearTown(town, S), A = q => actor(q, 'g'), L = QDEF.filter(q => offerable(q) && !(rec(q.id) || {}).known && (q.rum || q.text) && Math.hypot(A(q).x - c[0], A(q).y - c[1]) < LOCAL_R);
     if (!L.length) return null;
     const q = L.sort((a, b) => Math.hypot(A(a).x - c[0], A(a).y - c[1]) - Math.hypot(A(b).x - c[0], A(b).y - c[1]))[0], g = A(q);
     reveal(q.id);
-    return { id: q.id, t: q.rum, text: q.rum, who: g.name + ', ' + g.rl, town: giverPlace(q), x: g.x, y: g.y, q: q.ask[q.ask.length - 1], title: q.t };
+    return { id: q.id, t: q.rum || q.text, text: q.rum || q.text, who: g.name + ', ' + g.rl, town: giverPlace(q), x: g.x, y: g.y, q: q.ask[q.ask.length - 1], title: q.t };
   }
   function board(town, S) {
     const c = nearTown(town, S), A = q => actor(q, 'g');
     const L = QDEF.filter(q => !q.chain && avail(q) && !done(q.id) && A(q)).map(q => ({ q, d: Math.hypot(A(q).x - c[0], A(q).y - c[1]) })).sort((a, b) => a.d - b.d);
     const pick = L.filter(o => o.d < LOCAL_R).slice(0, 3);
-    return pick.map(({ q }) => { const g = A(q); if (!taken(q.id)) reveal(q.id); return { id: q.id, t: q.t, d: q.rum, where: g.name + ', ' + g.rl + ' · ' + giverPlace(q), reward: rwText(q.rw || {}), x: g.x, y: g.y, taken: taken(q.id), done: done(q.id) }; });
+    return pick.map(({ q }) => { const g = A(q); if (!taken(q.id)) reveal(q.id); return { id: q.id, t: q.t, d: q.rum || q.text, where: g.name + ', ' + g.rl + ' · ' + giverPlace(q), reward: rwText(q.rw || {}), x: g.x, y: g.y, taken: taken(q.id), done: done(q.id) }; });
   }
   function reveal(id) { const R = ST_(); R[id] = Object.assign(R[id] || {}, { known: 1 }); save(); }
+
+  // ---------- for people.js and shops.js ----------
+  // an errand taken by any neighbour of a town (r: { at, any }): who may take it now (not a child, a refugee or a keeper)
+  const awake = () => !WD().feat || WD().feat('errands');
+  function townDue(P) {
+    if (!awake() || !P || P.role === 'child' || P.role === 'refugee' || P.role === 'keeper') return [];
+    const out = [];
+    for (const q of activeList()) { const i = dueAt(q), s = q.steps[i], a = s && s.k === 'talk' && actorDef(q, s.a); if (a && a.any && a.at === P.town) out.push({ q, i }); }
+    return out;
+  }
+  // the answers and words of a villager's talk (people.js) for those errands; back: the node to go to afterwards
+  function townTalk(P, back) {
+    const ch = [], nodes = {};
+    for (const { q, i } of townDue(P)) {
+      const L = q.rcv;
+      L.forEach((t, k) => { nodes['qr_' + q.id + '_' + k] = { who: 'p', t, go: k === L.length - 1 ? back : 'qr_' + q.id + '_' + (k + 1) }; });
+      nodes['qr_' + q.id + '_0'].on = () => { if (dueAt(q) === i) advance(q, i); return null; };
+      ch.push({ t: q.lbl || '«Venim de part vostra.»', go: 'qr_' + q.id + '_0', cls: 'em', if: () => dueAt(q) === i });
+    }
+    return { ch, nodes };
+  }
+  // the wares an errand asks for at a shop (a buy step due: the sick child's remedy at any surgeon's), as shops.js takes
+  // them: [id, name, price, fx, 1]; bought: the step done
+  function wares(S) {
+    const out = [];
+    if (!awake()) return out;
+    for (const q of activeList()) { const s = q.steps[dueAt(q)]; if (s && s.k === 'buy' && S && S.kind === s.shop) out.push([s.ware, s.buy, s.price, {}, 1]); }
+    return out;
+  }
+  function bought(w) {
+    for (const q of activeList()) { const i = dueAt(q), s = q.steps[i]; if (s && s.k === 'buy' && s.ware === w[0]) { advance(q, i); return; } }
+  }
 
   // ---------- hooks ----------
   const H = window.WORLD_HOOKS;
   if (H) {
-    const r0 = H.reset; H.reset = function () { r0.apply(this, arguments); ACT.forEach(A => { A.on = false; }); try { genLocal(); build(); } catch (e) { console.warn('quests: ', e); ACT = []; } };
+    const r0 = H.reset; H.reset = function () { r0.apply(this, arguments); ACT.forEach(A => { A.on = false; }); try { genLocal(); build(); bindBeasts(); } catch (e) { console.warn('quests: ', e); ACT = []; } };
     const t0 = H.tick; H.tick = function (dt, h) { t0.apply(this, arguments); if (WD().inWorld() && !WD().cardOn()) tick(Math.min(dt, 0.1), h); };
   }
   window.QUESTS = {
@@ -975,6 +1182,7 @@
     rumour, board, reveal,
     accept: id => { const q = Q[id]; if (!q || !offerable(q)) return false; return accept(id); },
     target: id => Q[id] ? targetOf(Q[id]) : null,
-    actors: () => ACT, talk: A => talk(A), found: A => found(A)
+    actors: () => ACT, talk: A => talk(A), found: A => found(A),
+    townTalk, townWants: P => townDue(P).length > 0, wares, bought
   };
 })();

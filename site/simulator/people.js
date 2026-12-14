@@ -10,8 +10,9 @@
 //   cart and the rider pull over to the verge and stop.
 // - Halte near a person and E opens a short talk (shops.js does the same for the shops): the rumours of the country
 //   (Flanders, Hainaut and the Sambre, the Ardennes and the Meuse, Brabant, 1792-94), the way to the order's
-//   destination, where the shops are, and a few errands (a lost cow, a letter, a sick child, the harvest), kept in the
-//   world's state (W.errands, added when first used) and rewarded through WORLD.buy.
+//   destination and where the shops are. The errands are quests.js's (its first four, the lost cow, the letter for Namur,
+//   the sick child and the harvest, were written here until 14 December 2026); a villager of a town where an errand
+//   asks for "any neighbour" (the letter for Namur) offers it in his talk through QUESTS.townTalk.
 // The figures are web3d.js's civilians (level.civils, level.wagon, level.riders); nothing here touches the web game's
 // rules. The texts are in Catalan; the English is in i18n/en.json.
 (() => {
@@ -56,34 +57,9 @@
   const placeAt = (x, y) => { let best = null; for (const p of D().places) if (p.k === 'town') { const d = Math.hypot(p.x - x, p.y - y); if (!best || d < best.d) best = { p, d }; } return best && best.p; };
   const rumours = (x, y) => { const p = placeAt(x, y); return RUM[p ? regionOf(p.id) : 'ha'].concat(RUM.all); };
 
-  // ---------- the errands ----------
-  // s: '' (not given), 'on' (given), 'got' (the thing to bring is had), 'done'
-  const ERR = {
-    vaca: { town: 'w7:maroilles', role: ['farmer', 'walker'], t: 'La vaca perduda',
-      ask: '«Soldats! La Blanqueta s\'ha escapat del prat aquesta matinada i no la trobo. Si la veieu pels camps, porteu-me-la i us donaré formatge, del bo.»',
-      doing: 'La vaca de Maroilles pastura tota sola en un camp, fora del poble (la brúixola la marca amb ❗). Fes Halte prop d\'ella i prem E.',
-      back: '«La Blanqueta! Que Déu us ho pagui… i jo també: aquí teniu formatge de Maroilles. Fa pudor, però alimenta.»', fx: { pa: 2, mor: 4 } },
-    carta: { town: 'givet', role: ['washer', 'walker', 'priest'], to: 'namur', t: 'Una carta per a Namur',
-      ask: '«Aneu cap a Namur? El meu fill és vicari a Sant Joan Baptista. Doneu-li aquesta carta, que el correu ja no passa: és tot el que li puc dir que som vius.»',
-      doing: 'La carta de Givet és per al vicari de Namur: qualsevol veí de Namur l\'hi farà arribar.',
-      back: '«Una carta de Givet? És de la mare del vicari! L\'hi duré de seguida. Teniu, per al camí: no és gaire, però és de cor.»', fx: { mor: 5, sous: 3 } },
-    nen: { town: 'int1:sautour', role: ['washer', 'walker'], t: 'La nena malalta',
-      ask: '«La meva petita crema de febre des de fa tres dies. A Philippeville hi ha un cirurgià que té escorça de quina… jo no puc deixar-la sola. Si me\'n portéssiu…»',
-      doing: 'Comprar el remei per a la nena de Sautour al cirurgià més a prop (Philippeville) i tornar-lo a Sautour.',
-      buy: 'Escorça de quina per a la nena de Sautour', price: 2,
-      back: '«Escorça de quina! Ara sí que s\'adormirà tranquil·la. No us oblidaré mai, a vosaltres els blaus.»', fx: { mor: 8 } },
-    collita: { town: 'w2:tirlemont', role: ['farmer', 'walker'], t: 'La collita', hours: [7, 18],
-      ask: '«Si teniu dues hores i braços, el blat està a punt i els meus fills són a l\'exèrcit… de l\'emperador. Us donaré pa per a tres dies.»',
-      back: 'La companyia lliga garbes dues hores al sol. Els homes tornen cansats, amb pa per a tres dies i rient.', fx: { fat: 15, pa: 4, mor: 5 } }
-  };
-  const E = () => { const W = WD().state(); if (!W.errands) W.errands = {}; return W.errands; };
-  const errOf = id => E()[id] || '';
-  const setErr = (id, s) => { E()[id] = s; WD().save(); };
-  const placeOf = id => D().places.find(p => p.id === id);
-
   // ---------- the people of a town ----------
   // a person: { x, y, h, uni, sc?, role, town, name, f (a woman), home: [x, y], hours: [from, to], job(p), on (in level.civils) }
-  let towns = {}, live = [], cow = null, cowJump = false, cowS = null;
+  let towns = {}, live = [];
   const streetPt = (St, s, lat) => [St.a[0] + St.ux * s - St.uy * lat, St.a[1] + St.uy * s + St.ux * lat];
   function makeTown(p) {
     const St = D().townStreets[p.id]; if (!St) return null;
@@ -299,131 +275,23 @@
       }
     }
     trafficTick(dt, head);
-    cowTick(dt, head);
-    if (!errAwake() && WD().wake) {                                          // a villager with a favour, near the column: the errands awaken
-      for (const P of live) if (P.on && Math.hypot(P.x - head[0], P.y - head[1]) < 28) { const q = errandRaw(P); if (q && q.give) {
-        WD().wake(['errands'], { who: { name: P.name, role: roleName(P) + (P.tname ? ' · ' + tr(P.tname) : ''), svg: JOURNAL.portrait(P.role, P.f, hashS(P.name || 'x')) } }); break; } }
-    }
   }
 
-  // ---------- the lost cow ----------
-  // a point of the column's trail (interlude.js: a point every half metre, cum = the length along it)
-  function trailAt(sv) {
-    const T = IL().state.trail; if (!T || !T.pts.length) return null;
-    let lo = 0, hi = T.cum.length - 1; sv = Math.max(T.cum[0], Math.min(T.len, sv));
-    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (T.cum[mid] < sv) lo = mid; else hi = mid; }
-    const a = T.pts[lo], b = T.pts[hi], L = T.cum[hi] - T.cum[lo] || 1, k = (sv - T.cum[lo]) / L;
-    return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-  }
-  // led on a rope behind the last file, along the way the column went (so it never meets a hedge or a wall)
-  function cowTick(dt, head) {
-    const st = errOf('vaca'); if (!cow || st !== 'got') return;
-    const a = cow, home = placeOf(ERR.vaca.town), c = IL().state.col; if (!c || !c.s.length) return;
-    const tailS = Math.min(...c.s) - 4;
-    if (cowJump) { cowJump = false; const q = trailAt(tailS); if (q) { a.x = q[0]; a.y = q[1]; cowS = tailS; } }   // a reload: the cow is with the column
-    if (cowS !== null && (cowS > tailS + 5 || cowS < IL().state.trail.cum[0])) { const p0 = trailAt(tailS); if (p0) { a.x = p0[0]; a.y = p0[1]; } cowS = tailS; }   // the column was moved (a new trail)
-    let q;
-    if (cowS === null) { q = trailAt(tailS); if (q && Math.hypot(q[0] - a.x, q[1] - a.y) < 1.5) cowS = tailS; }   // first to the column, across the field
-    else { cowS += Math.max(0, Math.min(tailS - cowS, 1.6 * dt)); if (tailS - cowS > 60) cowS = tailS - 60; q = trailAt(cowS + 1.2); }
-    if (!q) return;
-    const d = Math.hypot(q[0] - a.x, q[1] - a.y);
-    a.wait = 0; a.tx = q[0]; a.ty = q[1]; a.x0 = q[0]; a.y0 = q[1]; a.r = 0.3;
-    const turn = wrapA(Math.atan2(q[1] - a.y, q[0] - a.x) - a.h);
-    if (d > 0.4) a.h += Math.max(-dt * 1.5, Math.min(dt * 1.5, turn));         // it turns before it walks, as in country.js
-    if (d > 0.4 && Math.abs(turn) < 0.5) { const s2 = Math.min(d - 0.3, 1.7 * dt); a.x += Math.cos(a.h) * s2; a.y += Math.sin(a.h) * s2; }
-    const tail = Math.hypot(a.x - head[0], a.y - head[1]);
-    if (home && Math.hypot(a.x - home.x, a.y - home.y) < home.r + 30 && tail < 120) {
-      a.x0 = a.x; a.y0 = a.y; a.r = 4; a.tx = null; cow = null; setErr('vaca', 'home');
-      IL().sayNow('biberon_somriu', tr('Ja som a Maroilles amb la Blanqueta. Ara busquem el pagès i hi parlem (E): ens deu un formatge.'), 7000);
-    }
-  }
-
-  // ---------- talking (owner, 3 December 2026: the talks as in other games, the errands explained step by step) ----------
+  // ---------- talking (owner, 3 December 2026: the talks as in other games) ----------
   // Every talk goes through journal.js's talk box (window.DLG): the person's portrait and name, the words line by line,
-  // then the answers, numbered. An errand is offered in the words of the one who asks, with its steps put plainly; when it
-  // is accepted Biberon says what it is (a favour, not an order) and that it is in the diary (L) with ❗ on the compass.
+  // then the answers, numbered. The errands are quests.js's: its named givers stand in the towns as figures of their own;
+  // an errand whose receiver is any neighbour of a town (the letter for Namur) is handed over here, through
+  // QUESTS.townTalk, which gives the answers and the words that go with them.
   let cur = null;
   const roleName = P => tr(ROLE[P.role + (P.f && ROLE[P.role + 'F'] ? 'F' : '')] || ROLE[P.role] || '');
   const unq = s => tr(s).replace(/^«|»$/g, '');
-  const giver = id => (WD().state().errGiver || {})[id];
-  // the errands sleep until the world wakes them (world.js, piece C): first the villager with a favour calls the column
-  const errAwake = () => !WD().feat || WD().feat('errands');
-  function errandHere(P) { return errAwake() ? errandRaw(P) : null; }
-  function errandRaw(P) {
-    for (const id in ERR) {
-      const e = ERR[id], s = errOf(id), g = giver(id);
-      if (s === 'done' || P.role === 'child' || P.role === 'refugee') continue;
-      if (P.town === e.town && !s && e.role.includes(P.role)) return { id, give: true };
-      if (P.town === e.town && s === (id === 'vaca' ? 'home' : 'got') && id !== 'carta') return { id, give: false };
-      if (id === 'carta' && s === 'on' && P.town === e.to) return { id, give: false };
-      if (s && g && g.name === P.name) return { id, remind: true };
-    }
-    return null;
-  }
-  function accept(id, P) {
-    const W = WD().state(); W.errGiver = W.errGiver || {}; W.errGiver[id] = { name: P.name, role: roleName(P), town: P.tname };
-    if (!W.track || W.track === 'order' || errOf(W.track) === 'done') W.track = id;
-    setErr(id, 'on');
-    window.JOURNAL && JOURNAL.notify(tr('Nou encàrrec'), tr(ERR[id].t), tr('Al diari (L) · ❗ a la brúixola'));
-  }
-  function reward(id) {
-    const e = ERR[id]; WD().buy({ id: 'err_' + id, name: e.t, price: 0, fx: e.fx }); setErr(id, 'done'); SFX.ding && SFX.ding();
-    const fx = Object.entries(e.fx).map(([k, v]) => (v > 0 ? '+' : '') + v + ' ' + tr({ pa: 'racions de pa', mor: 'de moral', sous: 'sous', fat: 'de fatiga' }[k] || k)).join(', ');
-    window.JOURNAL && JOURNAL.notify(tr('Encàrrec complert'), tr(e.t), fx);
-    return fx;
-  }
-  const dirTo = (P, q) => SH().dirName(q[0] - P.x, q[1] - P.y);
-  const cap = d => d.startsWith('el ') ? 'al ' + d.slice(3) : 'a ' + d;   // «cap al nord», «cap a l'est»
-  const mTo = (P, q) => SH().metres(Math.hypot(q[0] - P.x, q[1] - P.y));
-  // the words of each errand: offered (give), brought back (back) and asked about again (remind)
-  function errNodes(id, P) {
-    const e = ERR[id], N = {};
-    const no = { t: '«Ara no podem: tenim ordres.»', go: 'no', cls: 'dim' };
-    N.no = { who: 'p', t: 'Ho entenc, soldats. Si canvieu d\'idea, ja sabeu on trobar-me.', go: 'menu' };
-    if (id === 'vaca') {
-      N.e0 = { who: 'p', t: 'Ai, soldats, que Déu us envia! Aquesta matinada la meva vaca, la Blanqueta, ha trencat la tanca i ha fugit pels prats.', go: 'e1' };
-      N.e1 = { who: 'p', t: 'És blanca, amb una esquella al coll. Jo no puc deixar la masia sola, amb tanta tropa pels camins… Me la tornaríeu? Us pagaria amb formatge de Maroilles, del bo.',
-        ch: [{ t: '«La buscarem. Cap on ha tirat?»', go: 'e2', cls: 'em' }, no] };
-      N.e2 = { who: 'p', on: () => { accept('vaca', P); }, t: () => { const q = cow ? [cow.x, cow.y] : [P.x, P.y]; return 'Cap ' + cap(dirTo(P, q)) + ', a uns ' + mTo(P, q) + ' metres, pels prats de fora del poble. Quan la trobeu, lligueu-la amb una corda: us seguirà darrere l\'última fila.'; }, go: 'e3' };
-      N.e3 = { who: 'b', t: 'Capità, això no és una ordre: és un favor, i és nostre si el volem fer. L\'he apuntat al diari (tecla L). La brúixola marca la vaca amb ❗: hi anem, fem Halte al seu costat i premem E per lligar-la.', go: 'end' };
-      N.back = { who: 'p', t: 'La Blanqueta! Que Déu us ho pagui… i jo també: aquí teniu formatge de Maroilles. Fa pudor, però alimenta.', on: () => { N.back.fx = reward('vaca'); }, go: 'got' };
-      N.rem = { who: 'p', t: () => cow && errOf('vaca') === 'on' ? 'Encara no l\'heu trobada? Mireu cap ' + cap(dirTo(P, [cow.x, cow.y])) + ', a uns ' + mTo(P, [cow.x, cow.y]) + ' metres. És blanca i porta esquella.' : 'Ja la porteu? Que no s\'escapi, que és més tossuda que un sergent.', go: 'menu' };
-    }
-    if (id === 'carta') {
-      const to = placeOf(e.to);
-      N.e0 = { who: 'p', t: 'Soldats, aneu cap al nord, cap a Namur? El meu fill és vicari a l\'església de Sant Joan Baptista, allà.', go: 'e1' };
-      N.e1 = { who: 'p', t: 'El correu ja no passa per la Meuse i ell no sap si som vius. Li portaríeu aquesta carta? A Namur, qualsevol veí sabrà on trobar-lo.',
-        ch: [{ t: '«Li portarem. Doneu-me-la.»', go: 'e2', cls: 'em' }, no] };
-      N.e2 = { who: 'p', on: () => { accept('carta', P); }, t: 'Déu us ho pagui. Guardeu-la dins la casaca, que no es mulli.', go: 'e3' };
-      N.e3 = { who: 'b', t: 'Una carta per a Namur, capità. És un encàrrec, no una ordre: quan hi passem, la donem a qualsevol veí. Ho tens al diari (L), i la brúixola marca Namur amb ❗' + (to ? ', a uns ' + mTo(P, [to.x, to.y]) + ' metres' : '') + '.', go: 'end' };
-      N.back = { who: 'p', t: 'Una carta de Givet? És de la mare del vicari! L\'hi duré de seguida. Teniu, per al camí: no és gaire, però és de cor.', on: () => { N.back.fx = reward('carta'); }, go: 'got' };
-      N.rem = { who: 'p', t: 'Encara la porteu? A Namur, a qualsevol veí. Que Déu us guiï.', go: 'menu' };
-    }
-    if (id === 'nen') {
-      N.e0 = { who: 'p', t: 'Soldats… perdoneu que us aturi. La meva petita crema de febre des de fa tres dies, i no menja.', go: 'e1' };
-      N.e1 = { who: 'p', t: 'A Philippeville hi ha un cirurgià de l\'exèrcit que té escorça de quina, el remei per a les febres. Jo no la puc deixar sola. Si me\'n portéssiu una mica…',
-        ch: [{ t: '«Hi anirem. Quant costa?»', go: 'e2', cls: 'em' }, no] };
-      N.e2 = { who: 'p', on: () => { accept('nen', P); }, t: 'Dos sous, com a molt. No us els puc tornar ara… però Déu sí, que ho veu tot.', go: 'e3' };
-      N.e3 = { who: 'b', t: 'Capità, és un encàrrec, no una ordre. Tres passos: al cirurgià de Philippeville, comprar l\'escorça de quina (2 sous), i tornar-la aquí, a Sautour. Ho tens al diari (L), amb ❗ a la brúixola.', go: 'end' };
-      N.back = { who: 'p', t: 'Escorça de quina! Ara sí que s\'adormirà tranquil·la. No us oblidaré mai, a vosaltres els blaus.', on: () => { N.back.fx = reward('nen'); }, go: 'got' };
-      N.rem = { who: 'p', t: () => errOf('nen') === 'got' ? 'Ja la teniu? Doneu-me-la, si us plau!' : 'El cirurgià és a Philippeville. Correu, que la nena no millora.', go: errOf('nen') === 'got' ? 'back' : 'menu' };
-    }
-    if (id === 'collita') {
-      N.e0 = { who: 'p', t: 'El blat ja és a punt i els meus fills són a l\'exèrcit… de l\'emperador, per desgràcia. Sol no el segaré mai a temps.', go: 'e1' };
-      N.e1 = { who: 'p', t: 'Si teniu dues hores i braços, us donaré pa per a tres dies. És feina de seguida: lligar garbes al camp del costat.',
-        ch: [{ t: '«Som-hi: dues hores de garbes.»', go: () => { const h = hour(); return h < e.hours[0] || h > e.hours[1] - 2 ? 'late' : 'e2'; }, cls: 'em' }, no] };
-      N.late = { who: 'p', t: 'Ara no, que no s\'hi veu. Torneu entre les set del matí i les quatre de la tarda.', go: 'menu' };
-      N.e2 = { who: 'b', on: () => { WD().state().hour += 2; const W = WD().state(); W.errGiver = W.errGiver || {}; W.errGiver.collita = { name: P.name, role: roleName(P), town: P.tname }; N.e2.fx = reward('collita'); },
-        t: () => 'La companyia lliga garbes dues hores al sol. Els homes tornen cansats, amb pa per a tres dies i rient: ' + N.e2.fx + '.', go: 'menu' };
-    }
-    return N;
-  }
+  const QS = () => window.QUESTS;
+  const townWants = P => !!(QS() && QS().townWants && QS().townWants(P));
   function talkCard(P) {
     cur = P; const W = WD().state(), i = hashS(P.name || 'x') + W.day, d = WD().dest();
     const who = { p: { name: P.name, role: roleName(P) + (P.tname ? ' · ' + tr(P.tname) : ''), svg: JOURNAL.portrait(P.role, P.f, hashS(P.name || 'x')) }, b: DLG.BIBERON };
-    const er = errandHere(P), N = er ? errNodes(er.id, P) : {};
-    const errCh = () => { const q = errandHere(P); if (!q) return null; return { t: q.give ? '«Us veig preocupat. Què us passa?»' : q.remind ? '«Sobre el vostre encàrrec…»' : '❗ ' + ({ vaca: '«Us portem la Blanqueta.»', carta: '«Portem una carta de Givet per al vicari.»', nen: '«Us portem l\'escorça de quina.»' }[q.id] || tr(ERR[q.id].t)), go: q.give ? 'e0' : q.remind ? 'rem' : 'back', cls: 'em' }; };
-    const menu = () => [errCh(), { t: '«Què es diu per aquí?»', go: 'rum' }, d ? { t: '«Com s\'arriba a ' + tr(d.name) + '?»', go: 'way' } : null, { t: '«On es pot comprar pa, sabates o pedres?»', go: 'shop' }, { t: '«Adéu.»', go: 'bye', cls: 'dim' }].filter(Boolean);
+    const QT = (QS() && QS().townTalk) ? QS().townTalk(P, 'got') : { ch: [], nodes: {} };
+    const menu = () => QT.ch.concat([{ t: '«Què es diu per aquí?»', go: 'rum' }, d ? { t: '«Com s\'arriba a ' + tr(d.name) + '?»', go: 'way' } : null, { t: '«On es pot comprar pa, sabates o pedres?»', go: 'shop' }, { t: '«Adéu.»', go: 'bye', cls: 'dim' }].filter(Boolean));
     const nodes = Object.assign({
       hi: { who: 'p', t: unq(pick(HI[P.role] || HI.walker, i)), get ch() { return menu(); } },
       menu: { who: 'p', t: 'Alguna cosa més, soldats?', get ch() { return menu(); } },
@@ -432,7 +300,7 @@
       way: { who: 'p', t: () => d ? 'Cap a ' + tr(d.name) + '? És ' + SH().way([P.x, P.y], d.x, d.y) + '. No té pèrdua, si no plou.' : 'Aquí tothom va i ningú no arriba.', go: 'menu' },
       shop: { who: 'p', t: () => { const L = []; for (const k of ['baker', 'cobbler', 'armourer', 'surgeon']) { const S = SH().nearestShop(k, [P.x, P.y]); if (S) L.push(tr(SH().kindName(k)).toLowerCase() + ' de ' + tr(S.name) + ', ' + SH().way([P.x, P.y], S.x, S.y)); } return L.length ? 'Teniu ' + L.join('; ') + '.' : 'Aquí no hi ha res a comprar, soldats.'; }, go: 'menu' },
       bye: { who: 'p', t: pick(['Anéu amb Déu.', 'Bon camí, soldats.', 'Que no plogui pel camí.'], i), go: 'end' }
-    }, N);
+    }, QT.nodes);
     DLG.run({ who, start: 'hi', nodes });
   }
 
@@ -442,107 +310,37 @@
     near(t) {
       let best = null;
       for (const P of live) if (P.on && P.role !== 'keeper') { const d = Math.hypot(P.x - t[0], P.y - t[1]); if (d < TALK_R && (!best || d < best.d)) best = { k: 'talk', x: P.x, y: P.y, d: d + 0.5, who: P }; }
-      if (cow && errOf('vaca') === 'on') { const d = Math.hypot(cow.x - t[0], cow.y - t[1]); if (d < 12 && (!best || d < best.d)) best = { k: 'cow', x: cow.x, y: cow.y, d }; }
       return best;
     },
-    act(o) {
-      if (o.k === 'cow') {
-        setErr('vaca', 'got'); SFX.ding && SFX.ding();
-        DLG.run({ who: { b: DLG.BIBERON }, start: 'a', nodes: { a: { who: 'b', t: 'Aquí la tenim: la Blanqueta! En Lefon li lliga una corda a les banyes i la vaca segueix l\'última fila.', go: 'b' },
-          b: { who: 'b', t: 'Ara, cap a Maroilles: la brúixola hi marca ❗. Quan hi siguem, parlem amb el pagès (E).', go: 'end' } } });
-        window.JOURNAL && JOURNAL.notify(tr('Pas complert'), tr(ERR.vaca.t), tr('Ara porta-la a Maroilles'));
-        return;
-      }
-      talkCard(o.who);
-    },
-    hint: o => o.k === 'cow' ? tr('La Blanqueta, la vaca perduda: fes <b>Halte</b> i prem <b>E</b> per lligar-la.') : tr(o.who.name) + ', ' + roleName(o.who) + ': ' + tr('fes <b>Halte</b> i prem <b>E</b> per parlar.') + (errandHere(o.who) ? ' ❗' : ''),
+    act(o) { talkCard(o.who); },
+    hint: o => tr(o.who.name) + ', ' + roleName(o.who) + ': ' + tr('fes <b>Halte</b> i prem <b>E</b> per parlar.') + (townWants(o.who) ? ' ❗' : ''),
+    // a neighbour who may take an errand's delivery carries its mark, as quests.js's people do
     icons(t) {
       const out = [];
-      for (const P of live) if (P.on && Math.hypot(P.x - t[0], P.y - t[1]) < 45 && errandHere(P)) out.push([P.x, P.y, 2.4, '❗', tr(P.name)]);
-      if (cow && errOf('vaca') === 'on' && Math.hypot(cow.x - t[0], cow.y - t[1]) < 70) out.push([cow.x, cow.y, 2.2, '❗', tr('La vaca')]);
+      for (const P of live) if (P.on && Math.hypot(P.x - t[0], P.y - t[1]) < 45 && townWants(P)) out.push([P.x, P.y, 2.4, 'errand', tr(P.name)]);
       return out;
-    },
-    compass(t) {
-      const out = [], q = errTarget(); if (q) out.push(['p', '❗', Math.atan2(q[1] - t[1], q[0] - t[0]), Math.hypot(q[0] - t[0], q[1] - t[1])]);
-      return out;
-    },
-    map(ico) { const q = errTarget(); if (q) ico(q[0], q[1], '❗', '#8a1c1c', 13); },
-    legend: () => '❗ ' + tr('encàrrecs de la gent')
+    }
   });
-  // where an errand leads: the one followed in the diary first (journal.js), else the first under way
-  function errTargetOf(id) {
-    const s = errOf(id), pl = q => { const p = placeOf(q); return p && [p.x, p.y]; };
-    if (id === 'vaca') { if (s === 'on' && cow) return [cow.x, cow.y]; if (s === 'got' || s === 'home') return pl(ERR.vaca.town); }
-    if (id === 'carta' && s === 'on') return pl(ERR.carta.to);
-    if (id === 'nen') { if (s === 'on') { const S = SH().nearestShop('surgeon', pl(ERR.nen.town) || [0, 0]); return S && [S.x, S.y]; } if (s === 'got') return pl(ERR.nen.town); }
-    return null;
-  }
-  function errTarget() {
-    const tk = window.JOURNAL && JOURNAL.tracked();
-    if (tk && ERR[tk]) { const q = errTargetOf(tk); if (q) return q; }
-    if (tk === 'order') return null;                                       // the order is followed: its star is already there
-    for (const id of ['vaca', 'carta', 'nen']) { const q = errTargetOf(id); if (q) return q; }
-    return null;
-  }
-
-  // ---------- the errands in the diary (journal.js) ----------
-  const near = (q, r) => { const t = WD().head(); return q && Math.hypot(q[0] - t[0], q[1] - t[1]) < r; };
-  const town = id => { const p = placeOf(id); return p ? tr(p.name) : id; };
-  const giverLine = id => { const g = giver(id); return g ? g.name + ', ' + g.role + (g.town ? ' de ' + tr(g.town) : '') : ''; };
-  if (window.JOURNAL) {
-    JOURNAL.quest({ id: 'vaca', title: ERR.vaca.t, place: () => town(ERR.vaca.town), giver: () => giverLine('vaca'),
-      quote: 'La Blanqueta s\'ha escapat del prat aquesta matinada. És blanca, amb una esquella al coll.',
-      text: 'Un pagès de Maroilles ha perdut la vaca. Pastura tota sola en un prat de fora del poble. Cal lligar-la i tornar-la a casa: un chasseur la porta amb una corda i segueix l\'última fila.',
-      steps: ['Trobar la Blanqueta als prats de fora de Maroilles (❗ a la brúixola).', 'Fer Halte al seu costat i prémer E per lligar-la.', 'Tornar a Maroilles amb la vaca: segueix l\'última fila.', 'Parlar amb el pagès (E) per tornar-li.'],
-      step: () => { const s = errOf('vaca'); return !s ? -1 : s === 'on' ? (cow && near([cow.x, cow.y], 14) ? 1 : 0) : s === 'got' ? 2 : s === 'home' ? 3 : 4; },
-      target: () => errTargetOf('vaca'), reward: 'Formatge de Maroilles: 2 racions de pa i +4 de moral.' });
-    JOURNAL.quest({ id: 'carta', title: ERR.carta.t, place: () => town(ERR.carta.town) + ' → ' + town(ERR.carta.to), giver: () => giverLine('carta'),
-      quote: 'El meu fill és vicari a Sant Joan Baptista, a Namur. Doneu-li aquesta carta: és tot el que li puc dir, que som vius.',
-      text: 'Una dona de Givet no pot escriure al seu fill perquè el correu ja no passa. La carta l\'ha de rebre qualsevol veí de Namur, que la farà arribar al vicari.',
-      steps: ['Marxar fins a Namur (❗ a la brúixola).', 'Fer Halte prop d\'un veí de Namur i donar-li la carta (E).'],
-      step: () => { const s = errOf('carta'); return !s ? -1 : s === 'done' ? 2 : near(errTargetOf('carta'), 200) ? 1 : 0; },
-      target: () => errTargetOf('carta'), reward: '+5 de moral i 3 sous.' });
-    JOURNAL.quest({ id: 'nen', title: ERR.nen.t, place: () => town(ERR.nen.town), giver: () => giverLine('nen'),
-      quote: 'La meva petita crema de febre des de fa tres dies. A Philippeville hi ha un cirurgià que té escorça de quina.',
-      text: 'Una mare de Sautour no pot deixar la filla malalta. L\'escorça de quina, el remei per a les febres, la ven el cirurgià de l\'exèrcit de Philippeville.',
-      steps: ['Anar al cirurgià de Philippeville (❗ a la brúixola).', 'Fer Halte davant del cirurgià, prémer E i comprar l\'escorça de quina (2 sous).', 'Tornar a Sautour i donar-la a la mare (E).'],
-      step: () => { const s = errOf('nen'); return !s ? -1 : s === 'on' ? (near(errTargetOf('nen'), 40) ? 1 : 0) : s === 'got' ? 2 : 3; },
-      target: () => errTargetOf('nen'), reward: '+8 de moral.' });
-    JOURNAL.quest({ id: 'collita', title: ERR.collita.t, place: () => town(ERR.collita.town), giver: () => giverLine('collita'),
-      quote: 'El blat està a punt i els meus fills són a l\'exèrcit. Si teniu dues hores i braços…',
-      text: 'Un pagès de Tirlemont necessita mans per lligar garbes. Es fa de seguida, de dia: la companyia hi passa dues hores.',
-      steps: ['Lligar garbes dues hores al camp del pagès (de 7 a 16 h).'],
-      step: () => { const s = errOf('collita'); return s === 'done' ? 1 : -1; },
-      target: () => null, reward: '3 dies de pa (4 racions) i +5 de moral; +15 de fatiga.' });
-  }
 
   // ---------- hooks ----------
   const H = window.WORLD_HOOKS;
   if (H) {
     const r0 = H.reset; H.reset = function () {
       r0.apply(this, arguments);
-      towns = {}; live = []; TR = null; trT = 30; cow = null; cowS = null;
+      towns = {}; live = []; TR = null; trT = 30;
       roadsBuild();
       if (level && !Array.isArray(level.riders)) level.riders = [];
       if (level) level.wagon = () => (TR && TR.k === 'cart' ? TR.ref : null);
-      const L = D().lostCow, s = errOf('vaca');
-      if (L && level && level.animals) {
-        let best = null; for (const a of level.animals) if (a.k === 'cow') { const d = Math.hypot(a.x - L[0], a.y - L[1]); if (!best || d < best.d) best = { a, d }; }
-        if (best && best.d < 12) {
-          cow = best.a;
-          if (s === 'got') cowJump = true;
-          else if (s === 'home' || s === 'done') { const p = placeOf(ERR.vaca.town); if (p) { cow.x = cow.x0 = p.x + p.r + 12; cow.y = cow.y0 = p.y; } cow = null; }
-        }
-      }
     };
     const t0 = H.tick; H.tick = function (dt, h) { t0.apply(this, arguments); if (WD().inWorld() && !WD().cardOn()) tick(dt, h); };
   }
 
-  // the shops' hooks: the sick child's remedy at the surgeon's
+  // the shops' hooks (shops.js asks here): an errand's ware at a shop (the sick child's remedy at the surgeon's) is
+  // quests.js's
   window.PEOPLE = {
-    wares: S => (S.kind === 'surgeon' && errOf('nen') === 'on') ? [['remei', ERR.nen.buy, ERR.nen.price, {}, 1]] : [],
-    bought: (w) => { if (w[0] === 'remei') setErr('nen', 'got'); },
+    wares: S => (QS() && QS().wares) ? QS().wares(S) : [],
+    bought: (w, S) => { if (QS() && QS().bought) QS().bought(w, S); },
     rumours,
-    live: () => live, traffic: () => TR, cow: () => cow, talk: P => talkCard(P), errands: ERR
+    live: () => live, traffic: () => TR, talk: P => talkCard(P)
   };
 })();
