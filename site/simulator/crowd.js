@@ -62,8 +62,10 @@ export function boneMatrix(T, C, bone, clip, t, loop, out = new T.Matrix4()) {
 
 // One instanced layer (a LOD of the chasseur, or a prop rigid on one bone): geometry with skinIndex/skinWeight;
 // per instance: aPlace (x, y, z, heading), aRow (texture row, scale).
-export function crowdLayer(T, C, geo, material, max) {
-  const { Fn, attribute, instancedBufferAttribute, textureLoad, ivec2, int, float, vec4, mat4, mat3, positionLocal, normalLocal, sin, cos, floor, mod } = T.TSL;
+// atlas (the country people, 15 December 2026): material.map holds `atlas` versions of the texture side by side (the
+// same figure in other clothes); each instance picks its column (put's variant), carried in aRow.y as variant * 4 + scale.
+export function crowdLayer(T, C, geo, material, max, atlas = 0) {
+  const { Fn, attribute, instancedBufferAttribute, textureLoad, ivec2, int, float, vec2, vec4, mat4, mat3, positionLocal, normalLocal, sin, cos, floor, mod, texture, uv } = T.TSL;
   const g = new T.InstancedBufferGeometry();
   for (const k of ['position', 'normal', 'uv', 'color', 'skinIndex', 'skinWeight']) if (geo.attributes[k]) g.setAttribute(k, geo.attributes[k]);
   g.setIndex(geo.index);
@@ -71,7 +73,7 @@ export function crowdLayer(T, C, geo, material, max) {
   const row = new T.InstancedBufferAttribute(new Float32Array(max * 2), 2); row.setUsage(T.DynamicDrawUsage);
   g.instanceCount = 0;
   const mat = new T.MeshStandardNodeMaterial();
-  if (material.map) mat.map = material.map;
+  if (material.map && !atlas) mat.map = material.map;
   if (geo.attributes.color) mat.vertexColors = true;
   mat.color.set(material.map ? 0xffffff : material.color); mat.roughness = 0.85; mat.metalness = 0;
   const aPlace = instancedBufferAttribute(place), aRow = instancedBufferAttribute(row);
@@ -85,12 +87,13 @@ export function crowdLayer(T, C, geo, material, max) {
     const M = boneMat(si.x, r).mul(sw.x).add(boneMat(si.y, r).mul(sw.y)).add(boneMat(si.z, r).mul(sw.z)).add(boneMat(si.w, r).mul(sw.w));
     const p = M.mul(vec4(positionLocal, 1)).xyz, n = M.mul(vec4(normalLocal, 0)).xyz;
     // glTF armature: Y up, the man faces +Z; heading h turns him about Y; scale from aRow.y
-    const h = aPlace.w, c = cos(h), s = sin(h), k = aRow.y;
+    const h = aPlace.w, c = cos(h), s = sin(h), k = atlas ? aRow.y.sub(floor(aRow.y.div(4)).mul(4)) : aRow.y;
     const q = p.mul(k);
     const out = vec4(q.x.mul(c).add(q.z.mul(s)), q.y, q.z.mul(c).sub(q.x.mul(s)), 1).xyz.add(aPlace.xyz);
     normalLocal.assign(vec4(n.x.mul(c).add(n.z.mul(s)), n.y, n.z.mul(c).sub(n.x.mul(s)), 0).xyz.normalize());
     return out;
   })();
+  if (atlas) mat.colorNode = texture(material.map, vec2(uv().x.add(floor(aRow.y.div(4))).div(atlas), uv().y));
   const mesh = new T.Mesh(g, mat);
   mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
   let n = 0;
@@ -98,11 +101,11 @@ export function crowdLayer(T, C, geo, material, max) {
     mesh, max,
     begin() { n = 0; },
     // x, y, z in world metres; h: heading (radians about Y); clip name and time (s); k: scale (metres per model unit)
-    put(x, y, z, h, clip, t, k, loop = true) {
+    put(x, y, z, h, clip, t, k, loop = true, variant = 0) {
       if (n >= max) return;
       const c = C.clips[clip] || C.clips.garde;
       let f = Math.round(t * C.BAKE_FPS); f = loop ? ((f % c.frames) + c.frames) % c.frames : Math.max(0, Math.min(c.frames - 1, f));
-      place.array.set([x, y, z, h], n * 4); row.array[n * 2] = c.start + f; row.array[n * 2 + 1] = k; n++;
+      place.array.set([x, y, z, h], n * 4); row.array[n * 2] = c.start + f; row.array[n * 2 + 1] = atlas ? k + 4 * variant : k; n++;
     },
     end() { g.instanceCount = n; place.needsUpdate = true; row.needsUpdate = true; place.clearUpdateRanges(); row.clearUpdateRanges(); place.addUpdateRange(0, n * 4); row.addUpdateRange(0, n * 2); }
   };

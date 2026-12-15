@@ -1,5 +1,5 @@
 // 9e Simulator · web3d prototype: the rivers and their works in 3D (art direction v4, 9 December 2026; the river
-// concept ~/generations/9e_concept-river_1796822957.jpg; skill .claude/skills/lowpoly-water/SKILL.md).
+// concept ~/Personal/9e/generations/9e_concept-river_1796822957.jpg; skill .claude/skills/lowpoly-water/SKILL.md).
 //
 // The view only: the rivers, fords and bridges stay the web game's and the walks' data (interlude.js genOpen,
 // campaign/c1-world.js); nothing here changes where a man may walk or how high he stands (KIT.hgt).

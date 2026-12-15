@@ -341,6 +341,6 @@
     wares: S => (QS() && QS().wares) ? QS().wares(S) : [],
     bought: (w, S) => { if (QS() && QS().bought) QS().bought(w, S); },
     rumours,
-    live: () => live, traffic: () => TR, talk: P => talkCard(P)
+    live: () => live, traffic: () => TR, talk: P => talkCard(P), talking: () => cur
   };
 })();

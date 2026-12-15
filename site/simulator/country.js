@@ -148,7 +148,7 @@
   function offsetLine(line, d) { return line.map((p, i) => { const q = line[Math.min(line.length - 1, i + 1)], r = line[Math.max(0, i - 1)], dx = q[0] - r[0], dy = q[1] - r[1], l = Math.hypot(dx, dy) || 1; return [p[0] - dy / l * d, p[1] + dx / l * d]; }); }
   function band(g, line, w) { const L = offsetLine(line, -w / 2), R = offsetLine(line, w / 2); poly(g, L.concat(R.reverse())); }
   // ---------- the marsh (owner 2026-12-02, campaign 1 level 4) ----------
-  // After the reference ~/generations/9e_marsh-lowpoly-reference_1796205084.jpg: dark olive mud and wet peat, many
+  // After the reference ~/Personal/9e/generations/9e_marsh-lowpoly-reference_1796205084.jpg: dark olive mud and wet peat, many
   // shallow grey-blue pools, clumps of reeds and cattails, grassy tussocks and a few dead pollard willows. A large
   // marsh field is the swamp; a small one (under 600 m2) is the web's deep mud, painted darker and wetter. The pools
   // are only for the eye: the web's mud rules are unchanged.

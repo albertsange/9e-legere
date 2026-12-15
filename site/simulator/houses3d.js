@@ -3,7 +3,7 @@
 // from its footprint (w, h, rot: the game's rules and collisions use it, so it is kept), its region (V3D_BIOMES) and a
 // seed taken from its position, so that a house always looks the same. View only: nothing here changes a rule.
 //
-// What a house is made of (references: ~/generations/9e_ref-house-*.jpg, the Walloon stone farm, the Flemish brick
+// What a house is made of (references: ~/Personal/9e/generations/9e_ref-house-*.jpg, the Walloon stone farm, the Flemish brick
 // row, the Meuse village and the thatched cottages; how to build them: .claude/skills/lowpoly-houses/SKILL.md):
 // - walls of rubble stone (every stone a low four-sided pyramid on the mortar, so each catches the low sun on its own),
 //   brick in courses, whitewash with patches of stone where it has fallen off, timber framing over plaster, or boards
@@ -52,7 +52,7 @@
 
   // ---------- 3. Palettes and the regions' mix ----------
   // Desaturated on purpose: the game's post pass warms and saturates (docs: the roads skill, colour).
-  // villages v4 (the concept art, ~/generations/9e_concept-village_*.jpg): pale stone in big, low-relief blocks whose
+  // villages v4 (the concept art, ~/Personal/9e/generations/9e_concept-village_*.jpg): pale stone in big, low-relief blocks whose
   // joints are only a little darker than the stone, so that a wall reads as one light mass with a texture; slate
   // blue-grey and cool, tiles terracotta. The game's warm grade still warms them.
   const STONE = {

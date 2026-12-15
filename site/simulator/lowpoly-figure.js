@@ -587,7 +587,7 @@
   // ---------- specs ----------
   const SPECS = {
     // Chasseur of the 9e régiment d'infanterie légère, 1809, after the owner's reference sheet
-    // (~/generations/refs/9e_chasseur-final4-padded.png) and web3d.js CH (the colours the game already uses).
+    // (~/Personal/9e/generations/refs/9e_chasseur-final4-padded.png) and web3d.js CH (the colours the game already uses).
     chasseur9e: {
       name: '9e légère, chasseur (1809)', skin: '#e8b994', hair: '#4a3324', face: {},
       headgear: { type: 'shako', color: '#17171b', top: '#141416', band: '#202024', peak: '#121214', height: 0.17, rBottom: 0.106, rTop: 0.124,
@@ -605,7 +605,7 @@
       pack: { color: '#7a4a2a', hide: '#ece8de', hidePatches: 5, roll: '#8d8f96', rollStraps: '#f4f1e6', straps: '#f4f1e6' },   // white calfskin with brown blotches, as on the sheet
       musket: { wood: '#6b4424', iron: '#9aa2ab', bands: '#9aa2ab', bayonet: '#dfe4ea', sling: '#f4f1e6' },
     },
-    // Austrian German line fusilier, 1809, after ~/generations/refs/9e_austrian-* and web3d.js UNIFORM.au (the
+    // Austrian German line fusilier, 1809, after ~/Personal/9e/generations/refs/9e_austrian-* and web3d.js UNIFORM.au (the
     // colours the game already uses for the Austrians). Written as a spec only: no code was added for it.
     austrianFusilier: {
       name: 'Austrian line fusilier (1809)', skin: '#e2b08c', hair: '#8a8580', face: { moustache: '#3a2a1e', sideHair: true },

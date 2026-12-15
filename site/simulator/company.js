@@ -1,23 +1,31 @@
 // 9e Simulator · web3d prototype: the company as people, in the open world of campaign chapter I (owner, 3 December
-// 2026; docs/OPEN_WORLD_IMMERSION.md §2, phase 4).
+// 2026; docs/OPEN_WORLD_IMMERSION.md §2, phase 4; reworked 14 December 2026 at the owner's request: no guard or
+// fatigue duty, a portrait and a record for each man, his kit piece by piece and conditions with real effects).
 //
-// Each man of the company has his own kit and state, kept in the world's save (localStorage «9e_world_v1», W.men):
-//   sh shoes, ct coat, mu musket (0 worn out … 100 new), fl flints in his pouch, hp health, fa fatigue, mo morale
-//   (0 … 100), du duty ('' none, 'garde' guard, 'corvee' fatigue duty), cp corporal, wr how fast he wears his shoes;
-//   and, as before, n his name, v his campaigns, w the day he leaves the hospital.
-// The company's numbers of the world's HUD (W.stats fat, mor, sab, ped) are now the aggregates of the men present
-// (not in the hospital): the mean fatigue, morale and shoes, and every flint of the company (the men's and the
-// magasin's). Whatever else changes W.stats (the march in world.js, the cantinière, the shops of the towns through
-// WORLD.buy) is noticed here and shared out among the men: more fatigue weighs most on worn shoes, the wear of the
-// march on the men who wear their shoes fastest, new shoes «for everyone» give every man a new pair, more flints go
-// to the magasin. W.stats.pa (the bread) stays the company's own.
+// Each man of the company has his own record, kit and state, kept in the world's save (localStorage «9e_world_v1», W.men):
+//   the kit, 0 worn out … 100 new: sk shako, hb habit, ar waistcoat, ca breeches, po gaiters, sh shoes, ct greatcoat,
+//   mx knapsack, mu musket; fl the flints in his pouch; hp health, fa fatigue, mo morale (0 … 100); cd his condition
+//   ('' sound, 'refredat' a cold, 'febre' a fever, 'peus' sore feet, 'ferit' wounded) and cdd its days; cp corporal;
+//   wr how fast he wears his shoes; and, as before, n his name, v his campaigns, w the day he leaves the hospital.
+//   His age, home town and former trade (BIO) are fixed by his place in the roll.
+// What the kit does: worn shoes tire a man more and give him sore feet; worn gaiters let the mud into the shoes, which
+// then wear faster; a worn greatcoat lets the cold of the night and the rain in (a cold, then a fever); a worn knapsack
+// weighs on the march; ragged clothes (shako, habit, waistcoat, breeches) lower his morale every day; a worn musket or
+// no flint misfires in the missions (agg().mis, read by world.js). A sore-footed man tires faster; a cold or a fever
+// eats his health until it passes or the surgeon sees him.
+// The company's numbers of the world's HUD (W.stats fat, mor, sab, ped) are the aggregates of the men present (not in
+// the hospital): the mean fatigue, morale and shoes, and every flint of the company (the men's and the magasin's).
+// Whatever else changes W.stats (the march in world.js, the cantinière, the shops through WORLD.buy) is noticed here
+// and shared out among the men; the wear of the march falls on the whole kit, most on the shoes and gaiters.
 //
-// The company stock («magasin», W.mag): spare shoes, flints and coats, and the bread (W.stats.pa). Purchases feed it
-// through COMPANY.stock.add(kind, n) (kind: 'shoes', 'flints', 'coats', 'bread'); see prototypes/web3d/README.md.
+// The company stock («magasin», W.mag): spare shoes, flints and coats, and the bread (W.stats.pa); new gaiters come
+// from the store of items.js. Repairs are paid in sous, man by man and piece by piece, in the «Adobar» tab of the
+// tailor, the cobbler and the armourer (shops.js, through COMPANY.mend).
 //
-// The company screen (P) lists every man with his kit and state: give him new shoes, a flint or a coat from the
-// magasin, send him to the surgeon, set him on guard or fatigue duty, make him a corporal. Biberon tells when a man's
-// shoes are worn out, when a man is ill or when the flints run out; the screen is where the player acts on it.
+// The company screen (P): the roll at the left (portrait, name, condition, the worst of his kit); the chosen man at
+// the right: his portrait and record, his health, fatigue and morale, a drawing of the soldier whose pieces take the
+// colour of their state, and each piece with what can be done for it. The portraits are img/men/<surname>.webp
+// (img/av for Louis, Biberon and Lefon); without one, the drawn bust of journal.js.
 // The texts are in Catalan; the English is in i18n/en.json.
 (() => {
   'use strict';
@@ -26,47 +34,83 @@
   const WS = () => window.WORLD && window.WORLD.state();
   const IL = () => window.INTERLUDE;
   const inWorld = () => !!(window.level && level.walk === 'mon1' && screen === 'game');
-  const MAX_CPL = 2, MAX_GUARD = 4, MAX_CORVEE = 6;
+  const MAX_CPL = 2;
   const KEYS = ['fat', 'mor', 'sab', 'ped'];
+
+  // ---------- the record of each man (by his place in the roll of world.js MEN): age, home town, former trade ----------
+  const BIO = [[34, 'Charleville', 'armer'], [24, 'Laon', 'mosso de taverna'], [22, 'Reims', 'aprenent de fuster'], [24, 'Sedan', 'teixidor de llana'],
+    [30, 'Mézières', 'ferrer'], [19, 'Givet', 'barquer del Mosa'], [35, 'Couvin', 'carboner'], [22, 'Charleville', 'clavetaire'], [28, 'Rocroi', 'pagès'],
+    [25, 'Avesnes', 'pastor'], [40, 'Dinant', 'calderer'], [21, 'Namur', 'adober'], [27, 'Bouillon', 'forner'], [20, 'Philippeville', 'mosso de pagès'],
+    [33, 'Maubeuge', 'picapedrer'], [24, 'Lille', 'teixidor'], [29, 'Rethel', 'sabater'], [18, 'Revin', 'aprenent de paleta'], [31, 'Bordeus', 'mariner'],
+    [37, 'Vouziers', 'mestre d\'escola']];
+  const AV = { 0: 'img/av/louis.webp', 1: 'img/av/biberon.webp', 2: 'img/av/lefon.webp' };
+  const slug = n => n.replace(/ \(.*\)$/, '').split(' ').pop().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const photo = (m, i) => AV[i] || 'img/men/' + slug(m.n) + '.webp';
+
+  // ---------- the kit: the pieces, who mends them and the price of a full mend (in sous, scaled by the wear) ----------
+  const PIECES = [
+    { k: 'sk', n: 'Shako', t: 'tailor', p: 4, d: 'Esparracat, baixa la moral.' },
+    { k: 'hb', n: 'Habit', t: 'tailor', p: 6, d: 'Esparracat, baixa la moral.' },
+    { k: 'ar', n: 'Armilla', t: 'tailor', p: 3, d: 'Esparracada, baixa la moral.' },
+    { k: 'ca', n: 'Calces', t: 'tailor', p: 3, d: 'Esparracades, baixen la moral.' },
+    { k: 'po', n: 'Polaines', t: 'tailor', p: 2, d: 'Gastades, el fang entra a les sabates i les gasta més de pressa.', give: 'gaiters' },
+    { k: 'sh', n: 'Sabates', t: 'cobbler', p: 4, d: 'Rebentades, cansen més i fan nafres als peus.', give: 'shoes' },
+    { k: 'ct', n: 'Capot', t: 'tailor', p: 6, d: 'Gastat, deixa passar el fred i la pluja: refredats i febres.', give: 'coats' },
+    { k: 'mx', n: 'Motxilla', t: 'cobbler', p: 3, d: 'Gastada, pesa i cansa a la marxa.' },
+    { k: 'mu', n: 'Fusell', t: 'armourer', p: 6, d: 'Gastat, falla trets a les missions.' }
+  ];
+  const PK = Object.fromEntries(PIECES.map(q => [q.k, q]));
+  const TRADE = { tailor: 'el sastre', cobbler: 'el sabater', armourer: 'l\'armer' };
+  const mendCost = (m, k) => Math.max(1, Math.round((100 - m[k]) / 100 * PK[k].p));
+  const MENDTO = 85;                                                         // a mend makes a piece good, not new
+  const COND = { '': ['Sa', ''], refredat: ['Refredat', 'Perd salut cada dia; amb un capot bo i sostre se li passa.'], febre: ['Febre', 'Perd molta salut cada dia: cal el cirurgià.'],
+    peus: ['Peus nafrats', 'Es cansa molt més marxant; amb sabates bones es curen.'], ferit: ['Ferit', 'A l\'hospital; el cirurgià d\'una vila el torna abans.'] };
 
   // ---------- the men and the magasin, migrated from older saves ----------
   const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0) / 4294967296; };
   function men() {
     const W = WS(); if (!W) return [];
     const M = window.WORLD.men ? window.WORLD.men() : W.men || [];
-    if (W.menV !== 2) migrate(W, M);
+    if (W.menV !== 3) migrate(W, M);
     return M;
   }
   function migrate(W, M) {
     const S = W.stats;
-    let left = Math.max(0, Math.round(S.ped));
+    let left = W.menV === 2 ? 0 : Math.max(0, Math.round(S.ped));
     M.forEach((m, i) => {
       const r = k => hash(m.n + k) * 2 - 1;                                  // a fixed spread for each man
       if (m.sh == null) m.sh = clamp(Math.round(S.sab + r('sh') * 15), 5, 100);
       if (m.ct == null) m.ct = clamp(Math.round(72 + r('ct') * 15), 20, 100);
       if (m.mu == null) m.mu = clamp(Math.round(82 + r('mu') * 12), 30, 100);
+      for (const k of ['sk', 'hb', 'ar', 'ca']) if (m[k] == null) m[k] = clamp(Math.round(74 + r(k) * 16), 30, 100);
+      if (m.po == null) m.po = clamp(Math.round(m.sh + 8 + r('po') * 12), 10, 100);
+      if (m.mx == null) m.mx = clamp(Math.round(78 + r('mx') * 14), 30, 100);
       if (m.hp == null) m.hp = m.w > W.day ? 50 : clamp(Math.round(90 + r('hp') * 8), 40, 100);
       if (m.fa == null) m.fa = clamp(Math.round(S.fat + r('fa') * 8), 0, 100);
       if (m.mo == null) m.mo = clamp(Math.round(S.mor + r('mo') * 10), 0, 100);
-      if (m.du == null) m.du = '';
       if (m.cp == null) m.cp = i === 8;                                       // Nicolas Bonnet, «m'han fet caporal» (his letter home)
       if (m.wr == null) m.wr = +(0.8 + hash(m.n + 'wr') * 0.4).toFixed(2);
       if (m.fl == null) m.fl = 0;
+      if (m.cd == null) { m.cd = m.w > W.day ? 'ferit' : ''; m.cdd = 0; }
+      delete m.du;                                                            // the guard and the fatigue duty are gone (owner, 14 December 2026)
     });
     for (let round = 0; round < 2; round++) for (const m of M) if (left > 0 && m.fl < 2) { m.fl++; left--; }
     W.mag = Object.assign({ shoes: 4, flints: 0, coats: 0 }, W.mag || {});
     W.mag.flints += left;
-    W.menV = 2; W._agg = null;
+    W.menV = 3; W._agg = null;
   }
   const mag = () => { const W = WS(); if (!W.mag) W.mag = { shoes: 4, flints: 0, coats: 0 }; return W.mag; };
   const present = m => !(m.w > WS().day);
+  const rags = m => (m.sk + m.hb + m.ar + m.ca) / 4;
+  const worst = m => PIECES.reduce((a, q) => m[q.k] < m[a.k] ? q : a, PIECES[0]);
 
   // ---------- the aggregates ----------
   function agg() {
     const W = WS(), M = men(), P = M.filter(present), n = Math.max(1, P.length), mean = k => P.reduce((t, m) => t + m[k], 0) / n;
+    const bad = P.filter(m => m.mu < 30 || m.fl < 1).length / n;
     return { fat: mean('fa'), mor: mean('mo'), sab: mean('sh'), ped: M.reduce((t, m) => t + m.fl, 0) + mag().flints, pa: W.stats.pa,
-      n: M.length, present: P.length, hospital: M.length - P.length, sick: P.filter(m => m.hp < 45).length / n,
-      badShoes: P.filter(m => m.sh < 25).length / n, musket: mean('mu') };
+      n: M.length, present: P.length, hospital: M.length - P.length, sick: P.filter(m => m.hp < 45 || m.cd === 'febre').length / n,
+      badShoes: P.filter(m => m.sh < 25).length / n, musket: mean('mu'), mis: Math.min(0.2, bad * 0.35 + (100 - mean('mu')) / 100 * 0.08) };
   }
   // Shares out among the men what changed W.stats since the last sync, then writes the aggregates back.
   function sync() {
@@ -75,14 +119,24 @@
     if (A && P.length) {
       const d = {}; for (const k of KEYS) d[k] = S[k] - A[k];
       if (Math.abs(d.fat) > 1e-9) {
-        if (d.fat > 0) { const w = P.map(m => (1 + (100 - m.sh) / 200) * (m.hp < 45 ? 1.2 : 1)), mw = w.reduce((a, b) => a + b, 0) / w.length; P.forEach((m, i) => { m.fa = clamp(m.fa + d.fat * w[i] / mw, 0, 100); }); }
-        else for (const m of P) m.fa = clamp(m.fa + d.fat * (m.du === 'garde' ? 0.8 : 1), 0, 100);
+        if (d.fat > 0) {                                                      // the march tires most the badly shod, the sore-footed, the ill and the heavy-laden
+          const w = P.map(m => (1 + (100 - m.sh) / 200 + (100 - m.mx) / 400) * (m.cd === 'peus' ? 1.35 : 1) * (m.hp < 45 || m.cd === 'febre' ? 1.2 : 1)), mw = w.reduce((a, b) => a + b, 0) / w.length;
+          P.forEach((m, i) => { m.fa = clamp(m.fa + d.fat * w[i] / mw, 0, 100); });
+        } else for (const m of P) m.fa = clamp(m.fa + d.fat, 0, 100);
       }
       if (Math.abs(d.mor) > 1e-9) for (const m of P) m.mo = clamp(m.mo + d.mor, 0, 100);
       if (Math.abs(d.sab) > 1e-9) {
         if (d.sab > 0 && S.sab >= 99.5) for (const m of P) m.sh = 100;          // «new shoes for everyone»
         else if (d.sab > 0) for (const m of P) m.sh = clamp(m.sh + d.sab, 0, 100);
-        else { const mw = P.reduce((t, m) => t + m.wr, 0) / P.length; for (const m of P) m.sh = clamp(m.sh + d.sab * m.wr / mw, 0, 100); }
+        else {                                                                // the wear of the march: the shoes (faster without gaiters), and a little of all the kit
+          const mw = P.reduce((t, m) => t + m.wr, 0) / P.length;
+          for (const m of P) {
+            const w = -d.sab * m.wr / mw;
+            m.sh = clamp(m.sh - w * (1 + (100 - m.po) / 150), 0, 100); m.po = clamp(m.po - w * 0.6, 0, 100); m.ca = clamp(m.ca - w * 0.25, 0, 100);
+            m.hb = clamp(m.hb - w * 0.12, 0, 100); m.ar = clamp(m.ar - w * 0.1, 0, 100); m.mx = clamp(m.mx - w * 0.15, 0, 100);
+            m.sk = clamp(m.sk - w * 0.08, 0, 100); m.ct = clamp(m.ct - w * 0.1, 0, 100);
+          }
+        }
       }
       if (Math.abs(d.ped) > 1e-9) {
         const G = mag();
@@ -106,23 +160,22 @@
     },
     take(k, n = 1) { if (stock.get(k) < n) return false; stock.add(k, -n); return true; }
   };
+  const IT = () => window.ITEMS;
+  const spare = k => k === 'gaiters' ? (IT() && IT().count ? IT().count('gaiters') : 0) : stock.get(k);
+  const takeSpare = k => k === 'gaiters' ? !!(IT() && IT().take && IT().take('gaiters')) : stock.take(k);
 
   // ---------- the orders for one man ----------
   function say(t, ms = 5000) { if (IL()) IL().sayNow('biberon', t, ms); }
   const ACT = {
-    shoes(i) { const m = men()[i]; if (!m || !stock.take('shoes')) return; m.sh = 100; m.mo = clamp(m.mo + 4, 0, 100); },
+    give(i, k) {                                                              // a new piece from the magasin (shoes, greatcoat, gaiters)
+      const m = men()[i], q = PK[k]; if (!m || !q || !q.give || !present(m) || !takeSpare(q.give)) return;
+      m[k] = 100; m.mo = clamp(m.mo + 4, 0, 100);
+    },
+    shoes(i) { ACT.give(i, 'sh'); }, coat(i) { ACT.give(i, 'ct'); },
     flint(i) { const m = men()[i]; if (!m || mag().flints < 1) return; mag().flints--; m.fl++; },
-    coat(i) { const m = men()[i]; if (!m || !stock.take('coats')) return; m.ct = 100; m.mo = clamp(m.mo + 3, 0, 100); },
     surgeon(i) {                                                              // to the hospital of the army: back in a few days, cured
       const m = men()[i], W = WS(); if (!m || !present(m)) return;
-      m.w = W.day + (m.hp < 30 ? 4 : m.hp < 60 ? 3 : 2); m.du = ''; m.hosp = 1;
-    },
-    duty(i, d) {
-      const M = men(), m = M[i]; if (!m || !present(m)) return;
-      if (m.du === d) { m.du = ''; return; }
-      const max = d === 'garde' ? MAX_GUARD : MAX_CORVEE;
-      if (d && M.filter(q => q.du === d).length >= max) { say(d === 'garde' ? 'Ja hi ha prou homes de guàrdia, chasseur.' : 'Ja hi ha prou homes de corvea, chasseur.', 4000); return; }
-      m.du = d;
+      m.w = W.day + (m.cd === 'febre' || m.hp < 30 ? 4 : m.hp < 60 ? 3 : 2); m.hosp = 1;
     },
     cpl(i) {
       const M = men(), m = M[i]; if (!m || i === 0) return;
@@ -134,27 +187,54 @@
     allShoes() { for (const m of men().filter(present).sort((a, b) => a.sh - b.sh)) { if (m.sh >= 30 || !stock.take('shoes')) break; m.sh = 100; m.mo = clamp(m.mo + 4, 0, 100); } },
     allFlints() { for (const m of men().filter(present)) if (m.fl < 1 && mag().flints > 0) { mag().flints--; m.fl++; } }
   };
+  // The mends of the shops (shops.js «Adobar»): one piece of one man, or a whole trade's pieces for everyone.
+  function mend(i, k) { const m = men()[i]; if (!m || !PK[k]) return false; m[k] = Math.max(m[k], MENDTO); m.mo = clamp(m.mo + 1, 0, 100); sync(); window.WORLD.save(); return true; }
+  function mendAll(keys, by) { for (const m of men().filter(present)) for (const k of keys) m[k] = clamp(m[k] + by, 0, Math.max(m[k], MENDTO)); sync(); window.WORLD.save(); }
+  // What a trade could mend in the company: [{ i, m, k, price }], the worst first.
+  function needs(trade) {
+    const L = [];
+    men().forEach((m, i) => { if (present(m)) for (const q of PIECES) if (q.t === trade && m[q.k] < 70) L.push({ i, m, k: q.k, n: q.n, v: m[q.k], price: mendCost(m, q.k) }); });
+    return L.sort((a, b) => a.v - b.v);
+  }
+  // The surgeon of a town treats the conditions of the men present (shops.js).
+  function treat(kinds) { let n = 0; for (const m of men().filter(present)) if (kinds.includes(m.cd)) { m.cd = ''; m.cdd = 0; m.hp = clamp(m.hp + 15, 0, 100); n++; } sync(); window.WORLD.save(); return n; }
+  const ill = kinds => men().filter(m => present(m) && kinds.includes(m.cd)).length;
 
-  // ---------- the passing of time: health, the hospital, the night's rest, the campaigns ----------
+  // ---------- the passing of time: health, conditions, the hospital, the night's rest, the campaigns ----------
   let lastDay = null, lastHon = null, warnT = 0;
   const said = {};
+  const rnd = (m, s) => hash(m.n + s + WS().day);
+  function newDay(M) {
+    for (const m of M) {
+      if (!present(m)) continue;
+      const r = rnd(m, 'cd');
+      if (rags(m) < 35) m.mo = clamp(m.mo - 3, 0, 100);                    // in rags
+      m.cdd = (m.cdd || 0) + 1;
+      if (m.cd === 'refredat') { m.hp = clamp(m.hp - 3, 0, 100); if (m.ct < 30 && r < 0.18) { m.cd = 'febre'; m.cdd = 0; } else if (m.cdd >= 3 && r > 0.4) { m.cd = ''; m.cdd = 0; } }
+      else if (m.cd === 'febre') { m.hp = clamp(m.hp - 6, 0, 100); if (m.cdd >= 4 && r < 0.3) { m.cd = 'refredat'; m.cdd = 0; } }
+      else if (m.cd === 'peus') { if (m.sh >= 50 && m.cdd >= 2) { m.cd = ''; m.cdd = 0; } }
+      else if (m.cd === '' && m.sh < 20 && r < 0.3) { m.cd = 'peus'; m.cdd = 0; }
+    }
+  }
   function tick(dt) {
     const W = WS(); if (!W) return;
     const M = men(), S = W.stats;
     if (lastDay === null) { lastDay = W.day; lastHon = W.honours.length; }
     if (W.day !== lastDay) {                                                  // a new day (or months after a mission)
-      for (const m of M) if (m.hosp && present(m)) { m.hosp = 0; m.hp = Math.max(m.hp, 88); m.fa = Math.min(m.fa, 20); }
+      for (const m of M) if (m.hosp && present(m)) { m.hosp = 0; m.hp = Math.max(m.hp, 88); m.fa = Math.min(m.fa, 20); m.cd = ''; m.cdd = 0; }
       for (const m of M) if (!present(m)) m.hosp = 1;
+      newDay(M);
       lastDay = W.day;
     }
     if (W.honours.length !== lastHon) {                                        // a battle was won: its wear on the kit
-      for (const m of M) if (present(m)) { const r = hash(m.n + W.honours.length); m.mu = clamp(m.mu - 8 - r * 12, 0, 100); m.ct = clamp(m.ct - 5 - r * 8, 0, 100); if (r > 0.6 && m.fl > 0) m.fl--; }
-      for (const m of M) if (!present(m)) { m.hosp = 1; m.hp = Math.min(m.hp, 55); }
+      for (const m of M) if (present(m)) { const r = hash(m.n + W.honours.length); m.mu = clamp(m.mu - 8 - r * 12, 0, 100); m.ct = clamp(m.ct - 5 - r * 8, 0, 100);
+        m.hb = clamp(m.hb - 4 - r * 8, 0, 100); m.ca = clamp(m.ca - 3 - r * 6, 0, 100); m.sk = clamp(m.sk - 2 - r * 6, 0, 100); if (r > 0.6 && m.fl > 0) m.fl--; }
+      for (const m of M) if (!present(m)) { m.hosp = 1; m.hp = Math.min(m.hp, 55); m.cd = 'ferit'; m.cdd = 0; }
       lastHon = W.honours.length;
     }
     for (const m of M) if (present(m)) {
-      if (m.fa > 90) m.hp -= 0.03 * dt; if (S.pa <= 0) m.hp -= 0.01 * dt; else if (m.fa < 40) m.hp += 0.004 * dt;
-      if (m.ct < 25 && (window.level && level.rain)) m.hp -= 0.01 * dt;       // a worn coat in the rain
+      if (m.fa > 90) m.hp -= 0.03 * dt; if (S.pa <= 0) m.hp -= 0.01 * dt; else if (m.fa < 40 && !m.cd) m.hp += 0.004 * dt;
+      if (window.level && level.rain && m.ct < 30) { m.hp -= 0.01 * dt; if (!m.cd && hash(m.n + Math.floor((IL() ? IL().state.t : 0) / 60)) < 0.0005 * dt) { m.cd = 'refredat'; m.cdd = 0; } }
       m.hp = clamp(m.hp, 0, 100);
     }
     sync();
@@ -163,24 +243,29 @@
     if (warnT <= 0 && inWorld() && IL() && IL().state.t >= IL().state.busy && (!window.WORLD.feat || window.WORLD.feat('company'))) {   // the company screen awake (world.js, piece C)
       warnT = 25;
       const P = M.filter(present), t = IL().state.t, ok = k => !said[k] || t - said[k] > 240;
-      const shoe = P.filter(m => m.sh < 20).sort((a, b) => a.sh - b.sh)[0], sick = P.filter(m => m.hp < 40)[0];
+      const shoe = P.filter(m => m.sh < 20).sort((a, b) => a.sh - b.sh)[0], sick = P.filter(m => m.hp < 40 || m.cd === 'febre')[0];
       if (shoe && ok('sh')) { said.sh = t; say(tr('Les sabates d\'en') + ' ' + short(shoe) + ' ' + tr('estan rebentades.') + ' ' + (stock.get('shoes') ? tr('Al magatzem n\'hi ha') + ' ' + stock.get('shoes') + ': ' + tr('dona-li\'n un parell a la companyia (P).') : tr('El magatzem no en té: la cantinera o les botigues de les viles en venen.')), 8000); }
       else if (sick && ok('hp')) { said.hp = t; say(tr('No es troba bé:') + ' ' + short(sick) + '. ' + tr('Envia\'l al cirurgià des de la companyia (P), o descansem.'), 8000); }
       else if (P.some(m => m.fl < 1) && ok('fl')) { said.fl = t; say(mag().flints ? 'Hi ha homes sense pedra de recanvi. Al magatzem en tenim: companyia (P).' : 'Hi ha homes sense pedra de recanvi, i el magatzem és buit.', 7000); }
+      else if (P.some(m => rags(m) < 35) && ok('rg')) { said.rg = t; say('Alguns homes van esparracats i ho porten malament. El sastre d\'una vila els ho adoba.', 7000); }
     }
   }
   const short = m => m.n.replace(/ \(.*\)$/, '').replace(/, dit /, ' «').replace(/(«[^»]+)$/, '$1»');
-  // A night's rest (bivouac.js, or a billet in a town): each man rests by his duty and his shelter.
+  // A night's rest (bivouac.js, or a billet in a town): the sentries (bivouac.js picks them) rest less; a worn
+  // greatcoat in the open gives a cold.
   function rest(o) {
-    const M = men(), W = WS();
+    const M = men(), W = WS(), wet = !!(window.level && level.rain);
     for (const m of M) {
       if (!present(m)) continue;
-      const g = m.du === 'garde' || (o.guards && o.guards.includes(m)), c = m.du === 'corvee' || (o.corvee && o.corvee.includes(m));
+      const g = o.guards && o.guards.includes(m), c = o.corvee && o.corvee.includes(m);
       const to = o.town ? 0 : g ? 35 : c ? 22 : 12;
-      m.fa = clamp(Math.min(m.fa, to + (100 - m.sh) * 0.05), 0, 100);
+      m.fa = clamp(Math.min(m.fa, to + (100 - m.sh) * 0.05 + (m.cd === 'peus' ? 10 : 0)), 0, 100);
       m.mo = clamp(m.mo + (o.town ? 6 : 2) + (o.cooked ? 3 : 0) - (g ? 1 : 0), 0, 100);
       m.hp = clamp(m.hp + (o.cooked || o.town ? 5 : 1) - (m.ct < 30 && !o.town ? 3 : 0), 0, 100);
       if (!o.town) m.mu = clamp(m.mu + 2, 0, 100);                             // the evening's cleaning of the arms
+      const r = rnd(m, 'nt');
+      if (!o.town && !m.cd && m.ct < 35 && r < (wet ? 0.35 : 0.18) * (1 - m.ct / 50)) { m.cd = 'refredat'; m.cdd = 0; }
+      if (o.town && m.cd === 'refredat' && r < 0.45) { m.cd = ''; m.cdd = 0; }
     }
     W._agg = null; sync();
   }
@@ -191,7 +276,7 @@
     #coPanel{position:fixed;inset:0;z-index:97;display:none;align-items:flex-start;justify-content:center;background:rgba(14,20,40,.5);overflow:auto;padding:24px 0}
     #coPanel.show{display:flex}
     #coPanel .cc{background:#fbf7ec;color:#2a2620;border:1px solid var(--line,#999);border-top:4px solid var(--chasseur,#2f6b3a);border-radius:4px;padding:20px 26px 18px;
-      width:min(1520px,calc(100vw - 32px));box-sizing:border-box;box-shadow:0 18px 50px rgba(0,0,0,.35);margin:auto}
+      width:min(1440px,calc(100vw - 32px));box-sizing:border-box;box-shadow:0 18px 50px rgba(0,0,0,.35);margin:auto}
     #coPanel small.k{font:700 12px var(--glab,sans-serif);letter-spacing:.1em;text-transform:uppercase;color:var(--muted,#776)}
     #coPanel h3{font-family:var(--display,Georgia,serif);font-weight:400;font-size:2.1rem;line-height:1.05;color:var(--bleu,#1f3a78);margin:.2rem 0 .7rem}
     #coPanel .top{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px}
@@ -200,25 +285,46 @@
     #coPanel .box button{width:auto;padding:.28rem .8rem;font-size:.9rem;margin:4px 6px 0 0}
     #coPanel .ex{margin-bottom:10px} #coPanel .ex .eff{font:600 13.5px/1.5 var(--glab,sans-serif);color:#5b4a2a;background:#efe6cc;border:1px solid #cdbb8d;border-radius:4px;padding:8px 10px;margin:.2rem 0 .6rem}
     #coPanel .ex .hon{display:flex;flex-wrap:wrap;gap:6px;margin:.2rem 0 .6rem} #coPanel .ex .hon span{background:#2f6b3a;color:#f3e7c8;font:700 11px var(--glab,sans-serif);letter-spacing:.06em;text-transform:uppercase;padding:4px 8px;border-radius:3px}
-    #coPanel table{width:100%;border-collapse:collapse;font:500 15px/1.25 var(--glab,sans-serif)}
-    #coPanel th{font:700 11.5px var(--glab,sans-serif);letter-spacing:.07em;text-transform:uppercase;color:#7b6a48;text-align:left;padding:6px 6px;border-bottom:2px solid #cdbb8d;position:sticky;top:0;background:#fbf7ec}
-    #coPanel td{padding:5px 5px;border-bottom:1px solid rgba(0,0,0,.08);vertical-align:middle}
-    #coPanel tr.away td{opacity:.55} #coPanel tr.away td.nm,#coPanel tr.away td.st{opacity:1}
-    #coPanel td.nm{font:600 16px var(--display,Georgia,serif);white-space:nowrap} #coPanel td.nm em{font:700 11px var(--glab,sans-serif);font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:#2f6b3a;margin-left:6px}
-    #coPanel td.st{font-size:13.5px;color:#5b4a2a;white-space:nowrap} #coPanel td.st.bad{color:#b3261e;font-weight:700}
-    #coPanel .bar{display:inline-block;width:44px;height:8px;border-radius:4px;background:rgba(0,0,0,.12);overflow:hidden;vertical-align:middle;margin-right:6px}
-    #coPanel .bar i{display:block;height:100%;border-radius:4px} #coPanel td.v{white-space:nowrap;font-size:13.5px;color:#3a2a10} #coPanel td.v.bad{color:#b3261e;font-weight:700}
-    #coPanel .seg{display:inline-flex;border:1px solid #cdbb8d;border-radius:5px;overflow:hidden}
-    #coPanel .seg button{width:auto;border:0;border-radius:0;background:transparent;color:#5b4a2a;padding:.28rem .55rem;font:600 13px var(--glab,sans-serif);cursor:pointer;margin:0}
-    #coPanel .seg button.on{background:#2f6b3a;color:#f3e7c8}
-    #coPanel .acts{white-space:nowrap} #coPanel .acts button{width:auto;padding:.26rem .46rem;font:600 13px var(--glab,sans-serif);margin:0 4px 0 0}
-    #coPanel .acts button[disabled]{opacity:.35;cursor:default}
+    #coPanel .body{display:grid;grid-template-columns:minmax(330px,400px) 1fr;gap:16px;align-items:start}
+    #coPanel .roll{max-height:calc(100vh - 290px);min-height:300px;overflow:auto;border:1px solid var(--gce,#cdbb8d);border-radius:12px;background:var(--gc,#efe6cc)}
+    #coPanel .mr{display:grid;grid-template-columns:46px 1fr auto;gap:10px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--grule,rgba(0,0,0,.08));cursor:pointer}
+    #coPanel .mr:hover{background:var(--gch,rgba(0,0,0,.05))} #coPanel .mr.on{background:var(--gch,rgba(47,107,58,.15));box-shadow:inset 4px 0 0 var(--ga,#2f6b3a)}
+    #coPanel .mr.away{opacity:.6}
+    #coPanel .ph{width:46px;height:46px;border-radius:50%;overflow:hidden;background:#9aa3a8;border:1px solid var(--gce,#cdbb8d);flex:none}
+    #coPanel .ph img,#coPanel .ph svg{width:100%;height:100%;object-fit:cover;object-position:50% 20%;display:block}
+    #coPanel .mr .nm{font:600 15.5px/1.15 var(--ghead,Georgia,serif);color:var(--gt,#2a2620)} #coPanel .mr .nm em{font:700 10.5px var(--glab,sans-serif);font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:var(--chasseur,#2f6b3a);margin-left:6px}
+    #coPanel .mr .sub{font:600 12px var(--glab,sans-serif);color:var(--gtm,#776);margin-top:2px}
+    #coPanel .mr .sub.bad{color:var(--gredt,#b3261e)}
+    #coPanel .dots{display:flex;gap:3px} #coPanel .dots i{width:9px;height:9px;border-radius:50%;display:block}
+    #coPanel .card2{border:1px solid var(--gce,#cdbb8d);border-radius:14px;background:var(--gc,#efe6cc);padding:14px 18px}
+    #coPanel .who{display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:start}
+    #coPanel .who .big{width:150px;height:150px;border-radius:14px;overflow:hidden;background:#9aa3a8;border:1px solid var(--gce,#cdbb8d)}
+    #coPanel .who .big img,#coPanel .who .big svg{width:100%;height:100%;object-fit:cover;object-position:50% 25%;display:block}
+    #coPanel .who h4{font:italic 600 28px/1.05 var(--ghead,Georgia,serif);color:var(--ga,#1f3a78);margin:0 0 4px} #coPanel .who h4 em{font:700 12px var(--glab,sans-serif);font-style:normal;letter-spacing:.08em;text-transform:uppercase;color:var(--chasseur,#2f6b3a);margin-left:8px;vertical-align:middle}
+    #coPanel .who .bio{font:600 14px/1.5 var(--glab,sans-serif);color:var(--gtm,#5b4a2a)}
+    #coPanel .cond{display:inline-block;margin:8px 0 4px;padding:4px 10px;border-radius:8px;font:700 13px var(--glab,sans-serif);background:rgba(92,154,75,.2);color:var(--gt,#2a2620)}
+    #coPanel .cond.bad{background:rgba(179,38,30,.22)} #coPanel .cond small{font-weight:600;margin-left:6px;color:var(--gtm,#5b4a2a)}
+    #coPanel .stats3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px;font:700 12px var(--glab,sans-serif);letter-spacing:.06em;text-transform:uppercase;color:var(--gtm,#776)}
+    #coPanel .stats3 b{display:block;font:700 18px var(--glab,sans-serif);color:var(--gt,#2a2620);letter-spacing:0;text-transform:none}
+    #coPanel .bar{display:block;height:8px;border-radius:4px;background:var(--gtrack,rgba(0,0,0,.12));overflow:hidden;margin-top:3px}
+    #coPanel .bar i{display:block;height:100%;border-radius:4px}
+    #coPanel .kit{display:grid;grid-template-columns:200px 1fr;gap:18px;margin-top:14px;align-items:start}
+    #coPanel .kit svg.fig{width:200px;height:auto;display:block} #coPanel .kit svg.fig [data-p]{cursor:pointer} #coPanel .kit svg.fig [data-p]:hover{filter:brightness(1.25)}
+    #coPanel .kit svg.fig .sel{stroke:#f3d36b;stroke-width:2.6}
+    #coPanel .pl{display:flex;flex-direction:column;gap:4px}
+    #coPanel .pr{display:grid;grid-template-columns:92px 120px 1fr;gap:10px;align-items:center;padding:5px 8px;border-radius:8px;font:600 14px var(--glab,sans-serif);color:var(--gt,#2a2620);cursor:pointer}
+    #coPanel .pr:hover{background:var(--gch,rgba(0,0,0,.05))} #coPanel .pr.on{background:var(--gch,rgba(47,107,58,.15))}
+    #coPanel .pr .st{font-size:12.5px;color:var(--gtm,#5b4a2a)} #coPanel .pr .st.bad{color:var(--gredt,#b3261e);font-weight:700}
+    #coPanel .pd{margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--gce,#cdbb8d);font:600 13.5px/1.5 var(--glab,sans-serif);color:var(--gt,#3a2a10)}
+    #coPanel .pd button,#coPanel .orders button{width:auto;padding:.3rem .8rem;font:600 13.5px var(--glab,sans-serif);margin:6px 6px 0 0}
+    #coPanel .pd button[disabled],#coPanel .orders button[disabled]{opacity:.35;cursor:default}
+    #coPanel .orders{margin-top:10px}
     #coPanel .row{display:flex;gap:.7rem;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-top:12px}
     #coPanel .row small{font:600 13px var(--glab,sans-serif);color:#7b6a48} #coPanel .row button{width:auto;padding:.5rem 1.3rem;font-size:1rem}`;
   document.head.appendChild(css);
   const panel = document.createElement('div'); panel.id = 'coPanel'; panel.innerHTML = '<div class="cc"></div>';
   document.body.appendChild(panel);
-  let extra = '';
+  let extra = '', sel = 3, selP = 'sh';
   const isOpen = () => panel.classList.contains('show');
   function open(ex) {
     if (isOpen()) { close(); return; }
@@ -227,53 +333,92 @@
   }
   function close() { if (!isOpen()) return; panel.classList.remove('show'); paused = false; window.WORLD.save(); }
   const col = v => v >= 60 ? '#5c9a4b' : v >= 30 ? '#c9a227' : '#b3261e';
-  const bar = (v, inv) => { const q = inv ? 100 - v : v; return '<span class="bar"><i style="width:' + clamp(v, 0, 100).toFixed(0) + '%;background:' + col(q) + '"></i></span>' + Math.round(v); };
+  const bar = (v, inv) => '<span class="bar"><i style="width:' + clamp(v, 0, 100).toFixed(0) + '%;background:' + col(inv ? 100 - v : v) + '"></i></span>';
+  const word = (k, v) => v >= 80 ? tr('bo') : v >= 60 ? tr('usat') : v >= 30 ? tr('gastat') : k === 'sh' ? tr('rebentades') : k === 'mu' || k === 'mx' ? tr('fet malbé') : tr('esparracat');
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const fallback = (m, i) => window.JOURNAL && JOURNAL.portrait ? JOURNAL.portrait('soldier', 0, i) : '';
+  const pic = (m, i) => '<img src="' + photo(m, i) + '" alt="" onerror="this.outerHTML=this.dataset.f" data-f="' + esc(fallback(m, i)) + '">';
+  // the soldier, front view; each piece takes the colour of its state and can be clicked
+  function figure(m) {
+    const P = (k, d) => '<path data-p="' + k + '" d="' + d + '" fill="' + col(m[k]) + '" stroke="#1d2433" stroke-width="1.2" stroke-linejoin="round"' + (k === selP ? ' class="sel"' : '') + '><title>' + tr(PK[k].n) + ' · ' + Math.round(m[k]) + '</title></path>';
+    return '<svg class="fig" viewBox="0 0 140 250">' +
+      P('mu', 'M14 26h5v172h-3l-4 24h-6l5-26h3z') +                                     // the musket
+      P('mx', 'M104 72h26v40h-26z') +                                                   // the knapsack (shown beside)
+      P('hb', 'M48 66h44l5 58h-54zM48 120l-5 26h9l5-26zM92 120l5 26h-9l-5-26zM48 66l-11 4-6 52h9l6-42zM92 66l11 4 6 52h-9l-6-42z') +   // the habit, its tails and sleeves
+      P('ar', 'M59 68h22v46h-22z') +                                                    // the waistcoat
+      '<path d="M50 68l38 52M90 68l-38 52" stroke="#efeee6" stroke-width="4" pointer-events="none"/>' +   // the crossbelts
+      '<circle cx="35" cy="126" r="4.5" fill="#e2b896" stroke="#1d2433"/><circle cx="105" cy="126" r="4.5" fill="#e2b896" stroke="#1d2433"/>' +
+      P('ca', 'M52 124h36l-1 50h-13l-4-32-4 32h-13z') +                                 // the breeches
+      P('po', 'M53 174h14v42h-14zM73 174h14v42h-14z') +                                 // the gaiters
+      P('sh', 'M50 216h18v9h-21zM72 216h18l3 9h-21z') +                                 // the shoes
+      P('ct', 'M44 58q26-9 52 0v9q-26-8-52 0z') +                                       // the greatcoat, rolled over the shoulders
+      '<path d="M65 54h10v8h-10z" fill="#e2b896"/><circle cx="70" cy="45" r="11" fill="#e2b896" stroke="#1d2433" stroke-width="1.2"/>' +
+      P('sk', 'M57 6h26l-2 28h-22z') +                                                  // the shako
+      '<path d="M55 34h30v4h-30z" fill="#1d2433"/><path d="M66 12l4-4 4 4-4 4z" fill="#c9a227"/><path d="M68 0h4v7h-4z" fill="#2f6b3a"/>' +
+      '<text x="9" y="246" font-size="11" font-weight="700" fill="currentColor">' + tr('pedres') + ' ' + m.fl + '</text></svg>';
+  }
   function render() {
     if (!isOpen()) return;
     const W = WS(), M = men(), A = agg(), G = mag(), nCpl = M.filter(m => m.cp).length;
-    const rows = M.map((m, i) => {
-      const here = present(m), stripes = m.v >= 6 ? ' ❮❮' : m.v >= 3 ? ' ❮' : '';
-      const rank = i === 0 ? tr('sergent') : m.cp ? tr('caporal') : '';
-      const st = !here ? tr('a l\'hospital') + ' · ' + (m.w - W.day) + ' ' + tr('dies') : m.hp < 45 ? tr('malalt') : m.fa > 80 ? tr('esgotat') : m.du === 'garde' ? tr('de guàrdia') : m.du === 'corvee' ? tr('de corvea') : tr('present');
-      const dis = c => c ? ' disabled' : '';
-      return '<tr class="' + (here ? '' : 'away') + '"><td class="nm">' + short(m) + '<span title="' + tr('galons d\'antiguitat') + '">' + stripes + '</span>' + (rank ? '<em>' + rank + '</em>' : '') + '</td>' +
-        '<td class="st' + (here && m.hp < 45 ? ' bad' : '') + '">' + st + '</td>' +
-        '<td class="v' + (m.sh < 25 ? ' bad' : '') + '">' + bar(m.sh) + '</td><td class="v">' + bar(m.ct) + '</td><td class="v' + (m.mu < 30 ? ' bad' : '') + '">' + bar(m.mu) + '</td>' +
-        '<td class="v' + (m.fl < 1 ? ' bad' : '') + '">' + m.fl + '</td><td class="v' + (m.hp < 45 ? ' bad' : '') + '">' + bar(m.hp) + '</td><td class="v">' + bar(m.fa, true) + '</td><td class="v">' + bar(m.mo) + '</td>' +
-        '<td><span class="seg">' + [['', '—'], ['garde', tr('Guàrdia')], ['corvee', tr('Corvea')]].map(([d, l]) => '<button type="button" data-c="duty" data-i="' + i + '" data-d="' + d + '" class="' + (m.du === d ? 'on' : '') + '"' + dis(!here) + '>' + l + '</button>').join('') + '</span></td>' +
-        '<td class="acts"><button class="btn-sec" type="button" data-c="shoes" data-i="' + i + '"' + dis(!here || !G.shoes || m.sh >= 95) + ' title="' + tr('Un parell nou del magatzem') + '">' + tr('Sabates') + '</button>' +
-        '<button class="btn-sec" type="button" data-c="flint" data-i="' + i + '"' + dis(!here || !G.flints) + '>' + tr('Pedra') + '</button>' +
-        '<button class="btn-sec" type="button" data-c="coat" data-i="' + i + '"' + dis(!here || !G.coats || m.ct >= 95) + '>' + tr('Capot') + '</button>' +
-        '<button class="btn-sec" type="button" data-c="surgeon" data-i="' + i + '"' + dis(!here) + '>' + tr('Cirurgià') + '</button>' +
-        (i ? '<button class="btn-sec" type="button" data-c="cpl" data-i="' + i + '"' + dis(!m.cp && (!here || nCpl >= MAX_CPL)) + '>' + tr(m.cp ? 'Desfer caporal' : 'Caporal') + '</button>' : '') + '</td></tr>';
+    sel = clamp(sel, 0, M.length - 1);
+    const roll = M.map((m, i) => {
+      const here = present(m), rank = i === 0 ? tr('sergent') : m.cp ? tr('caporal') : '', w = worst(m), stripes = m.v >= 6 ? ' ❮❮' : m.v >= 3 ? ' ❮' : '';
+      const st = !here ? tr('a l\'hospital') + ' · ' + (m.w - W.day) + ' ' + tr('dies') : m.cd ? tr(COND[m.cd][0]) : m.fa > 80 ? tr('esgotat') : m[w.k] < 30 ? tr(w.n) + ' ' + word(w.k, m[w.k]) : tr('a punt');
+      const bad = !here || m.cd || m.fa > 80 || m[w.k] < 30;
+      return '<div class="mr' + (i === sel ? ' on' : '') + (here ? '' : ' away') + '" data-c="sel" data-i="' + i + '"><div class="ph">' + pic(m, i) + '</div>' +
+        '<div><div class="nm">' + esc(short(m)) + '<span title="' + tr('galons d\'antiguitat') + '">' + stripes + '</span>' + (rank ? '<em>' + rank + '</em>' : '') + '</div><div class="sub' + (bad ? ' bad' : '') + '">' + st + '</div></div>' +
+        '<div class="dots" title="' + tr('Salut · Fatiga · Moral') + '"><i style="background:' + col(m.hp) + '"></i><i style="background:' + col(100 - m.fa) + '"></i><i style="background:' + col(m.mo) + '"></i></div></div>';
     }).join('');
-    const worn = M.filter(m => present(m) && m.sh < 30).length;
+    const m = M[sel], here = present(m), b = BIO[sel] || [25, '', ''], rank = sel === 0 ? tr('sergent') : m.cp ? tr('caporal') : '';
+    const q = PK[selP] || { k: 'fl', n: 'Pedres' }, c = COND[m.cd || ''];
+    const plist = PIECES.map(p => '<div class="pr' + (p.k === selP ? ' on' : '') + '" data-c="piece" data-p="' + p.k + '"><span>' + tr(p.n) + '</span>' + bar(m[p.k]) +
+      '<span class="st' + (m[p.k] < 30 ? ' bad' : '') + '">' + word(p.k, m[p.k]) + ' · ' + Math.round(m[p.k]) + '</span></div>').join('') +
+      '<div class="pr' + (selP === 'fl' ? ' on' : '') + '" data-c="piece" data-p="fl"><span>' + tr('Pedres') + '</span><span>' + m.fl + '</span><span class="st' + (m.fl < 1 ? ' bad' : '') + '">' + (m.fl < 1 ? tr('sense pedra: el fusell no dispara') : tr('a la cartutxera')) + '</span></div>';
+    const sp = q.give ? spare(q.give) : 0;
+    const detail = q.k === 'fl'
+      ? '<b>' + tr('Pedres') + '</b>: ' + m.fl + '. ' + tr('Cada home en porta una o dues; sense pedra el fusell no dispara. L\'armer en ven.') +
+        '<br><button class="btn-sec" type="button" data-c="flint"' + (here && G.flints ? '' : ' disabled') + '>' + tr('Una pedra del magatzem') + ' (' + G.flints + ')</button>'
+      : '<b>' + tr(q.n) + '</b>: ' + word(q.k, m[q.k]) + ' (' + Math.round(m[q.k]) + '). ' + (m[q.k] < 60 ? tr(q.d) + ' ' : '') +
+        (m[q.k] < MENDTO ? tr('Ho adoba') + ' ' + tr(TRADE[q.t]) + ' ' + tr('d\'una vila') + ': ' + mendCost(m, q.k) + ' sous.' : tr('En bon estat.')) +
+        (q.give ? '<br><button class="btn-sec" type="button" data-c="give" data-p="' + q.k + '"' + (here && sp && m[q.k] < 95 ? '' : ' disabled') + '>' + tr('Una peça nova del magatzem') + ' (' + sp + ')</button>' : '');
+    const card = '<div class="card2"><div class="who"><div class="big">' + pic(m, sel) + '</div><div>' +
+      '<h4>' + esc(short(m)) + (rank ? '<em>' + rank + '</em>' : '') + '</h4>' +
+      '<div class="bio">' + b[0] + ' ' + tr('anys') + ' · ' + tr('de') + ' ' + tr(b[1]) + ' · ' + tr('abans') + ' ' + tr(b[2]) + ' · ' + m.v + ' ' + tr(m.v === 1 ? 'campanya' : 'campanyes') + '</div>' +
+      '<div class="cond' + (m.cd || !here ? ' bad' : '') + '">' + (!here ? tr('A l\'hospital') + ' · ' + tr('torna d\'aquí a') + ' ' + (m.w - W.day) + ' ' + tr('dies') : tr(c[0])) + (c[1] && here ? '<small>' + tr(c[1]) + '</small>' : '') + '</div>' +
+      '<div class="stats3"><div>' + tr('Salut') + '<b>' + Math.round(m.hp) + '</b>' + bar(m.hp) + '</div><div>' + tr('Fatiga') + '<b>' + Math.round(m.fa) + '</b>' + bar(m.fa, true) + '</div><div>' + tr('Moral') + '<b>' + Math.round(m.mo) + '</b>' + bar(m.mo) + '</div></div>' +
+      '<div class="orders"><button class="btn-sec" type="button" data-c="surgeon"' + (here ? '' : ' disabled') + '>' + tr('Al cirurgià de l\'exèrcit') + '</button>' +
+      (sel ? '<button class="btn-sec" type="button" data-c="cpl"' + (!m.cp && (!here || nCpl >= MAX_CPL) ? ' disabled' : '') + '>' + tr(m.cp ? 'Desfer caporal' : 'Fer-lo caporal') + '</button>' : '') + '</div></div></div>' +
+      '<div class="kit">' + figure(m) + '<div><div class="pl">' + plist + '</div><div class="pd">' + detail + '</div></div></div></div>';
+    const worn = M.filter(q2 => present(q2) && q2.sh < 30).length;
     panel.querySelector('.cc').innerHTML =
       '<small class="k">' + tr('La companyia') + ' · ' + tr('dia') + ' ' + (W.day + 1) + '</small><h3>' + tr('La companyia del capità Le Jay') + '</h3>' +
-      '<div class="top"><div class="box"><span class="h">' + tr('Magatzem de la companyia') + '</span>' + tr('Sabates') + ' <b>' + G.shoes + '</b> · ' + tr('Pedres') + ' <b>' + G.flints + '</b> · ' + tr('Capots') + ' <b>' + G.coats + '</b> · ' + tr('Pa') + ' <b>' + W.stats.pa + '</b> · ' + tr('Sous') + ' <b>' + W.stats.sous + '</b><br>' +
+      '<div class="top"><div class="box"><span class="h">' + tr('Magatzem de la companyia') + '</span>' + tr('Sabates') + ' <b>' + G.shoes + '</b> · ' + tr('Polaines') + ' <b>' + spare('gaiters') + '</b> · ' + tr('Capots') + ' <b>' + G.coats + '</b> · ' + tr('Pedres') + ' <b>' + G.flints + '</b> · ' + tr('Pa') + ' <b>' + W.stats.pa + '</b> · ' + tr('Sous') + ' <b>' + W.stats.sous + '</b><br>' +
         '<button class="btn-sec" type="button" data-c="allShoes"' + (G.shoes && worn ? '' : ' disabled') + '>' + tr('Sabates a qui les té rebentades') + ' (' + worn + ')</button>' +
-        '<button class="btn-sec" type="button" data-c="allFlints"' + (G.flints && M.some(m => present(m) && m.fl < 1) ? '' : ' disabled') + '>' + tr('Una pedra a qui no en té') + '</button></div>' +
+        '<button class="btn-sec" type="button" data-c="allFlints"' + (G.flints && M.some(q2 => present(q2) && q2.fl < 1) ? '' : ' disabled') + '>' + tr('Una pedra a qui no en té') + '</button></div>' +
         '<div class="box"><span class="h">' + tr('La companyia') + '</span>' + tr('Presents') + ' <b>' + A.present + '</b> / ' + A.n + ' · ' + tr('a l\'hospital') + ' <b>' + A.hospital + '</b> · ' + tr('malalts') + ' <b>' + Math.round(A.sick * A.present) + '</b><br>' +
-        tr('Fatiga') + ' <b>' + Math.round(A.fat) + '</b> · ' + tr('Moral') + ' <b>' + Math.round(A.mor) + '</b> · ' + tr('Sabates') + ' <b>' + Math.round(A.sab) + '</b> · ' + tr('Pedres') + ' <b>' + Math.round(A.ped) + '</b></div></div>' +
+        tr('Fatiga') + ' <b>' + Math.round(A.fat) + '</b> · ' + tr('Moral') + ' <b>' + Math.round(A.mor) + '</b> · ' + tr('Sabates') + ' <b>' + Math.round(A.sab) + '</b> · ' + tr('Trets fallits') + ' <b>' + Math.round(A.mis * 100) + ' %</b></div></div>' +
       (extra ? '<div class="ex">' + extra + '</div>' : '') +
-      '<table><tr><th>' + tr('Home') + '</th><th>' + tr('Estat') + '</th><th>' + tr('Sabates') + '</th><th>' + tr('Capot') + '</th><th>' + tr('Fusell') + '</th><th>' + tr('Pedres') + '</th><th>' + tr('Salut') + '</th><th>' + tr('Fatiga') + '</th><th>' + tr('Moral') + '</th><th>' + tr('Servei') + '</th><th>' + tr('Ordres') + '</th></tr>' + rows + '</table>' +
-      '<div class="row"><small>' + tr('Guàrdia: vigila el camp de nit (descansa menys). Corvea: porta llenya i aigua al bivac. Al cirurgià: uns dies a l\'hospital, i torna curat.') + '</small><button class="btn-main" type="button" data-c="close">' + tr('Tancar') + ' (P)</button></div>';
+      '<div class="body"><div class="roll">' + roll + '</div>' + card + '</div>' +
+      '<div class="row"><small>' + tr('Tria un home i una peça. Les peces noves surten del magatzem; les adoben, pagant, el sastre, el sabater i l\'armer de les viles (pestanya Adobar). El cirurgià de l\'exèrcit se l\'emporta uns dies i torna curat.') + '</small><button class="btn-main" type="button" data-c="close">' + tr('Tancar') + ' (P)</button></div>';
   }
   panel.addEventListener('click', e => {
-    const b = e.target.closest('[data-c]'); if (!b) { if (e.target === panel) close(); return; }
+    const b = e.target.closest('[data-c],[data-p]'); if (!b) { if (e.target === panel) close(); return; }
     if (b.disabled) return;
-    const c = b.dataset.c, i = +b.dataset.i;
+    const c = b.dataset.c;
     if (c === 'close') { close(); return; }
-    if (c === 'duty') ACT.duty(i, b.dataset.d); else if (ACT[c]) ACT[c](i);
+    if (c === 'sel') { sel = +b.dataset.i; render(); return; }
+    if (!c || c === 'piece') { selP = b.dataset.p; render(); return; }
+    if (c === 'give') ACT.give(sel, b.dataset.p); else if (c === 'allShoes' || c === 'allFlints') ACT[c](); else if (ACT[c]) ACT[c](sel);
     if (window.SFX && SFX.click) SFX.click();
     sync(); window.WORLD.save(); render();
   });
-  addEventListener('keydown', e => {                                         // Esc closes it (P closes it through world.js)
+  addEventListener('keydown', e => {                                         // Esc closes it (P closes it through world.js); ↑ ↓ choose the man
     if (!isOpen()) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); }
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); e.stopImmediatePropagation(); sel = clamp(sel + (e.key === 'ArrowUp' ? -1 : 1), 0, men().length - 1); render(); }
   }, true);
   const _show = showScreen;
   showScreen = function (name) { if (name !== 'game') { panel.classList.remove('show'); } return _show.apply(this, arguments); };
 
-  window.COMPANY = { men, agg, sync, tick, rest, stock, open, close, isOpen, act: ACT, present, short, render };
+  window.COMPANY = { men, agg, sync, tick, rest, stock, open, close, isOpen, act: ACT, present, short, render, mend, mendAll, needs, treat, ill, PIECES, photo, BIO };
 })();

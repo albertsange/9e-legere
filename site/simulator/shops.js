@@ -103,7 +103,7 @@
       buys: ['venison', 'hare', 'ham', 'eggs', 'mushrooms', 'tobacco', 'honey', 'cheese', 'tusk'] },
     surgeon: { n: 'El cirurgià', ic: '⚕', wood: '#a8977a', board: '#e9e4d4', who: ['El cirurgià major Percy', 'El cirurgià Gilles', 'La germana Agnès'],
       hi: ['«Peus, chasseur: la meitat dels meus malalts són peus. Rentar-los, embenar-los i no tornar a marxar mullats.»', '«Aquí curem qui arriba, porti la cocarda que porti.»'],
-      wares: [{ k: 'peus', s: 'Embenar els peus de la companyia', p: 3, fx: { fat: -10 }, img: 'socks' }, { k: 'fer', s: 'Curar els ferits', p: 2, fx: {}, img: 'herbs' },
+      wares: [{ k: 'peus', s: 'Embenar els peus de la companyia', p: 3, fx: { fat: -10 }, img: 'socks' }, { k: 'fer', s: 'Curar els ferits', p: 2, fx: {}, img: 'herbs' }, { k: 'mal', s: 'Tractar els refredats i les febres', p: 2, fx: {}, img: 'quinine' },
         { it: 'herbs', n: 1, p: 2 }, { it: 'quinine', n: 1, p: 3 }],
       buys: ['herbs', 'honey', 'quinine'] },
     // the cantinière of the camps (world.js opens her through SHOPS.cantiniere); prices as before, f = 1
@@ -142,7 +142,7 @@
       border:3px solid rgba(0,0,0,.35);border-radius:20px}
     #wCard>.card.shopw .shw .sl{width:300px;flex:none;padding:22px 20px 18px;display:flex;flex-direction:column;gap:12px;background:rgba(0,0,0,.30);border-right:3px solid rgba(0,0,0,.3);box-shadow:inset -8px 0 18px rgba(0,0,0,.18)}
     #wCard>.card.shopw .shw .por{width:156px;height:156px;margin:4px auto 0;border-radius:50%;overflow:hidden;border:5px solid #c9a45a;box-shadow:0 0 0 3px rgba(0,0,0,.35),0 10px 22px rgba(0,0,0,.45);flex:none}
-    #wCard>.card.shopw .shw .por svg{width:100%;height:100%;display:block}
+    #wCard>.card.shopw .shw .por svg,#wCard>.card.shopw .shw .por img{width:100%;height:100%;display:block;object-fit:cover}
     #wCard>.card.shopw .shw small.k{color:#e8cf95!important;text-align:center;display:block}
     #wCard>.card.shopw:not(.paper) .shw h3{color:#fff3d4!important;text-align:center;margin:0!important;font:italic 600 30px/1.05 var(--ghead)!important}
     #wCard>.card.shopw .shw .hi{position:relative;background:#f3e7c8;color:#3a2a10;border-radius:12px;padding:12px 14px;font:italic 600 17px/1.4 var(--ghead);box-shadow:0 4px 10px rgba(0,0,0,.3)}
@@ -187,6 +187,13 @@
     #wCard>.card.shopw .shw .two{display:flex;flex-direction:column;width:100%;margin-top:auto}
     #wCard>.card.shopw .shw .why{font:600 14px/1.45 var(--glab);color:#e9dcc0;margin:0 0 14px;padding:10px 14px;border-radius:10px;background:rgba(0,0,0,.25)}
     #wCard>.card.shopw .shw .why b{color:#f3d27a}
+    #wCard>.card.shopw .shw .mlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px}
+    #wCard>.card.shopw .shw .mi{display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center;background:#f3e7c8;color:#2a2010;border-radius:12px;padding:8px 12px;box-shadow:0 4px 10px rgba(0,0,0,.35);font:600 14px var(--glab)}
+    #wCard>.card.shopw .shw .mi .mph{width:52px;height:52px;border-radius:50%;overflow:hidden;background:#9aa3a8}
+    #wCard>.card.shopw .shw .mi .mph img{width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+    #wCard>.card.shopw .shw .mi .mb{display:block;height:6px;border-radius:3px;background:rgba(0,0,0,.15);overflow:hidden;margin-top:4px}
+    #wCard>.card.shopw .shw .mi .mb i{display:block;height:100%}
+    #wCard>.card.shopw .shw .mi .sb{width:auto!important;padding:6px 12px!important}
     #wCard>.card.shopw .shw .rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:16px}
     #wCard>.card.shopw .shw .rc{display:grid;grid-template-columns:1fr auto 1fr;grid-template-rows:auto auto auto;gap:8px 10px;align-items:center;background:#f3e7c8;color:#2a2010;border-radius:12px;padding:14px 16px;box-shadow:0 6px 12px rgba(0,0,0,.4)}
     #wCard>.card.shopw .shw .rc h4{grid-column:1/-1;margin:0;font:600 21px/1.1 var(--ghead);color:#2a2010}
@@ -221,6 +228,7 @@
   let cur = null, note = '', noteBad = false, tab = 'buy';
   const W_ = () => WD().state();
   const wounded = () => { const W = W_(); return (W.men || []).filter(m => m.w > W.day); };
+  const sickN = () => window.COMPANY && COMPANY.ill ? COMPANY.ill(['refredat', 'febre']) : 0;
   const IT = () => window.ITEMS;
   const itName = id => IT() && IT().I[id] ? tr(IT().I[id].n) : id;
   const thumb = id => IT() ? IT().thumb(id) : '';
@@ -231,8 +239,9 @@
   const wares = S => KINDS[S.kind].wares.concat(((window.PEOPLE && PEOPLE.wares) ? PEOPLE.wares(S) : []).map(w => ({ k: w[0], s: w[1], p: w[2], fx: w[3], img: w[0] === 'remei' ? 'quinine' : 'herbs', ppl: w })));
   const buysIt = (S, id) => { const K = KINDS[S.kind], I = IT() && IT().I[id]; return !!I && (K.buys.includes(id) || (I.cat !== 'quest' && (K.cats || []).includes(I.cat))); };
   const feat = n => !WD().feat || WD().feat(n);                            // the awakening of the world (world.js, piece C)
-  const tabsOf = S => ['buy', 'sell'].concat(KINDS[S.kind].craft ? ['craft'] : []).concat(S.kind === 'tavern' ? ['rum'].concat(feat('errands') ? ['board'] : []) : []);
-  const TABN = { buy: ['Comprar', 'shop'], sell: ['Vendre', 'assignat'], craft: ['Taller', 'tailor'], rum: ['Rumors', 'talk'], board: ['Taulell d\'avisos', 'errand'] };
+  const MENDS = ['tailor', 'cobbler', 'armourer'];
+  const tabsOf = S => ['buy', 'sell'].concat(KINDS[S.kind].craft ? ['craft'] : []).concat(MENDS.includes(S.kind) && window.COMPANY && COMPANY.needs ? ['mend'] : []).concat(S.kind === 'tavern' ? ['rum'].concat(feat('errands') ? ['board'] : []) : []);
+  const TABN = { buy: ['Comprar', 'shop'], sell: ['Vendre', 'assignat'], craft: ['Taller', 'tailor'], mend: ['Adobar', 'tailor'], rum: ['Rumors', 'talk'], board: ['Taulell d\'avisos', 'errand'] };
 
   function wareCard(S, w, n) {
     const St = W_().stats;
@@ -244,9 +253,10 @@
     } else {
       name = tr(w.s); ds = fxText(w.fx); pic = thumb(w.img || 'item');
       if (w.k === 'fer') { const nw = wounded().length; name += ' (' + nw + ')'; ds = nw ? tr('Tornen a la companyia') : tr('No hi ha ferits'); price = price * nw; dis = !nw || St.sous < price; }
+      if (w.k === 'mal') { const nw = sickN(); name += ' (' + nw + ')'; ds = nw ? tr('Es curen i recuperen salut') : tr('Ningú no té refredat ni febre'); price = price * nw; dis = !nw || St.sous < price; }
     }
     const t = w.it && IT() && IT().I[w.it] ? ' title="' + esc(tr(IT().I[w.it].d) + (IT().I[w.it].h ? ' ' + tr(IT().I[w.it].h) : '')) + '"' : '';
-    return '<div class="sc"' + t + '>' + (w.it ? '' : '<span class="svc">' + tr('Servei') + '</span>') + '<span class="tag">' + (w.k === 'fer' && !wounded().length ? '—' : price + ' sous') + '</span>' +
+    return '<div class="sc"' + t + '>' + (w.it ? '' : '<span class="svc">' + tr('Servei') + '</span>') + '<span class="tag">' + ((w.k === 'fer' && !wounded().length) || (w.k === 'mal' && !sickN()) ? '—' : price + ' sous') + '</span>' +
       '<div class="pic"><img src="' + pic + '" alt=""></div><div class="nm">' + esc(name) + '</div><div class="ds">' + esc(ds) + '</div>' + (sub ? '<div class="hv">' + esc(sub) + '</div>' : '') +
       '<button class="sb" type="button" data-a="v_buy" data-v="' + n + '"' + (dis ? ' disabled' : '') + '>' + tr('Comprar') + '</button></div>';
   }
@@ -280,6 +290,30 @@
     }).join('') + '</div>';
     return h;
   }
+  // The mends of the men's kit, man by man and piece by piece (company.js COMPANY.needs / COMPANY.mend), owner 14 December 2026.
+  const MEND_ALL = { peda: [['hb', 'ar', 'ca'], 20], bot: [['hb', 'sk'], 10], pany: [['mu'], 20], adob: [['mx'], 10], peus: [[], 0] };
+  const mendPrice = (S, o) => Math.max(1, Math.round(o.price * fOf(S)));
+  function mendPane(S) {
+    const L = COMPANY.needs(S.kind), St = W_().stats, tot = L.reduce((t, o) => t + mendPrice(S, o), 0);
+    let h = '<div class="why">' + tr(S.kind === 'armourer' ? 'L\'armer revisa i adoba els fusells, home per home. Un fusell gastat falla trets.' : S.kind === 'cobbler' ? 'El sabater posa soles i talons i cus les motxilles, home per home.' : 'El sastre apedaça i cus l\'uniforme dels homes, peça per peça.') + ' ' + tr('Una peça adobada queda bona, no nova.') + '</div>';
+    if (!L.length) return h + '<div class="empty">' + tr('Ningú no té res a adobar en aquest ofici.') + '</div>';
+    h += '<div style="margin:0 0 12px"><button class="sb" type="button" style="width:auto;padding:6px 16px" data-a="v_mendall"' + (St.sous < tot ? ' disabled' : '') + '>' + tr('Adobar-ho tot') + ' · ' + tot + ' sous</button></div>';
+    return h + '<div class="mlist">' + L.map(o => '<div class="mi"><div class="mph"><img src="' + COMPANY.photo(o.m, o.i) + '" alt="" onerror="this.style.visibility=\'hidden\'"></div>' +
+      '<div><b>' + esc(COMPANY.short(o.m)) + '</b><br><span>' + tr(o.n) + ' · ' + Math.round(o.v) + '</span><i class="mb"><i style="width:' + Math.round(o.v) + '%;background:' + (o.v >= 30 ? '#c9a227' : '#b3261e') + '"></i></i></div>' +
+      '<button class="sb" type="button" data-a="v_mend" data-v="' + o.i + ':' + o.k + '"' + (St.sous < mendPrice(S, o) ? ' disabled' : '') + '>' + tr('Adobar') + ' · ' + mendPrice(S, o) + ' sous</button></div>').join('') + '</div>';
+  }
+  function mendIt(v) {
+    const S = cur; if (!S || !window.COMPANY) return;
+    const [i, k] = String(v).split(':'), o = COMPANY.needs(S.kind).find(q => q.i === +i && q.k === k); if (!o) return;
+    if (!WD().buy({ id: 'mend_' + k, name: tr(o.n), price: mendPrice(S, o), fx: {}, shop: S.kind, town: S.town })) { say(tr('No hi ha prou sous a la bossa.'), true); shopCard(S); return; }
+    COMPANY.mend(o.i, o.k); window.SFX && SFX.click && SFX.click(); say('✓ ' + COMPANY.short(o.m) + ': ' + tr(o.n) + ' ' + tr('adobat')); shopCard(S);
+  }
+  function mendAllIt() {
+    const S = cur; if (!S || !window.COMPANY) return;
+    const L = COMPANY.needs(S.kind), tot = L.reduce((t, o) => t + mendPrice(S, o), 0); if (!L.length) return;
+    if (!WD().buy({ id: 'mend_all', name: tr('Adobar-ho tot'), price: tot, fx: {}, shop: S.kind, town: S.town })) { say(tr('No hi ha prou sous a la bossa.'), true); shopCard(S); return; }
+    for (const o of L) COMPANY.mend(o.i, o.k); window.SFX && SFX.click && SFX.click(); say('✓ ' + tr('Peces adobades') + ': ' + L.length + '.'); shopCard(S);
+  }
   function rumPane(S) {
     const log = (W_().rumLog || []).slice(-5).reverse(), St = W_().stats;
     let h = '<div class="rumh">' + ico('tavern', 64) + '<div><p>' + tr('Per un sou, el taverner us explica el que se sent a la sala. Cada vegada és una cosa útil, i queda marcada al mapa (M):') + '</p>' +
@@ -304,12 +338,13 @@
     const who = Kd.who[i % Kd.who.length], hi = Kd.hi[(i + W.day) % Kd.hi.length], fem = /^(Mestressa|La )/.test(who);
     if (W.tan && W.tan[S.id] && W.day >= W.tan[S.id].ready && !note) note = tr('El cuir de la pell que vau deixar ja és adobat: el teniu al Taller.');
     const f = fOf(S) < 0.88 ? tr('Aquí és barat.') : fOf(S) > 1.25 ? tr('Aquí tot és car.') : '';
-    const por = window.JOURNAL && JOURNAL.portrait ? JOURNAL.portrait('keeper', fem, i) : '';
+    const por = window.JOURNAL && JOURNAL.portrait ? JOURNAL.portrait('shop:' + S.kind, fem, i) : '';
     const tabs = tabsOf(S); if (!tabs.includes(tab)) tab = 'buy';
     let pane = '';
     if (tab === 'buy') pane = '<div class="grid">' + wares(S).map((w, n) => wareCard(S, w, n)).join('') + '</div>';
     else if (tab === 'sell') pane = sellPane(S);
     else if (tab === 'craft') pane = craftPane(S);
+    else if (tab === 'mend') pane = mendPane(S);
     else if (tab === 'rum') pane = rumPane(S);
     else if (tab === 'board') pane = boardPane(S);
     const light = ['#e9e4d4'].includes(Kd.board);
@@ -331,10 +366,13 @@
     const W = W_();
     let price = priceOf(S, w);
     if (w.k === 'fer') { const L = wounded(); if (!L.length) return; price *= L.length; }
+    if (w.k === 'mal') { const n = sickN(); if (!n) return; price *= n; }
     if (!WD().buy({ id: w.it || w.k, name: w.it ? itName(w.it) : w.s, price, fx: w.it ? {} : w.fx, shop: S.kind, town: S.town })) { say(tr('No hi ha prou sous a la bossa.'), true); shopCard(S); return; }
     window.SFX && SFX.click && SFX.click();
     if (w.it) { IT().add(w.it, w.n); say('✓ ' + itName(w.it) + (w.n > 1 ? ' ×' + w.n : '') + ' · ' + tr('al Magatzem (I)')); }
     else if (w.k === 'fer') { const L = wounded(); for (const m of L) m.w = W.day; WD().save(); say(tr('Els ferits tornen a la companyia') + ': ' + L.length + '.'); }
+    else if (w.k === 'mal' && window.COMPANY) say(tr('Homes curats') + ': ' + COMPANY.treat(['refredat', 'febre']) + '.');
+    else if (MEND_ALL[w.k] && window.COMPANY && COMPANY.mendAll) { COMPANY.mendAll(MEND_ALL[w.k][0], MEND_ALL[w.k][1]); if (w.k === 'peus') COMPANY.treat(['peus']); say('✓ ' + tr(w.s)); }
     else say('✓ ' + tr(w.s) + (fxText(w.fx) ? ': ' + fxText(w.fx) : ''));
     if (w.ppl && window.PEOPLE && PEOPLE.bought) PEOPLE.bought(w.ppl, S);
     if (window.COMPANY && COMPANY.sync) COMPANY.sync();
@@ -437,7 +475,7 @@
   }
   const rumDone = m => { const W = W_(); if (m.id[0] === 'P') return !!W.found[m.id.slice(1)]; if (m.id[0] === 'T') { const id = m.id.slice(1); return !!(W.items[id] || W.views[id]); } return false; };
   function takeQuest(id) { try { if (window.QUESTS && QUESTS.accept) QUESTS.accept(id); } catch (e) { /* quests.js owns its errands */ } say(tr('Encàrrec pres: el teniu al diari (J).')); shopCard(cur); }
-  WD() && Object.assign(WD().act, { v_buy: buyAt, v_sell: id => sellIt(id, false), v_sellall: id => sellIt(id, true), v_craft: craftIt, v_tanget: tanGet, v_rum: rumour, v_take: takeQuest,
+  WD() && Object.assign(WD().act, { v_buy: buyAt, v_sell: id => sellIt(id, false), v_sellall: id => sellIt(id, true), v_craft: craftIt, v_mend: mendIt, v_mendall: mendAllIt, v_tanget: tanGet, v_rum: rumour, v_take: takeQuest,
     v_tab: t => { tab = t; if (cur) shopCard(cur); } });
 
   // ---------- the spot provider for world.js ----------
@@ -450,7 +488,7 @@
       for (const S of D().shops || []) { const d = Math.hypot(S.x - t[0], S.y - t[1]); if (d < 32 && (!best || d < best.d)) best = { S, d }; }
       if (!best) return null;
       const S = best.S, Kd = KINDS[S.kind], i = hashS(S.id), who = Kd.who[i % Kd.who.length], p = D().places.find(q => q.id === S.town);
-      return { names: ['shops', 'stores'], town: p ? p.name : '', hi: tr(Kd.hi[(i + WD().state().day) % Kd.hi.length]).replace(/^«|»$/g, ''), keeper: { name: who, role: tr(kindName(S.kind)) + (p ? ' · ' + tr(p.name) : ''), svg: window.JOURNAL ? JOURNAL.portrait('keeper', /^(Mestressa|La )/.test(who), i) : '' } };
+      return { names: ['shops', 'stores'], town: p ? p.name : '', hi: tr(Kd.hi[(i + WD().state().day) % Kd.hi.length]).replace(/^«|»$/g, ''), keeper: { name: who, role: tr(kindName(S.kind)) + (p ? ' · ' + tr(p.name) : ''), svg: window.JOURNAL ? JOURNAL.portrait('shop:' + S.kind, /^(Mestressa|La )/.test(who), i) : '' } };
     },
     near(t) {
       let best = null;

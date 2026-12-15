@@ -48,6 +48,8 @@
     c1n9: ['Marceau, general de brigada', 'La 9e demi-brigade marxa al Sambre. Presenteu-vos a la guàrdia de Philippeville: d\'allà, de nit, cap a les redoutes de Thuin.'],
     c1n10: ['Per ordre del representant Saint-Just', 'L\'exèrcit torna a passar el Sambre. El 9e guardarà el pont de Châtelet fins que hagi passat tothom.']
   };
+  // the portraits of those who sign the orders (img/people, owner 14 December 2026)
+  const SIGPIC = { c1n1: 'officer-saintsauveur', c1n3: 'officer-leveneur', c1n6: 'officer-hedouville', c1n8: 'rep-gillet', c1n9: 'officer-marceau', c1n10: 'rep-saintjust' };
   const CH1 = ['c1n1', 'c1n2', 'c1n3', 'c1n4', 'c1n5', 'c1n6', 'c1n7', 'c1n8', 'c1n9', 'c1n10'];
   const done = id => !!(typeof CAMP_PROG !== 'undefined' && CAMP_PROG[id]);
   const active = () => CH1.find(id => !done(id) && typeof CAMP_BY_ID !== 'undefined' && CAMP_BY_ID[id]) || null;
@@ -227,7 +229,8 @@
     if (!id) { openCard('<small class="k">' + tr('Fi del capítol I') + '</small><h3>' + tr('La campanya del 1794 continua') + '</h3><p>' + tr('El 9e ha passat el Sambre. El capítol II encara s\'està escrivint: mentrestant, el país és teu.') + '</p><div class="row"><button class="btn-main" data-a="close">' + tr('Continuar') + '</button></div>', false, then); return; }
     const m = meta(id), [sig, txt] = ORDERS[id] || ['', ''];
     W.seenOrder = id; save();
-    openCard('<small class="k">' + tr('Ordre del dia') + ' · ' + tr(m.d) + '</small><h3>' + tr(m.t) + '</h3><p>' + tr(txt) + '</p><p class="sig">' + tr(sig) + '</p>' +
+    const sp = SIGPIC[id] ? '<img src="img/people/' + SIGPIC[id] + '.webp" alt="" style="float:right;width:110px;height:110px;border-radius:50%;object-fit:cover;object-position:50% 25%;margin:0 0 8px 14px;border:2px solid var(--ge,#c9a45a)">' : '';
+    openCard('<small class="k">' + tr('Ordre del dia') + ' · ' + tr(m.d) + '</small><h3>' + tr(m.t) + '</h3>' + sp + '<p>' + tr(txt) + '</p><p class="sig">' + tr(sig) + '</p>' +
       '<div class="eff">★ ' + tr('Destinació') + ': <b>' + tr(m.p) + '</b> · ' + tr('missió') + ' ' + m.n + ' ' + tr('del capítol I') + '. ' + tr('L\'estrella vermella de la brúixola i del mapa (M) hi porta.') + '</div>' +
       '<div class="row"><button class="btn-main" data-a="close">' + tr('A les ordres') + '</button></div>', true, then);
     SFX.chime && SFX.chime();
@@ -1036,11 +1039,13 @@
     const r = _start.apply(this, arguments);
     document.body.classList.toggle('wrld', inWorld());
     if (!inWorld()) { map.classList.remove('show'); card.classList.remove('show'); }
+    if (level) level.ownMisfire = 0;
     if (typeof i === 'string' && W.from && W.from.mission === i && level && co && feat('stats')) {   // the company's state tells a little in the mission (owner)
       const S = W.stats, A = window.COMPANY ? COMPANY.agg() : null;          // phase 4: the aggregates of the men present (company.js)
       const fat = A ? A.fat : S.fat, worn = A ? A.badShoes > 0.25 : S.sab < 25, mor = A ? A.mor : S.mor, sick = A ? A.sick > 0.2 : false;
       co.cansament = clamp(100 - fat * 0.5 - (worn ? 10 : 0) - (sick ? 5 : 0), 35, 100);
       level.driftScale = (level.driftScale || 1) * (mor >= 75 ? 0.85 : mor < 35 ? 1.2 : 1);
+      level.ownMisfire = A ? A.mis : 0;                                       // worn muskets and missing flints: the company's own volleys misfire (company.js, owner 14 December 2026)
     }
     return r;
   };

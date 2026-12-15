@@ -162,12 +162,9 @@
     // the guard: by the stacks, at both ends of the line, and at the far corners of the camp
     const as = B.stacks.map(p => (p.x - cx) * f[0] + (p.y - cy) * f[1]), a0 = Math.min(...as) - 2.6, a1 = Math.max(...as) + 2.6, hb = Math.atan2(-f[1], -f[0]);
     B.posts = [Object.assign(P(a0, STACK_B), { h: hb }), Object.assign(P(a1, STACK_B), { h }), Object.assign(P(-13, fb + 7), { h: away }), Object.assign(P(13, fb + 7), { h: away })];
-    // the men on duty, as the company screen set them (otherwise the sergeant's own choice)
-    const C = CO(), Wm = C ? C.men() : [];
-    B.guards = B.men.filter(q => Wm[q.i] && Wm[q.i].du === 'garde' && C.present(Wm[q.i])).slice(0, 4);
-    B.corvee = B.men.filter(q => Wm[q.i] && Wm[q.i].du === 'corvee' && C.present(Wm[q.i])).slice(0, 6);
-    if (!B.guards.length) { const T = B.tents[B.tents.length - 1]; B.guards = T.men.slice(-2); }
-    if (!B.corvee.length) B.corvee = B.tents.slice(0, 3).map(T => T.men.find(q => !B.guards.includes(q))).filter(Boolean);
+    // the men on duty: the sergeant's own choice (the company screen no longer sets guard or fatigue duty, owner 14 December 2026)
+    { const T = B.tents[B.tents.length - 1]; B.guards = T.men.slice(-2); }
+    B.corvee = B.tents.slice(0, 3).map(T => T.men.find(q => !B.guards.includes(q))).filter(Boolean);
     B.corvee = B.corvee.filter(q => !B.guards.includes(q));
     B.obst = [];
     for (const p of B.stacks) B.obst.push({ x: p.x, y: p.y, own: null });

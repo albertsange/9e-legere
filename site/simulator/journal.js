@@ -44,7 +44,20 @@
     farmer: ['#8b6a3e', 'hat'], walker: ['#5d6f8c', 'cap'], washer: ['#7d8f9a', 'scarf'], priest: ['#2e2e36', 'priest'], child: ['#a3794d', 'none'],
     refugee: ['#6d6255', 'scarf'], keeper: ['#7a5a3a', 'cap'], carter: ['#6b5232', 'hat'], soldier: ['#2a3f73', 'shako']
   };
+  // the low-poly portraits of the country people (img/people, owner 14 December 2026): two or three faces per kind and sex
+  const FACES = { farmer: { m: ['farmer-m1', 'farmer-m2'], f: ['farmer-f1', 'farmer-f2'] }, walker: { m: ['walker-m1', 'walker-m2', 'walker-m3'], f: ['walker-f1', 'walker-f2', 'walker-f3'] },
+    washer: { m: ['walker-m1'], f: ['washer-f1', 'washer-f2'] }, priest: { m: ['priest-m1', 'priest-m2'], f: ['walker-f2'] }, child: { m: ['child-m1'], f: ['child-f1'] },
+    refugee: { m: ['refugee-m1'], f: ['refugee-f1'] }, keeper: { m: ['keeper-m1', 'keeper-m2'], f: ['keeper-f1', 'keeper-f2'] }, carter: { m: ['carter-m1', 'carter-m2'], f: ['walker-f1'] } };
+  // the shopkeepers by trade (shops.js passes 'shop:<kind>')
+  const SHOPFACE = { armourer: 'keeper-m2', cobbler: 'keeper-m2', tailor: 'walker-m1', baker: 'keeper-m1', tavern: 'keeper-m1', surgeon: 'walker-m3', cantiniere: 'keeper-m1' };
+  const face = file => '<img src="img/people/' + file + '.webp" alt="" style="width:100%;height:100%;object-fit:cover;object-position:50% 22%;display:block">';
   function portrait(role, f, seed = 0) {
+    if (role.startsWith('shop:')) { const k = role.slice(5); if (f) return face(k === 'tavern' || k === 'baker' || k === 'cantiniere' ? 'keeper-f1' : 'keeper-f2'); return face(SHOPFACE[k] || 'keeper-m1'); }
+    const L = FACES[role] && FACES[role][f ? 'f' : 'm'];
+    if (L) return face(L[Math.abs(seed | 0) % L.length]);
+    return drawn(role, f, seed);
+  }
+  function drawn(role, f, seed = 0) {
     const [bg, hat0] = ROLE_LOOK[role] || ROLE_LOOK.walker, hat = f && hat0 === 'cap' ? 'scarf' : hat0;
     const skin = ['#e9c4a0', '#dcb08a', '#f0d0b0', '#c99b76'][seed % 4], coat = f ? ['#8c3b3b', '#4f6b8a', '#6b7a3a', '#7a5a8a'][seed % 4] : ['#4a4a52', '#5a4632', '#3f5468', '#5d5a3a'][seed % 4];
     let h = '<svg viewBox="0 0 80 80"><rect width="80" height="80" fill="' + bg + '"/><circle cx="40" cy="40" r="40" fill="rgba(255,255,255,.08)"/>';

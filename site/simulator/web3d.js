@@ -727,7 +727,7 @@
   }
 
   // ---------- 4. The figures (low poly from primitives: body, two legs, two arms, the musket) ----------
-  // Shapes and sizes measured on the reference sheet ~/generations/9e_chasseur-lowpoly-primitives-final_1796115516.png
+  // Shapes and sizes measured on the reference sheet ~/Personal/9e/generations/9e_chasseur-lowpoly-primitives-final_1796115516.png
   // (front, side and back views; README "The figures"). The joints are unchanged: hips at 0.86 m, shoulders at
   // 1.42 m and ±0.2 m, so the web's postures and the drill keep their places.
   // Local axes: +X forward, +Y up, +Z right. Feet at y = 0. Files are 0.65 m apart in the web: the body stays narrow.
@@ -989,13 +989,13 @@
   const UNIFORM = {
     fr: { ...CH, coat: '#1f2f6b', trou: '#1f2f6b' },
     al: { ...CH, coat: '#3557a6', trou: '#3557a6' },
-    // Austrian fusilier, after the Godot port's ~/generations/9e_austrian-turnaround-pack_1795531365.png: crested
+    // Austrian fusilier, after the Godot port's ~/Personal/9e/generations/9e_austrian-turnaround-pack_1795531365.png: crested
     // leather helmet with a brass plate, white coat closed by one row of buttons, light blue facings, moustache.
     au: { coat: '#efeee6', vest: null, tails: true, turn: '#8fb6d8', belt: '#e4e0d2', collar: '#8fb6d8', cuff: '#8fb6d8', pipe: '#efeee6', skin: '#efc19c',
       hat: 'raupen', hatc: '#1b1a18', plume: '#e3bf3a', plume2: '#1b1a18', plate: '#c9a23a', epaul: null, straps: '#8fb6d8', btnRow: '#d4d6da',
       hair: '#d4d1c8', hairSides: true, curls: true, tache: '#3a2a1e', pack: '#7a4a2a', patch: '#ece8de', roll: '#8d8f96', trou: '#e9e7de', gait: '#1c1c1f',
       briquet: true, knot: null },
-    // Austrian jäger, after ~/generations/9e_jager-turnaround-pack_1795622505.png: pike grey with green facings, brass
+    // Austrian jäger, after ~/Personal/9e/generations/9e_jager-turnaround-pack_1795622505.png: pike grey with green facings, brass
     // buttons, brown helmet with a green crest and plume, green cords, one brown belt, calfskin pack, brown boots.
     // French line fusilier, after the Godot port's fusilier_real (docs/PORT_AUDIT.md §18): shako with a brass lozenge and
     // a green pompom, blue coat with white lapels, red collar and cuffs, white waistcoat and breeches, black gaiters.
@@ -1035,7 +1035,7 @@
       pack: '#7a4a2a', patch: '#ece8de', roll: null, packStrap: '#4a3122', pouch: '#4a3122', trou: '#8f979f', gait: '#4a3326', shoe: '#3a2a20',
       briquet: true, knot: null },
     sg: { ...CH, coat: '#1f2f6b', trou: '#1f2f6b', hatband: '#c9ccd2', epaul: '#c9ccd2', cresc: '#c9ccd2', cord: '#d7dbe2' },
-    // Captain Le Jay (and level 10's captain), after ~/generations/9e_lejay-lowpoly-primitives_1796132843.jpg, made from
+    // Captain Le Jay (and level 10's captain), after ~/Personal/9e/generations/9e_lejay-lowpoly-primitives_1796132843.jpg, made from
     // the Godot port's Le Jay (9e_lejay-turnaround2): very dark navy, silver lace, gorget, white gloves, riding boots.
     of: { coat: '#20284a', trou: '#20284a', vest: '#f1efe8', noBelts: true, waistbelt: '#f4f1e6', plate: '#c9ccd2', tails: true, longTails: true, pipe: '#c9ccd2',
       collar: '#c2262d', cuff: '#c2262d', skin: '#e9b896', hair: '#d8d5cc', hairSides: true, hand: '#f4f3ee', gorget: '#d2a73c',
@@ -1078,7 +1078,7 @@
     piece(new T3.OctahedronGeometry(0.06, 0).scale(0.55, 3, 0.25), '#c9ced6', 0, 2.6, 0), piece(cyl(0.02, 0.02, 0.06, 6), '#c9a23a', 0, 2.38, 0)]);
   const PIKES = inst(pikeGeo, 60);
 
-  // The field gun (the Austrian 6-pounder of the Godot port's references ~/generations/9e_austrian-6pdr-*): ochre
+  // The field gun (the Austrian 6-pounder of the Godot port's references ~/Personal/9e/generations/9e_austrian-6pdr-*): ochre
   // carriage with black ironwork, bronze barrel, two wheels of twelve spokes with iron tyres, a single trail with the
   // ammunition chest on it. +X is the muzzle's way, the axle at the origin, as the web draws it (barrel -0.6 to 1.8 m).
   const gunGeo = (() => {
@@ -1386,6 +1386,115 @@
       SKIN.of.sab.mesh.material.vertexColors = true; scene.add(SKIN.of.sab.mesh);
     } catch (e) { console.warn('web3d: the modelled men could not load (' + (e && e.message) + '); the figures are kept.'); }
   })();
+  // ---------- 4a3. The country people modelled (15 December 2026) ----------
+  // A countryman and a countrywoman made in Tripo after François Watteau de Lille's fair at Lille (1785) and rigged on
+  // the chasseur's skeleton (tools/blender/rig_citizen.py, the clips idle, walk and talk from build_life_clips.py CIVIL=1)
+  // replace the civilians' figures (cvl, cvb, cvs, cvp: the man; cvw, cvx: the woman). The clothes are repainted here:
+  // each triangle of the model is sorted into a garment by its place on the body and its colour (the Tripo texture has
+  // one flat colour per garment), the garments are drawn into a map of the texture, and the texture is copied once per
+  // set of clothes, side by side in one atlas, keeping the light and shade of each texel. Each person keeps one set
+  // (from the hash of his animation seed); the priest is all in black. Children are the same figures drawn smaller.
+  const CIV3 = { ready: false, of: { cvl: 'm', cvb: 'm', cvs: 'm', cvp: 'm', cvw: 'f', cvx: 'f' }, M: {} };
+  const CIV_PAL = {
+    m: { slots: ['hat', 'coat', 'vest', 'trou', 'hose'], sets: [
+      ['#2b2420', '#6e5338', '#c4ae84', '#5a4632', '#d2ccbd'], ['#1f1d1c', '#3d5070', '#a83e30', '#c8b993', '#dcd7ca'],
+      ['#3a2e24', '#7d7a70', '#94723f', '#4a423b', '#9a9ea3'], ['#2b2420', '#5c6340', '#d4c8a6', '#6a5238', '#c6c0b0'],
+      ['#1a1a1a', '#86643f', '#e2dccb', '#86643f', '#dcd7ca'], ['#3a2e24', '#557aa0', '#d6cfb9', '#ad9f7e', '#cfc9ba'],
+      ['#151417', '#1c1b1e', '#1c1b1e', '#1c1b1e', '#1c1b1e'],                     // 6: the priest
+      ['#2a2018', '#e4dccb', '#4e3423', '#4a4038', '#6a5a46']],                    // 7: the smith, in his shirt and leather apron
+      pick: { cvp: [6], cvs: [7], cvb: [5, 1, 2, 3], cvl: [0, 1, 2, 3, 4] } },
+    f: { slots: ['bodice', 'skirt', 'apron'], sets: [
+      ['#3a2c24', '#7a3b2e', '#e6dfcc'], ['#2f3d55', '#3f5873', '#d8cdb2'], ['#4a3a2a', '#8a6a3e', '#ece6d8'],
+      ['#1f1d1c', '#5e5a4a', '#cfd6dc'], ['#6b2a24', '#4c5233', '#e6dfcc'], ['#3a2c24', '#9a8a5e', '#d9d2bf']],
+      pick: { cvw: [0, 2, 4, 5], cvx: [1, 3, 5, 2] } }
+  };
+  // the garment of one triangle of the model at rest (model units, feet at 0, about 1.7 tall, facing +Z): its centre p and
+  // its colour c (0..255); 0 keeps the texture (skin, hair, shoes, linen)
+  function civSlot(kind, p, c) {
+    const [r, g, b] = c, lum = (r + g + b) / 3, ax = Math.abs(p.x), warm = r - b;
+    if (r > g + 18 && r > 140 && g > b - 8) return 0;                              // skin
+    if (p.y < 0.07) return 0;                                                      // shoes
+    if (kind === 'm') {
+      if (p.y > 1.44) return lum < 110 ? 1 : 0;                                    // the hat
+      if (p.y < 0.47) return lum > 125 ? 5 : 0;                                    // stockings (the shoes stay black)
+      if (p.y > 1.15 && ax < 0.1 && lum > 175) return 0;                           // the neckcloth
+      if (p.y < 0.76 && warm > 14 && ax < 0.2) return 4;                           // breeches
+      if (p.z > 0.02 && ax < 0.14 && p.y > 0.62 && p.y < 1.28 && lum > 130 && warm < 30) return 3;   // the waistcoat
+      return lum < 185 ? 2 : 0;                                                    // the coat
+    }
+    if (p.y > 1.42) return 0;                                                      // the cap and the hair
+    if (p.y >= 1.0) return lum > 150 ? 0 : 1;                                      // kerchief and sleeves, or the bodice
+    return (lum > 120 && warm < 22) ? 3 : 2;                                       // the apron or the skirt
+  }
+  function civAtlas(C, kind) {
+    const P = CIV_PAL[kind], img = C.material.map.image, TW = img.width, TH = img.height, N = P.sets.length;
+    const cv = document.createElement('canvas'); cv.width = TW; cv.height = TH; const cx = cv.getContext('2d');
+    cx.drawImage(img, 0, 0); const base = cx.getImageData(0, 0, TW, TH).data;
+    // the garment map: every triangle of every LOD filled (and its edges stroked, against seams) with its garment's code
+    const mp = document.createElement('canvas'); mp.width = TW; mp.height = TH; const mx = mp.getContext('2d');
+    mx.fillStyle = '#000'; mx.fillRect(0, 0, TW, TH); mx.lineWidth = 2; mx.lineJoin = 'round';
+    const v = [new T3.Vector3(), new T3.Vector3(), new T3.Vector3()], ctr = new T3.Vector3();
+    for (const geo of C.lods.slice().reverse()) {
+      const pos = geo.attributes.position, uv = geo.attributes.uv, idx = geo.index;
+      for (let i = 0; i < idx.count; i += 3) {
+        const a = idx.getX(i), b = idx.getX(i + 1), d = idx.getX(i + 2);
+        [a, b, d].forEach((q, j) => v[j].fromBufferAttribute(pos, q).applyMatrix4(C.bind));
+        ctr.copy(v[0]).add(v[1]).add(v[2]).divideScalar(3);
+        const u = (uv.getX(a) + uv.getX(b) + uv.getX(d)) / 3, w = (uv.getY(a) + uv.getY(b) + uv.getY(d)) / 3;
+        const o = (Math.min(TH - 1, Math.max(0, Math.floor(w * TH))) * TW + Math.min(TW - 1, Math.max(0, Math.floor(u * TW)))) * 4;
+        const s = civSlot(kind, ctr, [base[o], base[o + 1], base[o + 2]]);
+        const col = 'rgb(' + s * 40 + ',0,0)'; mx.fillStyle = mx.strokeStyle = col;
+        mx.beginPath(); mx.moveTo(uv.getX(a) * TW, uv.getY(a) * TH); mx.lineTo(uv.getX(b) * TW, uv.getY(b) * TH); mx.lineTo(uv.getX(d) * TW, uv.getY(d) * TH);
+        mx.closePath(); mx.fill(); mx.stroke();
+      }
+    }
+    const slot = mx.getImageData(0, 0, TW, TH).data, S = new Uint8Array(TW * TH), L = new Float32Array(TW * TH);
+    const ref = new Float64Array(8), cnt = new Float64Array(8);
+    for (let i = 0; i < TW * TH; i++) {
+      const s = Math.round(slot[i * 4] / 40), l = (base[i * 4] + base[i * 4 + 1] + base[i * 4 + 2]) / 3;
+      S[i] = s; L[i] = l; ref[s] += l; cnt[s]++;
+    }
+    for (let s = 1; s < 8; s++) ref[s] = cnt[s] ? ref[s] / cnt[s] : 128;
+    // the atlas: one column per set of clothes, each garment's texel the set's colour times its own light and shade
+    const at = document.createElement('canvas'); at.width = TW * N; at.height = TH; const ax = at.getContext('2d');
+    const out = ax.createImageData(TW, TH), od = out.data, cl = new T3.Color();
+    for (let k = 0; k < N; k++) {
+      const cols = P.sets[k].map(h => { cl.set(h); return [cl.r * 255, cl.g * 255, cl.b * 255]; });
+      for (let i = 0; i < TW * TH; i++) {
+        const s = S[i], o = i * 4;
+        if (!s || s > cols.length) { od[o] = base[o]; od[o + 1] = base[o + 1]; od[o + 2] = base[o + 2]; }
+        else { const f = 0.6 + 0.4 * Math.min(1.6, L[i] / ref[s]), c = cols[s - 1]; od[o] = Math.min(255, c[0] * f); od[o + 1] = Math.min(255, c[1] * f); od[o + 2] = Math.min(255, c[2] * f); }
+        od[o + 3] = 255;
+      }
+      ax.putImageData(out, k * TW, 0);
+    }
+    const tex = new T3.CanvasTexture(at); tex.flipY = false; tex.colorSpace = T3.SRGBColorSpace; tex.anisotropy = 4;
+    return { tex, N };
+  }
+  (async () => {
+    try {
+      const ver = typeof GAME_VERSION === 'string' ? '?v=' + GAME_VERSION : '';
+      const CR = await import('./crowd.js' + ver);
+      for (const kind of ['m', 'f']) {
+        const C = await CR.loadCrowd(T3, 'models/citizen-' + kind + '.glb' + ver), A = civAtlas(C, kind);
+        CIV3.M[kind] = { C, N: A.N, tex: A.tex, set: C.lods.map(g => { const L = CR.crowdLayer(T3, C, g, { map: A.tex }, 48, A.N); scene.add(L.mesh); return L; }) };
+      }
+      CIV3.ready = true; window.V3D_CIV3 = CIV3;
+      console.info('web3d: the country people modelled ready');
+    } catch (e) { console.warn('web3d: the country people could not load (' + (e && e.message) + '); the figures are kept.'); }
+  })();
+  const civOn = (k) => CIV3.ready && gfx.men !== 'simple' && !!CIV3.of[k];
+  function civPut(k, m, x, y, h, a, extra, blob) {
+    const kind = CIV3.of[k], M = CIV3.M[kind], gy = hgt(x, y), d = Math.hypot(cam3.position.x - x, cam3.position.z - y);
+    const L = M.set[d < SKIN_LOD[0] ? 0 : d < SKIN_LOD[1] ? 1 : M.set.length - 1], C = M.C;
+    if (a.civV == null) { const pk = CIV_PAL[kind].pick[k]; a.civV = pk[Math.floor(a.seed * 9973) % pk.length]; }
+    let clip = 'idle', t = SIM_T + a.seed * 7;
+    if (a.amp > 0.35) { clip = 'walk'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.walk.dur; }
+    else if (window.DLG && DLG.on() && window.PEOPLE && PEOPLE.talking && PEOPLE.talking() === m) clip = 'talk';
+    const sc = (extra && extra.sc) || 1;
+    L.put(x, gy, y, skHead(h), clip, t, SKIN_K * sc * (kind === 'f' ? 0.97 : 1), true, a.civV);
+    if (blob && blob.n < MAXMEN * 3) BLOBS.setMatrixAt(blob.n++, _m4.compose(_v.set(x, gy + 0.03, y), _q.identity(), _s.set(sc, 1, sc))); _s.set(1, 1, 1);
+  }
   // Sleeve insignia on the modelled men (owner 2026-12-03: the corporals' and sergeants' laces were lost; then: "they
   // do not follow the shape of the arm"): the laces and chevrons of the figures (section 3b) laid on the sleeve itself.
   // In the frame of the forearm or upper-arm bone, every point of a lace or a chevron is cast onto the model's own
@@ -1506,8 +1615,10 @@
   const skOn = (k, extra) => SKIN.ready && gfx.men !== 'simple' && (skOff(k, extra) || SKIN.set[skKey(k)] && !(extra && (extra.sabre || extra.colour || extra.pike)));
   const skInsL = () => SKIN.ins ? Object.values(SKIN.ins).flat() : [];
   const skLayers = () => SKIN.of ? [...Object.values(SKIN.set).flat(), ...Object.values(SKIN.guns), ...skInsL(), ...SKIN.of.set, SKIN.of.sab] : [...Object.values(SKIN.set).flat(), ...Object.values(SKIN.guns), ...skInsL()];
-  function skBegin() { if (!SKIN.ready) return; for (const L of skLayers()) L.begin(); }
+  const civLayers = () => CIV3.ready ? Object.values(CIV3.M).flatMap(M => M.set) : [];
+  function skBegin() { for (const L of civLayers()) L.begin(); if (!SKIN.ready) return; for (const L of skLayers()) L.begin(); }
   function skEnd() {
+    for (const L of civLayers()) { if (gfx.men === 'simple') L.begin(); L.end(); L.mesh.visible = gfx.men !== 'simple'; }
     if (!SKIN.ready) return;
     const on = gfx.men !== 'simple';
     for (const L of skLayers()) { if (!on) L.begin(); L.end(); L.mesh.visible = on; }
@@ -3159,6 +3270,7 @@
     const idx = {}, shared = { m: { n: 0 }, blob: { n: 0 }, sab: { n: 0 }, pk: { n: 0 } };
     for (const k of Object.keys(MEN)) idx[k] = Object.assign({ b: 0, l: 0, a: 0 }, shared);
     const put = (k, m, x, y, h, pose, fall, ld, extra, g) => { const I = idx[k]; if (I.b >= MAXMEN) return; if (!fall) [x, y] = stepRound(m, x, y);
+      if (!fall && civOn(k)) { civPut(k, m, x, y, h, anim(m, x, y, g), extra, shared.blob); return; }
       if (!fall && skOn(k, extra)) { skPut(k, m, x, y, h, anim(m, x, y, g), pose, ld ?? 1, extra, shared.blob); return; }
       putMan(MEN[k], I, x, y, h, anim(m, x, y, g), pose, fall || 0, ld ?? 1, extra); };
     skBegin();
