@@ -148,6 +148,10 @@
   css.textContent = `
     #wHud{position:fixed;left:20px;top:calc(max(14px,env(safe-area-inset-top,0px)) + 64px);z-index:5;display:none;padding:10px 14px 12px;border-radius:14px;width:236px;box-sizing:border-box}
     body.wrld #wHud{display:block} body.hud3off #wHud{display:none}
+    /* the bottom panel keeps the drill and the company's voice; the map and Biberon's stories are on the side menu
+       (journal.js), each a button of its own (owner, 15 December 2026; docs/CONTROLS_AUDIT.md C2) */
+    body.wrld #intl3 [data-o="journal"],body.wrld #intl3 [data-o="skip"]{display:none}
+    body.wrld #intl3 .row:has(> [data-o="skip"]:only-child){display:none}
     #wHud .dt{font:italic 600 17px/1.15 var(--ghead);color:var(--ga)} #wHud .hr{font:700 11px var(--glab);letter-spacing:.08em;text-transform:uppercase;color:var(--gtm);margin:2px 0 8px}
     #wHud .ord{font:600 12.5px/1.3 var(--glab);color:var(--ga);margin:0 0 9px;padding:6px 8px;border-radius:8px;background:rgba(201,71,58,.16);border:1px solid rgba(226,104,90,.35)}
     #wHud .ord b{color:#e2685a}
@@ -781,10 +785,8 @@
       if (W.wp) { WP.on = true; WP.x = W.wp.x; WP.y = W.wp.y; WP.name = W.wp.name; WP.kind = W.wp.kind || 'waypoint'; WP.R = route(pts[pts.length - 1], [WP.x, WP.y]); WP.i = 0; WP.walk = false; }
       document.body.classList.add('wrld');
       hud._h = ''; hudSync();
-      // the panel: the journal is J, N opens the map
-      const pn = document.getElementById('intl3');
-      if (pn) { const jb = pn.querySelector('[data-o="journal"]'), j = jb && jb.querySelector('kbd'); if (j) { j.textContent = 'J'; jb.dataset.o = 'jour'; }   // «Històries» opens the journal of chapters, as J does (it opened the map)
-        const sk = pn.querySelector('[data-o="skip"]'); if (sk) { sk.dataset.o = 'journal'; sk.querySelector('.l').textContent = tr('Mapa'); sk.querySelector('kbd').textContent = 'M'; } }   // the button opens the map as M does; N (skip) skips Biberon's paragraph (podcast.js)
+      // (the bottom panel's «Històries» and «Saltar el camí» are hidden in the world by the style above: the map (M) and
+      // Biberon's stories (J) are on the side menu, journal.js; N skips Biberon's paragraph, podcast.js)
       // the order of the day, then the walk's opening history
       setTimeout(() => {
         if (!inWorld()) return;

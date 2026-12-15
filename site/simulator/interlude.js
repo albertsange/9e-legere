@@ -1318,6 +1318,7 @@
     const moving = c.mode !== 'halt';
     const no = t => { sayNow('biberon', t, 4000); };
     if (k === 'route' || k === 'closed' || k === 'march') k = 'ordinari';   // the files open and close by themselves (autoFiles)
+    if (VOICE_O[k] && !VOICE_RUN_ && typeof voiceLearnClick === 'function') voiceLearnClick(VOICE_O[k]);   // a phrase not understood, then this order by key or click: the voice learns it
     if ((k === 'ordinari' || k === 'accelerat' || k === 'carrega') && moving && !ST.rest && (c.pace || 'ordinari') === k) return;
     if (k === 'fast') { ST.fast = !ST.fast; SFX.click && SFX.click(); panelSync(); return; }
     if (k === 'journal') { if (!G.open) return; if (jour.classList.contains('show')) jourClose(); else jourOpen(); return; }
@@ -1386,6 +1387,7 @@
     if (jour.classList.contains('show') && (k === 'escape' || k === 'm' || k === 'j')) { jourClose(); panelSync(); e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (k === 'escape' && ask.classList.contains('show')) { askClose(); e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (k === 'v' || k === 'h' || k === 'escape' || k === '?' || /^f\d+$/.test(k) || k.startsWith('arrow')) return;   // Centrar, the interface, the menu and the camera keep their keys
+    if (k === ' ' && typeof VOICE !== 'undefined' && VOICE.on && VOICE.opt.mode === 'ptt') return;   // the voice's push to talk keeps the space bar (index.html), as in the battles
     e.preventDefault(); e.stopImmediatePropagation();
     if ((k === 'a' || k === 'd' || k === ' ') && !e.repeat && WH() && WH().takeBack) WH().takeBack();   // the column is the player's again (world.js, depot.js)
     if (k === 'a' || k === 'd') { KEY[k] = true; return; }  // held: the head turns while the key is down
@@ -1413,6 +1415,39 @@
     CAMP_BY_ID[R.id] = { id: R.id, n: 0, title: R.title, desc: R.desc, walk: true, build: () => (OPEN[R.id] ? buildOpen : buildWalk)(R.id) };
     CAMP_WALK[R.next] = R.id;
   }
+  // ---- the march's orders by voice (owner, 15 December 2026; docs/CONTROLS_AUDIT.md D2) ----
+  // The voice mode of the battles (index.html: the recogniser, vRank, the preventive and the executive by the word or
+  // by volume, the player's templates of voicetpl.js) is used as it is; on a walk its list of orders (voiceCands) is
+  // the march's: each is said in the École's words, preventive – executive, and carried out by order() as its key.
+  // The Sala d'instrucció (Configuració → Veu) opened on a walk records these. The battles' list is unchanged.
+  const VOICE_WALK = [
+    ['ordinari', 'En avant – marche!'], ['ordinari', 'Pas ordinaire – marche!'], ['accelerat', 'Pas accéléré – marche!'], ['carrega', 'Pas de charge – marche!'],
+    ['halt', 'Halte!'], ['about', 'Demi-tour – à droite!'], ['rest', 'En place – repos!'],
+    ['portez', 'Portez – vos armes!'], ['bras', 'Arme – au bras!'], ['epaule', 'Arme sur l\'épaule – droite!'], ['volonte', 'L\'arme – à volonté!']
+  ];
+  let VOICE_RUN_ = false;
+  function voiceAvail(k) {
+    const c = ST.col; if (!c || !G) return tr('no hi ha columna');
+    const still = c.mode === 'halt' && c.v <= 0;
+    if (k === 'about') return !G.open ? tr('pel camí no cal') : still ? true : tr('primer, Halte');
+    if (k === 'rest') return still ? true : tr('primer, Halte');
+    if (k === 'volonte') return c.mode === 'route' ? true : tr('només a pas de route');
+    return true;
+  }
+  const VOICE_O = {}, VOICE_C = VOICE_WALK.map(([k, full], n) => {
+    const o = { id: 'WK-' + k + (VOICE_O[k] ? n : ''), fr: full, full, avail: () => voiceAvail(k), run: () => { VOICE_RUN_ = true; try { order(k); } finally { VOICE_RUN_ = false; } } };
+    if (!VOICE_O[k]) VOICE_O[k] = o;
+    const i = full.indexOf(' – '), prev = i < 0 ? null : full.slice(0, i), exec = i < 0 ? full : full.slice(i + 3);
+    return { o, prev, exec };
+  });
+  if (typeof voiceCands === 'function') {
+    const battleCands = voiceCands;
+    voiceCands = function () {
+      if (!(level && level.interlude && ST.col)) return battleCands.apply(this, arguments);
+      return VOICE_C.map(({ o, prev, exec }) => ({ o, arg: undefined, key: o.id, prev, exec, P: vToks(prev || exec), E: vToks(exec) }));
+    };
+  }
+
   window.INTERLUDE = { state: ST, get g() { return G; }, order, walkView, songStart, songStop, key: KEY, chapClose,   // for the checks, and for world.js
     chapOpen, chapOn, sayNow, say, trailNew, placeOpen, panelSync, banner, inStreet, jourOpen, jourClose, openAbout, songOn: () => !!ST.sing, FILES,
     seat(pts) {                                  // the open world: the column stands anew on a trail (its head at the last point)

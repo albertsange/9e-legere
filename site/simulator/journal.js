@@ -30,6 +30,7 @@
     company: () => '<circle cx="16" cy="9" r="3.4"/><circle cx="7.5" cy="12" r="2.6"/><circle cx="24.5" cy="12" r="2.6"/>' + P('M10 26v-3a6 6 0 0 1 12 0v3M2.5 25v-2a5 5 0 0 1 7-4.6M29.5 25v-2a5 5 0 0 0-7-4.6'),
     stores: () => P('M9 11h14l2 16H7z') + P('M12 11V8a4 4 0 0 1 8 0v3') + P('M11 17h10'),
     finds: () => P('M16 3l3.6 7.6 8.4 1.1-6.1 5.8 1.5 8.3L16 21.8 8.6 25.8l1.5-8.3L4 11.7l8.4-1.1z'),
+    stories: () => P('M16 8c-3-2-7-2.5-11-2v19c4-.5 8 0 11 2 3-2 7-2.5 11-2V6c-4-.5-8 0-11 2z') + P('M16 8v19') + P('M9 12h4M9 16h4M19 12h4M19 16h4'),
     camp: () => P('M3 27h26M16 6L5 27M16 6l11 21M16 6v21M12.5 27L16 19l3.5 8'),
     act: () => P('M16 4v14') + '<circle cx="16" cy="24" r="1.8" fill="currentColor"/>' + '<circle cx="16" cy="16" r="13"/>',
     order: () => P('M16 3l3.6 7.6 8.4 1.1-6.1 5.8 1.5 8.3L16 21.8 8.6 25.8l1.5-8.3L4 11.7l8.4-1.1z', 'fill="currentColor" stroke="none"'),
@@ -246,6 +247,7 @@
     ['company', 'Companyia', 'P', 'Els vint homes: sabates, salut, fatiga, guàrdies'],
     ['stores', 'Magatzem', 'I', 'Pa, sabates, pedres, sous i l\'estat de la companyia'],
     ['finds', 'Troballes', 'O', 'Històries, cartes, miradors i trofeus'],
+    ['stories', 'Històries', 'J', 'Els capítols d\'en Biberon trobats pel camí'],
     null,
     ['camp', 'Acampar', 'K', 'Plantar el bivac per passar la nit'],
     ['act', 'Acció', 'E', 'Parlar, comprar o pujar al que tens a prop']
@@ -257,6 +259,7 @@
     if (DLG.on() || !awake(m)) return;
     if (m === 'map') { closeBook(); WD().mapOpen(); return; }
     if (m === 'camp' || m === 'act') { closeBook(); IL().order(m === 'camp' ? 'camp' : 'act'); return; }
+    if (m === 'stories') { closeBook(); IL().order('jour'); return; }   // the journal of chapters (interlude.js), as J
     openBook(m);
   }
   let menuT = 0;
