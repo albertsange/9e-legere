@@ -1680,7 +1680,7 @@
     for (const p of D.pois || []) keep.push([p.x, p.y, 2]); for (const s of D.signs || []) keep.push([s.x, s.y, 1.2]);
     const st = F.style || {};
     return { x: F.x, y: F.y, r: F.r, rot: F.rot, sides: st.sides, style: st.style || 'vauban', ditch: st.ditch || 'wet', stone: st.stone || 'stone', ravelins: st.ravelins !== false, coveredWay: st.coveredWay !== false,
-      castle: !!st.castle, crag: st.crag, town: st.castle ? false : undefined,   // (v4) a ruined castle on its crag
+      castle: !!st.castle, crag: st.crag, town: st.castle || st.town === false ? false : undefined,   // (v4) a ruined castle on its crag; (the depot) a town of its own
       seed: Math.round(F.x * 7 + F.y * 13) % 997, roads: roads.map(r => r.pts), water: { lines: waters.filter(w => !w.sea).map(w => ({ pts: w.P || w.pts, width: w.width })), polys: seas.map(w => w.pts || w).concat(waters.filter(w => w.sea).map(w => w.pts)) }, keep };
   }
   // (v4) the castles that stand by a fortress town without being its enceinte (Namur's citadel, on its rock south-west

@@ -2036,5 +2036,128 @@
       e: lx - cx, h, x0: cx, z0: cz, cover };
   }
 
-  window.V3D_HOUSES = { begin, make, full, all, link, tick, nest, plan, millParts, mills: () => MILLS.map(m => Object.assign({}, m)), free: (x, y, m, self) => FREE ? FREE(x, y, m, self) : true, buildGeometry, rng, seedOf, MIX, get stats() { return Object.assign({ live: live.length, queue: queue.length }, STATS); }, set near(v) { NEAR = v; }, set budget(v) { budgetMs = v; } };
+  // ---------- The camp's troop tent (owner, 15 December 2026: «as detailed as the houses») ----------
+  // A ridge tent of the 1790s, built as the houses are (one flat-shaded vertex-coloured geometry, the Acc): khaki
+  // canvas in panels about 0.55 m wide, each its own tone, sewn with raised seams; the roof sags between the poles and
+  // from the eave to the ridge, the walls bulge a little; a rounded ridge, a valance along the eaves, the canvas soiled
+  // and earth-stained at its foot, stake loops; the rounded apse at the back (the web's tent: the body 1.39 W long, the
+  // apse 0.43 W); at the front the door with its two flaps folded back and tied, the dark inside with its straw and a
+  // pack; the uprights, the ridge pole, its iron spike and finial; guy lines with their wooden runners to notched pegs;
+  // the trodden earth round it. L is the whole length (the apse included), the door at +x. About 2 000 triangles.
+  const TENT_CANVAS = ['#cec3a6', '#c7bc9e', '#d3c9ae', '#c1b697', '#cbbfa0'], TENT = new Map();
+  function tentGeo(L, W, H, seed) {
+    const key = [L, W, H, seed].map(v => v.toFixed(2)).join(':'); if (TENT.has(key)) return TENT.get(key).clone();
+    const A = new Acc(), r = rng(seed >>> 0), La = L * 0.236, xa = -L / 2 + La, xf = L / 2, hw = 0.3, hz = W / 2, Lb = xf - xa;
+    const NS = Math.max(4, Math.round(Lb / 0.55)), NT = 4, sag = 0.06 + r() * 0.03;
+    const pan = []; for (let i = 0; i < NS + 4; i++) pan.push(vary(lin(TENT_CANVAS[Math.floor(r() * TENT_CANVAS.length)]), r, 0.04));
+    const soil = lin('#8c7c5d'), soil2 = lin('#a49373'), dark = lin('#2f271d'), inner = lin('#5b4d39'), straw = lin('#a8904f'), wood = lin('#5a4630'), wood2 = lin('#6b5438'), rope = lin('#8d826b'), iron = lin('#3a3a3c');
+    const rn = (h) => ((Math.sin(h * 12.9898) * 43758.5453) % 1 + 1) % 1;                // a fixed wrinkle per vertex
+    // the roof: each side a grid (s along the body, t from the eave to the ridge), sagging inwards
+    const roofP = (sg, s, t) => {
+      const x = lerp(xa, xf, s), y = lerp(hw, H, t), z = sg * hz * (1 - t), nl = Math.hypot(hz, H - hw), ny = hz / nl, nz = sg * (H - hw) / nl;
+      const d = sag * Math.sin(Math.PI * s) * Math.sin(Math.PI * Math.min(1, t * 1.15)) + 0.012 * (rn(sg * 7 + s * 31 + t * 17) - 0.5) * (t > 0 && t < 1 && s > 0 && s < 1 ? 1 : 0);
+      return [x, y - ny * d, z - nz * d];
+    };
+    for (const sg of [-1, 1]) {
+      for (let i = 0; i < NS; i++) for (let j = 0; j < NT; j++) {
+        const c = mul(pan[i + (sg > 0 ? 2 : 0)], (0.9 + 0.1 * j / NT) * (1 + 0.025 * (rn(i * 3 + j * 7 + sg) - 0.5)));
+        A.quad(roofP(sg, i / NS, j / NT), roofP(sg, (i + 1) / NS, j / NT), roofP(sg, (i + 1) / NS, (j + 1) / NT), roofP(sg, i / NS, (j + 1) / NT), c, [0, 0.6, sg]);
+      }
+      // the seams between the panels, raised a little, from the eave to the ridge
+      for (let i = 1; i < NS; i++) for (let j = 0; j < NT; j++) capAlong(A, roofP(sg, i / NS, j / NT), roofP(sg, i / NS, (j + 1) / NT), 0.014, mul(pan[i], 0.86), 3, false, 0.5);
+      // the valance along the eave, hanging a hand's breadth outside the wall
+      for (let i = 0; i < NS; i++) { const a = roofP(sg, i / NS, 0), b = roofP(sg, (i + 1) / NS, 0), o = sg * 0.05;
+        A.quad([a[0], a[1] + 0.01, a[2] + o], [b[0], b[1] + 0.01, b[2] + o], [b[0], b[1] - 0.12, b[2] + o * 1.4], [a[0], a[1] - 0.12, a[2] + o * 1.4], mul(pan[i + 1], 0.93), [0, -0.2, sg]); }
+      // the wall: two courses of canvas bulging a little, the soiled foot, the stake loops
+      const wallP = (s, v) => { const x = lerp(xa, xf, s), b = 0.025 * Math.sin(Math.PI * s) * Math.sin(Math.PI * v / hw); return [x, v, sg * (hz + b)]; };
+      for (let i = 0; i < NS; i++) {
+        A.quad(wallP(i / NS, 0.1), wallP((i + 1) / NS, 0.1), wallP((i + 1) / NS, hw), wallP(i / NS, hw), mul(pan[i + 1], 0.88), [0, 0, sg]);
+        A.quad(wallP(i / NS, 0), wallP((i + 1) / NS, 0), wallP((i + 1) / NS, 0.1), wallP(i / NS, 0.1), vary(r() < 0.5 ? soil : soil2, r, 0.05), [0, 0, sg]);
+      }
+      for (let x = xa + 0.25; x < xf - 0.1; x += 0.5) boxL(A, x - 0.02, x + 0.02, -0.05, 0.09, sg * (hz + 0.05) - 0.02, sg * (hz + 0.05) + 0.02, wood);
+    }
+    capAlong(A, [xa - 0.04, H + 0.005, 0], [xf + 0.04, H + 0.005, 0], 0.045, mul(pan[0], 0.9), 5, false, 0.45);   // the rounded ridge
+    // the apse: a half cone from the ridge's end round the back, in courses that sag, its wall and soiled foot below
+    const NA = 8, apseE = (k) => { const a = -Math.PI / 2 + Math.PI * k / NA; return [xa - Math.cos(a) * La, hw, Math.sin(a) * hz]; };
+    const apseP = (k, t) => { const e = apseE(k), ap = [xa, H, 0], p = [lerp(e[0], ap[0], t), lerp(e[1], ap[1], t), lerp(e[2], ap[2], t)];
+      const d = sag * 0.6 * Math.sin(Math.PI * t) * (k > 0 && k < NA ? 1 : 0.3), dx = p[0] - xa, dz = p[2], dl = Math.hypot(dx, dz) || 1; return [p[0] - dx / dl * d, p[1] - d * 0.6, p[2] - dz / dl * d]; };
+    for (let k = 0; k < NA; k++) {
+      for (let j = 0; j < NT; j++) { const c = mul(pan[NS + (k % 3)], 0.86 + 0.1 * j / NT); A.quad(apseP(k, j / NT), apseP(k + 1, j / NT), apseP(k + 1, (j + 1) / NT), apseP(k, (j + 1) / NT), c, [-1, 0.6, 0]); }
+      const e0 = apseE(k), e1 = apseE(k + 1);
+      A.quad([e0[0], 0.1, e0[2]], [e1[0], 0.1, e1[2]], [e1[0], hw, e1[2]], [e0[0], hw, e0[2]], mul(pan[NS + 1], 0.85), [e0[0] + e1[0] - 2 * xa, 0, e0[2] + e1[2]]);
+      A.quad([e0[0], 0, e0[2]], [e1[0], 0, e1[2]], [e1[0], 0.1, e1[2]], [e0[0], 0.1, e0[2]], vary(soil, r, 0.06), [e0[0] + e1[0] - 2 * xa, 0, e0[2] + e1[2]]);
+      if (k % 2 === 0) capAlong(A, apseP(k, 0), apseP(k, 1), 0.013, mul(pan[NS], 0.84), 3, false, 0.5);
+    }
+    // the front: the gable round the door, in canvas; the door dark, with the straw floor, the inside walls and a pack
+    const yd = H * 0.84, zd = hz * 0.44, F = [xf, 0, 0], g = (y, z) => [xf, y, z];
+    for (const sg of [-1, 1]) {
+      A.quad(g(0.1, sg * hz), g(0.1, sg * zd * 1.05), g(yd * 0.55, sg * zd * 0.55), g(hw, sg * hz), pan[NS + 2], [1, 0, 0]);
+      A.quad(g(0, sg * hz), g(0, sg * zd * 1.1), g(0.1, sg * zd * 1.05), g(0.1, sg * hz), vary(soil, r, 0.05), [1, 0, 0]);
+      A.tri(g(hw, sg * hz), g(yd * 0.55, sg * zd * 0.55), g(H, 0), mul(pan[NS + 2], 0.97), [1, 0, 0]);
+      A.tri(g(yd * 0.55, sg * zd * 0.55), g(yd, 0), g(H, 0), mul(pan[NS + 3], 0.95), [1, 0, 0]);
+    }
+    void F;
+    const xi = xf - 0.04;
+    A.quad([xi, 0.01, -zd], [xi, 0.01, zd], [xi - Lb * 0.75, 0.01, zd * 1.3], [xi - Lb * 0.75, 0.01, -zd * 1.3], straw, [0, 1, 0]);
+    for (const sg of [-1, 1]) A.tri([xi, 0, sg * zd * 1.05], [xi - Lb * 0.75, 0, sg * zd * 1.6], [xi - Lb * 0.6, yd * 0.8, 0], inner, [0, 0, -sg]);
+    A.quad([xi - Lb * 0.75, 0, -hz], [xi - Lb * 0.75, 0, hz], [xi - Lb * 0.75, H * 0.95, 0], [xi - Lb * 0.75, H * 0.95, 0], dark, [1, 0, 0]);
+    boxL(A, xi - 0.75, xi - 0.42, 0.01, 0.3, zd * 0.1, zd * 0.75, vary(lin('#6e5a3c'), r, 0.05));                          // a pack inside
+    capAlong(A, [xi - 0.75, 0.33, zd * 0.1], [xi - 0.42, 0.33, zd * 0.1], 0.06, lin('#3e4a58'), 6, true, 0);
+    // the flaps, folded back against the gable in three pleats each, and their ties
+    for (const sg of [-1, 1]) {
+      const top = [xf, yd, 0], b0 = [xf, 0.02, sg * zd * 1.1];
+      const pl = [[xf + 0.1, 0.25, sg * (zd + 0.18)], [xf + 0.04, 0.42, sg * (zd + 0.36)], [xf + 0.12, 0.3, sg * (zd + 0.55)], [xf + 0.05, 0.12, sg * (zd + 0.7)]];
+      let prev = b0;
+      pl.forEach((q, i) => { A.tri(top, prev, q, mul(pan[(i + 2) % pan.length], i % 2 ? 0.86 : 1.0), [1, 0.2, sg]); prev = q; });
+      A.tri(top, prev, [xf + 0.02, yd * 0.6, sg * (zd + 0.62)], mul(pan[3], 0.92), [1, 0.2, sg]);
+      capAlong(A, [xf + 0.06, 0.5, sg * (zd + 0.05)], [xf + 0.06, 0.52, sg * (zd + 0.62)], 0.012, rope, 3, true, 0);
+    }
+    // the uprights, the ridge pole, its iron spike and the finial
+    capAlong(A, [xf - 0.06, 0, 0], [xf - 0.06, H + 0.3, 0], 0.033, wood, 6, true, 0);
+    capAlong(A, [xa, 0, 0], [xa, H + 0.2, 0], 0.033, wood, 6, true, 0);
+    capAlong(A, [xa - 0.1, H + 0.04, 0], [xf + 0.08, H + 0.04, 0], 0.025, wood2, 5, true, 0);
+    capAlong(A, [xf - 0.06, H + 0.3, 0], [xf - 0.06, H + 0.44, 0], 0.012, iron, 4, true, 0);
+    boxL(A, xf - 0.1, xf - 0.02, H + 0.26, H + 0.33, -0.04, 0.04, wood2);
+    // the guy lines to their pegs: one ahead from the front upright, three a side from the eaves, each with its runner
+    const peg = (x, z, a) => { boxL(A, x - 0.03, x + 0.03, -0.1, 0.2, z - 0.03, z + 0.03, vary(wood, r, 0.06)); boxL(A, x - 0.045, x + 0.045, 0.14, 0.18, z - 0.02, z + 0.04, wood2); void a; };
+    const line = (a, b) => { capAlong(A, a, b, 0.007, rope, 3, true, 0); const t = 0.72, p = [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+      boxL(A, p[0] - 0.03, p[0] + 0.03, p[1] - 0.025, p[1] + 0.025, p[2] - 0.03, p[2] + 0.03, wood2); };
+    line([xf - 0.06, H + 0.22, 0], [xf + 1.35, 0.06, 0]); peg(xf + 1.35, 0);
+    line([xa, H + 0.14, 0], [-L / 2 - 1.0, 0.06, 0]); peg(-L / 2 - 1.0, 0);
+    for (const sg of [-1, 1]) for (const s of [0.04, 0.5, 0.96]) { const x = lerp(xa, xf, s), zp = sg * (hz + 0.85 + r() * 0.1); line([x, hw + 0.01, sg * hz], [x, 0.06, zp]); peg(x, zp); }
+    // the trodden earth round it (a ragged ring, just above the ground)
+    const ring = []; for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, rr = 1 + 0.32 * (r() - 0.5); ring.push([Math.cos(a) * (L / 2 + 0.45) * rr, 0.012, Math.sin(a) * (hz + 0.5) * rr]); }
+    for (let k = 0; k < 16; k++) A.tri([0, 0.012, 0], ring[k], ring[(k + 1) % 16], vary(lin(k % 3 ? '#ad9d7c' : '#a59475'), r, 0.04), [0, 1, 0]);
+    const G = A.geometry(); TENT.set(key, G); return G.clone();
+  }
+
+  // ---------- A dry-stone wall (owner, 15 December 2026: the lessons' walls as good as the houses') ----------
+  // One straight run, L long, along local x (centred), th thick, h high: rubble courses on both faces and the ends, a
+  // footing of bigger stones, the core in mortar tone, and a coping of rough stones set on edge along the top, each
+  // leaning a little. The stones of the region (STONE), as the houses' walls and the gardens' walls.
+  const DRY = new Map();
+  function drystoneGeo(L, o) {
+    o = o || {}; const th = o.th || 0.52, h = o.h || 0.95, reg = STONE[o.region] ? o.region : 'ardennes', seed = (o.seed || 1) >>> 0;
+    const key = [L.toFixed(2), th, h, reg, seed].join(':'); if (DRY.has(key)) return DRY.get(key).clone();
+    const A = new Acc(), r = rng(seed), sc = STONE[reg], core = lin(sc.m), hl = L / 2;
+    const Ff = face(0, th / 2, 1, 0, L), Fb = face(0, -th / 2, -1, 0, L), Fe1 = face(hl, 0, 0, -1, th), Fe0 = face(-hl, 0, 0, 1, th);
+    const O = { kind: 'rubble', pal: sc.s, ch: [0.19, 0.32], len: [0.28, 0.66], gap: 0.03, gapv: 0.03, d: [0.025, 0.055], vary: 0.08, soft: true, base: true };
+    for (const F of [Ff, Fb]) { fquad(A, F, -hl, -0.3, hl, h, 0, core); courses(A, F, r, Object.assign({ u0: -hl, u1: hl, v0: -0.25, v1: h }, O)); }
+    for (const F of [Fe0, Fe1]) { fquad(A, F, -th / 2, -0.3, th / 2, h, 0, core); courses(A, F, r, Object.assign({ u0: -th / 2, u1: th / 2, v0: -0.25, v1: h }, O, { base: false, len: [0.2, 0.36] })); }
+    A.quad([-hl, h, -th / 2], [hl, h, -th / 2], [hl, h, th / 2], [-hl, h, th / 2], mul(core, 0.9), [0, 1, 0]);
+    // the coping: rough stones on edge, packed along the top
+    for (let x = -hl + 0.02; x < hl - 0.05;) {
+      const w = 0.1 + r() * 0.1, x1 = Math.min(hl - 0.02, x + w), ch = 0.17 + r() * 0.1, lean = (r() - 0.5) * 0.05, c = vary(lin(sc.s[Math.floor(r() * sc.s.length)]), r, 0.08), zz = th / 2 + 0.03 + r() * 0.03;
+      const p = (xx, y, z) => [xx + lean * (y - h) * 3, y, z];
+      A.quad(p(x, h - 0.02, zz), p(x1, h - 0.02, zz), p(x1, h + ch, zz - 0.04), p(x, h + ch, zz - 0.04), c, [0, 0.2, 1]);
+      A.quad(p(x1, h - 0.02, -zz), p(x, h - 0.02, -zz), p(x, h + ch, -zz + 0.04), p(x1, h + ch, -zz + 0.04), mul(c, 0.96), [0, 0.2, -1]);
+      A.quad(p(x, h + ch, zz - 0.04), p(x1, h + ch, zz - 0.04), p(x1, h + ch, -zz + 0.04), p(x, h + ch, -zz + 0.04), mul(c, 1.05), [0, 1, 0]);
+      A.quad(p(x, h - 0.02, -zz), p(x, h - 0.02, zz), p(x, h + ch, zz - 0.04), p(x, h + ch, -zz + 0.04), mul(c, 0.86), [-1, 0, 0]);
+      A.quad(p(x1, h - 0.02, zz), p(x1, h - 0.02, -zz), p(x1, h + ch, -zz + 0.04), p(x1, h + ch, zz - 0.04), mul(c, 0.86), [1, 0, 0]);
+      x = x1 + 0.015 + r() * 0.02;
+    }
+    const G = A.geometry(); DRY.set(key, G); return G.clone();
+  }
+
+  window.V3D_HOUSES = { tentGeo, drystoneGeo, begin, make, full, all, link, tick, nest, plan, millParts, mills: () => MILLS.map(m => Object.assign({}, m)), free: (x, y, m, self) => FREE ? FREE(x, y, m, self) : true, buildGeometry, rng, seedOf, MIX, get stats() { return Object.assign({ live: live.length, queue: queue.length }, STATS); }, set near(v) { NEAR = v; }, set budget(v) { budgetMs = v; } };
 })();

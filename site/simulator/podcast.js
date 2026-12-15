@@ -71,6 +71,50 @@
         'Ara manen els que es van quedar, i els sergents amb molts anys de servei passen a oficials. Bons homes, la majoria. En Labassée n\'és un. Recorda el que et dic: d\'aquí a no gaire serà capità.'],
       ['int1-oficials-08', 'That\'s why the men watch their officers so closely now. A battalion that trusts its officers doesn\'t run, the way they ran at Lille. Remember that, captain.',
         'Per això els homes s\'ho miren tant, ara, els seus oficials. Un batalló que confia en els seus oficials no fuig, com van fugir a Lille. Recorda-ho, capità.']
+    ] },
+    'int1-abril': { kind: 'found', poi: 'int1:abril', title: { en: 'How badly it began', ca: 'Com va començar malament' }, segs: [
+      ['int1-abril-01', 'Here\'s the old cross at Sautour. I promised you I\'d tell you how badly this war began.',
+        'Aquí tens la vella creu de Sautour. Et vaig prometre que t\'explicaria com va començar de malament aquesta guerra.'],
+      ['int1-abril-02', 'The twenty-ninth of April. General Dillon\'s column marches out of Lille towards Tournai. Near Baisieux they catch sight of the Austrians. Not a battle, mind you. Just the sight of them.',
+        'El vint-i-nou d\'abril. La columna del general Dillon surt de Lille cap a Tournai. Prop de Baisieux veuen els austríacs. No una batalla, eh. Només veure\'ls.'],
+      ['int1-abril-03', 'And somebody in the ranks shouts: "We\'re betrayed!" That\'s all it takes. The whole column turns and runs back to Lille, without firing a shot.',
+        'I algú a les files crida: «Ens han traït!». No cal res més. Tota la columna fa mitja volta i fuig cap a Lille sense disparar ni un tret.'],
+      ['int1-abril-04', 'In Lille it gets worse. Dillon\'s own soldiers turn on him and kill him. Their own general.',
+        'A Lille, encara pitjor. Els seus propis soldats es giren contra el general Dillon i el maten. El seu propi general.'],
+      ['int1-abril-05', 'The same day, in front of Mons, General Biron\'s men break up as well, and flee back to Valenciennes.',
+        'El mateix dia, davant de Mons, els homes del general Biron també es desbanden i fugen cap a Valenciennes.'],
+      ['int1-abril-06', 'Lafayette was coming up from Givet with our column. When the news reached him, he stopped. The offensive was over before it had begun.',
+        'Lafayette pujava des de Givet amb la nostra columna. Quan li va arribar la notícia, es va aturar. L\'ofensiva s\'havia acabat abans de començar.'],
+      ['int1-abril-07', 'So now the Austrians prowl along the frontier, and they know we can panic. That\'s why the sergeants drill us so hard. A company that keeps its ranks doesn\'t run when somebody shouts.',
+        'Així que ara els austríacs ronden per la frontera, i saben que ens podem espantar. Per això els sergents ens fan fer tanta instrucció. Una companyia que manté les files no fuig quan algú crida.']
+    ] },
+    'int1-philippeville': { kind: 'found', poi: 'int1:philippeville', title: { en: 'Philippeville from the mill', ca: 'Philippeville des del molí' }, segs: [
+      ['int1-philippeville-01', 'From up here you can see it. Look east: those low grey walls. That\'s Philippeville.',
+        'Des d\'aquí dalt es veu. Mira cap a l\'est: aquelles muralles baixes i grises. Això és Philippeville.'],
+      ['int1-philippeville-02', 'It isn\'t French by birth, you know. The Emperor Charles the Fifth built it in fifteen fifty-five, after the French took Mariembourg from him. He named it after his son, Philip.',
+        'No és francesa de naixement, saps? L\'emperador Carles V la va fer construir el mil cinc-cents cinquanta-cinc, quan els francesos li van prendre Mariembourg. Li va posar el nom del seu fill, Felip.'],
+      ['int1-philippeville-03', 'A hundred years later, in sixteen fifty-nine, the Peace of the Pyrenees gave it to France. Then Vauban came and rebuilt the walls, as he did along half the frontier.',
+        'Cent anys després, el mil sis-cents cinquanta-nou, la Pau dels Pirineus la va donar a França. Llavors hi va venir Vauban i en va refer les muralles, com a mitja frontera.'],
+      ['int1-philippeville-04', 'So now it\'s a little point of France pushed in among Austrian land. Florennes, Walcourt, Namur: all of that is the Emperor\'s.',
+        'Així que ara és una punta de França ficada entre terres austríaques. Florennes, Walcourt, Namur: tot això és de l\'emperador.'],
+      ['int1-philippeville-05', 'General Gouvion is in there, with Lafayette\'s advanced guard. And tomorrow, the twenty-third of May, four thousand men go out foraging towards Florennes and Hemptinne.',
+        'Allà dins hi ha el general Gouvion, amb l\'avantguarda de Lafayette. I demà, vint-i-tres de maig, quatre mil homes sortiran a buscar farratge cap a Florennes i Hemptinne.'],
+      ['int1-philippeville-06', 'And we\'re going with them. So take a good look at the country from up here, chasseur. Tomorrow we\'ll be walking in it.',
+        'I nosaltres hi anirem. Així que mira\'t bé el país des d\'aquí dalt, chasseur. Demà hi caminarem.']
+    ] },
+    'int1-chasseurs': { kind: 'found', poi: 'int1:chasseurs', title: { en: 'Who we are', ca: 'Qui som' }, segs: [
+      ['int1-chasseurs-01', 'A chapel in the woods. A quiet place. A good place to tell you who we are, since half the line regiments don\'t seem to know.',
+        'Una capella al bosc. Un lloc tranquil. Un bon lloc per explicar-te qui som, ja que mitja infanteria de línia sembla que no ho sap.'],
+      ['int1-chasseurs-02', 'In seventeen eighty-eight the King raised twelve battalions of chasseurs on foot, each with the name of a province: Provence, the Dauphiné, the Vosges, the Ardennes... We were the Chasseurs des Cévennes.',
+        'El mil set-cents vuitanta-vuit el rei va crear dotze batallons de chasseurs a peu, cadascun amb el nom d\'una província: Provença, el Delfinat, els Vosges, les Ardenes... Nosaltres érem els Chasseurs des Cévennes.'],
+      ['int1-chasseurs-03', 'Then in ninety-one they took the names away and gave us numbers instead. So now we\'re the ninth battalion of chasseurs. Less poetry, same men.',
+        'Després, el noranta-u, ens van treure els noms i ens van posar números. Així que ara som el novè batalló de chasseurs. Menys poesia, els mateixos homes.'],
+      ['int1-chasseurs-04', 'You\'ve seen the difference. The line wears white; we wear green, and a leather helmet instead of a hat.',
+        'Ja has vist la diferència. La línia va de blanc; nosaltres, de verd, i amb un casc de cuir en lloc de barret.'],
+      ['int1-chasseurs-05', 'We\'re light infantry. We go ahead of the army, we spread out in skirmish order, and we fire from cover: behind a hedge, a wall, a tree.',
+        'Som infanteria lleugera. Anem per davant de l\'exèrcit, ens escampem en guerrilla i tirem a cobert: darrere una bardissa, un mur, un arbre.'],
+      ['int1-chasseurs-06', 'But don\'t let anyone tell you we can\'t stand in line. When the drum says so, we form up shoulder to shoulder like everyone else. We just don\'t enjoy it as much.',
+        'Però que no et diguin que no sabem formar en línia. Quan el tambor ho mana, ens posem colze a colze com tothom. Només que no ens agrada tant.']
     ] }
   };
   const HOOKS = {

@@ -118,11 +118,15 @@
     const ox = L.at.ox, oy = L.at.oy, M = 4, x0 = ox - M, y0 = oy - M, x1 = ox + L.w + M, y1 = oy + L.h + M;
     const inR = (x, y, m = 0) => x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m;
     const boxIn = B => B && B[0] < x1 && B[2] > x0 && B[1] < y1 && B[3] > y0;
+    // a building of the place may stand at the very edge of the lesson's map (the church at the place d'armes): only
+    // one that reaches 3 m into the map is left out
+    const bldIn = B => B && B[0] < x1 - M - 3 && B[2] > x0 + M + 3 && B[1] < y1 - M - 3 && B[3] > y0 + M + 3;
     const items = [];
     for (const it of V.scene.items) {
       const k = it._k;
       if (k === 'wood' && it.trees) { const c = Object.create(it); c.trees = it.trees.filter(t => !inR(t.x, t.y, 2)); items.push(c); continue; }
-      if ((k === 'building' || k === 'tree' || k === 'farm' || k === 'tent' || k === 'hedge' || k === 'fence' || k === 'wall') && boxIn(boxOf(it))) continue;
+      if ((k === 'building' || k === 'farm') && bldIn(boxOf(it))) continue;
+      if ((k === 'tree' || k === 'tent' || k === 'hedge' || k === 'fence' || k === 'wall') && boxIn(boxOf(it))) continue;
       if (k === 'field' && it._a[1] && it._a[1].kind !== 'marsh') { const B = boxOf(it); if (B && B[2] - B[0] < 200 && boxIn(B)) continue; }   // a crop or a hedged meadow: the lesson is drilled on grass
       items.push(it);
     }

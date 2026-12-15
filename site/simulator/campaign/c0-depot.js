@@ -74,6 +74,9 @@
 
   // ---------- Longwy-Haut: the place d'armes and the buildings round it ----------
   const [cx, cy] = FC;
+  // the gates of the fortress fortify3d.js builds (r 70: the curtains 0.95 r + 10 m from the centre, the roads along
+  // y = cy), and their inner mouths, behind the rampart (10 m) and its inner talus (3.2 m)
+  const GX = [cx - 76.5, cx + 76.5], GI = [GX[0] + 14, GX[1] - 14];
   const PLACE = { x: cx, y: cy, w: 56, h: 44 };
   // the buildings country.js draws (props) and their footprints (solids)
   const BUILD = [
@@ -84,8 +87,9 @@
     ['well', cx + 15, cy - 13, 0, null],                                    // the siege well
     ['flagpole', cx - 6, cy - 16, 0, null],
     ['armsStack', cx + 22, cy + 17, 0.3, null], ['armsStack', cx + 25, cy + 17, -0.4, null],
-    ['sentry', VB.gates[0].p[0] - 1.4, VB.gates[0].p[1] - 4.3, Math.PI, null], ['sentry', VB.gates[1].p[0] + 1.4, VB.gates[1].p[1] + 4.3, 0, null]
+    ['sentry', GI[0] + 1.4, cy - 4.3, Math.PI, null], ['sentry', GI[1] - 1.4, cy + 4.3, 0, null]   // at the inner mouths of the gates
   ];
+  const BIG = { church: 'church', barracks: 'house', govHouse: 'house', magazine: 'house' };
   // the town houses: rows along the street from gate to gate and round the place, inside the rampart
   const houses = [];
   const solidsHaut = BUILD.filter(b => b[4]).map(b => b[4]);
@@ -174,7 +178,12 @@
     w: W, h: H, world: true, hooks: 'DEPOT_HOOKS', hours: [9, 9], date: 'Octubre de 1791', region: 'Lorena',
     start: [[300, 352], [318, 351]],
     relief: { c: C, nx, ny, g },
-    vauban: VB,
+    // Longwy-Haut is built by fortify3d.js as the open world's fortress towns are (owner, 15 December 2026: the old
+    // trace drawn by country.js was flat and bare beside them): Vauban's hexagon, six bastions, ravelins, a dry ditch,
+    // the covered way and the glacis, faced in stone; its curtains about where the old trace's stood (0.95 r + 10 m),
+    // its gates where the roads cross it. Its town is the depot's own (the place, the church, the barracks, the rows).
+    // VB (the old trace) still gives the gates' narrows, the sentries and the ground kept free of fields.
+    forts: [{ x: FC[0], y: FC[1], r: 70, rot: 0, style: { style: 'vauban', ditch: 'dry', stone: 'stone', sides: 6, town: false } }],
     roads,
     waters: [{ pts: CHIERS, width: 10 }],
     dest: 'haut',
@@ -185,13 +194,15 @@
     ],
     streets: [{ pts: [[180, 136.5], [264, 125.5]] }, { pts: [[272, 124.5], [300, 121.5]] }],
     squares: [{ x: 240, y: 129, r: 9 }, { x: 253, y: 121, r: 6.5 }],
-    houses: houses.concat([
+    // the church, the barracks, the governor's house and the magazine are built as every house of the game is
+    // (houses3d.js: a real church, stone walls, slate; owner, 15 December 2026), on their footprints
+    houses: houses.concat(BUILD.filter(b => BIG[b[0]]).map(([k, , , , f]) => [f[0], f[1], f[2], f[3], BIG[k], 0]), [
       // the water mill on the Chiers, the farms of the plateau and of the valley
       [372, 99.5, 7, 5, 'house', -0.11], [536, 252, 8, 5, 'house', 0.1], [548, 238, 9, 5.5, 'barn', 1.67], [118, 470, 8, 5, 'house', -0.2], [104, 484, 9, 5.5, 'barn', 1.4],
       [40, 128, 7, 4.6, 'house', 0.05], [56, 116, 8, 5, 'barn', 0.1], [600, 92, 7, 4.6, 'house', -0.12]
     ]),
     solids: BUILD.filter(b => b[4]).map(b => b[4]).concat([[224, 506, 22, 5, -0.15]]),
-    props: BUILD.map(([k, x, y, r]) => [k, +x.toFixed(2), +y.toFixed(2), r, 0]).concat([
+    props: BUILD.filter(b => !BIG[b[0]]).map(([k, x, y, r]) => [k, +x.toFixed(2), +y.toFixed(2), r, 0]).concat([
       ['butts', 224, 506, -0.15, 0], ['target', 219, 501.2, -Math.PI / 2 - 0.15, 0], ['target', 224, 500.4, -Math.PI / 2 - 0.15, 0], ['target', 229, 499.6, -Math.PI / 2 - 0.15, 0],
       ['chapel', 252, 115.5, Math.PI / 2, 4.5],                                               // the chapel of Longwy-Bas, on its little square
       ['cart', 284, 117, 0.1, 2], ['barrels', 262, 135, 0.4, 1.4], ['hay', 552, 250, 0.4, 1.6], ['woodpile', 528, 258, 0.2, 1.4], ['hay', 112, 478, 1.2, 1.6],
@@ -199,7 +210,7 @@
       ['signpost', 143, 147, 0.7, 0.8], ['signpost', 244, 132, 0.4, 0.8], ['signpost', 166, 421, 0.4, 0.8],
       ['calvary', 196, 270, 0.5, 1.4], ['table', 150, 386, 0.2, 1.2], ['armsStack', 155, 384, 0.4, 0]
     ]),
-    civils: [[VB.gates[0].p[0] - 1.0, VB.gates[0].p[1] + 3.7, Math.PI, 'fr'], [VB.gates[1].p[0] + 1.0, VB.gates[1].p[1] - 3.7, 0, 'fr'],   // the sentries at the gates
+    civils: [[GI[0] + 1.0, cy + 3.7, Math.PI, 'fr'], [GI[1] - 1.0, cy - 3.7, 0, 'fr'],   // the sentries at the gates' inner mouths
       [cx - 6, cy - 13.5, Math.PI / 2, 'fr']],                                                                                   // and the one at the colours
     plazas: [[PLACE.x, PLACE.y, PLACE.w, PLACE.h, { chamfer: 3 }]],
     grounds: [[EXERCISE, '#b9a67c', 0.55], [RANGE, '#b09a72', 0.5]],

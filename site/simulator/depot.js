@@ -336,7 +336,7 @@
   function bellTick() {
     const h = Math.floor(S.hour), now = performance.now();
     if (lastH !== null && h !== lastH && (h === 6 || h === 12 || h === 18) && window.AMB && AMB.play) {
-      const V = D().vauban, t = head(), d = Math.hypot(V.c[0] - t[0], V.c[1] - 36 - t[1]), g = clamp(1 - (d - 40) / 360, 0.12, 1);
+      const F = (D().forts || [])[0] || { x: 420, y: 350 }, t = head(), d = Math.hypot(F.x - t[0], F.y - 36 - t[1]), g = clamp(1 - (d - 40) / 360, 0.12, 1);   // the church's bell
       for (let k = 0; k < 3; k++) bellQ.push([now + k * 3200, g]);
     }
     lastH = h;

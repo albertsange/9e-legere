@@ -877,12 +877,19 @@
       for (let i = 1; i < pts.length; i++) {
         const a = pts[i - 1], b = pts[i]; if (camp && !(a[1] === 20 && b[1] === 20)) continue;
         const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(d / 0.7)), ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        // with houses3d.js, a dry-stone wall built as the houses' walls are (V3D_HOUSES.drystoneGeo); the random numbers
+        // of the old blocks are still drawn, so that every later item keeps its place
+        const HS = window.V3D_HOUSES;
+        if (HS && HS.drystoneGeo) { for (let k = 0; k < n * 5; k++) R();                    // (0.26 longer: the runs overlap at the corners)
+          at([HS.drystoneGeo(d + 0.26, { seed: Math.round(a[0] * 31 + a[1] * 17 + b[0] * 7), h: 0.92 })], parts, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, ang); continue; }
         for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, hh = 0.85 + R() * 0.2;
           at([piece(box(d / n + 0.05, hh, 0.5 + R() * 0.08), R() < 0.5 ? '#aaa395' : '#9b9488', 0, hh / 2 - 0.05, 0), piece(box(d / n * 0.9, 0.14, 0.58), '#8f897e', 0, hh, 0, 0, (R() - 0.5) * 0.2, (R() - 0.5) * 0.1)], parts, x, y, ang); }
       }
     }
     // tents of the web map: troop tents, entrance towards the corridor (away from the web's apse)
-    for (const it of items) if (it._k === 'tent') { const [x, y, o = {}] = it._a, w = o.w || 2.5; at(P.troopTent(1.82 * w, w, 1.75), parts, x, y, (o.rot || 0) + Math.PI); }
+    // (with houses3d.js, the tent is built as the houses are: V3D_HOUSES.tentGeo, about 2 000 triangles)
+    for (const it of items) if (it._k === 'tent') { const [x, y, o = {}] = it._a, w = o.w || 2.5, HS = window.V3D_HOUSES;
+      at(HS && HS.tentGeo ? [HS.tentGeo(1.82 * w, w, 1.75, Math.round(x * 13 + y * 7))] : P.troopTent(1.82 * w, w, 1.75), parts, x, y, (o.rot || 0) + Math.PI); }
     // level 1: the camp
     if (camp) for (const [k, x, y, door] of campProps()) at(P[k](), k === 'flame' ? glow : parts, x, y, door);
     // any level may list props of its own (level.props: [kind, x, y, heading]), e.g. the first interlude's camp and cart
