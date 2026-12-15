@@ -25,7 +25,7 @@
   const T_L = 3.6, T_W = 2.8, T_H = 2.1;                                     // the troop tent (m): long, wide, high
   const PITCH_S = 4.5, STRIKE_S = 2.6, NIGHT_S = 20, EVENING_S = 7;          // seconds of play
   const ROW_GAP = 5.6, TENT_GAP = 5.0, STACK_B = 1.6, TENT_B = 6.5;          // the layout (m from the column's line)
-  const MARCH = { march: 1, route: 1, closed: 1 };
+  const MARCH = { march: 1, route: 1, closed: 1, ordinari: 1, accelerat: 1, carrega: 1 };
   const FREE = { company: 1, jour: 1, camp: 1, ask: 1 };                     // orders the camp lets through (world.js answers them)
 
   // ---------- the geometry (built once, with the view's own kit) ----------

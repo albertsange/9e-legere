@@ -143,7 +143,7 @@
     c.save(); c.translate(R, R); c.rotate(rot); c.scale(k, k); c.translate(-v.x, -v.y);
     const B = window.V3D_MINI;
     c.fillStyle = edgeCol(B); c.fillRect(v.x - span * 1.5, v.y - span * 1.5, span * 3, span * 3);   // beyond the painted ground: its own mean colour, so no margin shows
-    if (B && B.L === level) c.drawImage(B.cv, -B.pad, -B.pad, B.cv.width / B.ppm, B.cv.height / B.ppm);
+    if (B && B.L === level) c.drawImage(B.cv, -(B.px ?? B.pad), -(B.py ?? B.pad), B.cv.width / B.ppm, B.cv.height / B.ppm);   // (a lesson at its place: px, py, lessons3d.js)
     if (level.world) worldLayer(c, v, span, k);                               // the open world: its roads, rivers, woods and towns, drawn as a map
     const nk = level.night ? 1 : level.nightK || 0;
     if (nk > 0.02) { c.fillStyle = 'rgba(8,16,44,' + (0.45 * nk).toFixed(3) + ')'; c.fillRect(v.x - span * 1.5, v.y - span * 1.5, span * 3, span * 3); }

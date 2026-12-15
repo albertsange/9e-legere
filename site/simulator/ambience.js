@@ -421,8 +421,8 @@
   const FOOT = { prev: null, clock: 0, men: new Map(), cadre: new Map(), surf: [], surfT: 0, mode: 'halt' };
   function stepsTick(dtReal, now, IL) {
     const ST = IL.state, col = ST.col, files = ST.files; if (!col || !files) return;
-    const fast = ST.fast && col.mode !== 'halt' ? 3 : 1, Rd = DRILL.RULES.road;
-    const cadCol = col.mode === 'route' ? Rd.cadStart + (Rd.cadRoute - Rd.cadStart) * Math.min(1, (col.t || 0) / Rd.rampS) : PACES.ordinari.cad;
+    const fast = ST.fast && col.mode !== 'halt' ? 3 : 1;
+    const cadCol = DRILL.roadCad(col);
     const S = col.s, prev = FOOT.prev && FOOT.prev.length === S.length ? FOOT.prev : S.slice(); FOOT.prev = S.slice();
     if (dtReal <= 0) return;
     const halt = col.mode === 'halt';                // at the halt only the files still closing up step

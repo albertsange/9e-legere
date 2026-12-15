@@ -2047,7 +2047,7 @@
     }
     function tick(t, dt) {
       const on = gfx.birds && world && world.L.world && window.V3D_BIOMES && V3D_BIOMES.active();
-      if (!on) { body.count = wl.count = wr.count = heron.count = deer.count = mist.count = shafts.count = 0; S = null; return; }
+      if (!on || LES) { body.count = wl.count = wr.count = heron.count = deer.count = mist.count = shafts.count = 0; S = null; return; }
       if (!S || S.L !== world.L) reset();
       const cx = VIEW_T.x, cz = VIEW_T.z, col = co.members.length ? unitCentre() : null;
       if (t > next) { next = t + 1.2; if (S.list.length < 46) spawn(cx, cz, col); }
@@ -2120,7 +2120,13 @@
   // The open world's height is baked once per level (terrain.js, V3D_RELIEF.bake: the Ardennes' relief, the plateaus
   // of the towns and stops, the roads' gentle beds); outside the bake, and on every other level, it is computed here.
   let BAKE = null;
-  function hgt(x, z) {
+  // A tutorial lesson drawn at its place in the depot (lessons3d.js, owner 15 December 2026): the depot's world is built
+  // in its own coordinates (hgtW) inside a group shifted by LES (ox, h0, oy), and the lesson's men, marks and camera keep
+  // the web's coordinates, whose ground is hgt. WSTAT > 0 while the world is being built or streamed: hgt is then the
+  // world's, as every builder expects.
+  let LES = null, WSTAT = 0;
+  function hgt(x, z) { return LES && !WSTAT ? hgtW(x + LES.ox, z + LES.oy) - LES.h0 : hgtW(x, z); }
+  function hgtW(x, z) {
     if (BAKE) { const b = BAKE.at(x, z); if (b !== null) return b; }
     let h = 0.42 * Math.sin(x * 0.09 + 1.3) * Math.sin(z * 0.11 + 0.4) + 0.25 * Math.sin(x * 0.043 - z * 0.061 + 2);
     for (const m of MGRID ? MGRID.get(Math.floor(x / 100) * 4096 + Math.floor(z / 100)) || NOMOUNDS : MOUNDS) { const d = Math.hypot(x - m.x, z - m.y); if (d < m.r) { const k = 1 - d / m.r; h += m.h * k * k * (3 - 2 * k); } }
@@ -2130,7 +2136,7 @@
     return h;
   }
   // Kit for country.js (the props and the country round the map, built at load time; filled in by that file).
-  const KIT = window.V3D_KIT = { ANIM, SKY, skyColor, hemi, T3, piece, merge, box, cyl, col, MAT, hgt: (x, z) => hgt(x, z), seeded: (s) => seeded(s), paint: null, build: null, farTrees: null };
+  const KIT = window.V3D_KIT = { ANIM, SKY, skyColor, hemi, T3, piece, merge, box, cyl, col, MAT, hgt: (x, z) => hgtW(x, z), seeded: (s) => seeded(s), paint: null, build: null, farTrees: null };
   function rectOf(poly) {                                                     // an oriented rectangle round a polygon, along its first edge
     const a = Math.atan2(poly[1][1] - poly[0][1], poly[1][0] - poly[0][0]), c = Math.cos(a), s = Math.sin(a);
     let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
@@ -2485,14 +2491,25 @@
   })();
   window.V3D_TERRAIN = TERRAIN;
 
-  function buildWorld(L) {
+  function buildWorld(L0) {
+    const LP = L0 && L0.at && window.LESSONS3D ? LESSONS3D.place(L0) : null, L = LP || L0;
+    WSTAT++;
+    try { buildWorldIn(L0, L, LP); } finally { WSTAT--; }
+  }
+  function buildWorldIn(L0, L, LP) {
+    LES = null;
     if (world) { scene.remove(world.root); world.root.traverse(o => { if (o.geometry && !o.geometry.userData.v3dKeep) o.geometry.dispose(); if (o.material && !o.material.userData.v3dKeep && o.material !== MAT && o.material !== MAT_TINT && o.material !== CL_TINT && o.material !== CL_MAT && !WINDY.has(o.material)) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
     const root = new T3.Group(), items = flatItems(L.scene), R = seeded(13);
     if (window.V3D_BIOMES) V3D_BIOMES.set(L, items, PAD);                                       // the regions of the open world (biome.js), before the ground is painted
-    ATM = L.night ? ATMOS.night : L.rain ? ATMOS.rain : L.fogR ? ATMOS.mist : null; todH = null; FOGP.on = !!L.fogR; FOGP.r = L.fogR || 24; applyGfx();
+    ATM = L0.night ? ATMOS.night : L0.rain ? ATMOS.rain : L0.fogR ? ATMOS.mist : null; todH = null; FOGP.on = !!L0.fogR; FOGP.r = L0.fogR || 24; applyGfx();
     // ground
     MAPW = L.w; MAPH = L.h; MOUNDS = L.mounds || []; MGRID = moundGrid(MOUNDS); RELIEF = L.world && window.WALK_OPEN && WALK_OPEN[L.walk || 'mon1'] && WALK_OPEN[L.walk || 'mon1'].relief || null; OPEN = L.open ? 60 : 0;
-    BAKE = null; if (L.world && window.V3D_RELIEF) BAKE = V3D_RELIEF.bake(L, items, hgt);       // v4 ground: the relief of the open world (terrain.js)
+    // a lesson's place: the ground under the lesson's map is a plateau of the bake (a place of the walk's data while it
+    // bakes), and the level it settles at is the lesson's 0
+    const LDp = LP && window.WALK_OPEN && WALK_OPEN[L.walk], LFL = LP && LDp && LDp.places ? { x: LP.flat.x, y: LP.flat.y, r: LP.flat.r, k: 'place', quiet: true, lesson: true } : null;
+    if (LFL) LDp.places.push(LFL);
+    try { BAKE = null; if (L.world && window.V3D_RELIEF) BAKE = V3D_RELIEF.bake(L, items, hgtW); }       // v4 ground: the relief of the open world (terrain.js)
+    finally { if (LFL) { const k = LDp.places.indexOf(LFL); if (k >= 0) LDp.places.splice(k, 1); } }
     GPX = Math.min(12, 4096 / Math.max(L.w + 2 * PAD, L.h + 2 * PAD));                         // the texture stays within 4096 px a side
     const gTex = paintGround(L, items);
     // ground: a faceted low-poly mesh (jittered triangles, flat shading) with gentle relief that is only for the
@@ -2845,6 +2862,7 @@
     if (!L.world) buildClutter(L, gTex.image, root, items, trees);
     buildCountry(L, items, root);
     if (window.V3D_FOREST) try { V3D_FOREST.dress(L, items, root, { trees: gfx.trees, flora: gfx.flora }); } catch (e) { console.warn('forest3d:', e); }   // vegetation v4: tracks, banks, hedge banks
+    if (LP) { LES = { ox: LP.at.ox, oy: LP.at.oy, h0: hgtW(LP.flat.x, LP.flat.y) }; root.position.set(-LES.ox, -LES.h0, -LES.oy); }
     scene.add(root);
     { // the minimap's ground (owner 2026-12-02, minimap.js): the painted ground with the woods, hedges and houses over it
       const MPX = Math.min(3, 4096 / Math.max(TW, TH)), mc = document.createElement('canvas'); mc.width = Math.round(TW * MPX); mc.height = Math.round(TH * MPX);
@@ -2854,13 +2872,13 @@
       g.fillStyle = 'rgba(62,108,46,.75)'; for (const [x, y] of bushes) g.fillRect(x - 0.6, y - 0.6, 1.2, 1.2);
       g.lineWidth = 0.4; g.strokeStyle = 'rgba(70,35,25,.85)'; g.fillStyle = '#b8563c';
       for (const it of items) if (it._k === 'building' && it.poly) { g.beginPath(); it.poly.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.fill(); g.stroke(); }
-      window.V3D_MINI = { cv: mc, pad: PAD, ppm: MPX, L };
+      window.V3D_MINI = { cv: mc, pad: PAD, ppm: MPX, L: L0, px: PAD + (LES ? LES.ox : 0), py: PAD + (LES ? LES.oy : 0) };   // a lesson: the depot's ground round its map
     }
     world = { root, ov, ovCtx: ov.getContext('2d'), ovTex, L, trees, trunkCells, ghost, ghosted: new Set(), tset: { trunks, crowns, far, tshad, lod: -1, at: 0 },
       tiles, items, houses: houses3, at: null };
     floraBuilt = { trees: gfx.trees, flora: gfx.flora, river: gfx.river, ground: gfx.ground };
     layoutTrees();
-    builtFor = L;
+    builtFor = L0;
   }
 
   // ---------- 8a. The tap on the shoulder while opening the files (owner 2026-11-24, view only) ----------
@@ -2909,7 +2927,8 @@
   // turns translucent while it does (forest_ghost.gd), keeping its shadow.
   const TRUNK_CLEAR = 0.45, OFFSET_RATE = 8, GHOST_ALPHA = 0.22, SIGHT_H = [0.9, 1.6], SIGHT_MEN = 40;
   const OFF = new WeakMap();
-  function stepRound(m, x, y) {
+  function stepRound(m, x0, y0) {
+    const ox = LES ? LES.ox : 0, oy = LES ? LES.oy : 0, x = x0 + ox, y = y0 + oy;   // the trunks stand in the world's coordinates
     let px = x, py = y;
     const cx = Math.floor(x / 4), cy = Math.floor(y / 4);
     for (let j = cy - 1; j <= cy + 1; j++) for (let i = cx - 1; i <= cx + 1; i++) {
@@ -2918,7 +2937,7 @@
     }
     let o = OFF.get(m); if (!o) { o = { x: 0, y: 0 }; OFF.set(m, o); }
     const k = Math.min(1, FRAME_DT * OFFSET_RATE); o.x += (px - x - o.x) * k; o.y += (py - y - o.y) * k;
-    return [x + o.x, y + o.y];
+    return [x0 + o.x, y0 + o.y];
   }
   // Whether the segment from the camera to p passes through tree t (crown as an ellipsoid, trunk as a thin post).
   function hides(t, cx, cy, cz, px, py, pz) {
@@ -2936,16 +2955,16 @@
   function ghostTrees() {
     const now = new Set(), men = co.members, n = men.length;
     if (n) {
-      const c = cam3.position, uc = unitCentre(); let rad = 0;
-      for (const m of men) rad = Math.max(rad, Math.hypot(m.x - uc.x, m.y - uc.y));
+      const LO = LES || { ox: 0, oy: 0, h0: 0 }, c = { x: cam3.position.x + LO.ox, y: cam3.position.y + LO.h0, z: cam3.position.z + LO.oy }, uc0 = unitCentre(), uc = { x: uc0.x + LO.ox, y: uc0.y + LO.oy }; let rad = 0;
+      for (const m of men) rad = Math.max(rad, Math.hypot(m.x + LO.ox - uc.x, m.y + LO.oy - uc.y));
       const sx = uc.x - c.x, sz = uc.y - c.z, sl = sx * sx + sz * sz || 1;
       const near = (world.live || world.trees).filter(t => {                                     // trees near the line from the camera to the unit
         const u = Math.max(0, Math.min(1, ((t.x - c.x) * sx + (t.y - c.z) * sz) / sl)), qx = c.x + sx * u - t.x, qz = c.z + sz * u - t.y;
         const r = rad + (t.rx || 0) + 1; return qx * qx + qz * qz < r * r;
       });
       if (near.length) for (let i = 0; i < n; i += Math.max(1, Math.ceil(n / SIGHT_MEN))) {
-        const m = men[i], g = hgt(m.x, m.y);
-        for (const t of near) if (!now.has(t)) for (const h of SIGHT_H) if (hides(t, c.x, c.y, c.z, m.x, g + h, m.y)) { now.add(t); break; }
+        const m = men[i], g = hgt(m.x, m.y) + LO.h0;
+        for (const t of near) if (!now.has(t)) for (const h of SIGHT_H) if (hides(t, c.x, c.y, c.z, m.x + LO.ox, g + h, m.y + LO.oy)) { now.add(t); break; }
       }
     }
     const old = world.ghosted;
@@ -2991,7 +3010,7 @@
     const D = LOD_D[gfx.treeLod] || 0, k = Math.tan(cam3.fov * Math.PI / 360) / Math.tan(FOV0 * Math.PI / 360), c = cam3.position;
     let changed = T.lod !== gfx.treeLod; T.at = now; T.lod = gfx.treeLod;
     for (const t of world.live || world.trees) {
-      const d = D ? Math.hypot(t.x - c.x, t.cy - c.y, t.y - c.z) * k : 0, f = D > 0 && !world.ghosted.has(t) && (t.far ? d > D - 6 : d > D + 6);
+      const d = D ? Math.hypot(t.x - c.x - (LES ? LES.ox : 0), t.cy - c.y - (LES ? LES.h0 : 0), t.y - c.z - (LES ? LES.oy : 0)) * k : 0, f = D > 0 && !world.ghosted.has(t) && (t.far ? d > D - 6 : d > D + 6);
       if (f !== !!t.far) { t.far = f; changed = true; }
     }
     if (changed) layoutTrees();
@@ -3219,7 +3238,7 @@
     // beyond SEE_FAR (owner, 9 December 2026: about 3 000 of them were drawn far into the haze, each a draw call).
     if (!world.cull) {
       const H = new Set(world.houses), box = new T3.Box3(), sp = new T3.Sphere(); world.cull = [];
-      const take = o => { if (H.has(o) || (o.isInstancedMesh && !(o.parent && o.parent.userData.chunked)) || !o.visible) return; box.setFromObject(o); if (box.isEmpty()) return; box.getBoundingSphere(sp); world.cull.push({ o, x: sp.center.x, z: sp.center.z, r: sp.radius }); };
+      const take = o => { if (H.has(o) || (o.isInstancedMesh && !(o.parent && o.parent.userData.chunked)) || !o.visible) return; box.setFromObject(o); if (box.isEmpty()) return; box.getBoundingSphere(sp); world.cull.push({ o, x: sp.center.x + (LES ? LES.ox : 0), z: sp.center.z + (LES ? LES.oy : 0), r: sp.radius }); };   // (a lesson at its place: in the world's coordinates)
       world.root.updateMatrixWorld(true);
       for (const c of world.root.children) { if (c.name === 'roads3d' || c.userData.chunked || (c.isGroup && c.children.length > 40)) c.children.forEach(take); else take(c); }
       for (const q of world.cull) q.detail = q.o.parent && q.o.parent.userData.kind === 'detail';   // V3D_PERF chunks of small things: the preset's detail distance
@@ -3253,11 +3272,15 @@
       FARH.update(cam3, scene.fog, VY.y, gfx.ground !== 'plain');
     }
     if (world.tiles) {
-      streamTick(VIEW_T.x, VIEW_T.z);
-      if (window.V3D_PERF) V3D_PERF.stream.tick(VIEW_T.x, VIEW_T.z);             // the tiles, houses and forts (and any later builder) share one budget a frame (perf3d.js)
-      else { tileTick(VIEW_T.x, VIEW_T.z); if (window.V3D_HOUSES) V3D_HOUSES.tick(VIEW_T.x, VIEW_T.z); if (window.V3D_FORT) V3D_FORT.tick(VIEW_T.x, VIEW_T.z); }
+      const vx = VIEW_T.x + (LES ? LES.ox : 0), vz = VIEW_T.z + (LES ? LES.oy : 0);   // a lesson at its place: the world streams in its own coordinates
+      WSTAT++;
+      try {
+        streamTick(vx, vz);
+        if (window.V3D_PERF) V3D_PERF.stream.tick(vx, vz);             // the tiles, houses and forts (and any later builder) share one budget a frame (perf3d.js)
+        else { tileTick(vx, vz); if (window.V3D_HOUSES) V3D_HOUSES.tick(vx, vz); if (window.V3D_FORT) V3D_FORT.tick(vx, vz); }
+      } finally { WSTAT--; }
     }
-    if (world.tiles) chimneyTick(now);
+    if (world.tiles && !LES) chimneyTick(now);
     if (FOGP.on && co.members.length) { const c = unitCentre(); FOGP.c.set(c.x, c.y); }
     rainTick();
     ghostTrees();
@@ -3407,7 +3430,7 @@
 
     // the web's own map marks, drawn by the web functions into the ground overlay
     const O = world.ovCtx, sCtx = ctx, sM = M;
-    O.setTransform(1, 0, 0, 1, 0, 0); O.clearRect(0, 0, world.ov.width, world.ov.height); O.translate(PAD * OVPX, PAD * OVPX);
+    O.setTransform(1, 0, 0, 1, 0, 0); O.clearRect(0, 0, world.ov.width, world.ov.height); O.translate((PAD + (LES ? LES.ox : 0)) * OVPX, (PAD + (LES ? LES.oy : 0)) * OVPX);
     ctx = O; M = OVPX;
     try {
       if (level.over) level.over(ctx, M, false);

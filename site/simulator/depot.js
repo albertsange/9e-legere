@@ -45,7 +45,7 @@
   const done = () => due() === null || !!S.closing;
   const postOf = i => { const d = D(); return d ? d.posts.find(p => p.i === i) : null; };
   // the places of the ten lessons (also when the depot's data is not loaded yet: the title screen's card asks)
-  const PLACES = ['La plaça d\'armes', 'La plaça d\'armes', 'La plaça d\'armes', 'La clariana', 'El molí de la Chiers', 'El camp de tir', 'Els horts', 'Els closos', 'El gual de la Chiers', 'El camp de maniobres'];
+  const PLACES = ['La plaça d\'armes', 'La plaça d\'armes', 'El camp de maniobres', 'La clariana', 'El molí de la Chiers', 'El camp de tir', 'Els horts', 'Els closos', 'El gual de la Chiers', 'El camp de maniobres'];
   const placeName = p => (p ? PLACES[p.i] || '' : '');
   // the date of the depot follows the lessons: October 1791 to April 1792
   const DATES = ['Octubre de 1791', 'Octubre de 1791', 'Novembre de 1791', 'Novembre de 1791', 'Desembre de 1791', 'Gener de 1792', 'Febrer de 1792', 'Febrer de 1792', 'Març de 1792', 'Abril de 1792'];
@@ -54,14 +54,14 @@
   const ORDERS = [
     'Primera lliçó, a la plaça d\'armes: sortireu de la plaça tancada, passareu el corredor de tendes i tornareu a formar.',
     'Segona lliçó, també a la plaça: els oblics, el Tournez i el Par peloton. Una porta en diagonal i una cantonada sense trencar la línia.',
-    'Tercera lliçó, a la plaça: tot el que heu après, i ara sense ajuda. Porta en oblic, camí estret en fila i la formació final ben alineada.',
+    'Tercera lliçó, al camp de maniobres de l\'oest: tot el que heu après, i ara sense ajuda. Porta en oblic, camí estret en fila i la formació final ben alineada.',
     'Baixeu pel camí del bosc fins a la clariana. Hi fareu el Par peloton en ligne i la contremarche: camí estret en fila, la línia en marxa i tota la unitat girada.',
     'A la vall, a la carretera del molí, us espera el sergent-major Louis amb el chasseur Lefon: tres bases, parant a descansar i a alinear la unitat.',
     'Al camp de tir, sota la plaça: carregareu el mosquet de veritat i fareu foc contra un regiment austríac de fusta i palla, que avui serà de debò.',
     'Als horts del sud: foc recte i foc oblic. Dos regiments es giraran cap a vosaltres; dispareu primer i cobriu-vos amb els arbres.',
     'Als closos de l\'oest: els tiradors. Obriu les files i avanceu disparant per cobrir la columna.',
     'Al gual de la Chiers: les ordres amb veu. Quatre ordres senzilles, i foc quan tornin els austríacs.',
-    'Al camp de maniobres, a l\'est de la plaça: marxareu al costat d\'una altra companyia del 9e contra dos regiments. Jo us faré recarregar més de pressa.'
+    'Al camp de maniobres, a la plana de l\'oest: marxareu al costat d\'una altra companyia del 9e contra dos regiments. Jo us faré recarregar més de pressa.'
   ];
   const SIG = 'Le Jay, capità';
 
@@ -125,7 +125,7 @@
     if (!again) { S.seenOrder = i; save(); }
     const body = '<p>' + tr(ORDERS[i] || '') + '</p><p class="sig">' + tr(SIG) + '</p>' +
       '<div class="eff">' + pic('order') + '<span>' + tr('Lliçó') + ' ' + L.n + ' · <b>' + tr(L.title) + '</b>' + (placeName(p) !== L.title ? ' · ' + tr(placeName(p)) : '') + '. ' +
-      (here ? tr('Sou al lloc: quan vulguis, comença.') : tr('L\'estrella vermella de la brúixola i del minimapa hi porta. Fes Halte (S) en arribar-hi.')) + '</span></div>';
+      (here ? tr('Sou al lloc: quan vulguis, comença.') : tr('L\'estrella vermella de la brúixola i del minimapa hi porta. Fes Halte (Espai) en arribar-hi.')) + '</span></div>';
     const btns = here ? [[tr('Encara no'), 'close', false], [tr(again ? 'Tornar a fer la lliçó' : 'Començar') + ' ▸', 'go', true]] : [[tr('A les ordres'), 'close', true]];
     ACT.go = () => { closeCard(false); begin(i); };
     openCard(again ? 'aprova' : 'serios', tr('Ordre del dia') + ' · ' + tr(dateNow()), tr(L.title), body, btns, then);
@@ -133,7 +133,7 @@
   function welcomeCard(then) {
     openCard('saluda', tr('Longwy') + ' · ' + tr('Octubre de 1791'), tr('Benvinguts al dipòsit del 9e'),
       '<p>' + tr('Chasseurs, benvinguts a Longwy. Això és la plaça forta de Longwy-Haut: a dalt, la plaça d\'armes, l\'església i les casernes; a sota, Longwy-Bas, la Chiers i el camí de Luxemburg.') + '</p>' +
-      '<p>' + tr('Aquí aprendreu l\'ofici: deu lliçons, cadascuna al seu lloc. Jo us donaré l\'ordre del dia, i quan sapigueu marxar, girar, carregar i fer foc, anirem a la frontera.') + '</p><p class="sig">' + tr(SIG) + '</p>',
+      '<p>' + tr(won(0) ? 'La primera lliçó ja l\'heu feta a la plaça d\'armes. Aquí fareu les altres nou, cadascuna al seu lloc. Jo us donaré l\'ordre del dia, i quan sapigueu marxar, girar, carregar i fer foc, anirem a la frontera.' : 'Aquí aprendreu l\'ofici: deu lliçons, cadascuna al seu lloc. Jo us donaré l\'ordre del dia, i quan sapigueu marxar, girar, carregar i fer foc, anirem a la frontera.') + '</p><p class="sig">' + tr(SIG) + '</p>',
       [[tr('A les ordres') + ' ▸', 'close', true]], then);
   }
   function calmCard(then) {
@@ -162,15 +162,23 @@
     N.forEach((p, i) => N.forEach((q, j) => { if (j > i && q.r !== p.r && Math.hypot(q[0] - p[0], q[1] - p[1]) < 5) link(i, j); }));
     return GRAPH = { D: d, N, E };
   }
+  // the legs that would cross something go round it on the walk's grid (pathfind.js; owner, 15 December 2026)
+  const across = (from, to) => { const P = window.PATHF && IL() && PATHF.find(IL().g, from, to); if (P) return P;
+    const L = roadRoute(from, to, true); if (L) return window.PATHF && IL() ? PATHF.repair(IL().g, L) : L;          // by the roads, however long
+    const R = [from.slice(), to.slice()]; if (window.PATHF && IL() && !PATHF.open(IL().g, from, to, 0.6)) R.blind = true; return R; };   // no way there
   function route(from, to) {
+    const R = roadRoute(from, to);
+    return R && window.PATHF && IL() ? PATHF.repair(IL().g, R) : R || across(from, to);
+  }
+  function roadRoute(from, to, any) {
     const { N, E } = graph(), direct = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    if (direct < 40 || !N.length) return [from.slice(), to.slice()];
+    if ((direct < 40 && !any) || !N.length) return null;
     const near = (x, y) => { let b = 0, bd = 1e9; N.forEach((q, i) => { const dd = Math.hypot(q[0] - x, q[1] - y); if (dd < bd) { bd = dd; b = i; } }); return b; };
     const a = near(from[0], from[1]), b = near(to[0], to[1]), dist = new Float64Array(N.length).fill(Infinity), prev = new Int32Array(N.length).fill(-1), seen = new Uint8Array(N.length);
     dist[a] = 0;
     for (;;) { let u = -1; for (let i = 0; i < N.length; i++) if (!seen[i] && (u < 0 || dist[i] < dist[u])) u = i; if (u < 0 || !isFinite(dist[u]) || u === b) break; seen[u] = 1;
       for (const [v, L] of E[u]) if (dist[u] + L < dist[v]) { dist[v] = dist[u] + L; prev[v] = u; } }
-    if (!isFinite(dist[b])) return [from.slice(), to.slice()];
+    if (!isFinite(dist[b])) return null;
     const P = []; for (let u = b; u >= 0; u = prev[u]) P.push(N[u]); P.reverse();
     // join the road on the segment the company stands by, and leave it on the segment by the goal
     const sd = (p, q, r) => { const dx = r[0] - q[0], dy = r[1] - q[1], L2 = dx * dx + dy * dy || 1, u = clamp(((p[0] - q[0]) * dx + (p[1] - q[1]) * dy) / L2, 0, 1); return Math.hypot(p[0] - q[0] - dx * u, p[1] - q[1] - dy * u); };
@@ -182,23 +190,17 @@
   }
   const WP = { on: false, x: 0, y: 0, name: '', R: null, i: 0, walk: false, then: null, stuck: 0, mine: false, t0: 0 };
   function setWaypoint(x, y, name, then) {
-    Object.assign(WP, { on: true, x, y, name: name || '', R: route(head(), [x, y]), i: 0, walk: true, then: then || null, stuck: 0, mine: false, t0: performance.now() });
+    Object.assign(WP, { on: true, x, y, name: name || '', R: route(head(), [x, y]), i: 0, walk: true, then: then || null, stuck: 0, tries: 0, abouts: 0, about: false, aboutAt: null, mine: false, t0: performance.now() });
+    if (WP.R.blind) { WP.walk = false; IL().sayNow('assenyala', 'Per aquí no hi ha camí: hi ha aigua, muralles o cases pel mig. Tria una altra marca.', 6000); return; }
     setTimeout(() => { const c = ST().col; if (c && c.mode === 'halt' && WP.walk) { WP.t0 = performance.now(); IL().order('march'); } }, 60);
   }
   function clearWaypoint() { WP.on = false; WP.walk = false; WP.then = null; WP.R = null; }
   function steer(hd, h) {                               // the turn the head wants (−1…1), or null when the player steers
     if (!WP.on || !WP.walk || !WP.R) return null;
     const c = ST().col; if (!c) return null;
-    if (c.mode === 'halt') { if (WP.mine || performance.now() - WP.t0 < 3000) return null; WP.walk = false; return null; }
-    const R = WP.R;
-    if (Math.hypot(WP.x - h[0], WP.y - h[1]) < 7) { arrive(); return 0; }
-    while (WP.i < R.length - 2) { const a = R[WP.i], b = R[WP.i + 1], dx = b[0] - a[0], dy = b[1] - a[1], u = ((h[0] - a[0]) * dx + (h[1] - a[1]) * dy) / (dx * dx + dy * dy || 1); if (u > 1 || Math.hypot(b[0] - h[0], b[1] - h[1]) < 5) WP.i++; else break; }
-    let left = 6, k = WP.i + 1; const a = R[WP.i], b = R[k], dx = b[0] - a[0], dy = b[1] - a[1], u = clamp(((h[0] - a[0]) * dx + (h[1] - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1);
-    let x = a[0] + dx * u, y = a[1] + dy * u;
-    while (left > 0 && k < R.length) { const dd = Math.hypot(R[k][0] - x, R[k][1] - y); if (dd >= left) { x += (R[k][0] - x) * left / dd; y += (R[k][1] - y) * left / dd; left = 0; } else { left -= dd; x = R[k][0]; y = R[k][1]; k++; } }
-    if (ST().blocked && c.mode === 'route') { WP.closed = true; IL().order('closed'); }          // a gate or the street of Longwy-Bas: close the files
-    if (c.v < 0.05 && ST().code) { WP.stuck += 1 / 60; if (WP.stuck > 4) { WP.walk = false; WP.mine = true; IL().order('halt'); IL().sayNow('assenyala', 'Per aquí no hi passem. Gireu amb A o D, o tria una altra marca.', 6000); return null; } } else WP.stuck = 0;
-    return clamp(wrapA(Math.atan2(y - h[1], x - h[0]) - hd) * 2.2, -1, 1);
+    return PATHF.follow(WP, hd, h, { col: c, code: ST().code, noWay: ST().noWay, order: k => IL().order(k), openAbout: () => IL().openAbout(), head,
+      route: from => route(from, [WP.x, WP.y]), arriveR: 7, arrive,
+      stuckSay: () => IL().sayNow('assenyala', 'Per aquí no hi passem. Gireu amb A o D, o tria una altra marca.', 6000) });
   }
   function arrive() {
     const then = WP.then; WP.walk = false; WP.mine = true; IL().order('halt');
@@ -232,9 +234,11 @@
     save();
   }
   function enter() {
-    settle();
     if (window.V3D_LOADSCR && !(typeof level !== 'undefined' && level && level.walk === ID)) V3D_LOADSCR.show(ID);   // before the walk pack is fetched
-    startLevel(ID);
+    // settle() reads the depot's posts: after a first lesson played before the depot was ever opened, its data may not
+    // be loaded yet
+    const go = () => { settle(); startLevel(ID); };
+    if (!D() && window.V3D_LOAD && V3D_LOAD.walkPack) V3D_LOAD.walkPack().then(go); else go();
   }
   function back() { enter(); }
 
@@ -420,7 +424,7 @@
     const p = o[6];
     if (Math.hypot(x - t[0], y - t[1]) < 16) { near = Object.assign({ d: Math.hypot(x - t[0], y - t[1]) }, p); haltThen(act); return; }
     setWaypoint(x, y, p.exit ? 'El camí de Luxemburg' : placeName(p), () => { near = nearest(head()); act(); });
-    IL().sayNow('aprova', tr('De marxa cap a') + ' ' + tr(p.exit ? 'El camí de Luxemburg' : placeName(p)) + '. ' + tr('A, D o S us tornen el comandament.'), 4200);
+    IL().sayNow('aprova', tr('De marxa cap a') + ' ' + tr(p.exit ? 'El camí de Luxemburg' : placeName(p)) + '. ' + tr('A, D o Espai us tornen el comandament.'), 4200);
   });
 
   // ---------- the closing, and the march out to the frontier ----------
@@ -519,10 +523,10 @@
     hint() {
       const c = ST().col, t = head(), d = due(), p = d !== null ? postOf(d) : null;
       if (marching) return tr('El 9e marxa cap a la frontera.');
-      if (near && !near.exit && (near.i === d || won(near.i)) && near.d < 14) return tr('Fes <b>Halte</b> (S) aquí per començar la lliçó') + ' ' + LEVELS[near.i].n + '.';
-      if (near && near.exit && near.d < 16) return tr('Fes <b>Halte</b> (S) per marxar cap a la frontera.');
-      if (WP.on && WP.walk) return tr('De marxa cap a') + ' <b>' + esc(tr(WP.name)) + '</b>: ' + Math.round(Math.hypot(WP.x - t[0], WP.y - t[1]) / 10) * 10 + ' m · ' + tr('A, D o S per prendre el comandament');
-      if (c && c.mode === 'halt') return tr('Marxa amb <b>W</b> · gira amb <b>A</b> i <b>D</b> · alto amb <b>S</b> · ordres <b>M</b> · clica l\'estrella per anar-hi.');
+      if (near && !near.exit && (near.i === d || won(near.i)) && near.d < 14) return tr('Fes <b>Halte</b> (Espai) aquí per començar la lliçó') + ' ' + LEVELS[near.i].n + '.';
+      if (near && near.exit && near.d < 16) return tr('Fes <b>Halte</b> (Espai) per marxar cap a la frontera.');
+      if (WP.on && WP.walk) return tr('De marxa cap a') + ' <b>' + esc(tr(WP.name)) + '</b>: ' + Math.round(Math.hypot(WP.x - t[0], WP.y - t[1]) / 10) * 10 + ' m · ' + tr('A, D o Espai per prendre el comandament');
+      if (c && c.mode === 'halt') return tr('Marxa amb <b>W</b> · gira amb <b>A</b> i <b>D</b> · alto amb <b>Espai</b> · ordres <b>M</b> · clica l\'estrella per anar-hi.');
       if (p) return '★ ' + esc(tr(placeName(p))) + ': <b>' + Math.round(Math.hypot(p.x - t[0], p.y - t[1])) + ' m</b>' + (ST().fast ? ' · ' + tr('marxa ràpida ×3') : '');
       return tr('La instrucció s\'ha acabat: cada lliçó es pot tornar a fer.');
     },
@@ -546,8 +550,19 @@
       if (k === 'ask' || k === 'jour' || k === 'camp' || k === 'company' || k === 'diary' || k === 'stores' || k === 'finds') return true;   // none of these in the depot
       return false;
     },
-    village() { if (WP.closed) { WP.closed = false; if (WP.walk) IL().order('route'); } }
+    village() { },   // the files open again by themselves (interlude.js, autoFiles)
+    // A, D or Space (interlude.js asks on every press) take the column back from a walk to a mark at once (the same in
+    // the open world: world.js)
+    over(ctx, M) { if (WP.on && window.MARK3D) MARK3D.ring(ctx, M, WP.x, WP.y, 3, 'go', { on: WP.walk }); },   // the mark walked to, on the ground
+    takeBack() { if (!WP.walk) return; WP.walk = false; WP.about = false; WP.mine = false; IL().sayNow('aprova', 'La columna és vostra.', 2200); }
   };
+
+  // a click on the ground in the view: the column marches there (pathfind.js); a right click stops the walk to it
+  PATHF.groundClicks(
+    () => inDepot() && !paused && !cardOn() && !(IL().chapOn && IL().chapOn()),
+    () => false,
+    (x, y) => { const g = IL().g, t = head(); if (!g || x < 2 || y < 2 || x > g.W - 2 || y > g.H - 2 || Math.hypot(x - t[0], y - t[1]) < 6) return; setWaypoint(x, y, '', null); },
+    () => { if (WP.on) { clearWaypoint(); IL().sayNow('aprova', 'La columna és vostra.', 2000); } });
 
   // the keys of the depot's cards (the game is paused while one is open)
   addEventListener('keydown', e => {
@@ -557,8 +572,6 @@
     else if (k === 'enter' || k === ' ') { const b = card.querySelector('.btn-main'); if (b) b.click(); }
     e.preventDefault(); e.stopImmediatePropagation();
   }, true);
-  // A, D or S take the column back from a walk to a mark
-  addEventListener('keydown', e => { if (inDepot() && !paused && WP.walk && ['a', 'd', 's', ' '].includes((e.key || '').toLowerCase())) { WP.walk = false; } }, true);
 
   // ---------- into a lesson and back ----------
   const _start = startLevel;
@@ -592,7 +605,7 @@
   addEventListener('hashchange', hashGo);
 
   window.DEPOT = {
-    enter, back, done,
+    enter, back, done, begin, won,
     info: () => { const d = due(), p = d !== null ? postOf(d) : null; return { place: 'Dipòsit de Longwy', date: dateNow(), hour: S.hour, order: d !== null ? LEVELS[d].n + '. ' + LEVELS[d].title : 'Instrucció acabada', orderPlace: p ? placeName(p) : null, sig: SIG }; },
     state: () => S, due, save, orderCard, marchOut, closingPlay, waypoint: { set: setWaypoint, state: WP }
   };

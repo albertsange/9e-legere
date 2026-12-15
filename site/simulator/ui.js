@@ -224,11 +224,11 @@
   #controls #sqPick button{background:var(--gc)!important;border:1px solid var(--gce)!important;color:var(--gt)!important;border-radius:8px!important;font-family:var(--glab)!important}
 
   /* the list of keys (?) */
-  #keys3{position:fixed;inset:0;z-index:40;background:rgba(10,14,24,.35);display:none;align-items:center;justify-content:center}
-  #keys3 .g3p{padding:18px 22px;max-width:540px;border-radius:14px;font-size:15px}
-  #keys3 h4{margin:0 0 10px;font:italic 600 22px var(--ghead);color:var(--ga)}
-  #keys3 dl{display:grid;grid-template-columns:auto 1fr;gap:5px 16px;margin:0}
-  #keys3 dt{font:700 13px var(--glab);letter-spacing:.06em;color:var(--ga)} #keys3 dd{margin:0}
+  #keys3,#keys3w{position:fixed;inset:0;z-index:40;background:rgba(10,14,24,.35);display:none;align-items:center;justify-content:center}
+  #keys3 .g3p,#keys3w .g3p{padding:18px 22px;max-width:540px;border-radius:14px;font-size:15px}
+  #keys3 h4,#keys3w h4{margin:0 0 10px;font:italic 600 22px var(--ghead);color:var(--ga)}
+  #keys3 dl,#keys3w dl{display:grid;grid-template-columns:auto 1fr;gap:5px 16px;margin:0}
+  #keys3 dt,#keys3w dt{font:700 13px var(--glab);letter-spacing:.06em;color:var(--ga)} #keys3 dd,#keys3w dd{margin:0}
 
   :root[data-theme="dark"] body.cine #screenTitle{background:linear-gradient(90deg,rgba(18,22,31,.6),rgba(18,22,31,0) 48%)!important}
 
@@ -325,6 +325,22 @@
     ['↑ ↓ · botó dret', 'inclinar la càmera'], ['Roda', 'zoom'], ['?', 'aquesta llista'], ['Esc', 'menú']
   ].map(([k, t]) => '<dt>' + k + '</dt><dd>' + t + '</dd>').join('') + '</dl></div>';
   keys.onclick = () => { keys.style.display = 'none'; };
+  // the keys of the walks and the open world (interlude.js, world.js, journal.js): ? shows these there, not the battles'
+  const keysW = el('div'); keysW.id = 'keys3w'; keysW.className = keys.className; document.body.appendChild(keysW);
+  keysW.onclick = () => { keysW.style.display = 'none'; };
+  function keysWalk() {
+    const tr = t => (typeof i18nTr === 'function' ? i18nTr(t) : t);
+    const world = !!(level && level.world), rows = [
+      ['W · 1', 'En avant, al pas ordinaire (les files s\'obren soles al pas de route)'], ['2 · 3', 'pas accéléré · pas de charge'],
+      ['A D', 'mantingudes: gira el cap de la columna'], ['Espai', 'Halte'], ['X · R', 'Demi-tour · Repos (amb la columna aturada)'],
+      ['4 5 6 7', 'Portez armes · Au bras · Épaule droite · À volonté'], ['T', 'marxa ràpida ×3'], ['C · B', 'cantar · preguntar a Biberon']
+    ].concat(world ? [
+      ['E', 'parlar, comprar o pujar al que tens a prop'], ['M', 'el mapa: clica un lloc per anar-hi'], ['Clic', 'al terra: la columna hi marxa · en una cosa o una marca: anar-hi i fer-ho'], ['Clic dret', 'treure la fita'],
+      ['J · L', 'històries d\'en Biberon · diari'], ['P · I · O', 'companyia · magatzem · troballes'], ['K', 'acampar'], ['N', 'saltar un paràgraf d\'en Biberon']
+    ] : [['M', 'històries d\'en Biberon'], ['N', 'saltar el camí']]).concat([
+      ['V · H', 'centrar la càmera · amagar la interfície'], ['← → · ↑ ↓', 'girar el mapa · inclinar la càmera'], ['Roda', 'zoom'], ['?', 'aquesta llista'], ['Esc', 'menú']]);
+    keysW.innerHTML = '<div class="g3p"><h4>' + tr('Tecles de la marxa') + '</h4><dl>' + rows.map(([k, t]) => '<dt>' + k + '</dt><dd>' + tr(t) + '</dd>').join('') + '</dl></div>';
+  }
 
   // ---- state of an order (the web's renderUnitControls rules) ----
   const vis = o => !!o && (!o.k || tutUnlocked(o.k)) && (!o.lvl || !!(level && level[o.lvl]));
@@ -520,7 +536,10 @@
   window.addEventListener('keydown', e => {
     if (screen !== 'game' || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-    if (e.key === '?') { keys.style.display = keys.style.display === 'flex' ? 'none' : 'flex'; e.preventDefault(); return; }
+    if (e.key === '?') {
+      const box = level && level.interlude ? keysW : keys; if (box === keysW && keysW.style.display !== 'flex') keysWalk();
+      box.style.display = box.style.display === 'flex' ? 'none' : 'flex'; e.preventDefault(); return;
+    }
     if (tutOpen()) return;
     if (level && level.interlude) {                        // a walking interlude has its own keys (interlude.js); only Centrar and the interface here
       const k = e.key.toLowerCase();

@@ -23,7 +23,15 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const KEY = '9e_world_v1', ID = 'mon1';
   const D = () => window.WALK_OPEN && window.WALK_OPEN[ID];
-  const IL = () => window.INTERLUDE;
+  // Biberon's one-off lines in the world (the men tired or hungry, the night, «nothing to do here») are quiet lines
+  // under the compass (notify.js) and leave the road to his podcast (owner, 15 December 2026): IL() gives the
+  // interlude with its sayNow turned into one.
+  let QIL = null;
+  const IL = () => {
+    const I = window.INTERLUDE; if (!I || !window.NOTE) return I;
+    if (!QIL || QIL.__i !== I) { QIL = Object.create(I); QIL.__i = I; QIL.sayNow = (pose, text, ms) => NOTE('<span class="who">Biberon</span>' + tr(text), { ms: Math.min(ms || 4000, 6000) }); }
+    return QIL;
+  };
   const ST = () => IL().state;
   const inWorld = () => !!(level && level.walk === ID && screen === 'game');
   const FOG_C = 50;                                                         // the fog's cells (m)
@@ -211,7 +219,7 @@
   (document.getElementById('g3') || document.body).appendChild(hud);
   document.body.append(icons, toast, card, map, fade);
   let toastT = 0;
-  function say(html, ms = 3600) { toast.innerHTML = html; toast.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('on'), ms); }
+  function say(html, ms = 3600) { if (window.NOTE) return NOTE(html, { ms }); toast.innerHTML = html; toast.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('on'), ms); }
   const cardOn = () => card.classList.contains('show') || map.classList.contains('show');
   function openCard(html, paper, onClose) {
     const c = card.querySelector('.card'); c.className = 'card' + (paper ? ' paper' : ''); c.innerHTML = html; card.classList.add('show'); card._close = onClose || null;
@@ -458,7 +466,7 @@
     const dh = dt * n / 90; W.hour += dh; W.hungerT += dh;
     if (W.hour >= 24) { W.hour -= 24; W.day++; }
     if (W.hungerT >= 10) { W.hungerT = 0; if (S.pa > 0) S.pa--; }
-    if (moving) { S.fat += dt * n * (c.mode === 'closed' ? 0.05 : 0.035) * (S.sab < 15 ? 1.5 : 1); S.sab -= dt * n * 0.012; }
+    if (moving) { S.fat += dt * n * (c.mode === 'closed' ? 0.05 : 0.035) * ({ accelerat: 1.6, carrega: 2.5 }[c.pace] || 1) * (S.sab < 15 ? 1.5 : 1); S.sab -= dt * n * 0.012; }   // the faster paces tire the men more
     else S.fat -= dt * (rest ? 0.3 : 0.05);
     if (IL().songOn()) S.mor += dt * 0.03;
     if (S.pa <= 0) S.mor -= dt * 0.02;
@@ -485,7 +493,6 @@
       if (!act && !done(id) && !lockSaid[id]) {
         lockSaid[id] = true; const m = meta(id), a = active(), am = a ? meta(a) : null;
         IL().sayNow('biberon_assenyala', tr('Aquí no hi tenim res a fer… encara.') + ' ' + tr(m.p) + ', ' + tr('missió') + ' ' + m.n + '. ' + (am ? tr('Les ordres diuen') + ': ' + tr(am.p) + '.' : ''), 7000);
-        say('🔒 ' + tr('Missió') + ' ' + m.n + ' · ' + tr(m.t) + ' — ' + tr('encara no'), 4500);
       }
       if (act && halted && near.d < 14 && !W._asked) { W._asked = true; missionCard(id); }
     }
@@ -493,7 +500,7 @@
     // night
     const hr = W.hour % 24;
     // (phase 4: not while the bivouac stands, bivouac.js)
-    if (feat('camp') && (hr > 21.5 || hr < 5) && ST().t - sayT > 120 && !(window.BIVOUAC && BIVOUAC.active())) { sayT = ST().t; IL().sayNow('biberon', 'Ja és fosc. Quan vulguis, fem Halte i acampem (K): els homes descansen fins a l\'alba.', 7000); }
+    if (feat('camp') && (hr > 21.5 || hr < 5) && ST().t - sayT > 120 && !(window.BIVOUAC && BIVOUAC.active()) && !(window.PODCAST && PODCAST.speaking())) { sayT = ST().t; IL().sayNow('biberon', 'Ja és fosc. Quan vulguis, fem Halte i acampem (K): els homes descansen fins a l\'alba.', 7000); }
     triggers(dt, h); wakeTick(dt);
     saveT += dt; if (saveT > 5) { saveT = 0; savePos(); }
     hudSync();
@@ -595,7 +602,7 @@
   function camp() {
     if (!feat('camp')) { IL().sayNow('biberon', 'Encara és d\'hora per acampar, capità: aprofitem la llum i marxem.', 4000); return; }
     if (window.BIVOUAC && BIVOUAC.active()) { IL().sayNow('biberon', 'Ja som acampats, chasseur.', 3000); return; }
-    const c = ST().col; if (!(c && c.mode === 'halt' && c.v === 0)) { IL().sayNow('biberon', 'Per acampar, primer Halte (S).', 3500); return; }
+    const c = ST().col; if (!(c && c.mode === 'halt' && c.v === 0)) { IL().sayNow('biberon', 'Per acampar, primer Halte (Espai).', 3500); return; }
     const t = head(), S = W.stats;
     const town = D().places.some(p => p.k === 'town' && Math.hypot(p.x - t[0], p.y - t[1]) < p.r + 40) || things().shops.some(s => Math.hypot(s.x - t[0], s.y - t[1]) < 60);
     // a bundle of firewood from the knapsacks (items.js): a good fire, the men rest better
@@ -776,7 +783,8 @@
       hud._h = ''; hudSync();
       // the panel: the journal is J, N opens the map
       const pn = document.getElementById('intl3');
-      if (pn) { const j = pn.querySelector('[data-o="journal"] kbd'); if (j) j.textContent = 'J'; const sk = pn.querySelector('[data-o="skip"]'); if (sk) { sk.querySelector('.l').textContent = tr('Mapa'); sk.querySelector('kbd').textContent = 'M'; } }
+      if (pn) { const jb = pn.querySelector('[data-o="journal"]'), j = jb && jb.querySelector('kbd'); if (j) { j.textContent = 'J'; jb.dataset.o = 'jour'; }   // «Històries» opens the journal of chapters, as J does (it opened the map)
+        const sk = pn.querySelector('[data-o="skip"]'); if (sk) { sk.dataset.o = 'journal'; sk.querySelector('.l').textContent = tr('Mapa'); sk.querySelector('kbd').textContent = 'M'; } }   // the button opens the map as M does; N (skip) skips Biberon's paragraph (podcast.js)
       // the order of the day, then the walk's opening history
       setTimeout(() => {
         if (!inWorld()) return;
@@ -794,12 +802,12 @@
     tod: () => ((W.hour % 24) + 24) % 24,
     hint() {
       const a = active(), p = a && postOf(a), t = head(), c = ST().col;
-      if (near && near.k === 'post' && near.id === a) return tr('Fes <b>Halte</b> (S) davant de la guàrdia per començar la missió.');
+      if (near && near.k === 'post' && near.id === a) return tr('Fes <b>Halte</b> (Espai) davant de la guàrdia per començar la missió.');
       if (near && near.k === 'view') return tr('Un mirador: fes <b>Halte</b> i prem <b>E</b> per pujar-hi.');
       if (near && near.k === 'shop') return tr('La cantinera: fes <b>Halte</b> i prem <b>E</b>.');
       if (near && near.prov && near.prov.hint) return near.prov.hint(near);
-      if (WP.on && WP.walk) return tr('De marxa cap a') + ' <b>' + tr(WP.name) + '</b>: ' + Math.round(Math.hypot(WP.x - t[0], WP.y - t[1]) / 10) * 10 + ' m · ' + tr('A, D o S per prendre el comandament');
-      if (c && c.mode === 'halt') return tr('Marxa amb <b>W</b> · gira amb <b>A</b> i <b>D</b> · alto amb <b>S</b> · mapa <b>M</b> · clica una cosa per anar-hi.');
+      if (WP.on && WP.walk) return tr('De marxa cap a') + ' <b>' + tr(WP.name) + '</b>: ' + Math.round(Math.hypot(WP.x - t[0], WP.y - t[1]) / 10) * 10 + ' m · ' + tr('A, D o Espai per prendre el comandament');
+      if (c && c.mode === 'halt') return tr('Marxa amb <b>W</b> · gira amb <b>A</b> i <b>D</b> · alto amb <b>Espai</b> · mapa <b>M</b> · clica on vulguis per anar-hi.');
       return p ? '★ ' + tr(meta(a).p) + ': <b>' + Math.round(Math.hypot(p.x - t[0], p.y - t[1])) + ' m</b>' + (ST().fast ? ' · ' + tr('marxa ràpida ×3') : '') : tr('El país és teu.');
     },
     marks() {
@@ -824,15 +832,20 @@
     },
     order(k) {
       if (window.BIVOUAC && BIVOUAC.active() && BIVOUAC.order(k)) return true;   // phase 4: the camp holds the column; the march strikes it (bivouac.js)
+      if (k === 'skip' && window.PODCAST && PODCAST.skip()) return true;     // N while Biberon's podcast speaks: the next paragraph
       if (k === 'journal' || k === 'skip') { mapOpen(); return true; }
-      if (k === 'jour') { IL().jourOpen(); return true; }
+      if (k === 'jour') { const j = document.getElementById('jour3'); if (j && j.classList.contains('show')) IL().jourClose(); else IL().jourOpen(); IL().panelSync(); return true; }
       if (k === 'act') { act(); return true; }
       if (k === 'camp') { camp(); return true; }
       if (k === 'company') { if (feat('company')) companyCard(); return true; }
       if ((k === 'diary' || k === 'stores' || k === 'finds') && window.JOURNAL) { if (k === 'diary' || feat(k === 'stores' ? 'stores' : 'letters')) JOURNAL.open(k); return true; }
       return false;
     },
-    village() { W.stats.mor = Math.min(100, W.stats.mor + 1); if (WP.closed) { WP.closed = false; if (WP.walk) IL().order('route'); } }   // out of the village: the files open again
+    // A, D or Space (interlude.js asks on every press) take the column back from a walk to the waypoint at once, as in
+    // the depot; the waypoint stays on the map
+    over(ctx, M) { if (WP.on && window.MARK3D) MARK3D.ring(ctx, M, WP.x, WP.y, 3, 'go', { on: WP.walk }); },   // the waypoint on the ground
+    takeBack() { if (!WP.walk) return; WP.walk = false; WP.about = false; WP.mine = false; IL().sayNow('biberon', 'La columna és teva, chasseur.', 2200); },
+    village() { W.stats.mor = Math.min(100, W.stats.mor + 1); }   // out of the village (the files open again by themselves: interlude.js, autoFiles)
   };
 
   // the keys of the world: M map, J journal, E the thing at hand, K camp, P the company (and Esc closes the cards)
@@ -905,9 +918,20 @@
     return GRAPH = { N, E, around };
   }
   function nodeNear(x, y) { const { N } = graph(); let b = -1, bd = 1e9; for (let i = 0; i < N.length; i++) { const dd = Math.abs(N[i][0] - x) + Math.abs(N[i][1] - y); if (dd < bd) { bd = dd; b = i; } } return b; }
+  // The way round what stands in the column's way (owner, 15 December 2026): the legs that would cross water, a house, a
+  // thick wood, a hedge, people or beasts go round them on the walk's grid (pathfind.js); the road graph stays the way
+  // for the long marches, and only its legs that cross something are mended.
+  // across the fields; when there is no way across them (a river with its bridge far off), by the roads however long
+  const across = (from, to) => { const P = window.PATHF && IL() && PATHF.find(IL().g, from, to); if (P) return P;
+    const L = roadRoute(from, to, true); if (L) return window.PATHF && IL() ? PATHF.repair(IL().g, L) : L;
+    const R = [from.slice(), to.slice()]; if (window.PATHF && IL() && !PATHF.open(IL().g, from, to, 0.6)) R.blind = true; return R; };   // no way there
   function route(from, to) {
+    const R = roadRoute(from, to);
+    return R && window.PATHF && IL() ? PATHF.repair(IL().g, R) : R || across(from, to);
+  }
+  function roadRoute(from, to, any) {
     const { N, E } = graph(), direct = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    if (direct < 90 || !N.length) return [from.slice(), to.slice()];
+    if ((direct < 90 && !any) || !N.length) return null;
     const a = nodeNear(from[0], from[1]), b = nodeNear(to[0], to[1]);
     if (a < 0 || b < 0) return [from.slice(), to.slice()];                       // (forts v4) a point off the map (NaN): no road search
     const dist = new Float64Array(N.length).fill(Infinity), prev = new Int32Array(N.length).fill(-1), H = [[0, a]]; dist[a] = 0;
@@ -915,7 +939,7 @@
     const pop = () => { const top = H[0], last = H.pop(); if (H.length) { H[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < H.length && H[l][0] < H[m][0]) m = l; if (r < H.length && H[r][0] < H[m][0]) m = r; if (m === i) break; [H[m], H[i]] = [H[i], H[m]]; i = m; } } return top; };
     while (H.length) { const [dd, u] = pop(); if (u === b) break; if (dd > dist[u]) continue; for (const [v, L] of E[u]) if (dd + L < dist[v]) { dist[v] = dd + L; prev[v] = u; push([dist[v], v]); } }
     const off = Math.hypot(N[a][0] - from[0], N[a][1] - from[1]) + Math.hypot(N[b][0] - to[0], N[b][1] - to[1]);
-    if (!isFinite(dist[b]) || dist[b] + off > direct * 2.6) return [from.slice(), to.slice()];        // no road there: across the fields
+    if (!isFinite(dist[b]) || (dist[b] + off > direct * 2.6 && !any)) return null;                               // no road there: across the fields
     const P = []; for (let u = b; u >= 0; u = prev[u]) P.push(N[u]); P.reverse();
     // the first road point ahead of the company (not one behind it), the last before the goal
     const sd = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, u = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0, 1); return Math.hypot(p[0] - a[0] - dx * u, p[1] - a[1] - dy * u); };
@@ -928,7 +952,8 @@
   const WP = { on: false, x: 0, y: 0, name: '', kind: 'waypoint', R: null, i: 0, walk: false, then: false, stuck: 0, mine: false };
   function setWaypoint(x, y, name, o = {}) {
     WP.on = true; WP.x = x; WP.y = y; WP.name = name || tr('La fita'); WP.kind = o.kind || 'waypoint'; WP.then = !!o.then;
-    WP.R = route(head(), [x, y]); WP.i = 0; WP.stuck = 0; WP.walk = o.walk !== false; WP.t0 = performance.now();
+    WP.R = route(head(), [x, y]); WP.i = 0; WP.stuck = 0; WP.tries = 0; WP.about = false; WP.abouts = 0; WP.aboutAt = null; WP.walk = o.walk !== false; WP.t0 = performance.now();
+    if (WP.R.blind && WP.walk) { WP.walk = false; IL().sayNow('biberon_assenyala', 'No veig cap camí fins allà, chasseur: hi ha aigua, tanques o cases pel mig. Tria un altre lloc, o porta-hi la columna tu (A, D).', 6000); }
     W.wp = { x, y, name: WP.name, kind: WP.kind }; save();
     if (WP.walk) setTimeout(() => { const c = ST().col; if (c && c.mode === 'halt' && WP.walk) { WP.t0 = performance.now(); IL().order('march'); } }, 60);   // after the map closes
     if (map.classList.contains('show')) mapDraw();
@@ -939,24 +964,11 @@
   function steer(hd, h) {
     if (!WP.on || !WP.walk || !WP.R) return null;
     const c = ST().col; if (!c) return null;
-    if (c.mode === 'halt') { if (WP.mine || performance.now() - (WP.t0 || 0) < 3000) return null; WP.walk = false; return null; }   // the player halted: the column is his again
-    const R = WP.R, dGoal = Math.hypot(WP.x - h[0], WP.y - h[1]);
-    if (dGoal < (WP.then ? 12 : 7)) { arrive(); return 0; }
-    // advance along the route: the segment whose end is ahead
-    while (WP.i < R.length - 2) {
-      const a = R[WP.i], b = R[WP.i + 1], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, u = ((h[0] - a[0]) * dx + (h[1] - a[1]) * dy) / L2;
-      if (u > 1 || Math.hypot(b[0] - h[0], b[1] - h[1]) < 5) WP.i++; else break;
-    }
-    // aim 6 m on along the route from the head's place on it
-    let x = h[0], y = h[1], left = 6, k = WP.i + 1;
-    const a = R[WP.i], b = R[k], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, u = clamp(((h[0] - a[0]) * dx + (h[1] - a[1]) * dy) / L2, 0, 1);
-    x = a[0] + dx * u; y = a[1] + dy * u;
-    while (left > 0 && k < R.length) { const dd = Math.hypot(R[k][0] - x, R[k][1] - y); if (dd >= left) { x += (R[k][0] - x) * left / dd; y += (R[k][1] - y) * left / dd; left = 0; } else { left -= dd; x = R[k][0]; y = R[k][1]; k++; } }
-    // the narrow street of a village: the column closes its files by itself (Serrez vos rangs), and opens them after
-    if (ST().blocked && c.mode === 'route') { WP.closed = true; IL().order('closed'); }
-    // blocked (a house, water, a wood): after a few seconds, the column stops and says so
-    if (c.v < 0.05 && ST().code) { WP.stuck += 1 / 60; if (WP.stuck > 4) { WP.walk = false; WP.mine = true; IL().order('halt'); IL().sayNow('biberon_assenyala', 'Per aquí no podem passar, chasseur. Gira amb A o D, o tria un altre camí al mapa (M).', 6000); return null; } } else WP.stuck = 0;
-    return clamp(wrapA(Math.atan2(y - h[1], x - h[0]) - hd) * 2.2, -1, 1);
+    // the route is followed in pathfind.js (PATHF.follow): the turns, a demi-tour when the way lies behind, another way
+    // when the head is stuck (the files close before a narrow street and open after it by themselves: interlude.js)
+    return PATHF.follow(WP, hd, h, { col: c, code: ST().code, noWay: ST().noWay, order: k => IL().order(k), openAbout: () => IL().openAbout(), head,
+      route: from => route(from, [WP.x, WP.y]), arriveR: WP.then ? 12 : 7, arrive,
+      stuckSay: () => IL().sayNow('biberon_assenyala', 'Per aquí no podem passar, chasseur. Gira amb A o D, o tria un altre camí al mapa (M).', 6000) });
   }
   const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
   function arrive() {
@@ -1032,6 +1044,18 @@
     if (q.tg.tagName !== 'CANVAS') return;
     const o = pickAt(e.clientX, e.clientY); if (o) { hovOff(); goAct(o.x, o.y, o.name); }
   }, true);
+
+  // a click on the ground in the view: the column marches there by the way round what stands on it (pathfind.js); a
+  // right click (without a drag) takes the waypoint away (owner, 15 December 2026; docs/CONTROLS_AUDIT.md D1)
+  PATHF.groundClicks(
+    () => inWorld() && !paused && document.body.classList.contains('wrld') && !card.classList.contains('show') && !map.classList.contains('show') && !(window.DLG && DLG.on && DLG.on()) && !(IL().chapOn && IL().chapOn()),
+    (cx, cy) => !!pickAt(cx, cy),
+    (x, y) => {
+      const d = D(), t = head(); if (!d || x < 2 || y < 2 || x > d.w - 2 || y > d.h - 2 || Math.hypot(x - t[0], y - t[1]) < 6) return;
+      setWaypoint(x, y, tr('La fita'), { kind: 'waypoint' });
+      if (WP.walk) say((window.PICTO ? PICTO.svg('waypoint', 18) + ' ' : '') + tr('De marxa cap a la fita') + ' · ' + Math.round(routeLen(WP.R) / 10) * 10 + ' m', 2600);
+    },
+    () => { if (WP.on) { clearWaypoint(); say(tr('Fita treta.'), 1800); } });
 
   // ---------- into a mission and back ----------
   const _start = startLevel;

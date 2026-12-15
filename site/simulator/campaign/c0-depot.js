@@ -141,29 +141,32 @@
     { kind: 'track', pts: [[200, 262], [170, 266], [140, 268], [110, 266], [88, 263]] },        // the wood track to the clearing
     { kind: 'track', pts: [[96, 145], [94, 128], [92, 108], [90, 85], [90, 62]] },              // to the ford and the meadow over the Chiers
     { kind: 'track', pts: [[248, 330], [242, 368], [236, 410], [229, 448]] },                   // to the shooting range
-    { kind: 'track', pts: [[241, 372], [212, 386], [184, 402], [164, 416]] },                   // to the closes
+    { kind: 'track', pts: [[241, 372], [212, 386], [184, 402], [164, 416], [142, 402], [120, 393]] },   // to the closes and the camp de maniobres
     { kind: 'track', pts: [[600, 360], [603, 398], [592, 436], [568, 466]] },                   // to the orchards
     { kind: 'lane', pts: [[420, 372], [420, 380]] }
   ];
 
   // ---------- the posts of the ten tutorial levels ----------
   // spawn: the trail where the company stands when it is brought back to that post (its head at the last point)
+  // Each post stands where its lesson's company stands when the lesson begins (owner, 15 December 2026: the lesson is
+  // played at its place, lessons3d.js draws it there): the lesson's start, in the depot's coordinates, given its map's
+  // place in lessons3d.js (PLACES). The camp de maniobres moved to the plain in the west, where lessons 3 and 10 fit.
   const posts = [
-    { i: 0, x: 398, y: 344, h: 0, place: 'place', spawn: [[352, 350], [372, 350]], guard: [404, 334, Math.PI / 2] },
-    { i: 1, x: 398, y: 350, h: 0, place: 'place', spawn: [[376, 350], [390, 350]], guard: [404, 334, Math.PI / 2] },
-    { i: 2, x: 398, y: 356, h: 0, place: 'place', spawn: [[376, 350], [390, 350]], guard: [404, 334, Math.PI / 2] },
-    { i: 3, x: 90, y: 263, h: Math.PI, place: 'clar', spawn: [[180, 265], [160, 267]], guard: [78, 252, Math.PI / 2] },
-    { i: 4, x: 452, y: 117, h: 0, place: 'moulin', spawn: [[390, 117], [410, 117]], guard: [458, 126, -Math.PI / 2] },
-    { i: 5, x: 230, y: 446, h: Math.PI / 2, place: 'tir', spawn: [[240, 380], [236, 405]], guard: [240, 452, Math.PI] },
-    { i: 6, x: 570, y: 464, h: 2.4, place: 'verger', spawn: [[603, 398], [596, 428]], guard: [578, 474, Math.PI] },
-    { i: 7, x: 166, y: 415, h: 2.6, place: 'closos', spawn: [[212, 386], [192, 397]], guard: [160, 404, Math.PI / 2] },
-    { i: 8, x: 90, y: 66, h: -Math.PI / 2, place: 'gue', spawn: [[94, 132], [93, 112]], guard: [100, 58, Math.PI] },
-    { i: 9, x: 612, y: 361, h: 0, place: 'manoeuvre', spawn: [[550, 350], [574, 353]], guard: [620, 350, Math.PI / 2] }
+    { i: 0, x: 408, y: 338, h: 0, place: 'place', spawn: [[372, 350], [392, 349], [402, 342]], guard: [418, 328, Math.PI / 2] },
+    { i: 1, x: 395, y: 335, h: 0, place: 'place', spawn: [[372, 350], [386, 346], [392, 338]], guard: [405, 326, Math.PI / 2] },
+    { i: 2, x: 39, y: 364, h: 0, place: 'manoeuvre', spawn: [[120, 393], [100, 388], [76, 378], [48, 366]], guard: [30, 356, Math.PI / 2] },
+    { i: 3, x: 59, y: 248, h: Math.PI, place: 'clar', spawn: [[160, 267], [110, 266], [80, 258], [66, 251]], guard: [52, 240, Math.PI / 2] },
+    { i: 4, x: 406, y: 153, h: 0, place: 'moulin', spawn: [[380, 120], [392, 132], [400, 146]], guard: [398, 147, -Math.PI / 2] },
+    { i: 5, x: 181, y: 482, h: 0, place: 'tir', spawn: [[236, 410], [212, 448], [190, 474]], guard: [176, 474, Math.PI] },
+    { i: 6, x: 564, y: 501, h: 0, place: 'verger', spawn: [[592, 436], [578, 470], [568, 492]], guard: [558, 494, Math.PI] },
+    { i: 7, x: 164, y: 412, h: 2.6, place: 'closos', spawn: [[212, 386], [192, 397], [172, 408]], guard: [158, 402, Math.PI / 2] },
+    { i: 8, x: 54, y: 84, h: -Math.PI / 2, place: 'gue', spawn: [[93, 112], [90, 96], [66, 88]], guard: [46, 76, Math.PI] },
+    { i: 9, x: 20, y: 390, h: 0, place: 'manoeuvre', spawn: [[100, 392], [60, 391], [32, 390]], guard: [12, 382, Math.PI / 2] }
   ];
 
   // ---------- the depot's world ----------
   const P = poly => poly.map(r2);
-  const ex = { x: 628, y: 366, w: 84, h: 64 };
+  const ex = { x: 78, y: 388, w: 140, h: 86 };                          // the camp de maniobres, on the plain in the west
   const EXERCISE = P([[ex.x - ex.w / 2, ex.y - ex.h / 2 + 6], [ex.x + ex.w / 2 - 6, ex.y - ex.h / 2], [ex.x + ex.w / 2, ex.y + ex.h / 2 - 4], [ex.x - ex.w / 2 + 4, ex.y + ex.h / 2]]);
   const RANGE = P([[222, 440], [238, 440], [232, 500], [214, 500]]);
   window.WALK_OPEN = window.WALK_OPEN || {};
@@ -176,9 +179,9 @@
     waters: [{ pts: CHIERS, width: 10 }],
     dest: 'haut',
     narrows: [
-      { pts: [[VB.gates[0].p[0] - 22, VB.gates[0].p[1]], [VB.gates[0].p[0] + 17, VB.gates[0].p[1]]], hw: 3.2, say: 'La porta és estreta: serreu les files! Serrez vos rangs – Marche (2).' },
-      { pts: [[VB.gates[1].p[0] - 17, VB.gates[1].p[1]], [VB.gates[1].p[0] + 22, VB.gates[1].p[1]]], hw: 3.2, say: 'La porta és estreta: serreu les files! Serrez vos rangs – Marche (2).' },
-      { pts: [[180, 136], [262, 125]], hw: 5.5, say: 'El carrer de Longwy-Bas és estret: Serrez vos rangs – Marche (2).' }
+      { pts: [[VB.gates[0].p[0] - 22, VB.gates[0].p[1]], [VB.gates[0].p[0] + 17, VB.gates[0].p[1]]], hw: 3.2, say: 'La porta és estreta: Serrez vos rangs – Marche!' },
+      { pts: [[VB.gates[1].p[0] - 17, VB.gates[1].p[1]], [VB.gates[1].p[0] + 22, VB.gates[1].p[1]]], hw: 3.2, say: 'La porta és estreta: Serrez vos rangs – Marche!' },
+      { pts: [[180, 136], [262, 125]], hw: 5.5, say: 'El carrer de Longwy-Bas és estret: Serrez vos rangs – Marche!' }
     ],
     streets: [{ pts: [[180, 136.5], [264, 125.5]] }, { pts: [[272, 124.5], [300, 121.5]] }],
     squares: [{ x: 240, y: 129, r: 9 }, { x: 253, y: 121, r: 6.5 }],
@@ -193,8 +196,8 @@
       ['chapel', 252, 115.5, Math.PI / 2, 4.5],                                               // the chapel of Longwy-Bas, on its little square
       ['cart', 284, 117, 0.1, 2], ['barrels', 262, 135, 0.4, 1.4], ['hay', 552, 250, 0.4, 1.6], ['woodpile', 528, 258, 0.2, 1.4], ['hay', 112, 478, 1.2, 1.6],
       ['woodpile', 50, 134, 0.1, 1.4], ['laundry', 212, 116, 0.2, 2], ['tub', 214, 114, 0, 1], ['crates', 364, 106, 0.3, 1.2], ['sack', 366, 104, 0, 0],
-      ['signpost', 143, 147, 0.7, 0.8], ['signpost', 244, 132, 0.4, 0.8], ['signpost', 603, 366, 0.4, 0.8],
-      ['calvary', 196, 270, 0.5, 1.4], ['table', 630, 335, 0.2, 1.2], ['armsStack', 636, 337, 0.4, 0]
+      ['signpost', 143, 147, 0.7, 0.8], ['signpost', 244, 132, 0.4, 0.8], ['signpost', 166, 421, 0.4, 0.8],
+      ['calvary', 196, 270, 0.5, 1.4], ['table', 150, 386, 0.2, 1.2], ['armsStack', 155, 384, 0.4, 0]
     ]),
     civils: [[VB.gates[0].p[0] - 1.0, VB.gates[0].p[1] + 3.7, Math.PI, 'fr'], [VB.gates[1].p[0] + 1.0, VB.gates[1].p[1] - 3.7, 0, 'fr'],   // the sentries at the gates
       [cx - 6, cy - 13.5, Math.PI / 2, 'fr']],                                                                                   // and the one at the colours
@@ -234,7 +237,7 @@
     exit: { x: 262, y: 62, h: -0.7, spawn: [[244, 96], [252, 76]], guard: [272, 70, Math.PI] },
     closingAt: [[388, 352], [408, 352]],                      // where the company stands on the place for the closing scene
     marchOut: [[241, 116], [243, 96], [252, 76], [266, 61]],
-    pois: [], signs: [{ x: 143, y: 147, to: ['haut', 'bas', 'clar'] }, { x: 244, y: 132, to: ['lux', 'haut', 'gue'] }, { x: 603, y: 366, to: ['manoeuvre', 'verger', 'haut'] }],
+    pois: [], signs: [{ x: 143, y: 147, to: ['haut', 'bas', 'clar'] }, { x: 244, y: 132, to: ['lux', 'haut', 'gue'] }, { x: 166, y: 421, to: ['manoeuvre', 'closos', 'haut'] }],
     // the townsfolk's walks (depot.js): round the place d'armes, along the street from gate to gate, down Longwy-Bas
     folk: [
       { pts: [[cx - 29.5, cy - 22.6], [cx + 29.5, cy - 22.6], [cx + 29.5, cy + 23.4], [cx - 29.5, cy + 23.4]], loop: true, n: 6 },

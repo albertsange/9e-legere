@@ -222,7 +222,7 @@
       const t = WD().head(), dst = WD().dest(), dd = dst ? Math.round(Math.hypot(dst.x - t[0], dst.y - t[1]) / 10) * 10 : 0;
       out.push({ id: 'order', kind: 'order', title: o.t, place: o.p, who: o.sig, quote: o.txt,
         text: tr('Una ordre de l\'exèrcit: és la història de la campanya. Les missions van una darrere l\'altra; quan guanyes aquesta, arriba la següent.'),
-        steps: [tr('Llegir l\'ordre del dia (la porta el correu).'), tr('Marxar fins a') + ' ' + tr(o.p) + ' (★ ' + tr('a la brúixola') + (dst ? ', ' + dd + ' m' : '') + ').', tr('Fer Halte (S) davant de la guàrdia i començar la missió') + ' ' + o.n + '.'],
+        steps: [tr('Llegir l\'ordre del dia (la porta el correu).'), tr('Marxar fins a') + ' ' + tr(o.p) + ' (★ ' + tr('a la brúixola') + (dst ? ', ' + dd + ' m' : '') + ').', tr('Fer Halte (Espai) davant de la guàrdia i començar la missió') + ' ' + o.n + '.'],
         cur: dst && dd < 60 ? 2 : 1, target: () => { const d = WD().dest(); return d ? [d.x, d.y] : null; }, reward: tr('La campanya avança, la companyia guanya una campanya més, sous i un honor per al fanió.') });
     }
     for (const q of QUESTS) { const s = q.step(); if (s < 0) continue; out.push(Object.assign({ kind: 'errand', cur: s }, q, { who: q.giver ? q.giver() : '', place: typeof q.place === 'function' ? q.place() : q.place })); }

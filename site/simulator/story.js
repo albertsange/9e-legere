@@ -30,6 +30,9 @@
     STORY.mode = 'story';
     const D = window.DEPOT, W = window.WORLD;
     if (!tutDoneS()) {
+      // the first lesson teaches the controls, so it is the first thing a new player sees (owner, 15 December 2026):
+      // Jugar starts it at once; its end card brings the company into the depot
+      if (D && D.begin && D.won && !D.won(0)) return D.begin(0);
       if (D && D.enter) return D.enter();
       STORY.mode = 'levels'; return showScreen('levels');                          // no depot yet: the tutorial grid
     }

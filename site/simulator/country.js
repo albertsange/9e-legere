@@ -38,10 +38,47 @@
   // ---------- props (local +x = front) ----------
   const CANVAS = '#ece4cd', CANVAS2 = '#dcd2b8', WOOD = '#8a5e38', WOOD2 = '#6b4a2b', STONE = '#a7a196', IRON = '#3b3b40';
   const P = {
+    // a troop tent of the 1790s (owner, 15 December 2026: the old one was a bare prism): a ridge tent of canvas on two
+    // uprights and a ridge pole, low side walls, a roof that sags a little between the poles, a rounded apse at the back
+    // (the web's tent: 1.39 W long and an apse of 0.43 W), the door's two flaps tied back, the canvas soiled at its foot,
+    // guy lines to pegs. L is the whole length (the apse included), front (the door) at +x.
     troopTent(L = 3.34, W = 2.5, H = 1.75) {
-      return [piece(prism(L, W, H), CANVAS), piece(box(L + 0.12, 0.06, 0.06), CANVAS2, 0, H + 0.01, 0),
-        piece(tri([L / 2 + 0.01, 0, 0.5], [L / 2 + 0.01, 0, -0.5], [L / 2 + 0.01, 1.25, 0]), '#4a3c2c'),            // the opening
-        rod(0.03, WOOD2, [L / 2 + 0.05, 0, 0], [L / 2 + 0.05, H + 0.25, 0]), rod(0.03, WOOD2, [-L / 2 - 0.05, 0, 0], [-L / 2 - 0.05, H + 0.25, 0])];
+      const La = L * 0.236, xa = -L / 2 + La, xf = L / 2, hw = 0.32, hz = W / 2, sag = 0.05, out = [];
+      const C1 = '#e9e1c8', C2 = '#ddd3b7', SOIL = '#b3a585', DOOR = '#3d3326', ROPE = '#8b806a';
+      const tw = (a, b, c, hex) => { out.push(piece(tri(a, b, c), hex), piece(tri(a, c, b), hex)); };   // both windings: seen from either side
+      const quad = (a, b, c, d, hex) => { tw(a, b, c, hex); tw(a, c, d, hex); };
+      const roofY = t => hw + (H - hw) * t;                                   // t: 0 at the eave, 1 at the ridge
+      // the body: the walls, the soiled foot, and each side of the roof in two strips with a crease that sags
+      for (const s of [-1, 1]) {
+        const z = s * hz, zm = s * hz * 0.5, ym = roofY(0.5) - sag;
+        quad([xa, 0.1, z], [xf, 0.1, z], [xf, hw, z], [xa, hw, z], C2);
+        quad([xa, 0, z * 1.01], [xf, 0, z * 1.01], [xf, 0.1, z * 1.01], [xa, 0.1, z * 1.01], SOIL);
+        quad([xa, hw, z], [xf, hw, z], [xf, ym, zm], [xa, ym, zm], s < 0 ? C1 : C2);
+        quad([xa, ym, zm], [xf, ym, zm], [xf, H, 0], [xa, H, 0], s < 0 ? C1 : C2);
+      }
+      // the front: the gable round the door, the door dark, its two flaps folded back against the walls
+      const yd = H * 0.86, zd = hz * 0.42;
+      tw([xf, hw, hz], [xf, 0, hz], [xf, 0, zd], C2); tw([xf, hw, -hz], [xf, 0, -zd], [xf, 0, -hz], C2);
+      tw([xf, hw, hz], [xf, 0, zd], [xf, yd, 0], C2); tw([xf, hw, -hz], [xf, yd, 0], [xf, 0, -zd], C2);
+      tw([xf, hw, hz], [xf, yd, 0], [xf, H, 0], C2); tw([xf, hw, -hz], [xf, H, 0], [xf, yd, 0], C2);
+      tw([xf - 0.02, 0, zd], [xf - 0.02, 0, -zd], [xf - 0.02, yd, 0], DOOR);
+      for (const s of [-1, 1]) tw([xf, yd, 0], [xf, 0, s * zd], [xf + 0.32, 0.05, s * (zd + 0.5)], C1);
+      // the apse: a half cone from the ridge's end and the back eaves round to the back of the tent
+      const N = 6, ring = [], foot = [];
+      for (let k = 0; k <= N; k++) { const a = -Math.PI / 2 + Math.PI * k / N, x = xa - Math.cos(a) * La, z = Math.sin(a) * hz;
+        ring.push([x, hw, z]); foot.push([x, 0, z]); }
+      for (let k = 0; k < N; k++) {
+        tw(ring[k], [xa, H, 0], ring[k + 1], k < N / 2 ? C2 : C1);
+        quad(foot[k], foot[k + 1], ring[k + 1], ring[k], C2);
+      }
+      // the poles, the ridge pole standing a little proud, a finial on the front upright
+      out.push(rod(0.03, WOOD2, [xf + 0.03, 0, 0], [xf + 0.03, H + 0.22, 0]), rod(0.03, WOOD2, [xa, 0, 0], [xa, H + 0.12, 0]),
+        rod(0.025, WOOD2, [xa - 0.1, H + 0.02, 0], [xf + 0.1, H + 0.02, 0]), piece(box(0.07, 0.07, 0.07), WOOD, xf + 0.03, H + 0.25, 0));
+      // the guy lines: from the front upright, and from the eaves at each corner and mid-side, to their pegs
+      const peg = (x, z) => out.push(piece(box(0.05, 0.16, 0.05), WOOD2, x, 0.05, z));
+      out.push(rod(0.008, ROPE, [xf + 0.03, H + 0.15, 0], [xf + 1.15, 0.04, 0], 3)); peg(xf + 1.15, 0);
+      for (const s of [-1, 1]) for (const x of [xa + 0.05, (xa + xf) / 2, xf - 0.05]) { const zp = s * (hz + 0.75); out.push(rod(0.007, ROPE, [x, hw + 0.02, s * hz], [x, 0.04, zp], 3)); peg(x, zp); }
+      return out;
     },
     officerTent() {                                                          // a marquee: walls, hipped roof, red valance
       const roof = new T3.ConeGeometry(1, 1.5, 4, 1); roof.rotateY(Math.PI / 4); roof.scale(5.0 / 2 / 0.7071, 1, 3.9 / 2 / 0.7071);
