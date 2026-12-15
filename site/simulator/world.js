@@ -303,9 +303,9 @@
   // viewpoint) and at least GAP seconds after the last one, so that the features come one at a time. The names are
   // marked awake when the talk opens; the notice names the new keys and buttons when it closes.
   const WHO = {
-    b: () => window.DLG ? DLG.BIBERON : { name: 'Biberon', role: 'chasseur del 9e', img: 'img/av/biberon_somriu.webp' },
-    l: () => ({ name: 'Lefon', role: 'chasseur de corvea', img: 'img/av/lefon.webp' }),
-    s: () => ({ name: 'Louis Barrière', role: 'sergent-major', img: 'img/av/louis.webp' }),
+    b: () => window.DLG ? DLG.BIBERON : { name: 'Biberon', role: 'chasseur del 9e', img: 'img/av/lp/biberon.webp' },
+    l: () => ({ name: 'Lefon', role: 'chasseur de corvea', img: 'img/av/lp/lefon.webp' }),
+    s: () => ({ name: 'Louis Barrière', role: 'sergent-major', img: 'img/av/lp/louis.webp' }),
     c: () => ({ name: 'La Mère Rigaud', role: 'cantinera del batalló', svg: window.JOURNAL ? JOURNAL.portrait('keeper', true, 2) : '' })
   };
   // the notice: [drawn kind (icons.js) or journal.js icon, label, where]
@@ -373,7 +373,7 @@
     const who = { b: WHO.b(), l: WHO.l(), s: WHO.s(), c: WHO.c() };
     if (x.who) who.p = x.who;
     if (x.keeper) who.k = x.keeper;
-    const bimg = p => Object.assign({}, who.b, { img: 'img/av/' + p + '.webp' });
+    const bimg = p => Object.assign({}, who.b, { img: (typeof AV === 'object' && AV[p]) || 'img/av/lp/biberon.webp' });
     const nodes = {};
     L.splice(0, L.length, ...L.filter(([k]) => POSE[k] || who[k]));
     L.forEach(([k, t], i) => { const kk = POSE[k] ? 'b' + i : k; if (POSE[k]) who[kk] = bimg(POSE[k]); nodes['w' + i] = { who: kk, t, go: i < L.length - 1 ? 'w' + (i + 1) : 'end' }; });

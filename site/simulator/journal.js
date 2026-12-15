@@ -73,7 +73,7 @@
     h += '<circle cx="35" cy="39" r="1.6" fill="#2a2018"/><circle cx="45" cy="39" r="1.6" fill="#2a2018"/><path d="M36 46q4 2.5 8 0" stroke="#7a4a3a" stroke-width="1.4" fill="none"/>';
     return h + '</svg>';
   }
-  const BIBERON = { name: 'Biberon', role: 'chasseur del 9e', img: 'img/av/biberon_somriu.webp' };
+  const BIBERON = { name: 'Biberon', role: 'chasseur del 9e', img: 'img/av/lp/biberon.webp' };
 
   // ---------- the style ----------
   const css = document.createElement('style');

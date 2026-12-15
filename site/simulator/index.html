@@ -616,7 +616,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.11.3';
+const GAME_VERSION = '1.11.4';
 /* =====================================================================
    MapKit — llibreria d'assets cartogràfics per a 9e Simulator
    Estil: full topogràfic anglès de 6 polzades (Ordnance Survey, c. 1880–1900):
@@ -1227,9 +1227,11 @@ function i18nApply() {                                 // aplica l'idioma actual
 setInterval(() => { for (const el of I18N.tracked) if (!el.isConnected) I18N.tracked.delete(el); }, 5000);
 if (I18N.lang !== 'ca') i18nCached();                  // si ja hi ha una traducció desada, la interfície es construeix ja traduïda
 
-const AV={serios:'img/av/serios.webp',assenyala:'img/av/assenyala.webp',crida:'img/av/crida.webp',aprova:'img/av/aprova.webp',decebut:'img/av/decebut.webp',saluda:'img/av/saluda.webp',pensa:'img/av/pensa.webp',alerta:'img/av/alerta.webp',mapa:'img/av/mapa.webp',louis:'img/av/louis.webp',lefon:'img/av/lefon.webp'};
-// Biberon (the chasseur who tells the 9e's story between levels): three poses drawn for the campaign (December 2026)
-Object.assign(AV, { biberon: 'img/av/biberon.webp', biberon_assenyala: 'img/av/biberon_assenyala.webp', biberon_somriu: 'img/av/biberon_somriu.webp' });
+const AV={serios:'img/av/serios.webp',assenyala:'img/av/assenyala.webp',crida:'img/av/crida.webp',aprova:'img/av/aprova.webp',decebut:'img/av/decebut.webp',saluda:'img/av/saluda.webp',pensa:'img/av/pensa.webp',alerta:'img/av/alerta.webp',mapa:'img/av/mapa.webp',louis:'img/av/lp/louis.webp',lefon:'img/av/lp/lefon.webp',lejay:'img/av/lp/lejay.webp'};
+// Biberon (the chasseur who tells the 9e's story between levels). The low-poly portraits of img/av/lp (owner, 15 December
+// 2026) stand for Biberon, Louis, Lefon and Le Jay in the 3D port; Biberon's three poses share the one portrait, so that a
+// talk never mixes two styles. Le Jay's drawn poses of the web game (serios, crida, ...) stay as they are.
+Object.assign(AV, { biberon: 'img/av/lp/biberon.webp', biberon_assenyala: 'img/av/lp/biberon.webp', biberon_somriu: 'img/av/lp/biberon.webp' });
 // ---------- Escala i constants (1 casella = 1 metre) ----------
 const PANEL_H = 170;           // alçada del tauler inferior, en píxels (ha de coincidir amb el CSS)
 const BASE_M = 20;             // píxels per metre a zoom 100%
@@ -7998,15 +8000,15 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.11.3"></script>
-<script src="cadre.js?v=1.11.3"></script>
-<script src="voicetpl.js?v=1.11.3"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
+<script src="drill.js?v=1.11.4"></script>
+<script src="cadre.js?v=1.11.4"></script>
+<script src="voicetpl.js?v=1.11.4"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.11.3"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.11.4"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.

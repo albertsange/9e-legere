@@ -25,7 +25,7 @@
 // The company screen (P): the roll at the left (portrait, name, condition, the worst of his kit); the chosen man at
 // the right: his portrait and record, his health, fatigue and morale, a drawing of the soldier whose pieces take the
 // colour of their state, and each piece with what can be done for it. The portraits are img/men/<surname>.webp
-// (img/av for Louis, Biberon and Lefon); without one, the drawn bust of journal.js.
+// (img/av/lp for Louis, Biberon and Lefon: the low-poly portraits); without one, the drawn bust of journal.js.
 // The texts are in Catalan; the English is in i18n/en.json.
 (() => {
   'use strict';
@@ -43,7 +43,7 @@
     [25, 'Avesnes', 'pastor'], [40, 'Dinant', 'calderer'], [21, 'Namur', 'adober'], [27, 'Bouillon', 'forner'], [20, 'Philippeville', 'mosso de pagès'],
     [33, 'Maubeuge', 'picapedrer'], [24, 'Lille', 'teixidor'], [29, 'Rethel', 'sabater'], [18, 'Revin', 'aprenent de paleta'], [31, 'Bordeus', 'mariner'],
     [37, 'Vouziers', 'mestre d\'escola']];
-  const AV = { 0: 'img/av/louis.webp', 1: 'img/av/biberon.webp', 2: 'img/av/lefon.webp' };
+  const AV = { 0: 'img/av/lp/louis.webp', 1: 'img/av/lp/biberon.webp', 2: 'img/av/lp/lefon.webp' };
   const slug = n => n.replace(/ \(.*\)$/, '').split(' ').pop().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const photo = (m, i) => AV[i] || 'img/men/' + slug(m.n) + '.webp';
 
