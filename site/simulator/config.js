@@ -8,14 +8,14 @@
   'use strict';
   const pop = document.querySelector('#sideSet .pop');
   if (!pop) return;
-  const TABS = [['audio', 'Àudio'], ['gfx', 'Gràfics'], ['veu', 'Veu'], ['idioma', 'Idioma'], ['priv', 'Privacitat']];
+  const TABS = [['audio', 'Àudio'], ['gfx', 'Gràfics'], ['veu', 'Veu'], ['idioma', 'Idioma'], ['priv', 'Privacitat'], ['credits', 'Crèdits']];
   const TAB_KEY = 'web3d.cfgTab';
 
   const css = `
   #cfg3{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center}
   #cfg3.open{display:flex}
   #cfg3 .bk{position:absolute;inset:0;background:rgba(20,30,60,.38)}
-  #cfg3 .dlg{position:relative;width:min(460px,calc(100vw - 32px));height:min(480px,calc(100vh - 32px));display:flex;flex-direction:column;box-sizing:border-box;
+  #cfg3 .dlg{position:relative;width:min(580px,calc(100vw - 32px));height:min(480px,calc(100vh - 32px));display:flex;flex-direction:column;box-sizing:border-box;
     background:var(--sheet);color:var(--ink);border:1px solid var(--line);border-top:4px solid var(--bleu);border-radius:6px;box-shadow:0 18px 48px -12px rgba(20,30,60,.55);
     font-family:var(--label);padding:16px 20px 14px}
   #cfg3 .hd{display:flex;align-items:center;justify-content:space-between}
@@ -23,15 +23,16 @@
   #cfg3 .x{border:0;background:transparent;font-size:20px;color:var(--muted);cursor:pointer;padding:2px 8px}
   #cfg3 .tabs{display:flex;gap:2px;margin:10px 0 0;border-bottom:1px solid var(--line);overflow-x:auto}
   #cfg3 .tabs button{border:1px solid transparent;border-bottom:0;background:transparent;color:var(--muted);font:600 14px var(--label);letter-spacing:.04em;
-    padding:7px 14px 8px;cursor:pointer;border-radius:5px 5px 0 0;margin-bottom:-1px;white-space:nowrap}
+    padding:7px 10px 8px;cursor:pointer;border-radius:5px 5px 0 0;margin-bottom:-1px;white-space:nowrap}
   #cfg3 .tabs button:hover{color:var(--bleu)}
   #cfg3 .tabs button[aria-selected="true"]{color:var(--bleu);background:var(--sheet);border-color:var(--line);border-bottom:1px solid var(--sheet)}
   #cfg3 .pop{display:flex!important;flex-direction:column;gap:10px;position:static;border:0;box-shadow:none;background:transparent;max-height:none;overflow-y:auto;
     padding:14px 2px 2px;flex:1;min-height:0;font-size:15px;color:var(--ink)}
   #cfg3 .pop>[data-tab]{display:none}
   #cfg3[data-tab="audio"] .pop>[data-tab="audio"],#cfg3[data-tab="gfx"] .pop>[data-tab="gfx"],
-  #cfg3[data-tab="veu"] .pop>[data-tab="veu"],#cfg3[data-tab="idioma"] .pop>[data-tab="idioma"],#cfg3[data-tab="priv"] .pop>[data-tab="priv"]{display:flex}
+  #cfg3[data-tab="veu"] .pop>[data-tab="veu"],#cfg3[data-tab="idioma"] .pop>[data-tab="idioma"],#cfg3[data-tab="priv"] .pop>[data-tab="priv"],#cfg3[data-tab="credits"] .pop>[data-tab="credits"]{display:flex}
   #cfg3 .pop>.priv3{flex-direction:column;gap:3px;font-size:14px;line-height:1.45}
+  #btnCred3{border:0;background:transparent;color:var(--muted);font:600 13px var(--label);letter-spacing:.06em;text-decoration:underline;cursor:pointer;margin-top:.6rem}
   #cfg3 .pop>.priv3 p{margin:0 0 6px;font-family:var(--body);font-size:15px}
   #priv3{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:150;width:min(560px,calc(100vw - 24px));box-sizing:border-box;
     display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--sheet);color:var(--ink);border:1px solid var(--line);
@@ -217,6 +218,24 @@
     pop.insertBefore(box, pop.querySelector(':scope > .gver'));
   }
 
+  // ---- Crèdits (owner, 2026-12-16, before the public beta): who made the game and what it is made of ----
+  // The origins and licences are documented in README.md («Credits»); the owner confirmed the music, the pictures and the name.
+  const CREDITS = [
+    ['El joc', "Disseny, desenvolupament i música: Albert Sangenís, amb el 9e Régiment d'Infanterie Légère. Programat amb l'ajuda de Claude (Anthropic)."],
+    ['La història', "La campanya segueix Incomparable. Napoleon's 9th Light Infantry Regiment, de T. E. Crowdy (Osprey, 2012). La instrucció segueix l'École du peloton del Reglament de 1791, a partir dels fulls de l'Asociación de Recreación Histórica «Batalla de Vitoria 1813». El fanion segueix el full de Kennedy i Chantelat. Els ciutadans s'inspiren en la fira de Lille de François Watteau (1785)."],
+    ['La veu d\'en Biberon', "És la veu de Terry Crowdy, recreada amb el seu consentiment amb ElevenLabs."],
+    ['Imatges, figures i sons', "Retrats, il·lustracions i objectes generats amb IA (Nano Banana i Gemini) sota la direcció de l'autor. Soldats i ciutadans modelats amb Tripo, sobre un esquelet de Mixamo. Cos base de les figures: Universal Base Characters de Quaternius (CC0). Textures del terra: Poly Haven (CC0). Sons d'ambient generats amb ElevenLabs; els efectes del joc es creen dins del navegador."],
+    ['Programari', "three.js (llicència MIT). vosk-browser i Vosk (Apache 2.0). Model de reconeixement de veu en francès vosk-model-small-fr-pguyot-0.3, de Paul Guyot (CC BY-NC-SA 4.0). Lletres IM Fell French Canon SC, Pinyon Script, Alegreya i Alegreya Sans SC (SIL Open Font License), servides per Google Fonts."]
+  ];
+  {
+    const box = document.createElement('div'); box.className = 'priv3'; box.dataset.tab = 'credits';
+    for (const [t, x] of CREDITS) {
+      const h = document.createElement('div'); h.className = 'sec3'; h.textContent = t; box.appendChild(h);
+      const q = document.createElement('p'); q.textContent = x; box.appendChild(q);
+    }
+    pop.insertBefore(box, pop.querySelector(':scope > .gver'));
+  }
+
   // ---- tabs, open and close ----
   function setTab(t) {
     if (!TABS.some(([k]) => k === t)) t = 'audio';
@@ -273,5 +292,8 @@
     b.innerHTML = 'Configuració<small>So, música, gràfics, veu i idioma</small>';
     b.onclick = () => open();
     card.insertBefore(b, document.getElementById('verTitle'));
+    const c = document.createElement('button'); c.type = 'button'; c.id = 'btnCred3'; c.textContent = 'Crèdits';
+    c.onclick = () => open('credits');
+    card.insertBefore(c, document.getElementById('verTitle'));
   }
 })();
