@@ -513,9 +513,14 @@
   }
   const CLEAR_API = {
     // add(id, [[x, z, r]...]) circles in scene coordinates, or add(id, (x, z) => bool) a test in the world's coordinates
-    add(id, c) { CLEARS.set(id, typeof c === 'function' ? c : c.map(q => q.slice())); if (world && world.root) clearAll(); },
-    remove(id) { if (!CLEARS.delete(id)) return; if (world && world.root) clearAll(); },
-    has: id => CLEARS.has(id), get size() { return CLEARS.size; }
+    add(id, c) { CLEARS.set(id, typeof c === 'function' ? c : c.map(q => q.slice())); CLEAR_API.ver++; if (world && world.root) clearAll(); },
+    remove(id) { if (!CLEARS.delete(id)) return; CLEAR_API.ver++; if (world && world.root) clearAll(); },
+    has: id => CLEARS.has(id), get size() { return CLEARS.size; },
+    // (16 December 2026) at(x, z, m): is the point (world coordinates) claimed, within m metres; for the builders
+    // that place scenery of their own after the world (wildlife.js's plants), so that they skip claimed ground
+    at(x, z, m = 0) { for (const c of CLEARS.values()) { if (typeof c === 'function') { if (c(x, z)) return true; } else for (const [cx, cz, r] of c) if (Math.hypot(x - cx, z - cz) < r + m) return true; } return false; },
+    ver: 0,  // counts the changes of the claims
+    gen: 0   // counts the worlds built: scenery made from hgt() before a world was built must be made again
   };
   // The scenery on the ground (owner, 16 December 2026: «que no torni a passar mai més»). Every builder places its
   // instances at hgt() itself, and each new builder has been one more chance to forget (a lift for a bank that is not
@@ -2595,7 +2600,7 @@
     const LP = L0 && L0.at && window.LESSONS3D ? LESSONS3D.place(L0) : null, L = LP || L0;
     CLEARS.delete('houses'); CLEARS.delete('forts'); CLR_LIST = null;        // the old world's claims go with it (KIT.clear; the new houses and forts claim theirs)
     WSTAT++;
-    try { buildWorldIn(L0, L, LP); settleScenery(); } finally { WSTAT--; }
+    try { buildWorldIn(L0, L, LP); settleScenery(); CLEAR_API.gen++; } finally { WSTAT--; }
   }
   function buildWorldIn(L0, L, LP) {
     LES = null; SURF.clear();

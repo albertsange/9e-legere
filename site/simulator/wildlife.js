@@ -256,7 +256,7 @@
     const wings = inst(wg, 2 * MAXN + 8, WMAT, true, true);
     const PG = plantGeos(T3, piece, merge, box, cyl), plants = {};
     const PMAT = MAT.clone(); PMAT.side = T3.DoubleSide;
-    for (const k in PG) plants[k] = inst(merge(PG[k]), PL_CAP[k], PMAT, PL_SHADOW[k]);
+    for (const k in PG) { plants[k] = inst(merge(PG[k]), PL_CAP[k], PMAT, PL_SHADOW[k]); plants[k].name = 'wild-plant-' + k; }   // (named for tools/float-audit.js)
     plants.stork = inst(B.stork, PL_CAP.stork, MAT, true);
     return G = { T3, root, body, legs, wings, plants, M: new T3.Matrix4(), M2: new T3.Matrix4(), Q: new T3.Quaternion(), E: new T3.Euler(0, 0, 0, 'YZX'), V: new T3.Vector3(), S: new T3.Vector3(), C: new T3.Color(), hgt: K.hgt };
   }
@@ -469,7 +469,8 @@
     const x0 = ci * CH, y0 = cj * CH, x1 = x0 + CH, y1 = y0 + CH, r = rng(hashN(ci + 7919, cj + 104729)), out = {};
     const g = G, M = g.M, Q = g.Q, V = g.V, S = g.S, hgt = g.hgt;
     const inC = (x, y) => x >= x0 && x < x1 && y >= y0 && y < y1;
-    const add = (k, x, y, s, yaw, dy = 0) => { (out[k] || (out[k] = [])).push(M.compose(V.set(x, hgt(x, y) + dy, y), Q.setFromAxisAngle(V2.set(0, 1, 0), yaw), S.set(s, s, s)).clone()); };
+    const CL = window.V3D_KIT && V3D_KIT.clear;
+    const add = (k, x, y, s, yaw, dy = 0) => { if (CL && CL.at && k !== 'nest' && k !== 'stork' && CL.at(x, y, 1.2)) return; (out[k] || (out[k] = [])).push(M.compose(V.set(x, hgt(x, y) + dy, y), Q.setFromAxisAngle(V2.set(0, 1, 0), yaw), S.set(s, s, s)).clone()); };
     const reg = (x, y) => (window.V3D_BIOMES && V3D_BIOMES.active() ? V3D_BIOMES.name(x, y) : 'bocage');
     const okLand = (x, y) => { const c = gridAt(x, y); return (c === 0 || c === 5 || c === 4) && roadClear(x, y) && !townAt(x, y, 2); };
     // walk a line every `step` metres; f(x, y, nx, ny) at each point inside this chunk (n: the line's unit normal)
@@ -539,7 +540,13 @@
     return res;
   }
   let V2 = null;
+  let plantGen = -1;
   function plantTick(h) {
+    // (owner, 16 December 2026: «arbustos flotants» at the camp of the 9e) the chunks take their heights from hgt() when
+    // they are made: made before the world (and its relief, terrain.js) was built they stood up to 6 m above the drawn
+    // ground. So none is made before a world is built, and every chunk is made again after each new world.
+    const CL = window.V3D_KIT && V3D_KIT.clear;
+    if (CL && 'gen' in CL) { if (!CL.gen) return; const v = CL.gen + ':' + CL.ver; if (v !== plantGen) { plantGen = v; CHUNKS.clear(); cKey = null; } }   // and after each change of the claimed ground (a camp pitched)
     const ci = Math.floor(h[0] / CH), cj = Math.floor(h[1] / CH), key = ci + ',' + cj;
     if (key !== cKey) { cKey = key; want = []; for (let j = -CR; j <= CR; j++) for (let i = -CR; i <= CR; i++) want.push([ci + i, cj + j, i * i + j * j]); want.sort((a, b) => a[2] - b[2]); dirty = true; }
     let built = 0; const t0 = performance.now();
