@@ -91,7 +91,7 @@
   }
   if (R3.renderObject) { const ro = R3.renderObject.bind(R3); let warned = 0; R3.renderObject = function (...a) { if (!BGFIX && R3._bindings) bindFix(); try { return ro(...a); } catch (e) { if (!warned++) console.warn('web3d: an object was skipped this frame:', e && e.message); const m = a[4] || (a[0] && a[0].material); } }; }
   R3.toneMapping = T3.ACESFilmicToneMapping; R3.toneMappingExposure = 1.05;
-  const scene = new T3.Scene();
+  const scene = new T3.Scene(); window.V3D_SCENE = scene;   // (tools/float-audit.js and the probes read it)
   const HAZE = new T3.Color('#f4dcc2');                                                     // warm late-afternoon haze
   const skyCv = document.createElement('canvas'); skyCv.width = 4; skyCv.height = 256;
   const skyTex = new T3.CanvasTexture(skyCv); skyTex.colorSpace = T3.SRGBColorSpace; scene.background = skyTex;
@@ -464,6 +464,92 @@
   // three for every pass (its uniforms written, its bindings checked) before the draw is skipped: it is moved to a layer
   // no camera sees until it has instances again (V3D_PERF, 9 December 2026).
   const INSTV = new WeakMap(), EMPTY_LAYER = 6;
+  // Cleared ground (owner, 16 December 2026: «arbres i arbustos flotant ... que no torni a passar mai més»). The
+  // scenery's vegetation is placed once, when the world is built; anything that takes ground afterwards (the bivouac's
+  // tents and fires, a camp, a cart) used to stand on top of it, and a bush inside a tent showed through the canvas as a
+  // bush lying on the roof. KIT.clear.add(id, [[x, z, r]...]) clears circles of the scene (scene coordinates): every
+  // instance of every instanced mesh of the world (trees, crowns, bushes, hedges, plants, fences; the wildlife moves
+  // and is left alone) whose foot stands within r + CLEAR_REACH of a centre is hidden (its matrix saved and scaled to
+  // nothing), and given back by KIT.clear.remove(id). Meshes whose matrices are rewritten later (the trees' LOD) are
+  // cleared again before the next frame is drawn (clearTick, by the buffer's version).
+  const CLEARS = new Map(), CLEAR_REACH = 2.6, CLEARED = new WeakMap(), ZERO4 = new T3.Matrix4().makeScale(0, 0, 0);
+  let CLR_LIST = null, CLR_AT = 0;
+  function clearMeshes() {                                                   // the world's instanced meshes, refreshed every 20 frames (chunks stream in)
+    if (CLR_LIST && CLR_LIST.root === (world && world.root) && ++CLR_AT % 20) return CLR_LIST.list;
+    const out = []; if (world && world.root) world.root.traverse(o => { if (o.isInstancedMesh && !/wild|bird|fish|deer|hare|fowl|animal/i.test(o.name || '')) out.push(o); });
+    CLR_LIST = { root: world && world.root, list: out }; return out;
+  }
+  // an instance is in a cleared place when its foot is in a circle (with CLEAR_REACH), or a test (the houses' and forts'
+  // own ground, in the world's own coordinates) holds at its foot or at four points of its reach (a crown's half-width)
+  const _cM = new T3.Matrix4(), _cP = new T3.Vector3(), _cL = new T3.Vector3(), _cS = new T3.Vector3(), _cQ = new T3.Quaternion(), _cInv = new T3.Matrix4();
+  function clearHit(P, L, ext, circles, tests) {
+    for (const [x, z, r] of circles) if (Math.hypot(P.x - x, P.z - z) < r + CLEAR_REACH) return true;
+    for (const f of tests) { if (f(L.x, L.z)) return true; if (ext > 0.3) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (f(L.x + a * ext, L.z + b * ext)) return true; }
+    return false;
+  }
+  function clearApply(m) {
+    let st = CLEARED.get(m); if (!st) CLEARED.set(m, st = { saved: new Map(), ver: -1 });
+    const all = [...CLEARS.values()], circles = [].concat(...all.filter(Array.isArray)), tests = all.filter(c => typeof c === 'function');
+    m.updateMatrixWorld(); _cInv.copy(world.root.matrixWorld).invert();
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    const bb = m.geometry.boundingBox, half = Math.max(-bb.min.x, bb.max.x, -bb.min.z, bb.max.z);
+    for (let i = 0; i < m.count; i++) {
+      m.getMatrixAt(i, _cM); const e = _cM.elements;
+      if (st.saved.has(i)) { if (e[0] === 0 && e[5] === 0 && e[10] === 0) continue; st.saved.delete(i); }   // rewritten by its owner since: test it afresh
+      _cM.decompose(_cP, _cQ, _cS); if (_cS.y === 0) continue;
+      _cP.applyMatrix4(m.matrixWorld); _cL.copy(_cP).applyMatrix4(_cInv);
+      if (clearHit(_cP, _cL, Math.min(3, half * _cS.x * 0.6), circles, tests)) { st.saved.set(i, _cM.clone()); m.setMatrixAt(i, ZERO4); }
+    }
+    for (const [i, M0] of [...st.saved]) {                                    // given back where nothing claims the ground any more
+      M0.decompose(_cP, _cQ, _cS); _cP.applyMatrix4(m.matrixWorld); _cL.copy(_cP).applyMatrix4(_cInv);
+      if (!clearHit(_cP, _cL, Math.min(3, half * _cS.x * 0.6), circles, tests)) { m.setMatrixAt(i, M0); st.saved.delete(i); }
+    }
+    m.instanceMatrix.needsUpdate = true; st.ver = m.instanceMatrix.version;
+  }
+  function clearAll() { CLR_LIST = null; for (const m of clearMeshes()) clearApply(m); }
+  function clearTick() {
+    if (!CLEARS.size || !world || !world.root || window.V3D_NOCLEAR) return;   // (V3D_NOCLEAR: an A/B of its cost)
+    for (const m of clearMeshes()) { const st = CLEARED.get(m); if (!st || st.ver !== m.instanceMatrix.version) clearApply(m); }
+  }
+  const CLEAR_API = {
+    // add(id, [[x, z, r]...]) circles in scene coordinates, or add(id, (x, z) => bool) a test in the world's coordinates
+    add(id, c) { CLEARS.set(id, typeof c === 'function' ? c : c.map(q => q.slice())); if (world && world.root) clearAll(); },
+    remove(id) { if (!CLEARS.delete(id)) return; if (world && world.root) clearAll(); },
+    has: id => CLEARS.has(id), get size() { return CLEARS.size; }
+  };
+  // The scenery on the ground (owner, 16 December 2026: «que no torni a passar mai més»). Every builder places its
+  // instances at hgt() itself, and each new builder has been one more chance to forget (a lift for a bank that is not
+  // there, a height taken before the relief was baked, a place a fort dug out afterwards). Once the world is built, every
+  // instanced mesh of the world whose shape stands on its origin (its lowest point within 0.35 m of it) and whose
+  // instances stand on the ground as a rule (their median height within 0.2 m of hgt) has its exceptions brought down:
+  // an instance more than 0.2 m above hgt is set on it (0.05 m in). Whatever else stands at the very same spot (a crown on
+  // its trunk) comes down with it. Nothing is ever raised: a foot sunk in the ground is not seen.
+  function settleScenery() {
+    if (!world || !world.root) return 0;
+    const root = world.root, inv = new T3.Matrix4().copy(root.matrixWorld).invert(), M = new T3.Matrix4(), P = new T3.Vector3(), L = [], drop = new Map(), key = (x, z) => Math.round(x * 10) + ',' + Math.round(z * 10);
+    root.updateMatrixWorld(true);
+    root.traverse(o => { if (o.isInstancedMesh && o.count && !/wild|bird/i.test(o.name || '')) L.push(o); });
+    let n = 0;
+    for (const m of L) {
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox;
+      if (bb.min.y < -0.35 || bb.min.y > 0.35) continue;
+      const rel = new T3.Matrix4().multiplyMatrices(inv, m.matrixWorld), gaps = [];
+      for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); if (M.elements[5] === 0) continue; P.setFromMatrixPosition(M).applyMatrix4(rel); gaps.push(P.y - hgtW(P.x, P.z)); }
+      if (gaps.length < 3) continue; const med = gaps.slice().sort((a, b) => a - b)[gaps.length >> 1]; if (Math.abs(med) > 0.2) continue;
+      let ch = false;
+      for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); if (M.elements[5] === 0) continue; P.setFromMatrixPosition(M).applyMatrix4(rel);
+        const d = P.y - hgtW(P.x, P.z); if (d <= 0.2) continue;
+        const dy = d + 0.05; M.elements[13] -= dy; m.setMatrixAt(i, M); drop.set(key(P.x, P.z), dy); ch = true; n++; }
+      if (ch) m.instanceMatrix.needsUpdate = true;
+    }
+    if (drop.size) for (const m of L) {                                          // the parts standing on a dropped foot (a crown, its shadow)
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox; if (bb.min.y >= -0.35 && bb.min.y <= 0.35) continue;
+      const rel = new T3.Matrix4().multiplyMatrices(inv, m.matrixWorld); let ch = false;
+      for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); P.setFromMatrixPosition(M).applyMatrix4(rel); const dy = drop.get(key(P.x, P.z)); if (dy === undefined) continue; M.elements[13] -= dy; m.setMatrixAt(i, M); ch = true; }
+      if (ch) m.instanceMatrix.needsUpdate = true;
+    }
+    world.settled = n; return n;
+  }
   function trimUploads() {
     scene.traverseVisible(o => {
       if (!o.isInstancedMesh) return;
@@ -651,7 +737,7 @@
         for (const l of csm.lights) { l.shadow.camera.near = 1; l.shadow.camera.far = 80 + 2.5 * mf; l.shadow.camera.updateProjectionMatrix(); }
       }
     }
-    trimUploads();
+    clearTick(); trimUploads();
     if (window.V3D_PERF && R3.shadowMap.enabled) V3D_PERF.syncShadowLayers(csm && csm.lights ? [sun, ...csm.lights] : [sun]);   // the shadow proxies' layer (perf3d.js)
     AIR.n.value = scene.fog.near; AIR.f.value = scene.fog.far;                 // the aerial perspective's distances (section 2c)
     const dof = gfx.dof && CINE.focus > 0;
@@ -2150,7 +2236,7 @@
   const surfAt = (x, z) => SURF.size ? SURF.get(surfKey(Math.round(x / SURF_C), Math.round(z / SURF_C))) || 0 : 0;
   function hgtFoot(x, z) { return hgt(x, z) + (LES && !WSTAT ? surfAt(x + LES.ox, z + LES.oy) : surfAt(x, z)); }
   // Kit for country.js (the props and the country round the map, built at load time; filled in by that file).
-  const KIT = window.V3D_KIT = { surf: (x, z, y) => surfPut(x, z, y - hgtW(x, z)), ANIM, SKY, skyColor, hemi, T3, piece, merge, box, cyl, col, MAT, hgt: (x, z) => hgtW(x, z), seeded: (s) => seeded(s), paint: null, build: null, farTrees: null };
+  const KIT = window.V3D_KIT = { clear: CLEAR_API, surf: (x, z, y) => surfPut(x, z, y - hgtW(x, z)), ANIM, SKY, skyColor, hemi, T3, piece, merge, box, cyl, col, MAT, hgt: (x, z) => hgtW(x, z), seeded: (s) => seeded(s), paint: null, build: null, farTrees: null };
   function rectOf(poly) {                                                     // an oriented rectangle round a polygon, along its first edge
     const a = Math.atan2(poly[1][1] - poly[0][1], poly[1][0] - poly[0][0]), c = Math.cos(a), s = Math.sin(a);
     let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
@@ -2507,8 +2593,9 @@
 
   function buildWorld(L0) {
     const LP = L0 && L0.at && window.LESSONS3D ? LESSONS3D.place(L0) : null, L = LP || L0;
+    CLEARS.delete('houses'); CLEARS.delete('forts'); CLR_LIST = null;        // the old world's claims go with it (KIT.clear; the new houses and forts claim theirs)
     WSTAT++;
-    try { buildWorldIn(L0, L, LP); } finally { WSTAT--; }
+    try { buildWorldIn(L0, L, LP); settleScenery(); } finally { WSTAT--; }
   }
   function buildWorldIn(L0, L, LP) {
     LES = null; SURF.clear();
@@ -2741,7 +2828,7 @@
       bushes.forEach(([x, y]) => {
         const r = 0.75 + R() * 0.3, ex = R(), ey = R() * 6, ez = R(), c = HG[Math.floor(R() * 3) + (Math.abs(Math.floor(x * 3.7 + y * 1.3)) % 3 === 0 ? 2 : 0)];
         const n = Math.sin(x * 0.13 + y * 0.07) * Math.sin(y * 0.11 - x * 0.05), tall = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1 < 0.08;
-        const h = (1.0 + 0.32 * (n + 1) + (tall ? 0.55 : 0)) * (0.9 + r * 0.2), w = r * (1.2 + 0.3 * ((n + 1) / 2)), bz = BANK ? 0.25 + 0.1 * (Math.sin(x * 0.21 + y * 0.17) + 1) : 0;
+        const h = (1.0 + 0.32 * (n + 1) + (tall ? 0.55 : 0)) * (0.9 + r * 0.2), w = r * (1.2 + 0.3 * ((n + 1) / 2)), bz = 0;   // (owner, 16 December 2026) never lifted onto forest3d's bank: where the bank is left out (a gate, a road, a fort) a lifted hedge floated 0.3 m; on the bank its foot is buried, which is not seen
         const k = Math.floor(x / CH) + ',' + Math.floor(y / CH); if (!cells.has(k)) cells.set(k, []);
         cells.get(k).push([_m4.compose(_v.set(x, hgt(x, y) - 0.1 + bz, y), _q.setFromEuler(_e.set((ex - 0.5) * 0.2, ey, (ez - 0.5) * 0.2)), _s.set(w, h, w)).clone(), col(c)]);
       });

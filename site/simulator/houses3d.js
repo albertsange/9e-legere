@@ -1802,6 +1802,10 @@
     const inside = (t, x, y, m) => { const dx = x - t.o.x, dy = y - t.o.y, u = dx * t.e[0] + dy * t.e[1], v = -dx * t.e[1] + dy * t.e[0]; return Math.abs(u) <= t.hw + m && Math.abs(v) <= t.hh + m; };
     let n = 0;
     FREE = freeGround(T, grid, cell, inside, roads, inFort, forts);
+    // (owner, 16 December 2026) the ground the houses take, for web3d.js KIT.clear: no tree or bush of the scenery is
+    // drawn through a roof or a wall, whatever builder placed it
+    OCC = (x, y, m = 0) => { const i0 = Math.floor(x / cell), j0 = Math.floor(y / cell); for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (const t of grid.get(K(i, j)) || []) if (inside(t, x, y, m)) return true; return false; };
+    if (window.V3D_KIT && V3D_KIT.clear) V3D_KIT.clear.add('houses', (x, y) => OCC(x, y, 0.6));
     for (const t of T) if (t.H.kind === 'church') linkChurch(t, roadD);
     for (const t of T) {
       const H = t.H; if (H.kind === 'barn' || H.kind === 'ruin' || H.kind === 'church') continue;
@@ -1860,7 +1864,7 @@
   // What the view may put on the ground round the houses (churchyards, gardens, the street's things): never on a road
   // or a street (with its verge), in a river, across a fence, a hedge or a wall line, in another house, on a square,
   // a post, a stop, a sign or a prop of the level, in a camp, by a mill, or on a fortress's works. free(x, y, m, self).
-  let FREE = null;
+  let FREE = null, OCC = null;
   function segGrid(lines, C) {                                               // [[pts, hw]] in C m cells
     const G = new Map();
     for (const [L, hw] of lines) for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], pad = hw + 4;
@@ -2159,5 +2163,5 @@
     const G = A.geometry(); DRY.set(key, G); return G.clone();
   }
 
-  window.V3D_HOUSES = { tentGeo, drystoneGeo, begin, make, full, all, link, tick, nest, plan, millParts, mills: () => MILLS.map(m => Object.assign({}, m)), free: (x, y, m, self) => FREE ? FREE(x, y, m, self) : true, buildGeometry, rng, seedOf, MIX, get stats() { return Object.assign({ live: live.length, queue: queue.length }, STATS); }, set near(v) { NEAR = v; }, set budget(v) { budgetMs = v; } };
+  window.V3D_HOUSES = { tentGeo, drystoneGeo, begin, make, full, all, link, tick, nest, plan, millParts, mills: () => MILLS.map(m => Object.assign({}, m)), free: (x, y, m, self) => FREE ? FREE(x, y, m, self) : true, occupied: (x, y, m) => OCC ? OCC(x, y, m) : false, buildGeometry, rng, seedOf, MIX, get stats() { return Object.assign({ live: live.length, queue: queue.length }, STATS); }, set near(v) { NEAR = v; }, set budget(v) { budgetMs = v; } };
 })();

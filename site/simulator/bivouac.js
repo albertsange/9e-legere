@@ -169,6 +169,12 @@
     B.obst = [];
     for (const p of B.stacks) B.obst.push({ x: p.x, y: p.y, own: null });
     for (const F of B.fires) B.obst.push({ x: F.x, y: F.y, own: null }, { x: F.x + s[0] * 3.1 + f[0] * 0.5, y: F.y + s[1] * 3.1 + f[1] * 0.5, own: null }, { x: F.x + s[0] * 3.1 - f[0] * 0.5, y: F.y + s[1] * 3.1 - f[1] * 0.5, own: null });
+    // (owner, 16 December 2026: bushes and trees drawn through the tents' canvas, «arbres i arbustos flotant») the camp's
+    // ground is cleared of the scenery's vegetation while it stands (web3d.js KIT.clear): every tent, fire, stack, cart
+    // and the officers' tent, with their reach
+    if (window.V3D_KIT.clear) { const seen = new Set(), C = [];
+      for (const m of B.meshes) { const k = Math.round(m.position.x * 2) + ',' + Math.round(m.position.z * 2); if (seen.has(k)) continue; seen.add(k); C.push([m.position.x, m.position.z, 2.4]); }
+      V3D_KIT.clear.add('bivouac', C); }
     say('biberon_assenyala', 'Halte! Formez les faisceaux! Acamparem aquí, al costat del camí.', 4500);
     return true;
   }
@@ -381,6 +387,7 @@
   function cleanup() {
     if (!B) return;
     for (const m of B.meshes) { m.visible = false; if (m.parent) m.parent.remove(m); }
+    if (window.V3D_KIT && V3D_KIT.clear) V3D_KIT.clear.remove('bivouac');      // the vegetation comes back with the camp struck
     if (GEO) for (const L of GEO.lights) L.intensity = 0;
     if (level === B.level && level.musket === false) level.musket = B.musket0;
     B = null;
