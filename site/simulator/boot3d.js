@@ -4,7 +4,7 @@
 // window.THREE (with THREE.TSL, the node shading language) and window.V3D_R3, and then loads the classic view
 // scripts in their former order, so that the rest of the game is unchanged. The web game in index.html runs before
 // this module; its 2D drawing is replaced only once web3d.js has loaded, as before.
-// Hidden test switch: «?webgl» in the address forces the WebGL2 backend.
+// Hidden test switches: «?webgl» in the address forces the WebGL2 backend; «?no3d» (local copy only) shows the no-3D message.
 //
 // Loading on demand (3 December 2026, docs/WEB3D_PERFORMANCE.md): the minified build of three.js is used (the same
 // code, a third of the download; pinned in the import map of index.html), every script is requested with «?v=» and the game's version (so that the service
@@ -21,9 +21,14 @@ const VER = typeof GAME_VERSION === 'string' ? '?v=' + GAME_VERSION : '';
 const ADDONS = { ao: 'three/addons/tsl/display/GTAONode.js', bloom: 'three/addons/tsl/display/BloomNode.js',
   dof: 'three/addons/tsl/display/DepthOfFieldNode.js', csm: 'three/addons/csm/CSMShadowNode.js' };
 
-try {
-  const T = await import('three/webgpu');
+// Before the public beta (owner, 2026-12-16): if three.js cannot be downloaded, or the browser has neither WebGPU nor
+// WebGL2, fail.js shows the player why and what to try, and the view scripts are not loaded (they all need the 3D view).
+let T3 = null;
+try { T3 = await import('three/webgpu'); } catch (e) { if (window.GAME_FAIL) GAME_FAIL.show('load', e); }
+if (T3) try {
+  const T = T3;
   const forceWebGL = /[?&]webgl\b/.test(location.search);
+  if (window.DEV_HOST && /[?&]no3d\b/.test(location.search)) throw new Error('no3d test switch');
   const R = new T.WebGPURenderer({ antialias: true, powerPreference: 'high-performance', forceWebGL });
   await R.init();
   window.THREE = T;
@@ -50,8 +55,10 @@ try {
     };
   }
 } catch (e) {
-  console.warn('web3d: three.js could not start (' + (e && e.message) + '); the 2D view is kept.');
+  console.warn('web3d: three.js could not start (' + (e && e.message) + ').');
+  if (window.GAME_FAIL) GAME_FAIL.show('no3d', e);
 }
+if (!window.V3D_R3) await new Promise(() => {});   // no 3D view: the message of fail.js stays and nothing else is loaded
 
 const src = s => new Promise(res => {
   const el = document.createElement('script');
