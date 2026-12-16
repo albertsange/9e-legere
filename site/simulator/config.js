@@ -8,7 +8,7 @@
   'use strict';
   const pop = document.querySelector('#sideSet .pop');
   if (!pop) return;
-  const TABS = [['audio', 'Àudio'], ['gfx', 'Gràfics'], ['veu', 'Veu'], ['idioma', 'Idioma']];
+  const TABS = [['audio', 'Àudio'], ['gfx', 'Gràfics'], ['veu', 'Veu'], ['idioma', 'Idioma'], ['priv', 'Privacitat']];
   const TAB_KEY = 'web3d.cfgTab';
 
   const css = `
@@ -30,7 +30,15 @@
     padding:14px 2px 2px;flex:1;min-height:0;font-size:15px;color:var(--ink)}
   #cfg3 .pop>[data-tab]{display:none}
   #cfg3[data-tab="audio"] .pop>[data-tab="audio"],#cfg3[data-tab="gfx"] .pop>[data-tab="gfx"],
-  #cfg3[data-tab="veu"] .pop>[data-tab="veu"],#cfg3[data-tab="idioma"] .pop>[data-tab="idioma"]{display:flex}
+  #cfg3[data-tab="veu"] .pop>[data-tab="veu"],#cfg3[data-tab="idioma"] .pop>[data-tab="idioma"],#cfg3[data-tab="priv"] .pop>[data-tab="priv"]{display:flex}
+  #cfg3 .pop>.priv3{flex-direction:column;gap:3px;font-size:14px;line-height:1.45}
+  #cfg3 .pop>.priv3 p{margin:0 0 6px;font-family:var(--body);font-size:15px}
+  #priv3{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:150;width:min(560px,calc(100vw - 24px));box-sizing:border-box;
+    display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--sheet);color:var(--ink);border:1px solid var(--line);
+    border-left:4px solid var(--bleu);border-radius:6px;box-shadow:0 10px 30px -10px rgba(20,30,60,.5);font:14px/1.4 var(--label)}
+  #priv3 p{margin:0;flex:1;font-family:var(--body);font-size:15px}
+  #priv3 button{flex:none;border:1px solid var(--bleu);border-radius:3px;padding:4px 12px;font:600 13px var(--label);cursor:pointer;background:var(--sheet);color:var(--bleu)}
+  #priv3 button.ok{background:var(--bleu);color:var(--on-bleu)}
   #cfg3 .pop>.gver{display:block;margin-top:auto;border-top:1px dashed var(--line);padding-top:8px;font-size:12px;color:var(--muted)}
   #cfg3 .pop label{display:flex;gap:10px;align-items:center;cursor:pointer;white-space:normal}
   #cfg3 .pop input{accent-color:var(--bleu)}
@@ -190,6 +198,25 @@
   const _su = soundUi;                                       // the mute buttons (title screen) change SFX.S.on as well
   soundUi = function () { const r = _su.apply(this, arguments); refresh(); return r; };
 
+  // ---- Privacitat (owner, 2026-12-16, before the public beta): what the game keeps and what it sends ----
+  // Each title and paragraph is one plain text node, so the English of i18n/en.json replaces it whole.
+  const PRIV = [
+    ['Què es desa en aquest navegador', "El progrés, les opcions i, si fas servir la veu, les teves plantilles de veu es desen només en aquest navegador. No hi ha cookies de publicitat ni de seguiment, ni cap eina d'analítica."],
+    ['Amb sessió iniciada', "Si has iniciat sessió a la web del 9e, el joc desa al teu compte els nivells superats i les pronunciacions apreses, i envia les teves puntuacions al rànquing, on els altres jugadors amb sessió veuen el teu nom de guerre."],
+    ['La veu', "El micròfon només s'obre quan actives el mode de veu. Amb el motor local, l'àudio no surt del navegador. Amb el motor de Google, el navegador envia l'àudio al servei de Google."],
+    ['Dades de veu compartides', "Per defecte no s'envia res. Si actives Compartir dades anònimes (Configuració → Veu), el joc envia el text que sent i què n'entén, el nivell i un identificador de sessió aleatori, mai l'àudio, i afegeix les pronunciacions apreses al diccionari comú."],
+    ['Altres serveis', "El joc baixa les fonts de Google Fonts, les biblioteques de jsDelivr, i les traduccions i el model de veu de Supabase o de GitHub. Com passa amb qualsevol web, aquests servidors veuen la teva adreça IP."],
+    ['Esborrar les dades', "Configuració → Veu → Oblidar esborra la veu apresa. Per esborrar-ho tot d'aquest navegador, esborra les dades del lloc a la configuració del navegador. Per esborrar les dades del teu compte, escriu al 9e Léger a través de la seva web."]
+  ];
+  {
+    const box = document.createElement('div'); box.className = 'priv3'; box.dataset.tab = 'priv';
+    for (const [t, x] of PRIV) {
+      const h = document.createElement('div'); h.className = 'sec3'; h.textContent = t; box.appendChild(h);
+      const q = document.createElement('p'); q.textContent = x; box.appendChild(q);
+    }
+    pop.insertBefore(box, pop.querySelector(':scope > .gver'));
+  }
+
   // ---- tabs, open and close ----
   function setTab(t) {
     if (!TABS.some(([k]) => k === t)) t = 'audio';
@@ -217,6 +244,21 @@
     e.preventDefault(); e.stopImmediatePropagation();
   }, true);
   window.CFG3 = { open, close, isOpen };
+
+  // The first visit: a short notice at the bottom, until the player closes it (localStorage «9ePrivacy»).
+  const PRIV_KEY = '9ePrivacy', PRIV_V = '1';
+  let seen = false; try { seen = localStorage.getItem(PRIV_KEY) === PRIV_V; } catch (e) { /* private window */ }
+  if (!seen) {
+    const n = document.createElement('div'); n.id = 'priv3'; n.setAttribute('role', 'region'); n.setAttribute('aria-label', 'Privacitat');
+    const t = document.createElement('p');
+    t.textContent = "El joc desa el teu progrés en aquest navegador i no fa servir cookies de seguiment. La veu només s'activa si tu la tries.";
+    const more = document.createElement('button'); more.type = 'button'; more.textContent = 'Més informació';
+    const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'ok'; ok.textContent = "D'acord";
+    const done = () => { n.remove(); try { localStorage.setItem(PRIV_KEY, PRIV_V); } catch (e) { /* private window */ } };
+    more.onclick = () => { done(); open('priv'); };
+    ok.onclick = done;
+    n.append(t, more, ok); document.body.appendChild(n);
+  }
 
   // ---- where it opens: the side menu and the title screen ----
   const pn = document.querySelector('#side .pn');

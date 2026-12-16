@@ -616,7 +616,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.11.12';
+const GAME_VERSION = '1.11.13';
 /* =====================================================================
    MapKit — llibreria d'assets cartogràfics per a 9e Simulator
    Estil: full topogràfic anglès de 6 polzades (Ordnance Survey, c. 1880–1900):
@@ -5059,7 +5059,7 @@ let autoStepT = 0;
 // · Aprèn com parla el jugador: correccions d'un clic, calibratge a la «sala d'instrucció», i (si el joc està publicat amb base de dades)
 //   un diccionari compartit entre tots els jugadors. També es pot exportar i importar.
 const VOICE = { on: false, rec: null, running: false, tested: false, seg: {}, interim: '', state: '', failT: 0, lastFail: null,
-  learn: { phr: {}, ex: {} }, shared: { phr: {}, ex: {} }, opt: { mode: 'cont', vol: true, log: false, tele: true, engine: '' }, log: [], recentExec: null, ptt: false, db: false, loading: false };
+  learn: { phr: {}, ex: {} }, shared: { phr: {}, ex: {} }, opt: { mode: 'cont', vol: true, log: false, tele: false, teleV: 2, engine: '' }, log: [], recentExec: null, ptt: false, db: false, loading: false };
 // Connexió amb Supabase (la mateixa de la web: si el joc s'obre dins la web, agafa window.APP_CONFIG) i fonts del motor local Vosk
 // GAME_VERSION is declared at the top of the first script, so that the version check reads only the head of the page.
 const CFG = Object.assign({
@@ -5084,7 +5084,7 @@ function vLearnNorm(L) {
   for (const h of Object.keys(L.ex || {})) L.ex[h] = vKeyNorm(L.ex[h]);
   return L;
 }
-try { const v = store.get(SK.voice); if (v) { VOICE.learn = vLearnNorm(Object.assign(VOICE.learn, v.learn || {})); VOICE.want = !!v.want; Object.assign(VOICE.opt, v.opt || {}); if (VOICE.opt.engineV !== 2) { VOICE.opt.engine = ''; VOICE.opt.engineV = 2; } } } catch (e) {}
+try { const v = store.get(SK.voice); if (v) { VOICE.learn = vLearnNorm(Object.assign(VOICE.learn, v.learn || {})); VOICE.want = !!v.want; Object.assign(VOICE.opt, v.opt || {}); if (VOICE.opt.engineV !== 2) { VOICE.opt.engine = ''; VOICE.opt.engineV = 2; } if (VOICE.opt.teleV !== 2) { VOICE.opt.tele = false; VOICE.opt.teleV = 2; } } } catch (e) {}   // 3D game (owner, 2026-12-16): sharing voice data is opt-in; the earlier default (on) is reset once
 function voiceSave(local) { store.set(SK.voice, { learn: VOICE.learn, want: VOICE.on, opt: VOICE.opt }); if (!local) progQueue(); }
 const webSpeechOk = () => !!(window.SpeechRecognition || window.webkitSpeechRecognition);
 const voskOk = () => !!(window.WebAssembly && (window.AudioContext || window.webkitAudioContext) && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
@@ -5678,7 +5678,7 @@ function vtView(kind, extra) {
     p.innerHTML = '<p>Amb el <b>mode de veu</b> cridaràs tu les ordres, en francès: primer la <b>veu preventiva</b> («En avant…») i després l\'<b>executiva</b> («…marche!»). La unitat executa en sentir l\'executiva.</p>' +
       '<ul><li>Quan el navegador ho demani, <b>dona permís</b> per fer servir el micròfon.</li>' +
       '<li>Hi ha dos motors. El de <b>Google</b> (Chrome o Edge) envia l\'àudio al seu servei i cal connexió. El <b>local</b> funciona dins del navegador, també a Firefox, i només coneix les paraules de les ordres; la primera vegada descarrega uns 40 MB.</li>' +
-      '<li>Per millorar el reconeixement, el joc envia de manera <b>anònima</b> el text que sent i què n\'entén (mai l\'àudio). Ho pots desactivar a les opcions de veu.</li></ul>' +
+      '<li>Per defecte no s\'envia res. Si a les opcions de veu actives <b>Compartir dades anònimes</b>, el joc envia el text que sent i què n\'entén (mai l\'àudio) per millorar el reconeixement.</li></ul>' +
       '<p>Motor: <label><input type="radio" name="vteng" value="web"' + (vEngine() === 'web' ? ' checked' : '') + (webSpeechOk() ? '' : ' disabled') + '> Google</label> &nbsp; <label><input type="radio" name="vteng" value="vosk"' + (vEngine() === 'vosk' ? ' checked' : '') + (voskOk() ? '' : ' disabled') + '> Local</label></p>' +
       '<p>Primer fem una prova curta.</p>';
     p.querySelectorAll('input[name=vteng]').forEach(i => i.onchange = () => setVoiceEngine(i.value));
@@ -8008,7 +8008,7 @@ requestAnimationFrame(t => { last = t; loop(t); });
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.11.12"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.11.13"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.
