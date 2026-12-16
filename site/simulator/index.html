@@ -19,8 +19,9 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
   if (window.speechSynthesis) { speechSynthesis.cancel(); speechSynthesis.speak = () => {}; }
 })();
 </script>
-<script src="fail.js?v=1.11.21"></script>
-<script src="account.js?v=1.11.21"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('web3d.theme') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }</script>   <!-- the theme, before the boot check is drawn (ui.js sets it again) -->
+<script src="fail.js?v=1.11.22"></script>
+<script src="account.js?v=1.11.22"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>9e Simulator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -449,20 +450,27 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
   #news .zoom.on{display:flex;} #news .zoom img{max-width:96vw;max-height:94vh;border-radius:8px;}
   :root[data-theme="dark"] #news .card{background:#1d2230;color:#e8e4da;} :root[data-theme="dark"] #news h3{color:#9fb6ef;} :root[data-theme="dark"] #news .ey{color:#e88;}
   #news .row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;}
-  #boot{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:var(--paper,#f5f3ee);transition:opacity .4s;}
+  /* the boot check, in the glass of the 3D port's interface (owner, 16 December 2026: every window as the order bar); the theme is
+     read in the head before any style (the tokens of ui.js are not loaded yet, so the two themes' colours are written here) */
+  #boot{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;transition:opacity .4s;
+    --bg:radial-gradient(ellipse at 50% 35%,#1c2333,#0c0f16 70%);--bf:rgba(14,19,32,.72);--be:rgba(227,193,114,.55);--bt:#f4f1e8;--btm:#a9b0bf;--ba:#e3c172;--bok:#93c47d;--bwarn:#ff9d8f;--btr:rgba(255,255,255,.12);--bi:#1b2030;
+    background:var(--bg);font-family:"Barlow Semi Condensed","Avenir Next Condensed","Arial Narrow",sans-serif;}
+  :root[data-theme="light"] #boot{--bg:radial-gradient(ellipse at 50% 35%,#f4f2ea,#dcd8cb 75%);--bf:rgba(251,250,246,.80);--be:rgba(31,58,120,.38);--bt:#1b2233;--btm:#5a6275;--ba:#1f3a78;--bok:#2e7d32;--bwarn:#b3261e;--btr:rgba(27,34,51,.12);--bi:#ffffff;}
   #boot.out{opacity:0;pointer-events:none;}
-  #boot .bw{width:min(460px,92vw);}
-  #boot .bt{font-family:var(--display);font-size:2.6rem;color:var(--bleu);line-height:1;}
+  #boot .bw{width:min(460px,92vw);box-sizing:border-box;padding:22px 26px 18px;background:var(--bf);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid var(--be);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.32);}
+  #boot .bt{font-family:"Cormorant Garamond","Hoefler Text",Georgia,serif;font-style:italic;font-weight:600;font-size:2.6rem;color:var(--ba);line-height:1;}
   #boot .bt sup{font-size:.55em;}
-  #boot .bv{font-family:var(--label);letter-spacing:.08em;text-transform:uppercase;font-size:13px;color:var(--muted);margin:6px 0 18px;}
+  #boot .bv{font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:12px;color:var(--btm);margin:6px 0 16px;}
   #boot .bl{list-style:none;margin:0 0 14px;padding:0;}
-  #boot .bl li{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:16px;color:var(--ink);}
-  #boot .bl li b{font-weight:400;color:var(--bleu);}
-  #boot .bl li span{text-align:right;color:var(--muted);}
-  #boot .bl li.ok span{color:var(--chasseur);} #boot .bl li.warn span{color:var(--ecarlate);}
-  #boot .bbar{height:10px;background:var(--quote-bg);border-radius:5px;overflow:hidden;}
-  #boot .bbar i{display:block;height:100%;width:0;background:var(--chasseur);transition:width .25s;}
+  #boot .bl li{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px solid var(--btr);font-size:16px;font-weight:500;color:var(--bt);}
+  #boot .bl li b{font-weight:600;color:var(--bt);}
+  #boot .bl li span{text-align:right;color:var(--btm);}
+  #boot .bl li.ok span{color:var(--bok);} #boot .bl li.warn span{color:var(--bwarn);}
+  #boot .bbar{height:6px;background:var(--btr);border-radius:3px;overflow:hidden;}
+  #boot .bbar i{display:block;height:100%;width:0;background:var(--ba);transition:width .25s;}
   #boot .bbtns{display:flex;gap:8px;justify-content:flex-end;padding-top:14px;min-height:44px;}
+  #boot .bbtns button{font:700 13px "Barlow Semi Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;border-radius:8px;padding:6px 14px;cursor:pointer;background:rgba(255,255,255,.07);color:var(--bt);border:1px solid var(--btr);}
+  #boot .bbtns .btn-main{background:var(--ba);color:var(--bi);border-color:var(--ba);}
   #vload{position:fixed;inset:0;z-index:130;display:none;align-items:center;justify-content:center;background:rgba(20,30,60,.55);padding:16px;}
   #vload.show{display:flex;}
   #vload .card{width:min(520px,100%);background:var(--sheet);border:1px solid var(--line);border-top:4px solid var(--ecarlate);border-radius:6px;padding:16px 18px;box-shadow:0 14px 40px rgba(10,15,40,.35);}
@@ -618,7 +626,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.11.21';
+const GAME_VERSION = '1.11.22';
 // The checks' shortcuts in the address (#nivell10, #mon, ?campok, ?awake=…) and the open levels work only on a local
 // copy (owner, 2026-12-16, before the public beta); the published game ignores them.
 window.DEV_HOST = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
@@ -1232,10 +1240,11 @@ function i18nApply() {                                 // aplica l'idioma actual
 setInterval(() => { for (const el of I18N.tracked) if (!el.isConnected) I18N.tracked.delete(el); }, 5000);
 if (I18N.lang !== 'ca') i18nCached();                  // si ja hi ha una traducció desada, la interfície es construeix ja traduïda
 
-const AV={serios:'img/av/serios.webp',assenyala:'img/av/assenyala.webp',crida:'img/av/crida.webp',aprova:'img/av/aprova.webp',decebut:'img/av/decebut.webp',saluda:'img/av/saluda.webp',pensa:'img/av/pensa.webp',alerta:'img/av/alerta.webp',mapa:'img/av/mapa.webp',louis:'img/av/lp/louis.webp',lefon:'img/av/lp/lefon.webp',lejay:'img/av/lp/lejay.webp'};
-// Biberon (the chasseur who tells the 9e's story between levels). The low-poly portraits of img/av/lp (owner, 15 December
-// 2026) stand for Biberon, Louis, Lefon and Le Jay in the 3D port; Biberon's three poses share the one portrait, so that a
-// talk never mixes two styles. Le Jay's drawn poses of the web game (serios, crida, ...) stay as they are.
+const AV = {}; for (const k of ['serios', 'assenyala', 'crida', 'aprova', 'decebut', 'saluda', 'pensa', 'alerta', 'mapa', 'lejay']) AV[k] = 'img/av/lp/lejay.webp';
+Object.assign(AV, { louis: 'img/av/lp/louis.webp', lefon: 'img/av/lp/lefon.webp' });
+// The portraits of the 3D port are the low-poly ones of img/av/lp (owner, 15 and 16 December 2026: no drawing anywhere):
+// Biberon, Louis, Lefon and Le Jay. Le Jay's poses of the web game (serios, crida, ...) and Biberon's three poses share each
+// man's one portrait, so that a talk never mixes two styles; the pose names stay for the voice lines.
 Object.assign(AV, { biberon: 'img/av/lp/biberon.webp', biberon_assenyala: 'img/av/lp/biberon.webp', biberon_somriu: 'img/av/lp/biberon.webp' });
 // ---------- Escala i constants (1 casella = 1 metre) ----------
 const PANEL_H = 170;           // alçada del tauler inferior, en píxels (ha de coincidir amb el CSS)
@@ -7956,6 +7965,10 @@ async function bootGame(dicP) {
   const wait = 400 - (performance.now() - t0); if (wait > 0) await new Promise(r => setTimeout(r, wait));
   try { sessionStorage.removeItem(SK.reload); } catch (e) {}
   syncVoiceOpts(); updVoiceTitle();
+  // in the 3D port the boot check stays until the title is drawn over the 3D view (or the no-3D notice shows), so that the web's
+  // own title page does not show for a moment between the two (owner, 16 December 2026: every screen in the one style)
+  await upTo(new Promise(r => { const ok = () => document.body.classList.contains('cine') || document.getElementById('gfail');
+    if (ok()) return r(); const iv = setInterval(() => { if (ok()) { clearInterval(iv); r(); } }, 100); }), 8000);
   el.classList.add('out'); setTimeout(() => { el.remove(); MUSIC.sync(); }, 500);
 }
 const dicP = vShareInit();
@@ -7980,7 +7993,7 @@ requestAnimationFrame(t => { last = t; loop(t); });
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.11.21"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.11.22"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.

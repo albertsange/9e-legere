@@ -26,18 +26,26 @@
     crash: 'Something went wrong. If the game stops responding, reload it: your saved progress is kept.',
     reload: 'Reload', copy: 'Copy details', copied: 'Copied', close: 'Close'
   };
+  // in the glass of the order bar, as every other window (owner, 16 December 2026); the glass's tokens come from ui.js, which
+  // may never load here, so both themes' colours are written in (the theme is set in the page's head)
   const css = `
-  #gfail{position:fixed;inset:0;z-index:400;display:flex;align-items:center;justify-content:center;background:var(--paper,#f5f3ee);color:var(--ink,#1d2433)}
-  #gfail .w{width:min(520px,90vw);font:17px/1.5 var(--body,Georgia,serif)}
-  #gfail h2{font:400 1.9rem var(--display,Georgia,serif);color:var(--bleu,#24356b);margin:0 0 .6rem}
+  #gfail,#gcrash{--bf:rgba(14,19,32,.78);--be:rgba(227,193,114,.55);--bt:#f4f1e8;--btm:#a9b0bf;--ba:#e3c172;--bi:#1b2030;--bc:rgba(255,255,255,.07);--bce:rgba(255,255,255,.15);--bch:rgba(227,193,114,.20);
+    font-family:"Barlow Semi Condensed","Avenir Next Condensed","Arial Narrow",sans-serif;color:var(--bt)}
+  :root[data-theme="light"] #gfail,:root[data-theme="light"] #gcrash{--bf:rgba(251,250,246,.86);--be:rgba(31,58,120,.38);--bt:#1b2233;--btm:#5a6275;--ba:#1f3a78;--bi:#fff;--bc:rgba(255,255,255,.72);--bce:rgba(27,34,51,.16);--bch:rgba(31,58,120,.12)}
+  #gfail{position:fixed;inset:0;z-index:400;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 35%,#1c2333,#0c0f16 70%)}
+  :root[data-theme="light"] #gfail{background:radial-gradient(ellipse at 50% 35%,#f4f2ea,#dcd8cb 75%)}
+  #gfail .w{width:min(520px,90vw);box-sizing:border-box;padding:24px 28px 20px;font-size:17px;font-weight:500;line-height:1.5;background:var(--bf);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+    border:1px solid var(--be);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.32)}
+  #gfail h2{font:italic 600 2rem "Cormorant Garamond","Hoefler Text",Georgia,serif;color:var(--ba);margin:0 0 .6rem}
   #gfail p{margin:0 0 1.1rem}
   #gcrash{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:400;width:min(560px,calc(100vw - 24px));box-sizing:border-box;display:flex;align-items:center;gap:10px;
-    padding:10px 14px;background:var(--sheet,#fff);color:var(--ink,#1d2433);border:1px solid var(--line,#ccc);border-left:4px solid #b03a2e;border-radius:6px;
-    box-shadow:0 10px 30px -10px rgba(20,30,60,.5);font:15px/1.4 var(--body,Georgia,serif)}
+    padding:10px 14px;background:var(--bf);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid var(--be);border-radius:12px;
+    box-shadow:0 8px 28px rgba(0,0,0,.32);font-size:15px;font-weight:500;line-height:1.4}
   #gcrash p{margin:0;flex:1}
-  #gfail button,#gcrash button{flex:none;border:1px solid var(--bleu,#24356b);border-radius:3px;padding:5px 12px;font:600 13px var(--label,sans-serif);cursor:pointer;background:var(--sheet,#fff);color:var(--bleu,#24356b);margin-right:6px}
-  #gfail button.main,#gcrash button.main{background:var(--bleu,#24356b);color:var(--on-bleu,#fff)}
-  #gcrash .x{border:0;padding:2px 6px;font-size:16px;color:var(--muted,#777);margin:0}`;
+  #gfail button,#gcrash button{flex:none;border:1px solid var(--bce);border-radius:8px;padding:5px 12px;font-family:inherit;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;background:var(--bc);color:var(--bt);margin-right:6px}
+  #gfail button:hover,#gcrash button:hover{background:var(--bch);border-color:var(--ba)}
+  #gfail button.main,#gcrash button.main{background:var(--ba);color:var(--bi);border-color:var(--ba)}
+  #gcrash .x{border:0;background:none;padding:2px 6px;font-size:16px;color:var(--btm);margin:0}`;
   let styled = false;
   const style = () => { if (styled) return; styled = true; const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s); };
   const el = (tag, txt, cls) => { const n = document.createElement(tag); if (txt) n.textContent = txt; if (cls) n.className = cls; return n; };

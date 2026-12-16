@@ -40,11 +40,7 @@
   };
   const icon = n => '<svg class="i" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + (ICON[n] ? ICON[n]() : '') + '</svg>';
 
-  // ---------- the portraits of the country people (no picture files: a bust drawn by role) ----------
-  const ROLE_LOOK = {
-    farmer: ['#8b6a3e', 'hat'], walker: ['#5d6f8c', 'cap'], washer: ['#7d8f9a', 'scarf'], priest: ['#2e2e36', 'priest'], child: ['#a3794d', 'none'],
-    refugee: ['#6d6255', 'scarf'], keeper: ['#7a5a3a', 'cap'], carter: ['#6b5232', 'hat'], soldier: ['#2a3f73', 'shako']
-  };
+  // ---------- the portraits of the country people (only low-poly pictures; owner, 16 December 2026: no drawing anywhere) ----------
   // the low-poly portraits of the country people (img/people, owner 14 December 2026): two or three faces per kind and sex
   const FACES = { farmer: { m: ['farmer-m1', 'farmer-m2'], f: ['farmer-f1', 'farmer-f2'] }, walker: { m: ['walker-m1', 'walker-m2', 'walker-m3'], f: ['walker-f1', 'walker-f2', 'walker-f3'] },
     washer: { m: ['walker-m1'], f: ['washer-f1', 'washer-f2'] }, priest: { m: ['priest-m1', 'priest-m2'], f: ['walker-f2'] }, child: { m: ['child-m1'], f: ['child-f1'] },
@@ -52,27 +48,13 @@
   // the shopkeepers by trade (shops.js passes 'shop:<kind>')
   const SHOPFACE = { armourer: 'keeper-m2', cobbler: 'keeper-m2', tailor: 'walker-m1', baker: 'keeper-m1', tavern: 'keeper-m1', surgeon: 'walker-m3', cantiniere: 'keeper-m1' };
   const face = file => '<img src="img/people/' + file + '.webp" alt="" style="width:100%;height:100%;object-fit:cover;object-position:50% 22%;display:block">';
+  const face2 = src => '<img src="' + src + '" alt="" style="width:100%;height:100%;object-fit:cover;object-position:50% 22%;display:block">';
   function portrait(role, f, seed = 0) {
     if (role.startsWith('shop:')) { const k = role.slice(5); if (f) return face(k === 'tavern' || k === 'baker' || k === 'cantiniere' ? 'keeper-f1' : 'keeper-f2'); return face(SHOPFACE[k] || 'keeper-m1'); }
     const L = FACES[role] && FACES[role][f ? 'f' : 'm'];
     if (L) return face(L[Math.abs(seed | 0) % L.length]);
-    return drawn(role, f, seed);
-  }
-  function drawn(role, f, seed = 0) {
-    const [bg, hat0] = ROLE_LOOK[role] || ROLE_LOOK.walker, hat = f && hat0 === 'cap' ? 'scarf' : hat0;
-    const skin = ['#e9c4a0', '#dcb08a', '#f0d0b0', '#c99b76'][seed % 4], coat = f ? ['#8c3b3b', '#4f6b8a', '#6b7a3a', '#7a5a8a'][seed % 4] : ['#4a4a52', '#5a4632', '#3f5468', '#5d5a3a'][seed % 4];
-    let h = '<svg viewBox="0 0 80 80"><rect width="80" height="80" fill="' + bg + '"/><circle cx="40" cy="40" r="40" fill="rgba(255,255,255,.08)"/>';
-    h += '<path d="M10 80c2-17 14-25 30-25s28 8 30 25z" fill="' + coat + '"/>';
-    if (role === 'priest') h += '<path d="M36 56h8v6h-8z" fill="#fff"/>';
-    h += '<ellipse cx="40" cy="38" rx="13" ry="15" fill="' + skin + '"/>';
-    if (hat === 'hat') h += '<ellipse cx="40" cy="26" rx="22" ry="5" fill="#c9a45a"/><path d="M28 26c0-9 24-9 24 0z" fill="#d8b56a"/>';
-    else if (hat === 'cap') h += '<path d="M26 31c0-12 28-12 28 0c-6-3-22-3-28 0z" fill="#3a3a44"/>';
-    else if (hat === 'scarf') h += '<path d="M25 40c-2-18 32-18 30 0c-2-9-26-9-30 0z" fill="#e8e2d0"/><path d="M27 33l-4 13M53 33l4 13" stroke="#e8e2d0" stroke-width="4"/>';
-    else if (hat === 'priest') h += '<path d="M26 30c0-11 28-11 28 0z" fill="#1a1a20"/><ellipse cx="40" cy="30" rx="18" ry="3" fill="#1a1a20"/>';
-    else if (hat === 'shako') h += '<path d="M29 30V12h22v18z" fill="#1d2433"/><path d="M29 30h22" stroke="#c9a45a" stroke-width="2"/>';
-    else h += '<path d="M27 34c0-13 26-13 26 0c-4-6-22-6-26 0z" fill="#6b4a2a"/>';
-    h += '<circle cx="35" cy="39" r="1.6" fill="#2a2018"/><circle cx="45" cy="39" r="1.6" fill="#2a2018"/><path d="M36 46q4 2.5 8 0" stroke="#7a4a3a" stroke-width="1.4" fill="none"/>';
-    return h + '</svg>';
+    if (role === 'soldier') return face2('img/av/lp/' + ['lefon', 'biberon', 'louis'][Math.abs(seed | 0) % 3] + '.webp');
+    const W = FACES.walker[f ? 'f' : 'm']; return face(W[Math.abs(seed | 0) % W.length]);
   }
   const BIBERON = { name: 'Biberon', role: 'chasseur del 9e', img: 'img/av/lp/biberon.webp' };
 
