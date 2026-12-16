@@ -93,10 +93,12 @@
     tipI = dep ? 0 : Math.floor(Math.random() * TIPS.length); tip(tipI); clearInterval(tipT); tipT = setInterval(() => tip(++tipI), 6500);
     el.classList.remove('out'); el.classList.add('lon'); stage(dep ? 'Carregant el dipòsit…' : 'Carregant el país…', 0.08);
     requestAnimationFrame(watch);
+    if (typeof MUSIC !== 'undefined') MUSIC.sync();              // the menu's music plays while the world loads
   }
   function hide() {
     if (!on) return; on = false; clearInterval(tipT); LOG.push(['hide', Math.round(performance.now())]); stage('A punt', 1);
     el.classList.add('out'); setTimeout(() => { if (!on) el.classList.remove('lon', 'out'); }, 750);
+    if (typeof MUSIC !== 'undefined') MUSIC.sync();
   }
   // ready: the world's level is on, its ground is painted, and the view draws a few short frames in a row
   function watch(ts) {

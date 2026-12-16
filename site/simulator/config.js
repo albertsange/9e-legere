@@ -85,7 +85,7 @@
   const slider = (label, tip) => mk('<label class="vol3" title="' + tip + '"><span>' + label + '</span><input type="range" min="0" max="100" step="5"><output></output></label>', 'audio');
 
   // Àudio: all sounds · the music · the effects
-  const cbMusic = mk('<label title="La música del menú i la del tutorial"><input type="checkbox"><span>Música</span></label>', 'audio');
+  const cbMusic = mk('<label title="La música del joc: menús, nivells, marxa, combat i campament"><input type="checkbox"><span>Música</span></label>', 'audio');
   const volMusic = slider('Volum', 'Volum de la música');
   const volSfx = slider('Volum', 'Volum dels efectes: trets, passos, tambor, ordres');
   const at = cbOn ? cbOn.nextSibling : pop.firstChild;
@@ -221,7 +221,8 @@
   // ---- Crèdits (owner, 2026-12-16, before the public beta): who made the game and what it is made of ----
   // The origins and licences are documented in README.md («Credits»); the owner confirmed the music, the pictures and the name.
   const CREDITS = [
-    ['El joc', "Disseny, desenvolupament i música: Albert Sangenís, amb el 9e Régiment d'Infanterie Légère. Programat amb l'ajuda de Claude (Anthropic)."],
+    ['El joc', "Disseny i desenvolupament: Albert Sangenís, amb el 9e Régiment d'Infanterie Légère. Programat amb l'ajuda de Claude (Anthropic)."],
+    ['La música', "La cançó del 9e Régiment d'Infanterie Légère, arranjada per a quartet de corda, sona als menús i al campament. Les altres peces (nivells, món obert, marxa, combat, cinemàtiques, victòria i derrota), a la manera dels quartets de finals del segle XVIII, s'han generat amb IA (Suno) sota la direcció de l'autor."],
     ['La història', "La campanya segueix Incomparable. Napoleon's 9th Light Infantry Regiment, de T. E. Crowdy (Osprey, 2012). La instrucció segueix l'École du peloton del Reglament de 1791, a partir dels fulls de l'Asociación de Recreación Histórica «Batalla de Vitoria 1813». El fanion segueix el full de Kennedy i Chantelat. Els ciutadans s'inspiren en la fira de Lille de François Watteau (1785)."],
     ['La veu d\'en Biberon', "És la veu de Terry Crowdy, recreada amb el seu consentiment amb ElevenLabs."],
     ['Imatges, figures i sons', "Retrats, imatges de càrrega i objectes generats amb IA (Nano Banana i Gemini) sota la direcció de l'autor. Soldats i ciutadans modelats amb Tripo, sobre un esquelet de Mixamo. Cos base de les figures: Universal Base Characters de Quaternius (CC0). Textures del terra: Poly Haven (CC0). Sons d'ambient generats amb ElevenLabs; els efectes del joc es creen dins del navegador."],

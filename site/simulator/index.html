@@ -20,8 +20,8 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 })();
 </script>
 <script>try { document.documentElement.dataset.theme = localStorage.getItem('web3d.theme') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }</script>   <!-- the theme, before the boot check is drawn (ui.js sets it again) -->
-<script src="fail.js?v=1.11.22"></script>
-<script src="account.js?v=1.11.22"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
+<script src="fail.js?v=1.11.23"></script>
+<script src="account.js?v=1.11.23"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>9e Simulator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -626,7 +626,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.11.22';
+const GAME_VERSION = '1.11.23';
 // The checks' shortcuts in the address (#nivell10, #mon, ?campok, ?awake=…) and the open levels work only on a local
 // copy (owner, 2026-12-16, before the public beta); the published game ignores them.
 window.DEV_HOST = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
@@ -2806,6 +2806,7 @@ function enemyVolley(e, S, all) {
   if (!live.length) return;
   for (const v of live) { const d = Math.random() * T.escalf * (Math.random() < T.tardaP ? T.tardaK : 1); FX.push({ k: 'shot', x: v.x + Math.cos(e.h) * 1.25, y: v.y + Math.sin(e.h) * 1.25, a: e.h, t: -d }); SFX.shot(d); }
   SFX.rumble(0.08, T.escalf + 1.2);
+  if (typeof MUSIC !== 'undefined') MUSIC.fire();                              // the battle music (MUSIC)
   const r = hitMen(S, co.members, live.length / 20 * T.enPunteria * (1 - (e.supp || 0))), n = r.dead.length;
   for (const m of r.dead) killOwn(m);
   e.aimT = 0; lastKey = '';
@@ -4086,6 +4087,7 @@ function snapRestore() {                        // torna la unitat (i els enemic
 }
 // Mort de la unitat (obstacle, arbre, destrossada…): torna a l'últim punt de control i el capità Le Jay diu que ho tornem a provar
 function deathRetry(msg, delayMs) {
+  if (typeof MUSIC !== 'undefined' && (co.lost || (!level.interlude && ENEMY.length))) MUSIC.lost();   // the defeat stinger
   if (canRetry()) snapRestore(); else reset();
   showMsg(msg, 2800); setTimeout(() => reac('decebut', 'Ho tornem a provar, chasseur.', 3200), 150);
 }
@@ -7619,52 +7621,137 @@ async function rankLoad() {
 }
 // ---- Música del menú: en bucle des que acaba la càrrega fins que entres en un nivell (fosa suau al sortir; torna en tornar al menú) ----
 const MUSIC = (() => {
-  // Two tracks: the menu's, and the tutorial's (the 3D game, owner 2026-12-01: the song plays in a loop and softly while a
-  // tutorial level is being played). SFX.S.music switches the music off and SFX.S.musicVol scales it (Configuració → Àudio).
-  // Each track is Opus (Ogg) first and MP3 second: a browser that cannot decode the Opus file (older Safari) takes the MP3.
-  const TR = { menu: { url: ['audio/menu.ogg', 'audio/menu.mp3'], vol: 0.45 }, tut: { url: ['audio/tutorial.ogg', 'audio/tutorial.mp3'], vol: 0.35 } };
-  const FADE_IN = 1.8, FADE_OUT = 3;
-  let ac = null, out = null, want = null;
+  // The game's music (owner, 16 December 2026): a classical-era string quartet everywhere. The menu's is the owner's
+  // re-enactment group's song arranged for quartet; the camp's is the same song, slower and muted; the other pieces are
+  // period-style quartets generated with Suno under the owner's direction (README, "Music").
+  // One state at a time, chosen by pick(), in this order:
+  //   menu    every screen outside a level, the start-up screen and the open world's loading screen (loading.js)
+  //   cinema  a cinematic in a level (the campaign's flyover V3D_CTX, the tutorial's closing scene V3D_STORY, a viewpoint V3D_VISTA)
+  //   camp    while the company bivouacs (bivouac.js) or stands at ease (Repos, interlude.js)
+  //   battle  in a level with enemies still fighting, from the first volley (ours or theirs) until 20 s after the last
+  //   march   on a walk or in the open world while the column marches (and 6 s after it halts)
+  //   world   on a walk or in the open world otherwise: calm pieces with long silences between them
+  //   level   in a tutorial or campaign level (not the free mode)
+  // A looped state (menu, camp) plays one piece without end; the others play their pieces one after another in a random
+  // order that never repeats the last, with the state's silence between them. A state change fades the old piece out
+  // (3 s) and the new one in. Short stingers play over the music, which dips under them: the victory when a level is won
+  // or a walk arrives, the defeat when the company is destroyed or a battle level must be retried. The music dips while
+  // Biberon speaks (podcast.js) and falls silent while the men sing on the march (interlude.js).
+  // SFX.S.music switches the music off and SFX.S.musicVol scales it (Configuració → Àudio).
+  // Each piece is Opus (Ogg) first and MP3 second (older Safari takes the MP3), loaded only when it is first wanted.
+  const P = {}, piece = (k, vol) => (P[k] = { url: ['audio/' + k + '.ogg', 'audio/' + k + '.mp3'], vol });
+  piece('menu', 0.45); piece('camp', 0.4);
+  for (const k of ['level1', 'level2', 'march1', 'march2', 'battle1', 'battle2', 'cinema1', 'cinema2']) piece(k, 0.4);
+  piece('world1', 0.3); piece('world2', 0.3); piece('victory', 0.55); piece('defeat', 0.55);
+  const ST = {
+    menu: { p: ['menu'], loop: true }, camp: { p: ['camp'], loop: true },
+    level: { p: ['level1', 'level2'], gap: [3, 8] }, march: { p: ['march1', 'march2'], gap: [2, 5] },
+    battle: { p: ['battle1', 'battle2'], gap: [0, 1], fadeIn: 1 }, cinema: { p: ['cinema1', 'cinema2'], gap: [1, 2] },
+    world: { p: ['world1', 'world2'], gap: [30, 75], first: [3, 8] } };
+  const FADE_IN = 1.8, FADE_OUT = 3, BATTLE_HOLD = 20000, MARCH_HOLD = 6000;
+  let ac = null, out = null, duck = null, want = null, cur = null, last = {}, nextTm = 0, enFire = 0, marchT = 0;
   const ensure = () => {
     if (ac) return true;
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return false;
     ac = new C(); out = ac.createGain(); out.gain.value = SFX.S.musicVol; out.connect(ac.destination);
-    for (const k in TR) { const t = TR[k]; t.gain = ac.createGain(); t.gain.gain.value = 0; t.gain.connect(out); }
+    duck = ac.createGain(); duck.connect(out);
     return true;
   };
-  const load = async t => {
-    if (t.buf || t.loading) return; t.loading = true;
-    for (const u of t.url) {
-      try { const r = await fetch(u); if (!r.ok) throw 0; t.buf = await ac.decodeAudioData(await r.arrayBuffer()); t.file = u; break; } catch (e) {}
-    }
-    t.loading = false;
+  const load = async p => {
+    if (p.buf || p.loading) return p.loading; 
+    p.loading = (async () => {
+      for (const u of p.url) {
+        try { const r = await fetch(u); if (!r.ok) throw 0; p.buf = await ac.decodeAudioData(await r.arrayBuffer()); p.file = u; break; } catch (e) {}
+      }
+      p.loading = null;
+    })();
+    return p.loading;
   };
   const ramp = (g, to, sec) => { const n = ac.currentTime; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(to, n + sec); };
+  const rnd = ([a, b]) => a + Math.random() * (b - a);
+  const enemiesFighting = () => { try { return ENEMY.some(e => !e.routed && e.state !== 'retreat' && enAlive(e)); } catch (e) { return false; } };
   const pick = () => {
-    if (document.getElementById('boot') || !SFX.S.on || SFX.S.music === false) return null;
-    if (screen !== 'game') return 'menu';
-    return typeof curLevel === 'number' && level && !level.free ? 'tut' : null;
+    if (!SFX.S.on || SFX.S.music === false) return null;
+    if (screen !== 'game' || document.getElementById('boot') || (window.V3D_LOADSCR && V3D_LOADSCR.on())) return 'menu';
+    if (!level) return null;
+    if ([window.V3D_STORY, window.V3D_CTX, window.V3D_VISTA].some(c => c && c.on)) return 'cinema';
+    if ((window.BIVOUAC && BIVOUAC.active()) || (window.INTERLUDE && INTERLUDE.state && INTERLUDE.state.rest)) return 'camp';
+    const now = performance.now();
+    if (!level.interlude) {
+      const fired = Math.max(enFire, (co && co.lastShot) || 0);
+      if (fired && now - fired < BATTLE_HOLD && enemiesFighting()) return 'battle';
+      return level.free ? null : 'level';
+    }
+    const c = window.INTERLUDE && INTERLUDE.state && INTERLUDE.state.col;
+    if (c && c.mode !== 'halt' && c.v > 0.05) marchT = now;
+    return marchT && now - marchT < MARCH_HOLD ? 'march' : 'world';
   };
+  const stopPiece = (x, sec) => {
+    if (!x) return; ramp(x.g, 0, sec);
+    setTimeout(() => { try { x.src.stop(); } catch (e) {} x.src.disconnect(); x.g.disconnect(); }, sec * 1000 + 150);
+  };
+  // start the next piece of state s (after its silence, or at once)
+  let pendS = null;
+  function play(s, delay) {
+    clearTimeout(nextTm); pendS = s;
+    nextTm = setTimeout(async () => {
+      pendS = null;
+      const S = ST[s]; if (want !== s) return;
+      const opts = S.p.filter(k => k !== last[s]), k = opts[Math.floor(Math.random() * opts.length)] || S.p[0], p = P[k];
+      await load(p);
+      if (want !== s || !p.buf || (cur && cur.s === s)) return;
+      const src = ac.createBufferSource(), g = ac.createGain();
+      src.buffer = p.buf; src.loop = !!S.loop; g.gain.value = 0; src.connect(g); g.connect(duck); src.start();
+      const x = cur = { s, k, src, g }; last[s] = k; ramp(g, p.vol, S.fadeIn || FADE_IN);
+      if (!S.loop) src.onended = () => { if (cur === x) { cur = null; g.disconnect(); if (want === s) play(s, rnd(S.gap)); } };
+    }, (delay || 0) * 1000);
+  }
   function sync() {
     want = pick();
     if (!want && !ac) return;
     if (!ensure()) return;
     if (want && ac.state === 'suspended') ac.resume().catch(() => {});
-    for (const k in TR) {
-      const t = TR[k]; clearTimeout(t.tm);
-      if (k === want) {
-        if (!t.buf) { load(t).then(() => { if (t.buf && want === k) sync(); }); continue; }
-        if (!t.src) { t.src = ac.createBufferSource(); t.src.buffer = t.buf; t.src.loop = true; t.src.connect(t.gain); t.src.start(); }
-        ramp(t.gain, t.vol, FADE_IN);
-      } else if (t.src) {
-        ramp(t.gain, 0, FADE_OUT);
-        t.tm = setTimeout(() => { if (want !== k && t.src) { try { t.src.stop(); } catch (e) {} t.src.disconnect(); t.src = null; } }, FADE_OUT * 1000 + 150);
-      }
-    }
+    if (cur && cur.s === want) return;
+    if (!cur && want && pendS === want) return;                          // its silence or its loading is under way
+    if (cur) { stopPiece(cur, FADE_OUT); cur = null; }
+    clearTimeout(nextTm); pendS = null;
+    if (want) play(want, ST[want].first ? rnd(ST[want].first) : 0);
   }
+  // a stinger over the music: the music dips under it and comes back
+  let stingT = 0;
+  async function sting(k) {
+    if (!SFX.S.on || SFX.S.music === false || !ensure()) return;
+    const p = P[k]; await load(p); if (!p.buf) return;
+    const src = ac.createBufferSource(), g = ac.createGain(); g.gain.value = p.vol;
+    src.buffer = p.buf; src.connect(g); g.connect(out); src.start();
+    stingT = performance.now() + p.buf.duration * 1000; duckNow();
+    src.onended = () => { src.disconnect(); g.disconnect(); };
+  }
+  // the dip: under a stinger and while Biberon speaks; silence while the men sing
+  let duckTo = 1;
+  function duckNow() {
+    if (!ac) return;
+    let to = 1;
+    if (performance.now() < stingT) to = 0.15;
+    else if (window.INTERLUDE && INTERLUDE.songOn && INTERLUDE.songOn()) to = 0;
+    else if (window.PODCAST && PODCAST.speaking && PODCAST.speaking()) to = 0.35;
+    if (to !== duckTo) { duckTo = to; ramp(duck, to, to < 1 ? 0.6 : 2); }
+  }
+  // the level's end: the victory screen (#endmsg) or a walk's arrival (body.intlE)
+  let wonSeen = false;
+  const won = () => { const e = document.getElementById('endmsg'); return !!(e && e.classList.contains('show')) || document.body.classList.contains('intlE'); };
+  function fire() { enFire = performance.now(); if (want !== 'battle' && pick() === 'battle') sync(); }
+  function lost() { sting('defeat'); }
   function setVol(v) { SFX.S.musicVol = v; SFX.save(); if (out) out.gain.setTargetAtTime(v, ac.currentTime, 0.05); }
   for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => { if (want || pick()) sync(); }, true);
-  return { sync, setVol, dbg: () => ({ state: ac && ac.state, vol: out && +out.gain.value.toFixed(2), want, tracks: Object.fromEntries(Object.entries(TR).map(([k, t]) => [k, { g: t.gain ? +t.gain.gain.value.toFixed(2) : 0, playing: !!t.src, file: t.file || null }])) }) };
+  setInterval(() => {                                                    // several states send no event: look four times a second
+    if (ac && pick() !== want) sync();
+    duckNow();
+    const w = screen === 'game' && won();
+    if (w && !wonSeen) sting('victory');
+    wonSeen = w;
+  }, 250);
+  return { sync, setVol, fire, lost, sting, dbg: () => ({ state: ac && ac.state, vol: out && +out.gain.value.toFixed(2), duck: duck && +duck.gain.value.toFixed(2), want, cur: cur && cur.k, loaded: Object.keys(P).filter(k => P[k].buf) }) };
 })();
 
 function showScreen(name) {
@@ -7897,6 +7984,7 @@ const i18nP = I18N.lang === 'ca' ? Promise.resolve() : (I18N.ready ? (i18nApply(
 async function bootGame(dicP) {
   const el = document.getElementById('boot'), bar = el.querySelector('.bbar i'), btns = el.querySelector('.bbtns'), t0 = performance.now();
   await i18nP;
+  MUSIC.sync();                                           // the menu's music starts on the start-up screen (or at the first click, if the browser waits for one)
   updVer();
   const row = (id, cls, txt) => { const li = document.getElementById(id); li.className = cls; li.querySelector('span').textContent = txt; };
   const setBar = p => { bar.style.width = Math.round(p * 100) + '%'; };
@@ -7993,7 +8081,7 @@ requestAnimationFrame(t => { last = t; loop(t); });
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.11.22"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.11.23"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.
