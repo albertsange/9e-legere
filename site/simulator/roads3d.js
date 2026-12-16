@@ -539,6 +539,7 @@
               vy3 = au <= 0 ? yd : Math.max(vy3, yd + (vy3 - yd) * smooth01(au / 1.8)); }
           }
           c.P.push(vx, vy3, vy);
+          if (KIT.surf && keep > 0.3 && (outer ? al > 0.3 : true)) KIT.surf(vx, vy, vy3);   // the men's feet stand on the ribbon (web3d.js, hgtFoot)
           const cc = shade(kind, base, vx, vy, s, side, g, S, gr); if (grassy && kind !== 'grass') cc.lerp(GW, grassy);
           if (wetk > 0 && !outer) cc.lerp(tmp2.copy(WMUD).multiplyScalar(kind === 'rut' ? 0.8 : 1), wetk * 0.7);
           if (kind === 'mid' && !S.under) al = (1 - 0.88 * g) * keep;            // the track's middle: the field's own grass (and its tufts)
@@ -739,7 +740,7 @@
               if (r.bk > 0.3 || (r.prim.length && inPrim(cx, cy, 0.15))) continue;
               const y0 = LIFT + 0.014 + S.crown * Math.max(0, 1 - Math.pow((v + 0.3) / r.hw, 2)) + R() * 0.012, sc = SC[Math.floor(R() * SC.length)];
               const pts = [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]].map(([a, b]) => { const px = cx + tx * a + r.nx * b, py = cy + ty * a + r.ny * b; return [px, H(px, py) + y0, py]; });
-              quad(c, pts, tmp.copy(sc).multiplyScalar(0.9 + R() * 0.18)); nSett++;
+              quad(c, pts, tmp.copy(sc).multiplyScalar(0.9 + R() * 0.18)); nSett++; if (KIT.surf) KIT.surf(cx, cy, H(cx, cy) + y0 + 0.02);
             }
             nextSett += 0.55;
           }

@@ -36,6 +36,8 @@
   // the way from a person to a point, in words (shops.js): «cap al nord», «a uns 300 metres»
   const dirTo = (A, q) => SH().dirName(q[0] - A.x, q[1] - A.y);
   const cap = d => d.startsWith('el ') ? 'al ' + d.slice(3) : 'a ' + d;
+  // a direction inside a translated sentence: the Catalan contracted ("al nord"), the other languages through the dictionary
+  const capT = d => (typeof I18N !== 'undefined' && I18N.lang !== 'ca') ? tr(d) : cap(d);
   const mTo = (A, q) => SH().metres(Math.hypot(q[0] - A.x, q[1] - A.y));
 
   // ---------- the errands ----------
@@ -289,7 +291,7 @@
       x: { beast: 'lostCow', kind: 'cow', n: 'La vaca', r: 12, ir: 70, exact: true, hint: 'La Blanqueta, la vaca perduda: fes <b>Halte</b> i prem <b>E</b> per lligar-la.' },
       ask: ['Ai, soldats, que Déu us envia! Aquesta matinada la meva vaca, la Blanqueta, ha trencat la tanca i ha fugit pels prats.', 'És blanca, amb una esquella al coll. Jo no puc deixar la masia sola, amb tanta tropa pels camins… Me la tornaríeu? Us pagaria amb formatge de Maroilles, del bo.'],
       acc: '«La buscarem. Cap on ha tirat?»',
-      acc2: [A => { const q = beastAt('vaca') || [A.x, A.y]; return 'Cap ' + cap(dirTo(A, q)) + ', a uns ' + mTo(A, q) + ' metres, pels prats de fora del poble. Quan la trobeu, lligueu-la amb una corda: us seguirà darrere l\'última fila.'; }],
+      acc2: [A => { const q = beastAt('vaca') || [A.x, A.y]; return tr('Cap {D}, a uns {M} metres, pels prats de fora del poble. Quan la trobeu, lligueu-la amb una corda: us seguirà darrere l\'última fila.').replace('{D}', capT(dirTo(A, q))).replace('{M}', mTo(A, q)); }],
       fav: 'Capità, això no és una ordre: és un favor, i és nostre si el volem fer. L\'he apuntat al diari (tecla L). La brúixola marca la vaca amb ❗: hi anem, fem Halte al seu costat i premem E per lligar-la.',
       quote: 'La Blanqueta s\'ha escapat del prat aquesta matinada. És blanca, amb una esquella al coll.',
       text: 'Un pagès de Maroilles ha perdut la vaca. Pastura tota sola en un prat de fora del poble. Cal lligar-la i tornar-la a casa: un chasseur la porta amb una corda i segueix l\'última fila.',
@@ -298,7 +300,7 @@
         { k: 'lead', to: 'w7:maroilles', say: 'Ja som a Maroilles amb la Blanqueta. Ara busquem el pagès i hi parlem (E): ens deu un formatge.', d: 'Tornar a Maroilles amb la vaca: segueix l\'última fila.' },
         { k: 'talk', a: 'g', d: 'Parlar amb el pagès (E) per tornar-li.' }],
       found: ['Aquí la tenim: la Blanqueta! En Lefon li lliga una corda a les banyes i la vaca segueix l\'última fila.', 'Ara, cap a Maroilles: la brúixola hi marca ❗. Quan hi siguem, parlem amb el pagès (E).'], foundEnd: true,
-      rem: A => { const c = beastAt('vaca'); return c && stepAt(Q.vaca) < 2 ? 'Encara no l\'heu trobada? Mireu cap ' + cap(dirTo(A, c)) + ', a uns ' + mTo(A, c) + ' metres. És blanca i porta esquella.' : 'Ja la porteu? Que no s\'escapi, que és més tossuda que un sergent.'; },
+      rem: A => { const c = beastAt('vaca'); return c && stepAt(Q.vaca) < 2 ? tr('Encara no l\'heu trobada? Mireu cap {D}, a uns {M} metres. És blanca i porta esquella.').replace('{D}', capT(dirTo(A, c))).replace('{M}', mTo(A, c)) : 'Ja la porteu? Que no s\'escapi, que és més tossuda que un sergent.'; },
       lblB: '«Us portem la Blanqueta.»',
       back: ['La Blanqueta! Que Déu us ho pagui… i jo també: aquí teniu formatge de Maroilles. Fa pudor, però alimenta.'],
       rw: { pa: 2, mor: 4 }, rwT: 'Formatge de Maroilles: 2 racions de pa i +4 de moral.' },
@@ -308,7 +310,8 @@
       ask: ['Soldats, aneu cap al nord, cap a Namur? El meu fill és vicari a l\'església de Sant Joan Baptista, allà.', 'El correu ja no passa per la Meuse i ell no sap si som vius. Li portaríeu aquesta carta? A Namur, qualsevol veí sabrà on trobar-lo.'],
       acc: '«Li portarem. Doneu-me-la.»',
       acc2: ['Déu us ho pagui. Guardeu-la dins la casaca, que no es mulli.'],
-      fav: A => { const to = placeOf('namur'); return 'Una carta per a Namur, capità. És un encàrrec, no una ordre: quan hi passem, la donem a qualsevol veí. Ho tens al diari (L), i la brúixola marca Namur amb ❗' + (to ? ', a uns ' + mTo(A, [to.x, to.y]) + ' metres' : '') + '.'; },
+      fav: A => { const to = placeOf('namur'); return to ? tr('Una carta per a Namur, capità. És un encàrrec, no una ordre: quan hi passem, la donem a qualsevol veí. Ho tens al diari (L), i la brúixola marca Namur amb ❗, a uns {M} metres.').replace('{M}', mTo(A, [to.x, to.y]))
+        : 'Una carta per a Namur, capità. És un encàrrec, no una ordre: quan hi passem, la donem a qualsevol veí. Ho tens al diari (L), i la brúixola marca Namur amb ❗.'; },
       quote: 'El meu fill és vicari a Sant Joan Baptista, a Namur. Doneu-li aquesta carta: és tot el que li puc dir, que som vius.',
       text: 'Una dona de Givet no pot escriure al seu fill perquè el correu ja no passa. La carta l\'ha de rebre qualsevol veí de Namur, que la farà arribar al vicari.',
       steps: [{ k: 'near', place: 'namur', r: 200, d: 'Marxar fins a Namur (❗ a la brúixola).' },
@@ -963,7 +966,7 @@
         const first = q.steps[0];
         if (first.k === 'time') {
           nodes[yes] = { who: 'b', on: () => { const h = hour(), H = q.hours || [7, 18]; if (h < H[0] || h + first.h > H[1]) return 'late_' + q.id; accept(q.id); WD().state().hour += first.h; const S = WD().state().stats; S.fat = Math.min(100, S.fat + (first.fat || 0)); rec(q.id).i = 1; finish(q); return null; },
-            t: () => q.work + ' ' + rwText(q.rw) + '.', go: 'end' };
+            t: () => tr(q.work) + ' ' + rwText(q.rw) + '.', go: 'end' };
           nodes['late_' + q.id] = { who: 'p', t: q.late || (() => { const H = q.hours || [7, 18]; return 'Ara no, que no s\'hi veu. Torneu de dia, entre les ' + H[0] + ' i les ' + (H[1] - first.h) + '.'; }), on: () => { accept(q.id); return null; }, go: 'end' };
         } else {
           // Biberon's words once it is taken; first, the giver's own (acc2), if he has more to say
@@ -976,7 +979,7 @@
         ch.push({ t: q.mil ? '«A les vostres ordres. Què passa?»' : '«Us veig preocupat. Què us passa?»', go: start, cls: 'em' });
       } else if (B.key === 'g' && taken(q.id) && !done(q.id) && s && s.k === 'time') {
         const id = 'w_' + q.id;
-        nodes[id] = { who: 'b', on: () => { const h = hour(), H = q.hours || [7, 18]; if (h < H[0] || h + s.h > H[1]) return 'late_' + q.id; WD().state().hour += s.h; const S = WD().state().stats; S.fat = Math.min(100, S.fat + (s.fat || 0)); rec(q.id).i = 1; finish(q); return null; }, t: () => q.work + ' ' + rwText(q.rw) + '.', go: 'end' };
+        nodes[id] = { who: 'b', on: () => { const h = hour(), H = q.hours || [7, 18]; if (h < H[0] || h + s.h > H[1]) return 'late_' + q.id; WD().state().hour += s.h; const S = WD().state().stats; S.fat = Math.min(100, S.fat + (s.fat || 0)); rec(q.id).i = 1; finish(q); return null; }, t: () => tr(q.work) + ' ' + rwText(q.rw) + '.', go: 'end' };
         nodes['late_' + q.id] = { who: 'p', t: q.late || (() => { const H = q.hours || [7, 18]; return 'Ara no, que no s\'hi veu. Torneu de dia, entre les ' + H[0] + ' i les ' + (H[1] - s.h) + '.'; }), go: 'end' };
         ch.push({ t: q.acc, go: id, cls: 'em' });
       } else if (s && s.k === 'talk' && s.a === B.key) {
@@ -1016,7 +1019,7 @@
     if (A.beast) window.SFX && SFX.ding && SFX.ding();
     const L = q.found || ['Aquí és.'], nodes = {};
     L.forEach((t, k) => { nodes['f' + k] = { who: 'b', t, go: k === L.length - 1 ? (q.foundEnd ? 'end' : 'f9') : 'f' + (k + 1) }; });
-    nodes.f9 = { who: 'b', t: 'Ara, cap a ' + giverPlace(q) + ': la brúixola hi porta.', go: 'end' };
+    nodes.f9 = { who: 'b', t: () => tr('Ara, cap a {P}: la brúixola hi porta.').replace('{P}', giverPlace(q)), go: 'end' };
     DLG.run({ who: { b: DLG.BIBERON }, start: 'f0', nodes });
   }
 

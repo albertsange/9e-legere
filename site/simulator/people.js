@@ -78,8 +78,12 @@
     const lav = D().lavoirs[p.id];
     if (lav) for (let i = 0; i < 2; i++) person('washer', true, i ? 'cvx' : 'cvw', [[7, 12], [13, 17]], { lav, k: i });
     if (!St.road) person('priest', false, 'cvp', [[7, 19]]);
-    for (let i = 0; i < (St.road ? 1 : 2); i++) { const f = R() < 0.5; person('walker', f, f ? 'cvx' : 'cvl', [[6, 21]]); }
-    for (let i = 0; i < 2; i++) person('child', i === 1, i ? 'cvx' : 'cvb', [[8, 19]], { sc: 0.62 });
+    // (owner, 16 December 2026: «sembla una ciutat morta, a totes les ciutats») people in the street by the town's size:
+    // one walker for every 8 m of street, more in a walled town, some about from dawn and some only in the busy hours
+    const fortified = (D()._fortPlans || []).some(q => Math.hypot(q.c[0] - p.x, q.c[1] - p.y) < 60);
+    const nW = Math.max(St.road ? 2 : 3, Math.min(fortified ? 14 : 9, Math.round(St.L / 8) + (fortified ? 4 : 0)));
+    for (let i = 0; i < nW; i++) { const f = R() < 0.5; person('walker', f, f ? (R() < 0.5 ? 'cvx' : 'cvw') : (R() < 0.6 ? 'cvl' : 'cvb'), i % 3 === 2 ? [[8, 12], [14, 19]] : [[6, 21]]); }
+    for (let i = 0; i < (fortified ? 3 : 2); i++) person('child', i === 1, i ? 'cvx' : 'cvb', [[8, 19]], { sc: 0.62 });
     for (let i = 0; i < 2; i++) person('farmer', i === 1, i ? 'cvw' : 'cvb', [[7, 18]]);
     return { p, St, L, half };
   }
@@ -249,9 +253,33 @@
   // ---------- the life tick ----------
   function dropCivil(P) { const C = level && level.civils; if (C) { const i = C.indexOf(P); if (i >= 0) C.splice(i, 1); } P.on = false; const j = live.indexOf(P); if (j >= 0 && P.role === 'refugee') live.splice(j, 1); }
   function show(P) { if (!P.on) { P.on = true; level.civils.push(P); } }
+  // ---------- the sentries at the gates of the French fortresses ----------
+  // (owner, 16 December 2026: «haurien d'haver-hi guàrdies a la porta») two soldiers of the garrison, white-coated line
+  // infantry at Portez armes, stand on the bridge before each gate, either side of the way (2.3 m from its middle, the
+  // column passes between them with its files closed), facing out. Only the towns of France: the fortresses of the
+  // Austrian Netherlands (Mons, Charleroi, Namur) change hands during the campaign and are left as they were.
+  const FRENCH = ['dunkerque', 'lille', 'maubeuge', 'philippeville', 'givet', 'avesnes', 'longwy'];
+  let SENT = null;
+  function sentriesAll() {
+    const L = []; const d = D(); if (!d) return L;
+    for (const q of d._fortPlans || []) {
+      const t = placeAt(q.c[0], q.c[1]); if (!t || !FRENCH.some(k => t.id === k || t.id.startsWith(k + ':')) || Math.hypot(t.x - q.c[0], t.y - q.c[1]) > 80) continue;
+      for (const g of q.gates || []) {
+        const ux = g.d[0], uy = g.d[1], h = Math.atan2(uy, ux);
+        for (const sd of [-1, 1]) L.push({ x: g.p[0] + ux * 2.4 - uy * sd * 2.3, y: g.p[1] + uy * 2.4 + ux * sd * 2.3, h, uni: 'ln', sentry: true });
+      }
+    }
+    return L;
+  }
+  function sentriesTick(head) {
+    if (!SENT) SENT = sentriesAll();
+    const near = SENT.filter(c => Math.abs(c.x - head[0]) < 320 && Math.abs(c.y - head[1]) < 320);
+    if (!level.sentries || level.sentries.length !== near.length || near.some((c, i) => level.sentries[i] !== c)) level.sentries = near;
+  }
+
   function tick(dt, head) {
     if (!level || !level.civils) return;
-    dt = Math.min(dt, 0.1); men();
+    dt = Math.min(dt, 0.1); men(); sentriesTick(head);
     // the towns within reach come alive; those left behind go quiet
     for (const p of D().places) {
       if (p.k !== 'town') continue;
@@ -291,14 +319,14 @@
     cur = P; const W = WD().state(), i = hashS(P.name || 'x') + W.day, d = WD().dest();
     const who = { p: { name: P.name, role: roleName(P) + (P.tname ? ' · ' + tr(P.tname) : ''), svg: JOURNAL.portrait(P.role, P.f, hashS(P.name || 'x')) }, b: DLG.BIBERON };
     const QT = (QS() && QS().townTalk) ? QS().townTalk(P, 'got') : { ch: [], nodes: {} };
-    const menu = () => QT.ch.concat([{ t: '«Què es diu per aquí?»', go: 'rum' }, d ? { t: '«Com s\'arriba a ' + tr(d.name) + '?»', go: 'way' } : null, { t: '«On es pot comprar pa, sabates o pedres?»', go: 'shop' }, { t: '«Adéu.»', go: 'bye', cls: 'dim' }].filter(Boolean));
+    const menu = () => QT.ch.concat([{ t: '«Què es diu per aquí?»', go: 'rum' }, d ? { t: () => tr('«Com s\'arriba a {D}?»').replace('{D}', tr(d.name)), go: 'way' } : null, { t: '«On es pot comprar pa, sabates o pedres?»', go: 'shop' }, { t: '«Adéu.»', go: 'bye', cls: 'dim' }].filter(Boolean));
     const nodes = Object.assign({
       hi: { who: 'p', t: unq(pick(HI[P.role] || HI.walker, i)), get ch() { return menu(); } },
       menu: { who: 'p', t: 'Alguna cosa més, soldats?', get ch() { return menu(); } },
       got: { who: 'p', t: () => 'Que Déu us guardi.', get ch() { return menu(); } },
       rum: { who: 'p', t: () => tr(pick(rumours(P.x, P.y), hashS(P.name || 'x') + W.day * 3 + Math.floor(W.hour))), go: 'menu' },
-      way: { who: 'p', t: () => d ? 'Cap a ' + tr(d.name) + '? És ' + SH().way([P.x, P.y], d.x, d.y) + '. No té pèrdua, si no plou.' : 'Aquí tothom va i ningú no arriba.', go: 'menu' },
-      shop: { who: 'p', t: () => { const L = []; for (const k of ['baker', 'cobbler', 'armourer', 'surgeon']) { const S = SH().nearestShop(k, [P.x, P.y]); if (S) L.push(tr(SH().kindName(k)).toLowerCase() + ' de ' + tr(S.name) + ', ' + SH().way([P.x, P.y], S.x, S.y)); } return L.length ? 'Teniu ' + L.join('; ') + '.' : 'Aquí no hi ha res a comprar, soldats.'; }, go: 'menu' },
+      way: { who: 'p', t: () => d ? tr('Cap a {D}? És {W}. No té pèrdua, si no plou.').replace('{D}', tr(d.name)).replace('{W}', SH().way([P.x, P.y], d.x, d.y)) : 'Aquí tothom va i ningú no arriba.', go: 'menu' },
+      shop: { who: 'p', t: () => { const L = []; for (const k of ['baker', 'cobbler', 'armourer', 'surgeon']) { const S = SH().nearestShop(k, [P.x, P.y]); if (S) L.push(tr('{K} de {S}, {W}').replace('{K}', tr(SH().kindName(k)).toLowerCase()).replace('{S}', tr(S.name)).replace('{W}', SH().way([P.x, P.y], S.x, S.y))); } return L.length ? tr('Teniu {L}.').replace('{L}', L.join('; ')) : 'Aquí no hi ha res a comprar, soldats.'; }, go: 'menu' },
       bye: { who: 'p', t: pick(['Anéu amb Déu.', 'Bon camí, soldats.', 'Que no plogui pel camí.'], i), go: 'end' }
     }, QT.nodes);
     DLG.run({ who, start: 'hi', nodes });
@@ -327,7 +355,7 @@
   if (H) {
     const r0 = H.reset; H.reset = function () {
       r0.apply(this, arguments);
-      towns = {}; live = []; TR = null; trT = 30;
+      towns = {}; live = []; TR = null; trT = 30; SENT = null; if (level) level.sentries = [];
       roadsBuild();
       if (level && !Array.isArray(level.riders)) level.riders = [];
       if (level) level.wagon = () => (TR && TR.k === 'cart' ? TR.ref : null);

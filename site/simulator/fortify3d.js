@@ -1226,6 +1226,8 @@
       const col = over ? (draw ? COL.woodD : COL.wood) : COL.sett;
       const A0 = add(a.p, mul(qa, -hw)), A1 = add(a.p, mul(qa, hw)), B0 = add(b.p, mul(qb, -hw)), B1 = add(b.p, mul(qb, hw));
       B.quad(h3(A0, ya), h3(B0, yb), h3(B1, yb), h3(A1, ya), col, UP, 0.95 + hash(k, 3) * 0.1);
+      if (window.V3D_KIT && V3D_KIT.surf) for (let f = 0; f <= 1; f += 0.25) for (let v = -hw + 0.3; v <= hw - 0.3; v += 0.5) {   // the men walk on the deck (web3d.js, hgtFoot)
+        const P = add(add(a.p, mul(sub(b.p, a.p), f)), mul(lerp(qa, qb, f), v)); V3D_KIT.surf(P[0], P[1], ya + (yb - ya) * f); }
       for (const [P0, P1] of [[A0, B0], [A1, B1]]) B.quad(h3(P0, ya), h3(P1, yb), h3(P1, yb - 0.45), h3(P0, ya - 0.45), over ? COL.woodD : COL.stone[1], null);
       if (over) {
         for (const sgn of [-1, 1]) {                                            // rails
@@ -1281,6 +1283,20 @@
       for (let k = 1; k < cs.length; k++) { const t0 = cs[k - 1], t1 = cs[k], pm = lerp(a, b, (t0 + t1) / 2); if (t1 - t0 < 1e-4 || skip(pm[0], pm[1])) continue;
         wallPatch(ctx.skin, brick ? 'brick' : 'ashlar', pal, lerp(a, b, t0), lerp(a, b, t1), lerp(Rout[i], Rout[(i + 1) % 4], t0), lerp(Rout[i], Rout[(i + 1) % 4], t1), (x, y) => G(x, y) + Hr - 0.02, (x, y) => floor(x, y) - 0.3, on,
           { q0: t0 === 0 && i === 1, q1: t1 === 1 && i === 0, wl: wet ? plan.Lw : null, stain: wet, seed: rv.j * 17 + i }); }
+    }
+    // (owner, 16 December 2026: «cantonades trencades, es veu l'interior») where a road's cut ends a face, the battered
+    // escarp stopped open: between its top at R, its foot at Rout and the cut's cheek the earth inside showed. Each end
+    // is closed by a wall of the escarp's own colour, from the top (over the cordon) down to the ditch floor.
+    for (let i = 0; i < 4; i++) {
+      const a = R[i], b = R[(i + 1) % 4], e = nrm(sub(b, a));
+      for (const t of ts(a, b)) {
+        const top = lerp(a, b, t), foot = lerp(Rout[i], Rout[(i + 1) % 4], t), yT = G(top[0], top[1]) + Hr + 0.16, yF = Math.min(floor(top[0], top[1]), floor(foot[0], foot[1])) - 0.3;
+        const inw = mul(nrm(sub(top, foot)), 0.9), back = add(top, inw);                         // the cap reaches 0.9 m into the work, under the cheek
+        for (const sg of [-1, 1]) {
+          const h = [sg * e[0], 0, sg * e[1]];
+          B.quad(h3(top, yT), h3(foot, yF), h3(back, yF), h3(back, yT), earthen ? COL.earthBank : pal.m, h);
+        }
+      }
     }
     // (v4) a cordon along the ravelin's escarp top (a half-round moulding of light stone), cut where a road passes
     if (!earthen) { const prof = [[0, -0.22, -0.9], [0.12, -0.12, -0.4], [0.18, 0.0, 0.2], [0.12, 0.11, 0.8], [-0.02, 0.14]];

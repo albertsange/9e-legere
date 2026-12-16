@@ -108,13 +108,17 @@
 
     /* the menu */
     body.wrld #mapctl{width:292px!important;height:292px!important} body.wrld #mapctl .mmbox{width:260px!important;height:260px!important} body.wrld #ctrBtn3,body.wrld #micBtn3{bottom:320px!important}
+    /* short windows (a 14-inch MacBook, owner 16 December 2026): the menu's buttons shrink to fit above Centrar; below 860 px
+       of height Centrar and Veu move to the minimap's left so the menu never covers them */
+    @media (max-height:860px){body.wrld #ctrBtn3{bottom:268px!important;right:300px!important} body.wrld #micBtn3{bottom:232px!important;right:300px!important}}
     #wMenu{position:fixed;right:20px;top:128px;z-index:6;display:none;flex-direction:column;gap:8px;padding:8px;border-radius:18px}
     body.wrld #wMenu{display:flex} body.hud3off #wMenu{display:none}
-    #wMenu button{position:relative;width:54px;height:54px;border-radius:14px;border:1px solid var(--gce);background:var(--gc);color:var(--gt);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;margin:0;transition:background .15s,border-color .15s,transform .1s}
+    #wMenu{--wmb:clamp(34px,calc((100vh - 584px) / 8),54px)}
+    #wMenu button{position:relative;width:var(--wmb);height:var(--wmb);border-radius:14px;border:1px solid var(--gce);background:var(--gc);color:var(--gt);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;margin:0;transition:background .15s,border-color .15s,transform .1s}
     #wMenu button:hover{background:var(--gch);border-color:var(--ga)} #wMenu button:active{transform:scale(.95)}
-    #wMenu button svg.i{width:27px;height:27px}
+    #wMenu button svg.i{width:calc(var(--wmb) * .5);height:calc(var(--wmb) * .5)}
     #wMenu button kbd{position:absolute;right:4px;bottom:3px;font:700 10px var(--glab);color:var(--gtm);border:0;background:none;padding:0}
-    #wMenu button .tip{position:absolute;right:66px;top:50%;transform:translateY(-50%);white-space:nowrap;padding:6px 11px;border-radius:9px;background:var(--gf);border:1px solid var(--ge);
+    #wMenu button .tip{position:absolute;right:calc(var(--wmb) + 12px);top:50%;transform:translateY(-50%);white-space:nowrap;padding:6px 11px;border-radius:9px;background:var(--gf);border:1px solid var(--ge);
       -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font:700 12.5px var(--glab);letter-spacing:.05em;text-transform:uppercase;color:var(--gt);opacity:0;pointer-events:none;transition:opacity .15s;box-shadow:var(--gsh)}
     #wMenu button:hover .tip{opacity:1}
     #wMenu button .tip small{display:block;font:600 11.5px var(--glab);text-transform:none;letter-spacing:0;color:var(--gtm);margin-top:2px}

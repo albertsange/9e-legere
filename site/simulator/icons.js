@@ -113,7 +113,9 @@
     const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => { RX.lastIndex = 0; return n.parentNode && !SKIP[n.parentNode.nodeName] && RX.test(n.data) ? 1 : 3; } });
     const L = []; for (let n; (n = tw.nextNode());) L.push(n);
     for (const n of L) {
-      RX.lastIndex = 0; const sp = document.createElement('span'); sp.innerHTML = emo(n.data.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])));
+      // (owner, 16 December 2026) translated whole first: split round the icon, its two halves matched no key and stayed Catalan
+      const tx = typeof i18nTr === 'function' ? i18nTr(n.data) : n.data;
+      RX.lastIndex = 0; const sp = document.createElement('span'); sp.innerHTML = emo(tx.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])));
       const f = document.createDocumentFragment(); while (sp.firstChild) f.appendChild(sp.firstChild); n.parentNode.replaceChild(f, n);
     }
   }

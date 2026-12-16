@@ -1217,7 +1217,7 @@
     const p = a.ph, mv = a.amp * (1 - fall), A = 0.42 * mv, lean = 0.05 * mv;
     const legPh = (s) => s < 0 ? p : p + Math.PI;
     const drop = 0.86 * (1 - Math.cos(A * Math.abs(Math.sin(p))));
-    const gy = hgt(x, y);
+    const gy = hgtFoot(x, y);
     _q.setFromAxisAngle(UPY, -h);
     if (fall > 0) { const e = fall < 1 ? 1 - Math.pow(1 - fall, 3) : 1; _q2.setFromEuler(_e.set(0, 0, e * Math.PI / 2)); _q.multiply(_q2); }
     else if (lean) _q.multiply(_q2.setFromEuler(_e.set(0, 0, -lean)));
@@ -1313,7 +1313,7 @@
   function putDead(set, idx, c) {
     if (!c.die) { c.die = DIE_KINDS[Math.floor(Math.random() * DIE_KINDS.length)]; c.dur = 2.2 + Math.random() * 0.8; }
     const u = Math.min(1, c.t / c.dur), [, sink, sit, lean, tilt, side, turn, fwd] = dieKeys(c.die, u);
-    const h = c.a, x = c.x + Math.cos(h) * fwd, y = c.y + Math.sin(h) * fwd, gy = hgt(x, y);
+    const h = c.a, x = c.x + Math.cos(h) * fwd, y = c.y + Math.sin(h) * fwd, gy = hgtFoot(x, y);
     const down = Math.max(Math.abs(tilt), Math.abs(side)) / HP;
     const drop = (0.4 * sink + 0.6 * sit) * (1 - down);
     _q.setFromAxisAngle(UPY, -h + turn);
@@ -1339,7 +1339,7 @@
       _m4.compose(POSE.portez.v, POSE.portez.q, _s); MUSKETS.setMatrixAt(idx.m.n++, _m5.multiplyMatrices(base, _m4));
     } else {
       _q2.setFromAxisAngle(UPY, -h + 0.5).multiply(_mq.setFromEuler(_e.set(0, 0, -Math.PI / 2)));
-      MUSKETS.setMatrixAt(idx.m.n++, _m5.compose(_v.set(c.x + Math.cos(h + 1.3) * 0.55 - Math.cos(h) * 0.2, hgt(c.x, c.y) + 0.04, c.y + Math.sin(h + 1.3) * 0.55 - Math.sin(h) * 0.2), _q2, _s));
+      MUSKETS.setMatrixAt(idx.m.n++, _m5.compose(_v.set(c.x + Math.cos(h + 1.3) * 0.55 - Math.cos(h) * 0.2, hgtFoot(c.x, c.y) + 0.04, c.y + Math.sin(h + 1.3) * 0.55 - Math.sin(h) * 0.2), _q2, _s));
     }
     return u;
   }
@@ -1485,7 +1485,7 @@
   })();
   const civOn = (k) => CIV3.ready && gfx.men !== 'simple' && !!CIV3.of[k];
   function civPut(k, m, x, y, h, a, extra, blob) {
-    const kind = CIV3.of[k], M = CIV3.M[kind], gy = hgt(x, y), d = Math.hypot(cam3.position.x - x, cam3.position.z - y);
+    const kind = CIV3.of[k], M = CIV3.M[kind], gy = hgtFoot(x, y), d = Math.hypot(cam3.position.x - x, cam3.position.z - y);
     const L = M.set[d < SKIN_LOD[0] ? 0 : d < SKIN_LOD[1] ? 1 : M.set.length - 1], C = M.C;
     if (a.civV == null) { const pk = CIV_PAL[kind].pick[k]; a.civV = pk[Math.floor(a.seed * 9973) % pk.length]; }
     let clip = 'idle', t = SIM_T + a.seed * 7;
@@ -1629,7 +1629,7 @@
   const _skm1 = new T3.Matrix4(), _skm2 = new T3.Matrix4();
   function skPut(k, m, x, y, h, a, pose, ld, extra, blob) {
     if (skOff(k, extra)) {                                                     // the officer: the sabre upright, standing or marching
-      const O = SKIN.of, gy = hgt(x, y), hh = skHead(h), d = Math.hypot(cam3.position.x - x, cam3.position.z - y);
+      const O = SKIN.of, gy = hgtFoot(x, y), hh = skHead(h), d = Math.hypot(cam3.position.x - x, cam3.position.z - y);
       const L = O.set[d < SKIN_LOD[0] ? 0 : d < SKIN_LOD[1] ? 1 : O.set.length - 1];
       let clip = 'garde', t = SIM_T + a.seed * 4;
       if (a.amp > 0.35) { clip = 'march'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * O.C.clips.march.dur; }
@@ -1638,7 +1638,7 @@
       return;
     }
     if (extra && extra.lo && SKIN.set.lo) k = 'lo';                            // sergent-major Louis: his own texture
-    const C = SKIN.Cs[skKey(k)], gy = hgt(x, y), rank1 = m && m.rank === 1;
+    const C = SKIN.Cs[skKey(k)], gy = hgtFoot(x, y), rank1 = m && m.rank === 1;
     let clip = pose ? SK_POSE[pose.name] || 'garde' : 'garde', t, loop = false;
     if (!C.clips[clip]) clip = 'garde';
     if (a.amp > 0.35 && clip === 'sergent' && C.clips.march_sg) { clip = 'march_sg'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.march_sg.dur; loop = true; }
@@ -1669,7 +1669,7 @@
   // a fallen man: his death clip (die_knees ... die_sit, the same choice as the figures'), the musket on the ground
   function skDead(k, c) {
     if (!c.die) { c.die = DIE_KINDS[Math.floor(Math.random() * DIE_KINDS.length)]; c.dur = 2.2 + Math.random() * 0.8; }
-    const CK = SKIN.Cs[skKey(k)], clip = 'die_' + c.die, D = CK.clips[clip] ? CK.clips[clip].dur : 2, u = Math.min(1, c.t / c.dur), h = c.a, gy = hgt(c.x, c.y);
+    const CK = SKIN.Cs[skKey(k)], clip = 'die_' + c.die, D = CK.clips[clip] ? CK.clips[clip].dur : 2, u = Math.min(1, c.t / c.dur), h = c.a, gy = hgtFoot(c.x, c.y);
     skLayer(k, c.x, c.y).put(c.x, gy, c.y, skHead(h), clip, u * D, SKIN_K, false);
     if (u < 0.08) SKIN.guns[skKey(k)].put(c.x, gy, c.y, skHead(h), clip, u * D, SKIN_K, false);
     else {
@@ -1758,7 +1758,7 @@
     const sp = d < 3 ? d / Math.max(1e-3, FRAME_DT) : 0;
     WAGON.amp += ((sp > 0.2 ? Math.min(1, sp / 1.2) : 0) - WAGON.amp) * Math.min(1, FRAME_DT * 5);
     WAGON.roll += d < 3 ? d : 0; WAGON.ph += d < 3 ? d / 1.7 * Math.PI : 0;
-    const gy = hgt(c.x, c.y), front = hgt(c.x + Math.cos(WAGON.h) * 3.7, c.y + Math.sin(WAGON.h) * 3.7);
+    const gy = hgtFoot(c.x, c.y), front = hgtFoot(c.x + Math.cos(WAGON.h) * 3.7, c.y + Math.sin(WAGON.h) * 3.7);
     WAGON.G.position.set(c.x, gy, c.y); WAGON.G.rotation.set(0, -WAGON.h, Math.atan2(front - gy, 3.7) * 0.5);
     for (const w of WAGON.wheels) w.rotation.z = -WAGON.roll / w.userData.r;
     const p = WAGON.ph, mv = WAGON.amp, A = 0.42 * mv;                                              // the horse walks with the wagon
@@ -1777,7 +1777,7 @@
   function putCav(set, idx, m, x, y, h, a, fall) {
     const k = (MEM.get(m) || a).seed < 0.5 ? 0 : 1, H = HORSES[k], C = HCOUNT[k];
     if (C.b >= 60) return;
-    const p = a.ph * 0.45, mv = a.amp * (1 - fall), A = 0.55 * mv, gy = hgt(x, y);
+    const p = a.ph * 0.45, mv = a.amp * (1 - fall), A = 0.55 * mv, gy = hgtFoot(x, y);
     _q.setFromAxisAngle(UPY, -h); if (fall > 0) _q.multiply(_q2.setFromEuler(_e.set(fall * 1.45, 0, 0)));
     const bob = 0.06 * mv * Math.abs(Math.sin(p));
     _base.compose(_v.set(x, gy + bob - fall * 0.35, y), _q, _s);
@@ -1914,7 +1914,7 @@
   }
   // The staff held before the bearer's right shoulder, its foot at his belt (0.8 m), the cloth flying from its top.
   function placeColour(C, b) {
-    const K = C.K, base = _base.compose(_v.set(b.x, hgt(b.x, b.y), b.y), _q.setFromAxisAngle(UPY, -b.h), _s), t = SIM_T;
+    const K = C.K, base = _base.compose(_v.set(b.x, hgtFoot(b.x, b.y), b.y), _q.setFromAxisAngle(UPY, -b.h), _s), t = SIM_T;
     C.staff.matrix.copy(base).multiply(_m4.makeTranslation(0.25, 0.8, 0.18)); C.staff.matrixWorldNeedsUpdate = true;
     C.cloth.matrix.copy(base).multiply(_m4.makeTranslation(0.25, 0.8 + K.staff - 0.06, 0.18)).multiply(_m4.makeRotationY(Math.PI * 0.82 + 0.35 * Math.sin(t * 0.5)));
     C.cloth.matrixWorldNeedsUpdate = true;
@@ -1925,7 +1925,7 @@
   function placeFanion(f, c, a) {
     if (a.skMus && a.skMusT === SIM_T) _m5.copy(a.skMus);                       // a modelled sergeant: his musket's frame this frame
     else {
-      const base = _base.compose(_v.set(c.x, hgt(c.x, c.y), c.y), _q.setFromAxisAngle(UPY, -c.h), _s);
+      const base = _base.compose(_v.set(c.x, hgtFoot(c.x, c.y), c.y), _q.setFromAxisAngle(UPY, -c.h), _s);
       _m4.compose(a.pv, a.pq, _s); _m5.multiplyMatrices(base, _m4);                 // the musket's frame: the cloth at its muzzle
     }
     f.matrixAutoUpdate = false; f.matrix.copy(_m5).multiply(_m4.makeTranslation(0, 1.82, 0)).multiply(_m4.makeRotationY(Math.PI / 2 + 0.6 * Math.sin(SIM_T * 0.7)));
@@ -2135,8 +2135,22 @@
     if (d > 0) { const k = Math.min(1, d / 30), s = k * k * (3 - 2 * k); h += s * (5 + 3 * Math.sin(x * 0.05 + 0.7) * Math.cos(z * 0.06)); }
     return h;
   }
+  // The walking surface (owner, 16 December 2026: «els peus submergits al camí, passa a tot arreu»): the roads' ribbons
+  // (roads3d.js), their setts and the fortresses' paved decks and bridges (fortify3d.js) lie a few centimetres above the
+  // ground, and the ribbons write no depth, so a man stood at hgt had his feet drawn under them. Those builders record
+  // here how far their surface stands above hgt, in half-metre cells (each write also fills its eight neighbours, so the
+  // gaps between a ribbon's vertices are covered); the men, the civilians, their shadows and the wagon stand on
+  // hgtFoot. View only: the web game's positions are untouched. Emptied with each new world.
+  const SURF = new Map(), SURF_C = 0.5, surfKey = (i, j) => (i + 32768) * 65536 + (j + 32768);
+  function surfPut(x, z, lift) {
+    if (!(lift > 0.004)) return; lift = Math.min(lift, 6);
+    const i0 = Math.round(x / SURF_C), j0 = Math.round(z / SURF_C);
+    for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) { const k = surfKey(i, j), v = SURF.get(k); if (v === undefined || lift > v) SURF.set(k, lift); }
+  }
+  const surfAt = (x, z) => SURF.size ? SURF.get(surfKey(Math.round(x / SURF_C), Math.round(z / SURF_C))) || 0 : 0;
+  function hgtFoot(x, z) { return hgt(x, z) + (LES && !WSTAT ? surfAt(x + LES.ox, z + LES.oy) : surfAt(x, z)); }
   // Kit for country.js (the props and the country round the map, built at load time; filled in by that file).
-  const KIT = window.V3D_KIT = { ANIM, SKY, skyColor, hemi, T3, piece, merge, box, cyl, col, MAT, hgt: (x, z) => hgtW(x, z), seeded: (s) => seeded(s), paint: null, build: null, farTrees: null };
+  const KIT = window.V3D_KIT = { surf: (x, z, y) => surfPut(x, z, y - hgtW(x, z)), ANIM, SKY, skyColor, hemi, T3, piece, merge, box, cyl, col, MAT, hgt: (x, z) => hgtW(x, z), seeded: (s) => seeded(s), paint: null, build: null, farTrees: null };
   function rectOf(poly) {                                                     // an oriented rectangle round a polygon, along its first edge
     const a = Math.atan2(poly[1][1] - poly[0][1], poly[1][0] - poly[0][0]), c = Math.cos(a), s = Math.sin(a);
     let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
@@ -2497,7 +2511,7 @@
     try { buildWorldIn(L0, L, LP); } finally { WSTAT--; }
   }
   function buildWorldIn(L0, L, LP) {
-    LES = null;
+    LES = null; SURF.clear();
     if (world) { scene.remove(world.root); world.root.traverse(o => { if (o.geometry && !o.geometry.userData.v3dKeep) o.geometry.dispose(); if (o.material && !o.material.userData.v3dKeep && o.material !== MAT && o.material !== MAT_TINT && o.material !== CL_TINT && o.material !== CL_MAT && !WINDY.has(o.material)) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
     const root = new T3.Group(), items = flatItems(L.scene), R = seeded(13);
     if (window.V3D_BIOMES) V3D_BIOMES.set(L, items, PAD);                                       // the regions of the open world (biome.js), before the ground is painted
@@ -3347,6 +3361,9 @@
       put(c.uni, c.ref, c.x, c.y, c.h, c.pose ? POSE[c.pose] : null, 0, 1, c.sabre ? { sabre: true } : c.role === 'gd' || c.role === 'gi' ? { ins: [['sg', 'c2'], ['sg']] } : c.role === 't' ? { ins: [['sgm', 's3'], ['sgm']], lo: true } : null, cadence(co));
       if (c.fanion && fi < FANIONS.length) { const a = MEM.get(c.ref); if (a) placeFanion(FANIONS[fi++], c, a); }
     }
+    // the sentries at the gates of the fortress towns (people.js, level.sentries: [{ x, y, h, uni }]): a soldier of the
+    // garrison at Portez armes, still (owner, 16 December 2026: «haurien d'haver-hi guàrdies a la porta»)
+    { const SN = level && level.sentries; if (SN) for (const c of SN) put(c.uni || 'ln', c, c.x, c.y, c.h, POSE.portez, 0, 1, null); }
     // civilians (and idle soldiers) a level puts on the map (level.civils: [{ x, y, h, uni }]), with no weapon
     { const CV = (level && level.civils) || window.V3D_CIVILS; if (CV) for (const c of CV) put(c.uni || 'cvl', c.ref || c, c.x, c.y, c.h, null, 0, 1, c.sc ? (c._ex || (c._ex = { sc: c.sc })) : null); }
     for (let i = fi; i < FANIONS.length; i++) FANIONS[i].visible = false;

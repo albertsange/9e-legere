@@ -264,6 +264,9 @@
   // ---------- the hunting grounds (WILDLIFE.grounds; shops.js's rumours may reveal one) ----------
   let GROUNDS = null;
   const deOf = n => (/^[aeiouàèéíòóúAEIOUÀÈÉÍÒÓÚhH]/.test(n) ? 'd\'' : 'de ') + n;
+  // a hunting ground's name in the current language: the Catalan elides "de" ("El bosc d'Avesnes"); the others
+  // take the dictionary's "El bosc {T}" with the town's own translated name
+  const gName = g => (typeof I18N !== 'undefined' && I18N.lang !== 'ca') ? tr(g.nk + ' {T}').replace('{T}', tr(g.tn)) : g.nk + ' ' + deOf(tr(g.tn));
   function grounds() {
     if (GROUNDS) return GROUNDS;
     const I = index(); if (!I.all.length) return [];
@@ -274,14 +277,14 @@
       let cx = 0, cy = 0; for (const [x, y] of o.P) { cx += x; cy += y; } cx /= o.P.length; cy /= o.P.length;
       const rg = reg(cx, cy); if (rg === 'marsh') continue;
       const kind = rg === 'ardennes' ? (hashN(cx | 0, cy | 0) % 2 ? 'boar' : 'red') : 'roe';
-      cand.push({ x: cx, y: cy, r: Math.sqrt(o.area) * 0.55 + 20, kind, s: o.area, name: 'El bosc ' + deOf(tr(town(cx, cy))) });
+      cand.push({ x: cx, y: cy, r: Math.sqrt(o.area) * 0.55 + 20, kind, s: o.area, nk: 'El bosc', tn: town(cx, cy) });
     }
-    for (const P of (D() && D().marsh) || []) { const b = bbox(P), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2; cand.push({ x: cx, y: cy, r: Math.max(b[2] - b[0], b[3] - b[1]) / 2 + 20, kind: 'duck', s: 4e4, name: 'Els aiguamolls ' + deOf(tr(town(cx, cy))) }); }
+    for (const P of (D() && D().marsh) || []) { const b = bbox(P), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2; cand.push({ x: cx, y: cy, r: Math.max(b[2] - b[0], b[3] - b[1]) / 2 + 20, kind: 'duck', s: 4e4, nk: 'Els aiguamolls', tn: town(cx, cy) }); }
     for (const o of I.all) if (o.t === 'field' && o.kind === 'arable') { const b = o.bb, cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, rg = reg(cx, cy);
-      if ((rg === 'brabant' || rg === 'flanders') && hashN(cx | 0, cy | 0) % 9 === 0) cand.push({ x: cx, y: cy, r: 60, kind: 'hare', s: 1500, name: 'Els camps ' + deOf(tr(town(cx, cy))) }); }
+      if ((rg === 'brabant' || rg === 'flanders') && hashN(cx | 0, cy | 0) % 9 === 0) cand.push({ x: cx, y: cy, r: 60, kind: 'hare', s: 1500, nk: 'Els camps', tn: town(cx, cy) }); }
     cand.sort((a, b) => b.s - a.s);
     const out = [];
-    for (const c of cand) { if (out.length >= 16) break; if (out.some(o => Math.hypot(o.x - c.x, o.y - c.y) < 220)) continue; out.push({ id: 'g' + out.length, x: Math.round(c.x), y: Math.round(c.y), r: Math.round(c.r), kind: c.kind, name: c.name }); }
+    for (const c of cand) { if (out.length >= 16) break; if (out.some(o => Math.hypot(o.x - c.x, o.y - c.y) < 220)) continue; out.push({ id: 'g' + out.length, x: Math.round(c.x), y: Math.round(c.y), r: Math.round(c.r), kind: c.kind, nk: c.nk, tn: c.tn, get name() { return gName(this); } }); }
     return GROUNDS = out;
   }
   const WS = () => { const W = WD().state(); if (!W.wild) W.wild = { seen: {} }; return W.wild; };
