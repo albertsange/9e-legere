@@ -548,7 +548,12 @@
         const nx = due(), go = () => { if (nx !== null && S.seenOrder !== nx) orderCard(nx, hint1, false); };
         const hint1 = () => { if (first) IL().sayNow('assenyala', 'Marxeu amb W, gireu amb A i D, i feu alto amb S. També podeu clicar l\'estrella vermella: la companyia hi anirà tota sola.', 11000); };
         if (first && S.calm) { S.arrived = true; S.seenDone = true; save(); return calmCard(); }
-        if (first) { S.arrived = true; save(); welcomeCard(go); return; }
+        if (first) {
+          S.arrived = true; save();
+          // after lesson 1 in the story: no welcome card and no order card, but a filmed start towards the next post (opening.js)
+          if (won(0) && nx !== null && STORY_ON() && window.OPENING && OPENING.depotIntro && OPENING.depotIntro(nx, () => { S.seenOrder = nx; S.after = null; save(); })) return;
+          welcomeCard(go); return;
+        }
         if (S.after != null) {                         // just back from a victory: the next order, at once if its post is near
           const a = S.after; S.after = null; save();
           const p = postOf(a), t = head();
@@ -653,6 +658,6 @@
   window.DEPOT = {
     enter, back, done, begin, won,
     info: () => { const d = due(), p = d !== null ? postOf(d) : null; return { place: 'Dipòsit de Longwy', date: dateNow(), hour: S.hour, order: d !== null ? LEVELS[d].n + '. ' + LEVELS[d].title : 'Instrucció acabada', orderPlace: p ? placeName(p) : null, sig: SIG }; },
-    state: () => S, due, save, orderCard, marchOut, closingPlay, waypoint: { set: setWaypoint, state: WP }
+    state: () => S, due, save, orderCard, marchOut, closingPlay, waypoint: { set: setWaypoint, state: WP }, postOf, placeName: p => tr(placeName(p))
   };
 })();

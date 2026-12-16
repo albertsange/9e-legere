@@ -32,7 +32,7 @@
     if (!tutDoneS()) {
       // the first lesson teaches the controls, so it is the first thing a new player sees (owner, 15 December 2026):
       // Jugar starts it at once; its end card brings the company into the depot
-      if (D && D.begin && D.won && !D.won(0)) return D.begin(0);
+      if (D && D.begin && D.won && !D.won(0)) { if (window.OPENING && OPENING.due()) OPENING.arm(); STORY.fromPlay = true; try { return D.begin(0); } finally { STORY.fromPlay = false; } }   // a new player: the opening cinematic first (opening.js)
       if (D && D.enter) return D.enter();
       STORY.mode = 'levels'; return showScreen('levels');                          // no depot yet: the tutorial grid
     }
@@ -113,6 +113,7 @@
     if (WALKS[i]) { STORY.mode = 'story'; STORY.origin = null; if (S.last !== i) { S.last = i; save(); } }
     else if (i === 'free') { /* the free mode is neither */ }
     else if (WALKS[prev]) { STORY.mode = 'story'; STORY.origin = WALKS[prev]; }
+    else if (fromMenu && STORY.fromPlay) { STORY.mode = 'story'; STORY.origin = 'depot'; }      // lesson 1 started by «Jugar»: the story (its end leads into the depot)
     else if (fromMenu) { STORY.mode = 'levels'; STORY.origin = null; }
     const r = _start.apply(this, arguments);
     sideSync();

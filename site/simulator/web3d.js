@@ -3176,7 +3176,7 @@
     const W = canvas.width, H = canvas.height;
     if (glc.width !== Math.round(W * R3.getPixelRatio()) || glc.height !== Math.round(H * R3.getPixelRatio())) R3.setSize(W, H, true);
     cam3.aspect = W / Math.max(1, H);
-    const CI = [window.V3D_BENCH, window.V3D_STORY, window.V3D_CTX, window.V3D_VISTA].find(c => c && c.on && c.cam) || window.V3D_CINE;   // a story scene (interlude.js), a level's context cinematic (context.js) or the menu's (cinema.js)   // a level's context cinematic (context.js) or the menu's (cinema.js)
+    const CI = [window.V3D_BENCH, window.V3D_STORY, window.V3D_CTX, window.V3D_VISTA, window.V3D_OPEN].find(c => c && c.on && c.cam) || window.V3D_CINE;   // a story scene (interlude.js), a level's context cinematic (context.js) or the menu's (cinema.js)   // a level's context cinematic (context.js) or the menu's (cinema.js)
     CINE.focus = 0;
     if (CI && CI.on && CI.cam) {                                        // the cinematic's own camera
       const q = CI.cam; cam3.fov = q.fov;
@@ -3580,7 +3580,7 @@
     const O = world.ovCtx, sCtx = ctx, sM = M;
     O.setTransform(1, 0, 0, 1, 0, 0); O.clearRect(0, 0, world.ov.width, world.ov.height); O.translate((PAD + (LES ? LES.ox : 0)) * OVPX, (PAD + (LES ? LES.oy : 0)) * OVPX);
     ctx = O; M = OVPX;
-    const bare = window.V3D_CINE && V3D_CINE.on && screen === 'title';                        // the menu's cinematic: no marks on the ground
+    const bare = (window.V3D_CINE && V3D_CINE.on && screen === 'title') || (window.V3D_OPEN && (V3D_OPEN.on || V3D_OPEN.armed));   // the menu's cinematic and the opening (opening.js): no marks on the ground                        // the menu's cinematic: no marks on the ground
     try { marks: {
       if (bare) break marks;
       if (level.over) level.over(ctx, M, false);

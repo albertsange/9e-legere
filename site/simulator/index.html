@@ -20,8 +20,8 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 })();
 </script>
 <script>try { document.documentElement.dataset.theme = localStorage.getItem('web3d.theme') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }</script>   <!-- the theme, before the boot check is drawn (ui.js sets it again) -->
-<script src="fail.js?v=1.11.37"></script>
-<script src="account.js?v=1.11.37"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
+<script src="fail.js?v=1.11.38"></script>
+<script src="account.js?v=1.11.38"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>9e Simulator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -626,7 +626,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.11.37';
+const GAME_VERSION = '1.11.38';
 // The checks' shortcuts in the address (#nivell10, #mon, ?campok, ?awake=…) and the open levels work only on a local
 // copy (owner, 2026-12-16, before the public beta); the published game ignores them.
 window.DEV_HOST = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
@@ -7677,7 +7677,7 @@ const MUSIC = (() => {
     if (!SFX.S.on || SFX.S.music === false) return null;
     if (screen !== 'game' || document.getElementById('boot') || (window.V3D_LOADSCR && V3D_LOADSCR.on())) return 'menu';
     if (!level) return null;
-    if ([window.V3D_STORY, window.V3D_CTX, window.V3D_VISTA].some(c => c && c.on)) return 'cinema';
+    if ([window.V3D_STORY, window.V3D_CTX, window.V3D_VISTA, window.V3D_OPEN].some(c => c && c.on)) return 'cinema';
     if ((window.BIVOUAC && BIVOUAC.active()) || (window.INTERLUDE && INTERLUDE.state && INTERLUDE.state.rest)) return 'camp';
     const now = performance.now();
     if (!level.interlude) {
@@ -7737,7 +7737,7 @@ const MUSIC = (() => {
     let to = 1;
     if (performance.now() < stingT) to = 0.15;
     else if (window.INTERLUDE && INTERLUDE.songOn && INTERLUDE.songOn()) to = 0;
-    else if (window.PODCAST && PODCAST.speaking && PODCAST.speaking()) to = 0.35;
+    else if ((window.PODCAST && PODCAST.speaking && PODCAST.speaking()) || (window.OPENING && OPENING.speaking && OPENING.speaking())) to = 0.35;
     if (to !== duckTo) { duckTo = to; ramp(duck, to, to < 1 ? 0.6 : 2); }
   }
   // the level's end: the victory screen (#endmsg) or a walk's arrival (body.intlE)
@@ -7986,8 +7986,8 @@ const i18nP = I18N.lang === 'ca' ? Promise.resolve() : (I18N.ready ? (i18nApply(
 // ---- Pantalla d'inici de càrrega: comprova la versió, carrega el motor local i el diccionari abans de mostrar el joc ----
 async function bootGame(dicP) {
   const el = document.getElementById('boot'), bar = el.querySelector('.bbar i'), btns = el.querySelector('.bbtns'), t0 = performance.now();
-  await i18nP;
   MUSIC.sync();                                           // the menu's music starts on the start-up screen (or at the first click, if the browser waits for one)
+  await i18nP;
   updVer();
   const row = (id, cls, txt) => { const li = document.getElementById(id); li.className = cls; li.querySelector('span').textContent = txt; };
   const setBar = p => { bar.style.width = Math.round(p * 100) + '%'; };
@@ -8076,15 +8076,15 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.11.19"></script>
-<script src="cadre.js?v=1.11.19"></script>
-<script src="voicetpl.js?v=1.11.19"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
+<script src="drill.js?v=1.11.38"></script>
+<script src="cadre.js?v=1.11.38"></script>
+<script src="voicetpl.js?v=1.11.38"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.11.37"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.11.38"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.

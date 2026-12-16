@@ -25,7 +25,7 @@
   // Chosen so that the lesson's map lies on the open ground of its place, clear of the fortress's works and of the
   // river, with the place's own buildings round it.
   const PLACES = [
-    { ox: 398, oy: 326, paved: true },     // 1  the place d'armes: the closed square and the corridor of tents on the place
+    { ox: 398, oy: 326, paved: true, yard: true },     // 1  the place d'armes: the closed square is the barracks' yard, the corridor of tents the recruits' camp before it
     { ox: 585, oy: 150 },     // 2  the close on the plateau east of the fortress: the gate and the corner
     { ox: 575, oy: 250 },     // 3  the east meadows, on the plateau (lesson 10 has the camp de maniobres)
     { ox: 53, oy: 239 },      // 4  the clearing in the wood on the slope
@@ -103,6 +103,7 @@
     const A = MapKit.A, at = L.at, out = [], obs = L.obstacles || [];
     for (const it of L.atRaw || []) {
       const k = it && it._k; if (!k || DRESS.has(k) || !SHIFT[k] || !A[k]) continue;
+      if (at.yard && k === 'wall') continue;                                   // lesson 1: the barracks' wings and the yard's wall stand there (DECOR)
       if (at.paved && (k === 'wood' || k === 'hedge' || k === 'tree')) { const B = boxOf(it); if (!B || !hitObs(B, obs)) continue; }
       try { out.push(A[k](...SHIFT[k](it._a, at.ox, at.oy))); } catch (e) { console.warn('lessons3d: item', k, e); }
     }
@@ -124,7 +125,16 @@
   //   p: props [kind, x, y, heading, block radius]; t: trees [x, y]; h: hedges [[x, y]...]; f: fences [[x, y]...];
   //   tents: [x, y, heading]; a: beasts [kind, x, y, roam]
   const DECOR = [
-    { p: [['armsStack', 47.5, 10, Math.PI / 2, 0.8], ['armsStack', 47.5, 16, Math.PI / 2, 0.8], ['barrels', 47.5, 40, 0.3, 1.2], ['crates', -3.4, 45.5, 0.2, 1]] },
+    // lesson 1: the web's closed square (its fences, x 4–15, y 6–20, the opening at x 8.1–11.6 on the south) is the yard
+    // of the infantry barracks, whose three wings stand on its west, north and east fences, outside them; the south fence
+    // is the yard's wall with its gateway; the corridor of tents is the camp of the recruits come in before the barracks
+    // had room for them, with more of their tents along the south of the place (owner, 16 December 2026: «Pati de la
+    // caserna»). b: buildings [prop, x, y, heading, footprint x0, y0, x1, y1]; w: walls [[x, y]...]
+    { b: [['casW', 0.4, 9.5, 0, -3.1, -1.1, 3.9, 20.1], ['casN', 9.5, 2.65, Math.PI / 2, 3.9, -0.6, 15.1, 5.9], ['casE', 18.6, 13, Math.PI, 15.1, 5.9, 22.1, 20.1], ['casGate', 9.85, 20, Math.PI / 2]],
+      w: [[[3.9, 20], [8.1, 20]], [[11.6, 20], [15.1, 20]]],
+      p: [['armsStack', 47.5, 10, Math.PI / 2, 0.8], ['armsStack', 47.5, 16, Math.PI / 2, 0.8], ['barrels', 47.5, 40, 0.3, 1.2], ['crates', -3.4, 45.5, 0.2, 1],
+        ['campfire', 24, 51.6, 0, 1.4], ['flame', 24, 51.6, 0, 0], ['cauldron', 24, 51.6, 0, 0], ['armsStack', 21, 50.6, 0, 0.8]],
+      tents: [[3, 51.8, Math.PI / 2], [8, 51.8, Math.PI / 2], [13, 51.8, Math.PI / 2], [18, 51.8, Math.PI / 2], [30, 51.8, Math.PI / 2], [35, 51.8, Math.PI / 2]] },
     { p: [['hay', 62, 8, 0.4, 1.6], ['hay', 63.5, 15, 1.1, 1.6], ['cart', 63, 30, 1.6, 2], ['woodpile', 40, -5, 0, 1.4]], t: [[8, 55], [22, 56], [36, 55], [50, 56]], h: [[[66, -6], [67, 22], [66, 54]]] },
     { p: [['cart', 40, 78, 0, 2], ['hay', 58, 78, 0.6, 1.6], ['sack', 42, 80.5, 0, 0]], t: [[90, 2], [91, 20], [89, 38], [90, 56], [91, 70]], h: [[[12, -5], [48, -6], [86, -5]]], a: [['sheep', 97, 30, 4], ['sheep', 98, 44, 4]] },
     { p: [['woodpile', 70, 40, 0.3, 1.4], ['sack', 70.5, 43, 0, 0]] },
@@ -174,6 +184,8 @@
       (E.t || []).forEach(([x, y], n) => { api.sc.push(A.tree(x + X, y + Y, { kind: 'broad', r: 1.2 + (n % 3) * 0.15, seed: 300 + i * 17 + n })); api.disk(x + X, y + Y, 1.2, 4); });
       (E.h || []).forEach((P, n) => { api.sc.push(A.hedge(sh(P), { seed: 60 + i * 5 + n })); api.line(sh(P), 1.0, 5); });
       (E.f || []).forEach(P => { api.sc.push(A.fence(sh(P))); api.line(sh(P), 0.6, 5); });
+      for (const [k, x, y, r, x0, y0, x1, y1] of E.b || []) { api.props.push([k, x + X, y + Y, r]); if (x1 != null) api.mark(x0 + X, y0 + Y, x1 + X, y1 + Y, () => true, 5); }
+      (E.w || []).forEach(P => { api.sc.push(A.wall(sh(P))); api.line(sh(P), 0.6, 5); });
       for (const [x, y, r] of E.tents || []) { api.sc.push(A.tent(x + X, y + Y, { w: 2.3, rot: r })); api.disk(x + X, y + Y, 2.4, 6); }
       for (const [k, x, y, r] of E.a || []) api.animals.push({ k, x: x + X, y: y + Y, h: (x * 7 + y) % 6.28, r });
       if (!D.places.some(q => q.lesson === i + 1))                            // the plateau under the lesson's map (terrain.js)

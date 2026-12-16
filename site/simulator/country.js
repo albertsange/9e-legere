@@ -707,6 +707,14 @@
   // range's butts and targets.
   const WALL = '#e4d9bf', WALL2 = '#d8ccb0', SLATE = '#5f6872', TILE = '#9b5b3f', WIN = '#3a3f47', DOORC = '#4b3524';
   const windows = (o, x, z0, z1, ys, n, w = 0.9, h = 1.4) => { for (const y of ys) for (let k = 0; k < n; k++) { const z = z0 + (z1 - z0) * (k + 0.5) / n; o.push(piece(box(0.12, h, w), WIN, x, y, z), piece(box(0.16, 0.12, w + 0.25), '#cbbd9c', x, y - h / 2 - 0.06, z)); } };
+  function casWing(L, doors) {                                              // a barracks wing: 7 m deep, two storeys (low enough for the view to see into the yard), slate roof
+    const o = [piece(box(7, 6.6, L), WALL, 0, 3.3, 0)], rf = prism(L + 0.3, 7.6, 2.8); rf.rotateY(Math.PI / 2); o.push(piece(rf, SLATE, 0, 6.6, 0));
+    const n = Math.max(2, Math.round(L / 3)); windows(o, 3.54, -L / 2, L / 2, [2.2, 5.0], n); windows(o, -3.54, -L / 2, L / 2, [5.0], n);
+    if (doors) for (const z of L > 16 ? [-L / 4, L / 4] : [0]) o.push(piece(box(0.2, 2.6, 1.6), DOORC, 3.58, 1.3, z), piece(box(0.4, 0.35, 2.1), '#cfc2a4', 3.6, 2.8, z));
+    for (const z of L > 16 ? [-L / 3, 0, L / 3] : [-L / 4, L / 4]) o.push(piece(box(0.8, 1.8, 1.1), '#b8aa8c', 0, 8.6, z));
+    o.push(piece(box(7.2, 0.3, L + 0.2), '#cfc2a4', 0, 0.15, 0));
+    return o;
+  }
   Object.assign(P, {
     church() {
       const o = [piece(box(17, 9, 10), WALL, -3.5, 4.5, 0), piece(prism(17.4, 10.8, 4.6), SLATE, -3.5, 9, 0)];
@@ -725,6 +733,16 @@
       for (const z of [-8, 8]) o.push(piece(box(0.2, 2.8, 1.8), DOORC, 5.08, 1.4, z), piece(box(0.4, 0.4, 2.4), '#cfc2a4', 5.1, 3.0, z));
       for (const z of [-15, -5, 5, 15]) o.push(piece(box(0.9, 2.2, 1.2), '#b8aa8c', 0, 12.6, z));
       o.push(piece(box(10.2, 0.3, L + 0.2), '#cfc2a4', 0, 0.15, 0));
+      return o;
+    },
+    // The barracks of lesson 1 round its walled yard (owner, 16 December 2026: «perquè al mig d'una plaça hi ha un
+    // campament muntat i un mur de pedra?» → «Pati de la caserna»): three wings 7 m deep, their fronts (+x) on the
+    // yard, and the yard's gateway in its south wall (lessons3d.js, DECOR of lesson 1).
+    casW() { return casWing(21.2, true); }, casN() { return casWing(11.2, false); }, casE() { return casWing(14.2, true); },
+    casGate() {
+      const o = [];
+      for (const z of [-2.06, 2.06]) o.push(piece(box(0.7, 4.0, 0.62), WALL2, 0, 2.0, z), piece(box(0.85, 0.35, 0.78), '#cfc2a4', 0, 4.17, z));
+      o.push(piece(box(0.7, 0.7, 4.8), WALL2, 0, 4.7, 0), piece(box(0.85, 0.22, 5.0), '#cfc2a4', 0, 5.16, 0), piece(box(0.12, 0.42, 1.6), '#3a4a6a', 0.38, 4.7, 0));
       return o;
     },
     govHouse() {

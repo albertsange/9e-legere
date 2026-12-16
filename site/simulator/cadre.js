@@ -173,8 +173,8 @@
   // For the view: each cadre member with his uniform, musket carriage and props.
   window.V3D_CADRE = {
     list() {
-      const out = [];
-      for (const c of C.list) out.push({ ref: c, x: c.x, y: c.y, h: c.h, uni: c.role === 'cp' ? 'of' : 'sg', role: c.role,
+      const out = [];   // a cadre not yet moved has no heading of his own: he faces the company's way (drawn with none, he was not drawn at all)
+      for (const c of C.list) out.push({ ref: c, x: c.x, y: c.y, h: Number.isFinite(c.h) ? c.h : C.h, uni: c.role === 'cp' ? 'of' : 'sg', role: c.role,
         pose: c.role === 'cp' ? null : 'sergeant', sabre: c.role === 'cp', fanion: c.role === 'gd' });   // the left guide (gi) is a sergeant like the right guide
       if (level && level.captain && co.members.length) {          // level 10: the web's captain, drawn with the same figure
         const k = level.captain, cc = centre(co.members), toCo = Math.atan2(cc.y - k.y, cc.x - k.x);

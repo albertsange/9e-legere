@@ -156,17 +156,17 @@
   // played at its place, lessons3d.js draws it there): the lesson's start, in the depot's coordinates, given its map's
   // place in lessons3d.js (PLACES). The camp de maniobres moved to the plain in the west, where lessons 3 and 10 fit.
   const posts = [
-    { i: 0, x: 408, y: 338, h: 0, place: 'place', spawn: [[372, 350], [392, 349], [402, 342]], guard: [418, 328, Math.PI / 2] },
+    { i: 0, x: 395, y: 352, h: 0, place: 'place', spawn: [[366, 350], [380, 350], [390, 351]], guard: [392, 358, 0] },   // where the street from the Porte de France comes onto the place, by the barracks' west wing and the recruits' tents (its lesson starts in the barracks' yard)
     // lessons 2 and 3 on the plateau east of the fortress (owner, 16 December 2026: each lesson's place stays built in
     // the depot's world, so no two lessons may share their ground; lesson 1 keeps the place d'armes, lesson 10 the camp)
     { i: 1, x: 589, y: 160, h: 0, place: 'clos', spawn: [[560, 132], [574, 146], [584, 158]], guard: [580, 150, Math.PI / 2] },
-    { i: 2, x: 580, y: 262, h: 0, place: 'prats', spawn: [[540, 270], [558, 266], [574, 263]], guard: [572, 254, Math.PI / 2] },
+    { i: 2, x: 580, y: 262, h: 0, place: 'prats', spawn: [[544, 264], [558, 265], [574, 263]], guard: [572, 254, Math.PI / 2] },
     { i: 3, x: 59, y: 248, h: Math.PI, place: 'clar', spawn: [[160, 267], [110, 266], [80, 258], [66, 251]], guard: [52, 240, Math.PI / 2] },
     { i: 4, x: 406, y: 153, h: 0, place: 'moulin', spawn: [[380, 120], [392, 132], [400, 146]], guard: [398, 147, -Math.PI / 2] },
     { i: 5, x: 181, y: 482, h: 0, place: 'tir', spawn: [[236, 410], [212, 448], [190, 474]], guard: [176, 474, Math.PI] },
     { i: 6, x: 564, y: 501, h: 0, place: 'verger', spawn: [[592, 436], [578, 470], [568, 492]], guard: [558, 494, Math.PI] },
     { i: 7, x: 164, y: 412, h: 2.6, place: 'closos', spawn: [[212, 386], [192, 397], [172, 408]], guard: [158, 402, Math.PI / 2] },
-    { i: 8, x: 54, y: 84, h: -Math.PI / 2, place: 'gue', spawn: [[93, 112], [90, 96], [66, 88]], guard: [46, 76, Math.PI] },
+    { i: 8, x: 56, y: 79, h: -Math.PI / 2, place: 'gue', spawn: [[93, 112], [90, 96], [66, 88]], guard: [46, 76, Math.PI] },
     { i: 9, x: 20, y: 390, h: 0, place: 'manoeuvre', spawn: [[100, 392], [60, 391], [32, 390]], guard: [12, 382, Math.PI / 2] }
   ];
 
