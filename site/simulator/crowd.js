@@ -21,6 +21,13 @@ export async function loadCrowd(T, url) {
   { const A = Object.fromEntries(gltf.animations.map(c => [c.name, c])), mc = A.march, cm = A.croise_m;
     if (mc && cm) { const low = t => /(Hips|Leg|Foot|Toe)[^.]*\./.test(t.name);
       gltf.animations.push(new T.AnimationClip('croise_walk', mc.duration, mc.tracks.filter(low).concat(cm.tracks.filter(t => !low(t))))); } }
+  // Apprêtez on the move (16 December 2026): skirmishers advance and fall back at Apprêtez (the web's armOf in skirmish
+  // order) and slid on their feet. apprete_walk: the hips and legs of march, everything above held at the last frame of
+  // apprete (the clip itself is the movement from Portez to Apprêtez).
+  { const A = Object.fromEntries(gltf.animations.map(c => [c.name, c])), mc = A.march, ap = A.apprete;
+    if (mc && ap) { const low = t => /(Hips|Leg|Foot|Toe)[^.]*\./.test(t.name);
+      const held = ap.tracks.filter(t => !low(t)).map(t => { const n = t.getValueSize(); return new t.constructor(t.name, [0], t.values.slice(t.values.length - n)); });
+      gltf.animations.push(new T.AnimationClip('apprete_walk', mc.duration, mc.tracks.filter(low).concat(held))); } }
   const clips = {}; let rows = 0;
   for (const c of gltf.animations) { const n = Math.max(1, Math.round(c.duration * BAKE_FPS) + 1); clips[c.name] = { start: rows, frames: n, dur: c.duration, clip: c }; rows += n; }
   // texture: W = 4 * NB texels wide, rows wrapped into bands so the height stays under 4096

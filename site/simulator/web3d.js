@@ -373,7 +373,10 @@
   let todH = null;
   function todTick() {                                     // once a frame: the light of the hour, when it has moved enough
     const L = level, h = L && L.tod ? L.tod() : null;
-    if (h == null) { if (todH !== null) { todH = null; SUN_DIR.copy(SUN0); } return; }
+    if (h == null) {                                       // no hour any more (the menu's cinematic left): the level's own light again
+      if (todH !== null) { todH = null; SUN_DIR.copy(SUN0); if (L) { ATM = L.night ? ATMOS.night : L.rain ? ATMOS.rain : L.fogR ? ATMOS.mist : null; L.nightK = 0; applyLight(); } }
+      return;
+    }
     if (todH !== null && Math.abs(h - todH) < 0.03) return;
     todH = h;
     let T = todLight(h);
@@ -1231,6 +1234,7 @@
   // The step: every man of a unit treads in the same cadence (one shared phase per unit, advanced by the unit's mean
   // speed over the web's step, TUNE.moviment.pas), left foot first; a man standing still lets his legs come to rest.
   const STEP_M = typeof STEP === 'number' ? STEP : 0.65, CADENCE = new WeakMap(), LIVE = new Set();
+  const COLMEN = new WeakMap();                                          // level 8's column: its drawn men (level.column), kept for their step
   function cadence(u) { let g = CADENCE.get(u); if (!g) { g = { ph: 0, acc: 0, n: 0, idle: 0 }; CADENCE.set(u, g); } LIVE.add(g); return g; }
   function stepCadences() {
     for (const g of LIVE) {
@@ -1735,12 +1739,13 @@
     if (a.amp > 0.35 && clip === 'sergent' && C.clips.march_sg) { clip = 'march_sg'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.march_sg.dur; loop = true; }
     else if (clip === 'sergent') { t = SIM_T + a.seed * 4; loop = true; }
     else if (a.amp > 0.35 && (clip === 'croise' || clip === 'croise2') && C.clips.croise_walk) { clip = 'croise_walk'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.croise_walk.dur; loop = true; a.skc = null; a.skCw = true; }   // Croisez on the march
+    else if (a.amp > 0.35 && clip === 'apprete' && C.clips.apprete_walk) { clip = 'apprete_walk'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.apprete_walk.dur; loop = true; a.skc = null; a.skCw = true; }   // a skirmisher moving at Apprêtez (crowd.js)
     else if (a.amp > 0.35 && (clip === 'garde' || clip === 'reposez')) { clip = 'march'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.march.dur; loop = true; }
     else if (clip === 'charge') { if (rank1) clip = 'charge2'; t = Math.max(0, Math.min(1, ld)) * C.clips[clip].dur; }
     else if (clip === 'garde') { t = SIM_T + a.seed * 4; loop = true; }
     else {
       if (rank1 && (clip === 'joue' || clip === 'croise')) clip += '2';
-      if (a.skc !== clip) { a.skc = clip; a.skt = a.skCw && clip.startsWith('croise') ? SIM_T - C.clips[clip].dur : SIM_T; }   // a new position: its clip plays from the start, then holds (after a march at Croisez: already held)
+      if (a.skc !== clip) { a.skc = clip; a.skt = a.skCw && (clip.startsWith('croise') || clip === 'apprete') ? SIM_T - C.clips[clip].dur : SIM_T; }   // a new position: its clip plays from the start, then holds (after a march at Croisez or Apprêtez: already held)
       a.skCw = false;
       t = SIM_T - a.skt;
     }
@@ -3436,6 +3441,20 @@
     // the 9e's own other companies keep the chasseur's
     const allyUni = (a) => a.uni || ((a.flag && a.flag[0] === 'f') || a.name === 'Exèrcit francès' ? 'ln' : 'al');
     for (const a of ALLY) for (const m of a.men) if (m.alive) put(allyUni(a), m, m.x, m.y, m.h ?? a.h, aiPose(a), 0, aiLd(a), null, cadence(a));
+    // Level 8's friendly column (level.column): the web draws it in drawColumn as blue discs, rows 0.6 m apart and
+    // files FRONT apart; the 3D view left it out (16 December 2026). Drawn here at the same places as line fusiliers;
+    // the front rank stands at Joue while its own volley's flashes are on the field.
+    const LC = level && level.column;
+    if (LC) {
+      const men = COLMEN.get(LC) || COLMEN.set(LC, []).get(LC), c = Math.cos(LC.h || 0), sn = Math.sin(LC.h || 0), g = cadence(LC);
+      const fire = FX.some(f => f.k === 'shot' && Math.abs(f.x - (LC.cx + 1.25)) < 0.3 && Math.abs(f.y - LC.cy) < LC.cols * FRONT);
+      let i = 0;
+      for (let r = 0; r < LC.rows; r++) for (let f = 0; f < LC.cols; f++, i++) {
+        const a = -r * 0.6, l = (LC.cols / 2 - 0.5 - f) * FRONT, m = men[i] || (men[i] = {});
+        m.x = LC.cx + c * a - sn * l; m.y = LC.cy + sn * a + c * l;
+        put('ln', m, m.x, m.y, LC.h || 0, r === 0 && fire ? POSE.joue : POSE.portez, 0, 1, null, g);
+      }
+    }
     const fogR = level.fogR, fc = fogR && co.members.length ? unitCentre() : null;   // in fog the web draws only the enemies near the unit (drawEnemies)
     const crewGun = new Map(); for (const g of GUNS) if (g.crewUnit) crewGun.set(g.crewUnit, g);
     const gunnerUni = (g) => /angl/i.test(g.name || '') ? 'ba' : 'ga';                          // owner 2026-12-01: Austrian and British gunners
@@ -3561,14 +3580,16 @@
     const O = world.ovCtx, sCtx = ctx, sM = M;
     O.setTransform(1, 0, 0, 1, 0, 0); O.clearRect(0, 0, world.ov.width, world.ov.height); O.translate((PAD + (LES ? LES.ox : 0)) * OVPX, (PAD + (LES ? LES.oy : 0)) * OVPX);
     ctx = O; M = OVPX;
-    try {
+    const bare = window.V3D_CINE && V3D_CINE.on && screen === 'title';                        // the menu's cinematic: no marks on the ground
+    try { marks: {
+      if (bare) break marks;
       if (level.over) level.over(ctx, M, false);
       const z = level.zone;
       if (z) window.MARK3D.box(ctx, M, z, 'go', { on: true });   // the training levels' formation zone, in the plain style of the marks (owner, 4 December 2026)
       if (typeof SQ !== 'undefined' && SQ) withCo(SQ.G, () => drawCo());
       drawCo();
       if (k && k.near) { ctx.strokeStyle = 'rgba(199,154,43,.6)'; ctx.setLineDash([0.6 * M, 0.6 * M]); ctx.lineWidth = Math.max(1, 0.1 * M); ctx.beginPath(); ctx.arc(k.x * M, k.y * M, TUNE.capita.dist * M, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
-    } finally { ctx = sCtx; M = sM; }
+    } } finally { ctx = sCtx; M = sM; }
     world.ovTex.needsUpdate = true;
 
     ANIM.uTime.value = now / 1000; animBirds(now / 1000); FAUNA.tick(now / 1000, FRAME_DT);
