@@ -19,7 +19,8 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
   if (window.speechSynthesis) { speechSynthesis.cancel(); speechSynthesis.speak = () => {}; }
 })();
 </script>
-<script src="fail.js?v=1.11.20"></script>   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
+<script src="fail.js?v=1.11.21"></script>
+<script src="account.js?v=1.11.21"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>9e Simulator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -617,7 +618,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.11.20';
+const GAME_VERSION = '1.11.21';
 // The checks' shortcuts in the address (#nivell10, #mon, ?campok, ?awake=…) and the open levels work only on a local
 // copy (owner, 2026-12-16, before the public beta); the published game ignores them.
 window.DEV_HOST = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
@@ -1105,8 +1106,7 @@ if (typeof module !== 'undefined') module.exports = MapKit;
 <script>
 
 // ---- Dades de l'usuari en aquest navegador: totes les claus en un sol lloc ----
-// Al compte (Supabase, taula game_progress, una fila per usuari) només es guarda el que té sentit entre dispositius:
-// nivells superats i pronunciacions apreses. El volum, l'idioma i el motor de veu depenen del dispositiu i queden aquí.
+// 3D game (2026-12-16): the save keys (account.js, SAVE_KEYS) go to the game's own account; the rest stays on this device.
 const SK = { prog: '9eProgress', voice: '9eVeu', sfx: '9eSfx2', lang: '9eLang', i18n: l => '9eI18n_' + l, reload: '9eReload' };
 const store = {
   get(k, d = null) { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } },
@@ -1902,53 +1902,20 @@ function objRender() {
 }
 
 // ---------- Memòria d'usuari: nivells superats i veu apresa ----------
-// Sempre en aquest navegador; si hi ha sessió a la web (mateix origen), també al compte: game_progress.data =
-//   { v: 2, levels: { "<n>": { at } }, voice: { learn: { phr, ex }, resetAt } }
-// En sincronitzar s'uneixen les dues còpies (el que hi ha aquí guanya si hi ha conflicte), llevat que s'hagi esborrat la veu més tard en un altre lloc.
+// 3D game (2026-12-16): kept in this browser; account.js sends the whole save, these keys included, to the game's own
+// account (docs/supabase/). The website's game_progress is no longer used.
 const PROG = { levels: {}, uid: null, synced: false, voiceResetAt: '' };
 const PROG_SCHEMA = 2, VOICE_LEARN_MAX = 400;          // màxim de pronunciacions per tipus que es guarden (les més antigues surten primer)
 (function () { const j = store.get(SK.prog); if (j && j.levels) { PROG.levels = j.levels; PROG.voiceResetAt = j.voiceResetAt || ''; } })();
 function progSaveLocal() { store.set(SK.prog, { levels: PROG.levels, voiceResetAt: PROG.voiceResetAt }); }
-function progAuth() {
-  try {
-    const ref = new URL(CFG.SUPABASE_URL).hostname.split('.')[0], raw = localStorage.getItem('sb-' + ref + '-auth-token'); if (!raw) return null;
-    const j = JSON.parse(raw), se = j.currentSession || j;
-    if (!se || !se.access_token || !se.user || !se.user.id) return null;
-    if (se.expires_at && se.expires_at * 1000 < Date.now() + 5000) return null;
-    return { token: se.access_token, id: se.user.id };
-  } catch (e) { return null; }
-}
+function progAuth() { return window.ACCOUNT ? ACCOUNT.auth() : null; }   // 3D game (2026-12-16): the game's own account (account.js), no longer the website's session
 function learnTrim(o) { const k = Object.keys(o); for (let i = 0; i < k.length - VOICE_LEARN_MAX; i++) delete o[k[i]]; return o; }
-async function progPush(a) {
-  const data = { v: PROG_SCHEMA, levels: PROG.levels, voice: { learn: { phr: learnTrim(VOICE.learn.phr), ex: learnTrim(VOICE.learn.ex) }, resetAt: PROG.voiceResetAt } };
-  await sbFetch('/rest/v1/game_progress?on_conflict=user_id', { method: 'POST', headers: { Authorization: 'Bearer ' + a.token, Prefer: 'resolution=merge-duplicates,return=minimal' },
-    body: JSON.stringify({ user_id: a.id, data, updated_at: new Date().toISOString() }) });
-}
+async function progPush() {}                          // 3D game: account.js sends the whole save (every save key) to the account
 let progT = 0;
-function progQueue() {                                   // desa al compte uns segons després de l'últim canvi
-  clearTimeout(progT);
-  progT = setTimeout(() => { const a = progAuth(); if (a) progPush(a).then(() => { PROG.synced = true; }).catch(() => {}); }, 3000);
-}
-async function progSync() {
-  const a = progAuth(); PROG.uid = a ? a.id : null;
-  if (!a) { PROG.synced = false; renderLevelGrid(); return; }
-  try {
-    const r = await sbFetch('/rest/v1/game_progress?select=data&user_id=eq.' + a.id, { headers: { Authorization: 'Bearer ' + a.token } });
-    const rows = await r.json(), d = (rows[0] && rows[0].data) || {}, remote = d.levels || {}, rv = d.voice || {};
-    let diff = !rows.length;
-    for (const k of Object.keys(remote)) if (!PROG.levels[k]) PROG.levels[k] = remote[k];
-    for (const k of Object.keys(PROG.levels)) if (!remote[k]) diff = true;
-    if ((rv.resetAt || '') > PROG.voiceResetAt) { VOICE.learn = { phr: {}, ex: {} }; PROG.voiceResetAt = rv.resetAt; }   // s'ha esborrat la veu en un altre dispositiu
-    for (const k of ['phr', 'ex']) {
-      const rem = (rv.learn && rv.learn[k]) || {};
-      for (const h of Object.keys(rem)) if (!VOICE.learn[k][h]) VOICE.learn[k][h] = k === 'phr' ? { key: vKeyNorm(rem[h].key) } : vKeyNorm(rem[h]);
-      for (const h of Object.keys(VOICE.learn[k])) if (!rem[h]) diff = true;
-    }
-    if ((rv.resetAt || '') !== PROG.voiceResetAt || d.v !== PROG_SCHEMA) diff = true;
-    progSaveLocal(); voiceSave(true);
-    if (diff) await progPush(a);
-    PROG.synced = true;
-  } catch (e) { PROG.synced = false; }
+function progQueue() {}                               // (account.js sees every change to a save key)
+async function progSync() {                           // 3D game: the account's state, from account.js
+  const A = window.ACCOUNT; if (A) { try { await A.ready; } catch (e) {} }
+  const a = progAuth(); PROG.uid = a ? a.id : null; PROG.synced = !!(A && A.synced);
   renderLevelGrid();
 }
 function progDone(n) {
@@ -7613,18 +7580,18 @@ function scoreShow(n) {
     (typeof n === 'string' ? '<tr><td><span>Enemics derrotats</span> · ' + sc.kills.pts + ' <small>(' + i18nTr('infanteria') + ' ' + sc.kills.inf + ', ' + i18nTr('cavalleria') + ' ' + sc.kills.cav + ', ' + i18nTr('canons') + ' ' + sc.kills.guns + ')</small></td><td>' + P.o + ' / 250</td></tr>' : '<tr><td><span>Ordres donades</span> · ' + sc.orders + '</td><td>' + P.o + ' / 250</td></tr>') + '<tr><td><span>Ordre mitjà</span> · ' + sc.avg + ' %</td><td>' + P.a + ' / 250</td></tr></table><div class="sv"></div>';
   const sv = el.querySelector('.sv'), a = progAuth();
   let lvN = n; if (typeof n === 'string') { const q = /n(\d+)$/.exec(n); lvN = q ? 100 + +q[1] : 0; if (!lvN) return; }
-  if (!a) { sv.textContent = 'Inicia sessió a la web del 9e per entrar al rànquing.'; return; }
+  if (!a) { sv.textContent = 'Passa llista (inicia sessió) per entrar al rànquing.'; return; }
   sv.textContent = 'Desant la puntuació…';
-  sbFetch('/rest/v1/rpc/game_submit_score', { method: 'POST', headers: { Authorization: 'Bearer ' + a.token }, body: JSON.stringify({ p_level: lvN, p_score: sc.total, p_detail: sc }) })
+  ACCOUNT.fetch('/rest/v1/rpc/game_submit_score', { method: 'POST', body: JSON.stringify({ p_level: lvN, p_score: sc.total, p_detail: sc }) })
     .then(() => { sv.textContent = 'Puntuació enviada al rànquing (compta la teva millor del nivell).'; }).catch(() => { sv.textContent = 'No s\'ha pogut enviar la puntuació al rànquing.'; });
 }
 async function rankLoad() {
   const body = document.getElementById('rankBody'), a = progAuth();
   const msg = t => { body.innerHTML = '<p id="rankMsg">' + vEsc(t) + '</p>'; };
-  if (!a) { msg('Inicia sessió a la web del 9e per veure el rànquing.'); return; }
+  if (!a) { msg('Passa llista (inicia sessió) per veure el rànquing.'); if (window.LOGIN) { const b = document.createElement('button'); b.className = 'btn-main'; b.style.margin = '1rem auto 0'; b.textContent = 'Passar llista'; b.onclick = () => LOGIN.open('manual-in'); body.appendChild(b); } return; }
   msg('Carregant…');
   let rows;
-  try { rows = await (await sbFetch('/rest/v1/rpc/game_ranking', { method: 'POST', headers: { Authorization: 'Bearer ' + a.token }, body: '{}' })).json(); } catch (e) { msg('No s\'ha pogut carregar el rànquing.'); return; }
+  try { rows = await (await ACCOUNT.fetch('/rest/v1/rpc/game_ranking', { method: 'POST', body: '{}' })).json(); } catch (e) { msg('No s\'ha pogut carregar el rànquing.'); return; }
   if (!rows.length) { msg('Encara no hi ha cap puntuació. Completa un nivell per ser el primer!'); return; }
   const sum = o => Object.keys(o || {}).reduce((t, k) => t + (+o[k] || 0), 0);
   rows.forEach(r => { if (r.tut === undefined) { r.tut = sum(r.levels); r.camp_pts = sum(r.camp); } });
@@ -7637,7 +7604,7 @@ async function rankLoad() {
   let h = '<div class="podium">' + pod + '</div><table class="rtab"><tr><th class="n">#</th><th>' + i18nTr('Nom de guerre') + '</th><th class="n" title="' + i18nTr('Puntuació del tutorial') + '">' + i18nTr('Tutorial') + '</th><th class="n" title="' + i18nTr('Puntuació de la campanya') + '">' + i18nTr('Campanya') + '</th>' +
     '<th class="n ic" title="' + i18nTr('Enemics derrotats (infanteria)') + '">' + ic.inf + '</th><th class="n ic" title="' + i18nTr('Cavalleria derrotada') + '">' + ic.cav + '</th><th class="n ic" title="' + i18nTr('Canons destrossats') + '">' + ic.gun + '</th></tr>';
   rows.forEach((r, i) => {
-    h += '<tr class="row' + (r.me ? ' me' : '') + '"><td class="n">' + (i + 1) + '</td><td>' + vEsc(r.nom_guerre) + '</td><td class="n">' + (r.tut || '—') + '</td><td class="n">' + (r.camp_pts || '—') + '</td><td class="n">' + (r.k_inf || '—') + '</td><td class="n">' + (r.k_cav || '—') + '</td><td class="n">' + (r.k_guns || '—') + '</td></tr>';
+    h += '<tr class="row' + (r.me ? ' me' : '') + '"><td class="n">' + (i + 1) + '</td><td>' + vEsc(r.nom_guerre) + (r.alpha ? ' <span title="' + i18nTr('Veterà de l\'alfa') + '" style="color:#b48a2c">★</span>' : '') + '</td><td class="n">' + (r.tut || '—') + '</td><td class="n">' + (r.camp_pts || '—') + '</td><td class="n">' + (r.k_inf || '—') + '</td><td class="n">' + (r.k_cav || '—') + '</td><td class="n">' + (r.k_guns || '—') + '</td></tr>';
   });
   body.innerHTML = h + '</table>';
 }
@@ -7746,7 +7713,7 @@ function renderLevelGrid() {
   });
   renderLevelBlocks();
   const note = document.getElementById('lvlNote');
-  if (note) note.textContent = PROG.uid ? 'El teu progrés es desa al teu compte.' : 'El progrés es desa en aquest navegador. Inicia sessió a la web per desar-lo al teu compte.';
+  if (note) note.textContent = PROG.uid ? 'El teu progrés es desa al teu compte.' : 'El progrés es desa en aquest navegador. Passa llista (inicia sessió) per desar-lo al teu compte.';
 }
 // The Nivells screen (owner, 4 December 2026, docs/STORY_MODE.md): two blocks over the grid, «Instrucció» (the ten
 // tutorial levels, the grid below) and «Capítol I» (the campaign screen, closed until the tutorial is done).
@@ -7984,7 +7951,7 @@ async function bootGame(dicP) {
   setBar(.97);
   // 4) progrés del compte (nivells superats i veu apresa)
   try { await upTo(progP, 1500); } catch (e) {}
-  row('bsP', PROG.synced ? 'ok' : '', PROG.synced ? 'sincronitzat ✓' : PROG.uid ? 'sense connexió: es desa en aquest navegador' : 'sense sessió: es desa en aquest navegador');
+  row('bsP', PROG.synced ? 'ok' : '', PROG.synced ? 'desat al compte ✓' : PROG.uid ? 'sense connexió: es desa en aquest navegador' : 'sense compte: es desa en aquest navegador');
   setBar(1);
   const wait = 400 - (performance.now() - t0); if (wait > 0) await new Promise(r => setTimeout(r, wait));
   try { sessionStorage.removeItem(SK.reload); } catch (e) {}
@@ -8013,7 +7980,7 @@ requestAnimationFrame(t => { last = t; loop(t); });
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.11.20"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.11.21"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.

@@ -8,14 +8,14 @@
   'use strict';
   const pop = document.querySelector('#sideSet .pop');
   if (!pop) return;
-  const TABS = [['audio', 'Àudio'], ['gfx', 'Gràfics'], ['veu', 'Veu'], ['idioma', 'Idioma'], ['priv', 'Privacitat'], ['credits', 'Crèdits']];
+  const TABS = [['compte', 'Compte'], ['audio', 'Àudio'], ['gfx', 'Gràfics'], ['veu', 'Veu'], ['idioma', 'Idioma'], ['priv', 'Privacitat'], ['credits', 'Crèdits']];
   const TAB_KEY = 'web3d.cfgTab';
 
   const css = `
   #cfg3{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center}
   #cfg3.open{display:flex}
   #cfg3 .bk{position:absolute;inset:0;background:rgba(20,30,60,.38)}
-  #cfg3 .dlg{position:relative;width:min(580px,calc(100vw - 32px));height:min(480px,calc(100vh - 32px));display:flex;flex-direction:column;box-sizing:border-box;
+  #cfg3 .dlg{position:relative;width:min(640px,calc(100vw - 32px));height:min(480px,calc(100vh - 32px));display:flex;flex-direction:column;box-sizing:border-box;
     background:var(--sheet);color:var(--ink);border:1px solid var(--line);border-top:4px solid var(--bleu);border-radius:6px;box-shadow:0 18px 48px -12px rgba(20,30,60,.55);
     font-family:var(--label);padding:16px 20px 14px}
   #cfg3 .hd{display:flex;align-items:center;justify-content:space-between}
@@ -30,7 +30,7 @@
     padding:14px 2px 2px;flex:1;min-height:0;font-size:15px;color:var(--ink)}
   #cfg3 .pop>[data-tab]{display:none}
   #cfg3[data-tab="audio"] .pop>[data-tab="audio"],#cfg3[data-tab="gfx"] .pop>[data-tab="gfx"],
-  #cfg3[data-tab="veu"] .pop>[data-tab="veu"],#cfg3[data-tab="idioma"] .pop>[data-tab="idioma"],#cfg3[data-tab="priv"] .pop>[data-tab="priv"],#cfg3[data-tab="credits"] .pop>[data-tab="credits"]{display:flex}
+  #cfg3[data-tab="veu"] .pop>[data-tab="veu"],#cfg3[data-tab="idioma"] .pop>[data-tab="idioma"],#cfg3[data-tab="priv"] .pop>[data-tab="priv"],#cfg3[data-tab="credits"] .pop>[data-tab="credits"],#cfg3[data-tab="compte"] .pop>[data-tab="compte"]{display:flex}
   #cfg3 .pop>.priv3{flex-direction:column;gap:3px;font-size:14px;line-height:1.45}
   #btnCred3{border:0;background:transparent;color:var(--muted);font:600 13px var(--label);letter-spacing:.06em;text-decoration:underline;cursor:pointer;margin-top:.6rem}
   #cfg3 .pop>.priv3 p{margin:0 0 6px;font-family:var(--body);font-size:15px}
@@ -203,11 +203,11 @@
   // Each title and paragraph is one plain text node, so the English of i18n/en.json replaces it whole.
   const PRIV = [
     ['Què es desa en aquest navegador', "El progrés, les opcions i, si fas servir la veu, les teves plantilles de veu es desen només en aquest navegador. No hi ha cookies de publicitat ni de seguiment, ni cap eina d'analítica."],
-    ['Amb sessió iniciada', "Si has iniciat sessió a la web del 9e, el joc desa al teu compte els nivells superats i les pronunciacions apreses, i envia les teves puntuacions al rànquing, on els altres jugadors amb sessió veuen el teu nom de guerre."],
+    ['Amb compte', "Si entres amb un compte del joc (Configuració → Compte), el joc hi desa tota la partida i envia les teves puntuacions al rànquing, on els altres jugadors amb compte veuen el teu nom de guerre. Els comptes del joc són a part dels de la web del 9e; el correu només serveix per entrar i recuperar la contrasenya."],
     ['La veu', "El micròfon només s'obre quan actives el mode de veu. Amb el motor local, l'àudio no surt del navegador. Amb el motor de Google, el navegador envia l'àudio al servei de Google."],
     ['Dades de veu compartides', "Per defecte no s'envia res. Si actives Compartir dades anònimes (Configuració → Veu), el joc envia el text que sent i què n'entén, el nivell i un identificador de sessió aleatori, mai l'àudio, i afegeix les pronunciacions apreses al diccionari comú."],
     ['Altres serveis', "El joc baixa les fonts de Google Fonts, les biblioteques de jsDelivr, i les traduccions i el model de veu de Supabase o de GitHub. Com passa amb qualsevol web, aquests servidors veuen la teva adreça IP."],
-    ['Esborrar les dades', "Configuració → Veu → Oblidar esborra la veu apresa. Per esborrar-ho tot d'aquest navegador, esborra les dades del lloc a la configuració del navegador. Per esborrar les dades del teu compte, escriu al 9e Léger a través de la seva web."]
+    ['Esborrar les dades', "Configuració → Veu → Oblidar esborra la veu apresa. Per esborrar-ho tot d'aquest navegador, esborra les dades del lloc a la configuració del navegador. Per esborrar el teu compte amb la partida i les puntuacions: Configuració → Compte → Esborrar el compte."]
   ];
   {
     const box = document.createElement('div'); box.className = 'priv3'; box.dataset.tab = 'priv';
