@@ -643,6 +643,8 @@
     for (const r of D.roads) sc.push(a_.road(r.pts, r.look ? { kind: r.kind, look: r.look, width: LOOK_W[r.look] } : { kind: r.kind }));
     for (const b of houses) sc.push(a_.building({ x: b.x, y: b.y, w: b.w, h: b.h, rot: b.rot, kind: b.kind }));
     if (D._wall) sc.push(a_.wall(D._wall));
+    // a walk may dress its own data last (the depot: the ten lessons' places, lessons3d.js), in place
+    if (typeof D.after === 'function') D.after({ sc, grid, W, H, mark, line, disk, poly, props, civils, walkers, mills, animals });
     return { sc, props, civils, walkers, mills, animals, mounds, grid, roads, wall: D._wall };
   }
 
@@ -706,7 +708,8 @@
     g.d0 = Math.hypot(D.post[0] - st[0], D.post[1] - st[1]);
     const poiN = D.pois.length;
     return {
-      w: D.w, h: D.h, pad: 16, open: true, files: 10, start: { x: st[0] - 3, y: st[1] }, obstacles: [], scene: MapKit.scene(gen.sc), zone: null, musket: true, goalHeading: 0,
+      // the scene is the walk view's own, so that a lesson drawn in this world (lessons3d.js) finds the world it stands in built
+      w: D.w, h: D.h, pad: 16, open: true, files: 10, start: { x: st[0] - 3, y: st[1] }, obstacles: [], scene: (walkView(id) || {}).scene || MapKit.scene(gen.sc), zone: null, musket: true, goalHeading: 0,
       vauban: D.vauban, grounds: D.grounds, rocks: D.rocks,                  // the depot's fortress, trodden grounds and boulders (country.js)
       driftScale: 0, interlude: true, walk: id, world: !!D.world, region: D.region, biomes: D.biomes, props: gen.props, civils: gen.civils, walkers: gen.walkers, mills: gen.mills, animals: gen.animals, mounds: gen.mounds,
       rain: !!R.rain, riders: [], wagon: () => null,
@@ -1449,7 +1452,7 @@
   }
 
   window.INTERLUDE = { state: ST, get g() { return G; }, order, walkView, songStart, songStop, key: KEY, chapClose,   // for the checks, and for world.js
-    chapOpen, chapOn, sayNow, say, trailNew, placeOpen, panelSync, banner, inStreet, jourOpen, jourClose, openAbout, songOn: () => !!ST.sing, FILES,
+    chapOpen, chapOn, sayNow, say, trailNew, blocked: (x, y) => blockedAt(x, y), placeOpen, panelSync, banner, inStreet, jourOpen, jourClose, openAbout, songOn: () => !!ST.sing, FILES,
     seat(pts) {                                  // the open world: the column stands anew on a trail (its head at the last point)
       const c = ST.col; ST.trail = trailNew(pts); ST.hd = Math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0]);
       for (let i = 0; i < c.s.length; i++) c.s[i] = ST.trail.len - i * c.gap; c.mode = 'halt'; c.v = 0; placeOpen(c);

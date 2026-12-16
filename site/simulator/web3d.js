@@ -2332,7 +2332,14 @@
           ids.forEach((i, j) => { q.setMatrixAt(j, this.M[i]); if (this.C[i]) q.setColorAt(j, this.C[i]); });
           q.computeBoundingSphere(); q.boundingSphere.radius += 0.5; grp.add(q); } } };
       sets.push(m); return m; };
-    const put = (m, x, y, sx, sy, sz, ry, rx = 0, dy = 0) => { M4.compose(V.set(x, hgt(x, y) + dy, y), Q.setFromEuler(E.set(rx, ry, 0)), S.set(sx, sy, sz)); m.setMatrixAt(m.count++, M4); };
+    // On the near ground in smaller facets (terrain.js fine(), with the relief) the drawn ground is a plane across each
+    // 2.3 m facet, which on a convex rim (a plateau's edge, a glacis) lies below hgt by about how far hgt stands above
+    // the mean of its neighbours 1.15 m off, plus the facets' few centimetres of jitter: the foot is set down by that
+    // much, so that nothing stands above the ground the player sees (a buried foot is not seen).
+    const FINE = !!into && gfx.ground !== 'plain' && !!window.V3D_RELIEF && !!BAKE, e1 = 1.15;   // (the streamed tiles only, as tileLoad2)
+    const foot = (x, y) => { const h = hgt(x, y); if (!FINE) return h;
+      const c = h - (hgt(x + e1, y) + hgt(x - e1, y) + hgt(x, y + e1) + hgt(x, y - e1)) / 4; return h - Math.max(0, c) * 1.2 - 0.04; };
+    const put = (m, x, y, sx, sy, sz, ry, rx = 0, dy = 0) => { M4.compose(V.set(x, foot(x, y) + dy, y), Q.setFromEuler(E.set(rx, ry, 0)), S.set(sx, sy, sz)); m.setMatrixAt(m.count++, M4); };
     // tufts: clumps of 2 to 6 (rich: tall grass on the verges and banks and now and then in the meadow, ferns in the woods)
     const BIO = L.world && rich && window.V3D_BIOMES && V3D_BIOMES.active() ? V3D_BIOMES : null, BI = BIO ? BIO.IDX : {};   // the open world's regions (biome.js)
     const NT = Math.min(20000, Math.round(area / 3)), tufts = make(bladeGeo(), CL_TINT, NT);
@@ -2596,8 +2603,24 @@
   })();
   window.V3D_TERRAIN = TERRAIN;
 
+  // The depot of Longwy and its ten lessons are one world (lessons3d.js): from the depot to a lesson and back the
+  // world is not built again, it is only shifted so that the lesson's origin falls on its place (owner, 16 December
+  // 2026: the company walks from one lesson to the next, with no loading between them).
+  const atmKey = L0 => L0.night ? 'night' : L0.rain ? 'rain' : L0.fogR ? 'fog' + L0.fogR : '';
+  function reuseWorld(L0, L, LP) {
+    if (!world || !world.L || !L.world || !L.walk || world.L.scene !== L.scene || world.L.walk !== L.walk || world.atm !== atmKey(L0)) return false;
+    if (floraBuilt.trees !== gfx.trees || floraBuilt.flora !== gfx.flora || floraBuilt.river !== gfx.river || floraBuilt.ground !== gfx.ground) return false;
+    LES = LP ? { ox: LP.at.ox, oy: LP.at.oy, h0: hgtW(LP.flat.x, LP.flat.y) } : null;
+    world.root.position.set(LES ? -LES.ox : 0, LES ? -LES.h0 : 0, LES ? -LES.oy : 0);
+    world.root.updateMatrixWorld(true);
+    world.L = L; layoutTrees();
+    if (window.V3D_MINI) Object.assign(V3D_MINI, { L: L0, px: V3D_MINI.pad + (LES ? LES.ox : 0), py: V3D_MINI.pad + (LES ? LES.oy : 0) });
+    builtFor = L0;
+    return true;
+  }
   function buildWorld(L0) {
     const LP = L0 && L0.at && window.LESSONS3D ? LESSONS3D.place(L0) : null, L = LP || L0;
+    if (reuseWorld(L0, L, LP)) return;
     CLEARS.delete('houses'); CLEARS.delete('forts'); CLR_LIST = null;        // the old world's claims go with it (KIT.clear; the new houses and forts claim theirs)
     WSTAT++;
     try { buildWorldIn(L0, L, LP); settleScenery(); CLEAR_API.gen++; } finally { WSTAT--; }
@@ -2610,12 +2633,9 @@
     ATM = L0.night ? ATMOS.night : L0.rain ? ATMOS.rain : L0.fogR ? ATMOS.mist : null; todH = null; FOGP.on = !!L0.fogR; FOGP.r = L0.fogR || 24; applyGfx();
     // ground
     MAPW = L.w; MAPH = L.h; MOUNDS = L.mounds || []; MGRID = moundGrid(MOUNDS); RELIEF = L.world && window.WALK_OPEN && WALK_OPEN[L.walk || 'mon1'] && WALK_OPEN[L.walk || 'mon1'].relief || null; OPEN = L.open ? 60 : 0;
-    // a lesson's place: the ground under the lesson's map is a plateau of the bake (a place of the walk's data while it
-    // bakes), and the level it settles at is the lesson's 0
-    const LDp = LP && window.WALK_OPEN && WALK_OPEN[L.walk], LFL = LP && LDp && LDp.places ? { x: LP.flat.x, y: LP.flat.y, r: LP.flat.r, k: 'place', quiet: true, lesson: true } : null;
-    if (LFL) LDp.places.push(LFL);
-    try { BAKE = null; if (L.world && window.V3D_RELIEF) BAKE = V3D_RELIEF.bake(L, items, hgtW); }       // v4 ground: the relief of the open world (terrain.js)
-    finally { if (LFL) { const k = LDp.places.indexOf(LFL); if (k >= 0) LDp.places.splice(k, 1); } }
+    // a lesson's place: the ground under the lesson's map is a plateau of the bake (a place of the depot's data, added by
+    // lessons3d.js), and the level it settles at is the lesson's 0
+    BAKE = null; if (L.world && window.V3D_RELIEF) BAKE = V3D_RELIEF.bake(L, items, hgtW);       // v4 ground: the relief of the open world (terrain.js)
     GPX = Math.min(12, 4096 / Math.max(L.w + 2 * PAD, L.h + 2 * PAD));                         // the texture stays within 4096 px a side
     const gTex = paintGround(L, items);
     // ground: a faceted low-poly mesh (jittered triangles, flat shading) with gentle relief that is only for the
@@ -2981,7 +3001,7 @@
       window.V3D_MINI = { cv: mc, pad: PAD, ppm: MPX, L: L0, px: PAD + (LES ? LES.ox : 0), py: PAD + (LES ? LES.oy : 0) };   // a lesson: the depot's ground round its map
     }
     world = { root, ov, ovCtx: ov.getContext('2d'), ovTex, L, trees, trunkCells, ghost, ghosted: new Set(), tset: { trunks, crowns, far, tshad, lod: -1, at: 0 },
-      tiles, items, houses: houses3, at: null };
+      tiles, items, houses: houses3, at: null, atm: atmKey(L0) };
     floraBuilt = { trees: gfx.trees, flora: gfx.flora, river: gfx.river, ground: gfx.ground };
     layoutTrees();
     builtFor = L0;

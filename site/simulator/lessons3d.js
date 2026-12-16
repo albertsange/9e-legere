@@ -26,8 +26,8 @@
   // river, with the place's own buildings round it.
   const PLACES = [
     { ox: 398, oy: 326, paved: true },     // 1  the place d'armes: the closed square and the corridor of tents on the place
-    { ox: 391, oy: 325, paved: true },     // 2  the place d'armes: the gate and the corner
-    { ox: 34, oy: 352 },      // 3  the camp de maniobres, on the plain in the west (too large for the place d'armes)
+    { ox: 585, oy: 150 },     // 2  the close on the plateau east of the fortress: the gate and the corner
+    { ox: 575, oy: 250 },     // 3  the east meadows, on the plateau (lesson 10 has the camp de maniobres)
     { ox: 53, oy: 239 },      // 4  the clearing in the wood on the slope
     { ox: 400, oy: 119 },     // 5  the meadows by the mill road, in the valley of the Chiers
     { ox: 173, oy: 442 },     // 6  the shooting range under the fortress
@@ -53,7 +53,9 @@
       CAP = { raw: null };
       let o;
       try { o = build.apply(this, arguments); } finally { var raw = CAP.raw; CAP = null; }
-      if (o && typeof o === 'object') { o.at = at(i); o.atRaw = raw || (o.scene && o.scene.items) || []; o.atIndex = i; }
+      if (o && typeof o === 'object') { o.at = at(i); o.atRaw = raw || (o.scene && o.scene.items) || []; o.atIndex = i;
+        // the light of the depot's hour (web3d.js todTick), by day only: the drill is done by day (depot.js begin)
+        if (!o.tod) o.tod = () => { const S = window.DEPOT && DEPOT.state && DEPOT.state(), h = S ? ((S.hour % 24) + 24) % 24 : 10; return h >= 7.5 && h < 18 ? h : 10; }; }
       return o;
     };
   });
@@ -107,34 +109,89 @@
     return out;
   }
 
-  // ---------- the composite level for the view ----------
-  // The depot's view (INTERLUDE.walkView), with what stands on the lesson's map left out and the lesson's own items
-  // added; and the plateau under the lesson (a place of the depot's data for terrain.js while it bakes).
+  // ---------- the lessons' places, built into the depot's own world ----------
+  // One world for the depot and its ten lessons (owner, 16 December 2026: the company walks from one lesson to the
+  // next, and a lesson is played where the company stands, in the same world): the depot's data (genOpen, interlude.js)
+  // is dressed last with every lesson's place (DEPOT_DRESS, called through WALK_OPEN.dep0.after): what of the depot
+  // stood on a lesson's map is left out (its crops, trees, hedges, fences, tents, houses, props, beasts and folk), the
+  // lesson's own items are added in their place, the column's grid takes the lesson's obstacles, and each lesson's map
+  // is a plateau of the relief (a place of the depot's data). The depot's view and every lesson's view are the same
+  // world, so that a lesson begins and ends without building the world again (web3d.js, buildWorld).
+  // What stands round each lesson's map, just outside it (lesson coordinates; the men never leave the map, so nothing
+  // here is in their way): the things of the place that a company drilling there would find, so that the lesson's
+  // ground is part of the depot's life and not a bare slab (owner, 16 December 2026). Each lesson's company comes from
+  // the west (its start is on that side): that side is kept clear.
+  //   p: props [kind, x, y, heading, block radius]; t: trees [x, y]; h: hedges [[x, y]...]; f: fences [[x, y]...];
+  //   tents: [x, y, heading]; a: beasts [kind, x, y, roam]
+  const DECOR = [
+    { p: [['armsStack', 47.5, 10, Math.PI / 2, 0.8], ['armsStack', 47.5, 16, Math.PI / 2, 0.8], ['barrels', 47.5, 40, 0.3, 1.2], ['crates', -3.4, 45.5, 0.2, 1]] },
+    { p: [['hay', 62, 8, 0.4, 1.6], ['hay', 63.5, 15, 1.1, 1.6], ['cart', 63, 30, 1.6, 2], ['woodpile', 40, -5, 0, 1.4]], t: [[8, 55], [22, 56], [36, 55], [50, 56]], h: [[[66, -6], [67, 22], [66, 54]]] },
+    { p: [['cart', 40, 78, 0, 2], ['hay', 58, 78, 0.6, 1.6], ['sack', 42, 80.5, 0, 0]], t: [[90, 2], [91, 20], [89, 38], [90, 56], [91, 70]], h: [[[12, -5], [48, -6], [86, -5]]], a: [['sheep', 97, 30, 4], ['sheep', 98, 44, 4]] },
+    { p: [['woodpile', 70, 40, 0.3, 1.4], ['sack', 70.5, 43, 0, 0]] },
+    { p: [['hay', 20, 52, 0.3, 1.6], ['hay', 34, 53, 1.2, 1.6], ['cart', 55, 52, 0.2, 2]], t: [[86, 10], [87, 30]] },
+    { p: [['bellTent', 62, -9, 0, 2.4], ['armsStack', 30, -4.5, 0, 0.8], ['armsStack', 38, -4.5, 0, 0.8], ['sack', 50, -5.5, 0, 0], ['barrels', 72, -5.5, 0.4, 1.2], ['crates', 76, -5.5, 0.1, 1], ['flagpole', 90, -6, 0, 0.6]], t: [[116, 10], [117, 35]] },
+    { p: [['hay', 90, 10, 0.5, 1.6], ['cart', 90, 30, 1.5, 2], ['woodpile', 40, 62, 0.2, 1.4]] },
+    { p: [['laundry', 115, 20, 1.5, 2], ['tub', 115, 24.5, 0, 1], ['woodpile', 60, -5, 0, 1.4], ['cart', 100, 66, 0.2, 2]] },
+    { p: [['cart', 60, -6, 0, 2], ['barrels', 66, -5, 0.3, 1.2], ['hay', 85, -6, 0.9, 1.6]] },
+    { p: [['bellTent', 130, -12, 0, 2.4], ['armsStack', 64, -4, 0, 0.8], ['armsStack', 76, -4, 0, 0.8], ['armsStack', 88, -4, 0, 0.8], ['armsStack', 100, -4, 0, 0.8],
+      ['campfire', 120, -7, 0, 1.4], ['flame', 120, -7, 0, 0], ['cauldron', 120, -7, 0, 0]],
+      tents: [60, 66, 72, 78, 84, 90, 96, 102, 108].map(x => [x, -10, Math.PI / 2]) }
+  ];
+  const BUILT = new Map();                                                   // a lesson's map, built once (its items and obstacles)
+  const built = i => { if (!BUILT.has(i)) { let o = null; try { o = LEVELS[i].build(); } catch (e) { console.warn('lessons3d: lesson', i + 1, e); } BUILT.set(i, o); } return BUILT.get(i); };
+  const rectOf = (i, M = 4) => { const o = built(i), p = PLACES[i]; return o ? [p.ox - M, p.oy - M, p.ox + o.w + M, p.oy + o.h + M] : null; };
+  function dress(api) {
+    const D = window.WALK_OPEN && WALK_OPEN.dep0; if (!D) return;
+    const R = PLACES.map((p, i) => rectOf(i)).filter(Boolean);
+    const inR = (x, y, m = 0) => R.some(r => x > r[0] - m && x < r[2] + m && y > r[1] - m && y < r[3] + m);
+    const boxIn = B => B && R.some(r => B[0] < r[2] && B[2] > r[0] && B[1] < r[3] && B[3] > r[1]);
+    // a building of the place may stand at the very edge of the lesson's map (the church at the place d'armes): only one
+    // that reaches 3 m into the map is left out
+    const bldIn = B => B && R.some(r => B[0] < r[2] - 7 && B[2] > r[0] + 7 && B[1] < r[3] - 7 && B[3] > r[1] + 7);
+    const keep = [];
+    for (const it of api.sc) {
+      const k = it._k;
+      if (k === 'wood' && it.trees) { const c = Object.create(it); c.trees = it.trees.filter(t => !inR(t.x, t.y, 2)); keep.push(c); continue; }
+      if ((k === 'building' || k === 'farm') && bldIn(boxOf(it))) continue;
+      if ((k === 'tree' || k === 'tent' || k === 'hedge' || k === 'fence' || k === 'wall') && boxIn(boxOf(it))) continue;
+      if (k === 'field' && it._a[1] && it._a[1].kind !== 'marsh') { const B = boxOf(it); if (B && B[2] - B[0] < 200 && boxIn(B)) continue; }   // a crop or a hedged meadow: the lessons are drilled on grass
+      keep.push(it);
+    }
+    api.sc.length = 0; api.sc.push(...keep);
+    const cut = (A, f) => { if (!A) return; const k = A.filter(a => !f(a)); A.length = 0; A.push(...k); };
+    cut(api.props, p => inR(p[1], p[2], 3)); cut(api.mills, m => inR(m.x, m.y, 8)); cut(D.rocks, r => inR(r[0], r[1], 2));
+    cut(api.animals, a => inR(a.x != null ? a.x : a[1], a.y != null ? a.y : a[2], 12));
+    cut(api.civils, c => inR(c[0], c[1], 2)); cut(api.walkers, w => w && w.pts && w.pts.some(q => inR(q[0], q[1], 2)));
+    // the column's grid: each lesson's map free, then its obstacles (the lesson's own rectangles, the web's simulation's)
+    for (let i = 0; i < PLACES.length; i++) {
+      const o = built(i), r = rectOf(i, 0); if (!o || !r) continue;
+      api.mark(r[0], r[1], r[2], r[3], () => true, 0);
+      for (const b of o.obstacles || []) api.mark(PLACES[i].ox + b.x0, PLACES[i].oy + b.y0, PLACES[i].ox + b.x1, PLACES[i].oy + b.y1, () => true, 5);
+      const L = Object.assign({}, o, { at: at(i) });
+      for (const it of lessonItems(L)) api.sc.push(it);
+      const X = PLACES[i].ox, Y = PLACES[i].oy, E = DECOR[i] || {}, A = MapKit.A, sh = P => P.map(q => [q[0] + X, q[1] + Y]);
+      for (const [k, x, y, r, b] of E.p || []) { api.props.push([k, x + X, y + Y, r]); if (b) api.disk(x + X, y + Y, b, 6); }
+      (E.t || []).forEach(([x, y], n) => { api.sc.push(A.tree(x + X, y + Y, { kind: 'broad', r: 1.2 + (n % 3) * 0.15, seed: 300 + i * 17 + n })); api.disk(x + X, y + Y, 1.2, 4); });
+      (E.h || []).forEach((P, n) => { api.sc.push(A.hedge(sh(P), { seed: 60 + i * 5 + n })); api.line(sh(P), 1.0, 5); });
+      (E.f || []).forEach(P => { api.sc.push(A.fence(sh(P))); api.line(sh(P), 0.6, 5); });
+      for (const [x, y, r] of E.tents || []) { api.sc.push(A.tent(x + X, y + Y, { w: 2.3, rot: r })); api.disk(x + X, y + Y, 2.4, 6); }
+      for (const [k, x, y, r] of E.a || []) api.animals.push({ k, x: x + X, y: y + Y, h: (x * 7 + y) % 6.28, r });
+      if (!D.places.some(q => q.lesson === i + 1))                            // the plateau under the lesson's map (terrain.js)
+        D.places.push({ id: 'les' + (i + 1), x: PLACES[i].ox + o.w / 2, y: PLACES[i].oy + o.h / 2, r: Math.hypot(o.w, o.h) / 2 + 3, blend: 48, k: 'place', quiet: true, lesson: i + 1 });   // a gentle rim: the plants on it stay on the ground
+    }
+  }
+  window.DEPOT_DRESS = dress;
+
+  // ---------- a lesson's level for the view: the depot's world, at the lesson's place ----------
   const CACHE = new Map();
   function place(L) {
     if (!L || !L.at || !window.INTERLUDE || !INTERLUDE.walkView) return null;
-    if (CACHE.has(L)) return CACHE.get(L);
     const V = INTERLUDE.walkView(L.at.walk); if (!V) return null;
-    const ox = L.at.ox, oy = L.at.oy, M = 4, x0 = ox - M, y0 = oy - M, x1 = ox + L.w + M, y1 = oy + L.h + M;
-    const inR = (x, y, m = 0) => x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m;
-    const boxIn = B => B && B[0] < x1 && B[2] > x0 && B[1] < y1 && B[3] > y0;
-    // a building of the place may stand at the very edge of the lesson's map (the church at the place d'armes): only
-    // one that reaches 3 m into the map is left out
-    const bldIn = B => B && B[0] < x1 - M - 3 && B[2] > x0 + M + 3 && B[1] < y1 - M - 3 && B[3] > y0 + M + 3;
-    const items = [];
-    for (const it of V.scene.items) {
-      const k = it._k;
-      if (k === 'wood' && it.trees) { const c = Object.create(it); c.trees = it.trees.filter(t => !inR(t.x, t.y, 2)); items.push(c); continue; }
-      if ((k === 'building' || k === 'farm') && bldIn(boxOf(it))) continue;
-      if ((k === 'tree' || k === 'tent' || k === 'hedge' || k === 'fence' || k === 'wall') && boxIn(boxOf(it))) continue;
-      if (k === 'field' && it._a[1] && it._a[1].kind !== 'marsh') { const B = boxOf(it); if (B && B[2] - B[0] < 200 && boxIn(B)) continue; }   // a crop or a hedged meadow: the lesson is drilled on grass
-      items.push(it);
-    }
-    const own = lessonItems(L);
-    const R = { ...V, scene: MapKit.scene(items.concat(own)), at: L.at, lesson: L,
-      props: (V.props || []).filter(p => !inR(p[1], p[2], 3)), mills: (V.mills || []).filter(m => !inR(m.x, m.y, 8)),
-      animals: (V.animals || []).filter(a => !inR(a.x || (a[1]), a.y || (a[2]), 12)), rocks: (V.rocks || []).filter(r => !inR(r[0], r[1], 2)),
-      civils: [], walkers: [], start: L.start ? { x: L.start.x + ox, y: L.start.y + oy } : null, rect: [x0, y0, x1, y1], flat: { x: ox + L.w / 2, y: oy + L.h / 2, r: Math.hypot(L.w, L.h) / 2 + 3 } };
+    const c = CACHE.get(L); if (c && c.scene === V.scene) return c;
+    const ox = L.at.ox, oy = L.at.oy, M = 4;
+    const R = { ...V, at: L.at, lesson: L, civils: [], walkers: [],
+      start: L.start ? { x: L.start.x + ox, y: L.start.y + oy } : null, rect: [ox - M, oy - M, ox + L.w + M, oy + L.h + M],
+      flat: { x: ox + L.w / 2, y: oy + L.h / 2, r: Math.hypot(L.w, L.h) / 2 + 3 } };
     CACHE.set(L, R);
     return R;
   }
@@ -151,6 +208,6 @@
     };
   }
 
-  window.LESSONS3D = { at, place, PLACES,
+  window.LESSONS3D = { at, place, PLACES, built, rectOf, dress,
     info: i => { const L = LEVELS[i]; return L ? { n: L.n, title: L.title } : null; } };
 })();

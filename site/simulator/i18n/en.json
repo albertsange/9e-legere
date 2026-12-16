@@ -4614,7 +4614,6 @@
  "Febrer de 1792": "February 1792",
  "Març de 1792": "March 1792",
  "Primera lliçó, a la plaça d'armes: sortireu de la plaça tancada, passareu el corredor de tendes i tornareu a formar.": "First lesson, on the place d'armes: you will leave the closed square, pass the lane of tents and form again.",
- "Segona lliçó, també a la plaça: els oblics, el Tournez i el Par peloton. Una porta en diagonal i una cantonada sense trencar la línia.": "Second lesson, also on the place: the obliques, the Tournez and the Par peloton. A gate on the diagonal and a corner without breaking the line.",
  "Tercera lliçó, a la plaça: tot el que heu après, i ara sense ajuda. Porta en oblic, camí estret en fila i la formació final ben alineada.": "Third lesson, on the place: all you have learned, and now without help. A gate in oblique, a narrow way in file and the final formation well dressed.",
  "Baixeu pel camí del bosc fins a la clariana. Hi fareu el Par peloton en ligne i la contremarche: camí estret en fila, la línia en marxa i tota la unitat girada.": "Go down the wood track to the clearing. There you will do the Par peloton en ligne and the contremarche: a narrow way in file, the line on the march and the whole unit faced about.",
  "A la vall, a la carretera del molí, us espera el sergent-major Louis amb el chasseur Lefon: tres bases, parant a descansar i a alinear la unitat.": "In the valley, on the mill road, Sergeant-Major Louis awaits you with Chasseur Lefon: three bases, halting to rest and to dress the unit.",
@@ -4887,7 +4886,6 @@
  "al terra: la columna hi marxa · en una cosa o una marca: anar-hi i fer-ho": "on the ground: the column marches there · on a thing or a mark: go there and do it",
  "treure la fita": "remove the waypoint",
  "Marxa amb <b>W</b> · gira amb <b>A</b> i <b>D</b> · alto amb <b>Espai</b> · mapa <b>M</b> · clica on vulguis per anar-hi.": "March with <b>W</b> · turn with <b>A</b> and <b>D</b> · halt with <b>Space</b> · map <b>M</b> · click anywhere to go there.",
- "Tercera lliçó, al camp de maniobres de l'oest: tot el que heu après, i ara sense ajuda. Porta en oblic, camí estret en fila i la formació final ben alineada.": "Third lesson, on the camp de maniobres in the west: all you have learnt, and now without help. A gate in oblique, a narrow path in file and the final formation well aligned.",
  "Al camp de maniobres, a la plana de l'oest: marxareu al costat d'una altra companyia del 9e contra dos regiments. Jo us faré recarregar més de pressa.": "At the exercise ground, on the plain in the west: you will march beside another company of the 9e against two regiments. I shall make you reload faster.",
  "Hi ha deu lliçons. Les dues primeres es fan a la plaça d'armes; les altres, al camp de maniobres, a la clariana del bosc, a la vall, al camp de tir, als horts, als closos i al gual. Una lliçó guanyada es pot tornar a fer.": "There are ten lessons. The first two are held on the place d'armes; the others on the exercise ground, in the clearing in the wood, in the valley, on the shooting range, in the orchards, in the closes and at the ford. A lesson won may be played again.",
  "Els capítols d'en Biberon trobats pel camí": "Biberon's chapters found along the way",
@@ -5141,5 +5139,10 @@
  "Si entres amb un compte del joc (Configuració → Compte), el joc hi desa tota la partida i envia les teves puntuacions al rànquing, on els altres jugadors amb compte veuen el teu nom de guerre. Els comptes del joc són a part dels de la web del 9e; el correu només serveix per entrar i recuperar la contrasenya.": "If you sign in with a game account (Settings → Account), the game saves all your progress there and sends your scores to the ranking, where other players with an account see your nom de guerre. Game accounts are separate from the 9e website's; your e-mail is used only to sign in and to recover your password.",
  "Configuració → Veu → Oblidar esborra la veu apresa. Per esborrar-ho tot d'aquest navegador, esborra les dades del lloc a la configuració del navegador. Per esborrar el teu compte amb la partida i les puntuacions: Configuració → Compte → Esborrar el compte.": "Settings → Voice → Forget deletes the learnt voice. To delete everything from this browser, clear the site's data in your browser's settings. To delete your account with its progress and scores: Settings → Account → Delete the account.",
  "Aquest correu no és vàlid.": "This e-mail address is not valid.",
- "Ara mateix no es poden crear comptes nous. Torna-ho a provar més tard.": "New accounts cannot be created right now. Please try again later."
+ "Ara mateix no es poden crear comptes nous. Torna-ho a provar més tard.": "New accounts cannot be created right now. Please try again later.",
+ "Continuar la marxa": "Continue the march",
+ "El clos de l'altiplà": "The close on the plateau",
+ "Els prats de l'est": "The east meadows",
+ "Segona lliçó, al clos de l'altiplà, a llevant de la fortalesa: els oblics, el Tournez i el Par peloton. Una porta en diagonal i una cantonada sense trencar la línia.": "Second lesson, at the close on the plateau east of the fortress: the obliques, the Tournez and the Par peloton. A gate on the diagonal and a corner without breaking the line.",
+ "Tercera lliçó, als prats de l'est: tot el que heu après, i ara sense ajuda. Porta en oblic, camí estret en fila i la formació final ben alineada.": "Third lesson, in the east meadows: all you have learnt, and now without help. A gate in oblique, a narrow path in file and the final formation well aligned."
 }

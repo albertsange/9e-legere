@@ -97,7 +97,7 @@
     }
     // the plateaus: towns and stops of the walks, houses, fortresses, ponds ([x, y, core radius, blend])
     const flats = [];
-    for (const p of D.places || []) flats.push([p.x, p.y, (p.r || 20) + 6, p.k === 'town' ? 34 : 24]);
+    for (const p of D.places || []) flats.push([p.x, p.y, (p.r || 20) + 6, p.blend || (p.k === 'town' ? 34 : 24)]);   // p.blend: a wider rim (the depot's lessons)
     for (const p of D.pois || []) flats.push([p.x, p.y, 7, 14]);
     const houses = [];
     for (const it of items) {

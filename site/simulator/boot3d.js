@@ -77,7 +77,9 @@ const idle = f => window.requestIdleCallback ? requestIdleCallback(f, { timeout:
 if (typeof startLevel === 'function') {
   const _start = startLevel;
   startLevel = function (i) {
-    if ((i === 'mon1' || i === 'dep0') && window.V3D_LOADSCR) V3D_LOADSCR.show(i);         // the open world's loading screen (loading.js)
+    // the open world's loading screen (loading.js); none from a lesson of the depot back to it (one world, lessons3d.js)
+    const back = i === 'dep0' && typeof level !== 'undefined' && level && level.at && level.at.walk === 'dep0';
+    if ((i === 'mon1' || i === 'dep0') && !back && window.V3D_LOADSCR) V3D_LOADSCR.show(i);
     if (isWalk(i) && !window.HISTMAP) { const a = arguments, me = this; loadWalkPack().then(() => _start.apply(me, a)); return; }
     if (typeof i === 'string') idle(loadWalkPack);
     return _start.apply(this, arguments);

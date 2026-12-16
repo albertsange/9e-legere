@@ -122,6 +122,8 @@
   window.V3D_LOADSCR = { show, hide, on: () => on, log: LOG };
   if (typeof startLevel === 'function') {
     const _s = startLevel;
-    startLevel = function (i) { if (i === 'mon1' || i === 'dep0') show(i); return _s.apply(this, arguments); };   // and the depot
+    startLevel = function (i) {                                            // and the depot, but from one of its lessons (one world, lessons3d.js)
+      const back = i === 'dep0' && typeof level !== 'undefined' && level && level.at && level.at.walk === 'dep0';
+      if ((i === 'mon1' || i === 'dep0') && !back) show(i); return _s.apply(this, arguments); };
   }
 })();

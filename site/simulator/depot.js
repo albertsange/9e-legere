@@ -45,7 +45,7 @@
   const done = () => due() === null || !!S.closing;
   const postOf = i => { const d = D(); return d ? d.posts.find(p => p.i === i) : null; };
   // the places of the ten lessons (also when the depot's data is not loaded yet: the title screen's card asks)
-  const PLACES = ['La plaça d\'armes', 'La plaça d\'armes', 'El camp de maniobres', 'La clariana', 'El molí de la Chiers', 'El camp de tir', 'Els horts', 'Els closos', 'El gual de la Chiers', 'El camp de maniobres'];
+  const PLACES = ['La plaça d\'armes', 'El clos de l\'altiplà', 'Els prats de l\'est', 'La clariana', 'El molí de la Chiers', 'El camp de tir', 'Els horts', 'Els closos', 'El gual de la Chiers', 'El camp de maniobres'];
   const placeName = p => (p ? PLACES[p.i] || '' : '');
   // the date of the depot follows the lessons: October 1791 to April 1792
   const DATES = ['Octubre de 1791', 'Octubre de 1791', 'Novembre de 1791', 'Novembre de 1791', 'Desembre de 1791', 'Gener de 1792', 'Febrer de 1792', 'Febrer de 1792', 'Març de 1792', 'Abril de 1792'];
@@ -53,8 +53,8 @@
   // Captain Le Jay's orders, one for each lesson (the lesson itself is the web's level, unchanged)
   const ORDERS = [
     'Primera lliçó, a la plaça d\'armes: sortireu de la plaça tancada, passareu el corredor de tendes i tornareu a formar.',
-    'Segona lliçó, també a la plaça: els oblics, el Tournez i el Par peloton. Una porta en diagonal i una cantonada sense trencar la línia.',
-    'Tercera lliçó, al camp de maniobres de l\'oest: tot el que heu après, i ara sense ajuda. Porta en oblic, camí estret en fila i la formació final ben alineada.',
+    'Segona lliçó, al clos de l\'altiplà, a llevant de la fortalesa: els oblics, el Tournez i el Par peloton. Una porta en diagonal i una cantonada sense trencar la línia.',
+    'Tercera lliçó, als prats de l\'est: tot el que heu après, i ara sense ajuda. Porta en oblic, camí estret en fila i la formació final ben alineada.',
     'Baixeu pel camí del bosc fins a la clariana. Hi fareu el Par peloton en ligne i la contremarche: camí estret en fila, la línia en marxa i tota la unitat girada.',
     'A la vall, a la carretera del molí, us espera el sergent-major Louis amb el chasseur Lefon: tres bases, parant a descansar i a alinear la unitat.',
     'Al camp de tir, sota la plaça: carregareu el mosquet de veritat i fareu foc contra un regiment austríac de fusta i palla, que avui serà de debò.',
@@ -216,25 +216,65 @@
   // ---------- a lesson: begin it, and come back ----------
   function begin(i) {
     if (!LEVELS[i]) return;
-    S.from = { i, prev: won(i) ? PROG.levels[LEVELS[i].n].at || 1 : null }; savePos(); save();
+    S.from = { i, prev: won(i) ? PROG.levels[LEVELS[i].n].at || 1 : null }; savePos();
+    const hr = ((S.hour % 24) + 24) % 24; if (hr < 7.5 || hr >= 18) S.hour = 8;            // the drill is done by day: a lesson begun at dusk or at night is held the next morning at eight
+    save();
     startLevel(i);
   }
-  // what the last lesson started here left: a victory brings the company next to the post of the next order
+  // what the last lesson started here left. The company stands where the lesson left it (owner, 16 December 2026: it
+  // walks from one lesson to the next, it is never carried there): S.end, the lesson's end in the depot's coordinates,
+  // becomes its trail in reset(); without it (a lesson left from the menu), the trail by the lesson's post.
   function settle() {
     const F = S.from; if (!F) return;
     S.from = null;
-    const L = LEVELS[F.i], cur = L && PROG.levels[L.n], win = !!cur && (cur.at || 1) !== F.prev;
+    const L = LEVELS[F.i], cur = L && PROG.levels[L.n], win = !!cur && (cur.at || 1) !== F.prev, E = S.end;
+    S.end = null;
+    const here = E ? { end: E, or: postOf(F.i).spawn } : postOf(F.i).spawn;
     if (win) {
       const nx = due();
       if (F.i === 9 && window.STORY && STORY.mode !== 'levels' && !S.closing) { S.closingDue = true; S.spawn = D().closingAt || postOf(0).spawn; }
-      else if (nx !== null) { const p = postOf(nx); S.spawn = p.spawn; S.after = nx; }
-      else S.spawn = postOf(F.i).spawn;
+      else { S.spawn = here; if (nx !== null) S.after = nx; }
       S.hour = (S.hour + 3) % 24;                                             // a lesson takes some hours of the day
-    } else S.spawn = postOf(F.i).spawn;
+    } else S.spawn = here;
+    S.justDone = F.i;                                                         // the company stands on that lesson's post: no replay offered till it has left it
     save();
   }
+  // the trail of a company that ended a lesson at E = [x, y, heading]: its head where the lesson's centre was, its files
+  // behind it, the way it faced (or the free way nearest to it: a lesson may end against a wall)
+  function trailFrom(E, ok) {
+    const g = IL().g; if (!g || !g.grid) return null;
+    const free = ok || ((x, y) => x > 2 && y > 2 && x < g.W - 2 && y < g.H - 2 && !g.grid[Math.floor(y) * g.W + Math.floor(x)]);
+    for (const dh of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI]) {
+      const h = E[2] + dh, cx = Math.cos(h), cy = Math.sin(h); let ok = free(E[0], E[1]);
+      for (let s = 1; ok && s <= 18; s++) ok = free(E[0] - cx * s, E[1] - cy * s);
+      if (ok) return [[E[0] - cx * 18, E[1] - cy * 18], [E[0], E[1]]];
+    }
+    return null;
+  }
+  // A lesson may end inside its own enclosure (lesson 1: the small walled square, left by a lane a file wide), from
+  // which the column has no way out: the ground it can reach is flooded from the road out of the depot (cells with a
+  // metre free round them), and the column stands on the reached ground nearest to where the lesson ended.
+  function outOf(E) {
+    const g = IL().g, X = D().exit; if (!g || !g.grid || !X) return trailFrom(E);
+    const W = g.W, H = g.H, G = g.grid, ok = (x, y) => x > 1 && y > 1 && x < W - 2 && y < H - 2 && !G[y * W + x] && !G[y * W + x - 1] && !G[y * W + x + 1] && !G[(y - 1) * W + x] && !G[(y + 1) * W + x];
+    const F = new Uint8Array(W * H), Q = new Int32Array(W * H); let qh = 0, qt = 0;
+    const sx = Math.floor(X.x), sy = Math.floor(X.y); if (!ok(sx, sy)) return trailFrom(E);
+    F[sy * W + sx] = 1; Q[qt++] = sy * W + sx;
+    while (qh < qt) { const u = Q[qh++], x = u % W, y = (u / W) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, v = ny * W + nx; if (!F[v] && ok(nx, ny)) { F[v] = 1; Q[qt++] = v; } } }
+    const reach = (x, y) => x >= 0 && y >= 0 && x < W && y < H && F[Math.floor(y) * W + Math.floor(x)] === 1;
+    if (reach(E[0], E[1])) return trailFrom(E, reach) || trailFrom(E);
+    let best = null, bd = 1e9; const ex = Math.floor(E[0]), ey = Math.floor(E[1]);
+    for (let y = Math.max(0, ey - 60); y < Math.min(H, ey + 60); y++) for (let x = Math.max(0, ex - 60); x < Math.min(W, ex + 60); x++) {
+      if (F[y * W + x] !== 1) continue; const d = (x - ex) * (x - ex) + (y - ey) * (y - ey); if (d < bd) { bd = d; best = [x + 0.5, y + 0.5]; } }
+    if (!best) return trailFrom(E);
+    const E2 = [best[0], best[1], E[2]];
+    return trailFrom(E2, reach) || trailFrom(E2);
+  }
   function enter() {
-    if (window.V3D_LOADSCR && !(typeof level !== 'undefined' && level && level.walk === ID)) V3D_LOADSCR.show(ID);   // before the walk pack is fetched
+    // from a lesson of the depot the world stands built (lessons3d.js, web3d.js): no loading screen
+    const fromLesson = typeof level !== 'undefined' && level && level.at && level.at.walk === ID;
+    if (window.V3D_LOADSCR && !fromLesson && !(typeof level !== 'undefined' && level && level.walk === ID)) V3D_LOADSCR.show(ID);   // before the walk pack is fetched
     // settle() reads the depot's posts: after a first lesson played before the depot was ever opened, its data may not
     // be loaded yet
     const go = () => { settle(); startLevel(ID); };
@@ -349,7 +389,8 @@
     let best = null;
     const all = D().posts.slice(); if (done() && STORY_ON() && !S.closing) all.push(Object.assign({ exit: true }, D().exit));
     const dp = postOf(due()); if (dp && Math.hypot(dp.x - t[0], dp.y - t[1]) < 22) return Object.assign({ d: Math.hypot(dp.x - t[0], dp.y - t[1]) }, dp);   // the post of the order first
-    for (const p of all) { const d = Math.hypot(p.x - t[0], p.y - t[1]); if (d < 22 && (!best || d < best.d)) best = Object.assign({ d }, p); }
+    for (const p of all) { const d = Math.hypot(p.x - t[0], p.y - t[1]); if (!p.exit && p.i === S.justDone) { if (d > 30) S.justDone = null; else continue; }
+      if (d < 22 && (!best || d < best.d)) best = Object.assign({ d }, p); }
     return best;
   }
   function act() {                                     // E, a click on a mark, or Halte at a post
@@ -492,6 +533,7 @@
       // where the company stands: back from a lesson, its saved place, or the gate on the first entry
       let pts = null; const first = !S.arrived;
       if (S.closingDue) pts = D().closingAt || postOf(0).spawn;
+      else if (S.spawn && S.spawn.end) pts = outOf(S.spawn.end) || S.spawn.or;
       else if (S.spawn) pts = S.spawn;
       else if (S.pos) pts = S.pos;
       else pts = d.start;
@@ -588,16 +630,20 @@
   const bd = document.createElement('button'); bd.id = 'btnDepot'; bd.className = 'btn-main'; bd.type = 'button'; bd.style.display = 'none';
   { const nb = document.getElementById('btnNext'); if (nb) nb.parentNode.insertBefore(bd, nb); else document.querySelector('#endmsg .row').appendChild(bd); }
   bd.onclick = () => back();
-  const _check = checkLevel;
-  checkLevel = function () {
-    const em = document.getElementById('endmsg'), was = em.classList.contains('show'), r = _check.apply(this, arguments);
-    if (!was && em.classList.contains('show')) {
-      const on = !!(S.from && curLevel === S.from.i) && !(window.STORY && STORY.mode === 'levels');
-      bd.style.display = on ? '' : 'none';
-      if (on) { bd.textContent = tr('Tornar al dipòsit') + ' ▸'; const st = document.getElementById('btnStory'); if (st) st.style.display = 'none'; }
+  // (watched on the card itself: a lesson's end may come from its steps as well as from checkLevel)
+  const em = document.getElementById('endmsg');
+  let emOn = em.classList.contains('show');
+  new MutationObserver(() => {
+    const now = em.classList.contains('show'); if (now === emOn) return; emOn = now; if (!now) return;
+    const on = !!(S.from && curLevel === S.from.i) && !(window.STORY && STORY.mode === 'levels');
+    if (on && window.LESSONS3D && co && co.members.length) {             // where the lesson left the company, in the depot
+      const P = LESSONS3D.PLACES[S.from.i], c = unitCentre(); let sx = 0, sy = 0;
+      for (const m of co.members) { sx += Math.cos(m.h || 0); sy += Math.sin(m.h || 0); }
+      if (P) { S.end = [c.x + P.ox, c.y + P.oy, Math.atan2(sy, sx)]; save(); }
     }
-    return r;
-  };
+    bd.style.display = on ? '' : 'none';
+    if (on) { bd.textContent = tr('Continuar la marxa') + ' ▸'; const st = document.getElementById('btnStory'); if (st) st.style.display = 'none'; }
+  }).observe(em, { attributes: true, attributeFilter: ['class'] });
 
   // «#depot» in the address opens the depot
   const hashGo = () => { if (/^#depot\b/.test(location.hash)) setTimeout(() => { if (typeof screen === 'undefined' || screen !== 'game' || !inDepot()) enter(); }, 300); };

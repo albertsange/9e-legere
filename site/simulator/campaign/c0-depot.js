@@ -157,8 +157,10 @@
   // place in lessons3d.js (PLACES). The camp de maniobres moved to the plain in the west, where lessons 3 and 10 fit.
   const posts = [
     { i: 0, x: 408, y: 338, h: 0, place: 'place', spawn: [[372, 350], [392, 349], [402, 342]], guard: [418, 328, Math.PI / 2] },
-    { i: 1, x: 395, y: 335, h: 0, place: 'place', spawn: [[372, 350], [386, 346], [392, 338]], guard: [405, 326, Math.PI / 2] },
-    { i: 2, x: 39, y: 364, h: 0, place: 'manoeuvre', spawn: [[120, 393], [100, 388], [76, 378], [48, 366]], guard: [30, 356, Math.PI / 2] },
+    // lessons 2 and 3 on the plateau east of the fortress (owner, 16 December 2026: each lesson's place stays built in
+    // the depot's world, so no two lessons may share their ground; lesson 1 keeps the place d'armes, lesson 10 the camp)
+    { i: 1, x: 589, y: 160, h: 0, place: 'clos', spawn: [[560, 132], [574, 146], [584, 158]], guard: [580, 150, Math.PI / 2] },
+    { i: 2, x: 580, y: 262, h: 0, place: 'prats', spawn: [[540, 270], [558, 266], [574, 263]], guard: [572, 254, Math.PI / 2] },
     { i: 3, x: 59, y: 248, h: Math.PI, place: 'clar', spawn: [[160, 267], [110, 266], [80, 258], [66, 251]], guard: [52, 240, Math.PI / 2] },
     { i: 4, x: 406, y: 153, h: 0, place: 'moulin', spawn: [[380, 120], [392, 132], [400, 146]], guard: [398, 147, -Math.PI / 2] },
     { i: 5, x: 181, y: 482, h: 0, place: 'tir', spawn: [[236, 410], [212, 448], [190, 474]], guard: [176, 474, Math.PI] },
@@ -241,6 +243,8 @@
       { id: 'closos', name: 'Els closos', x: 150, y: 430, r: 30, k: 'place' },
       { id: 'gue', name: 'El gual de la Chiers', x: 92, y: 90, r: 26, k: 'place' },
       { id: 'manoeuvre', name: 'El camp de maniobres', x: ex.x, y: ex.y, r: 40, k: 'place' },
+      { id: 'clos', name: 'El clos de l\'altiplà', x: 614, y: 175, r: 28, k: 'place' },
+      { id: 'prats', name: 'Els prats de l\'est', x: 617, y: 286, r: 36, k: 'place' },
       { id: 'lux', name: 'El camí de Luxemburg', x: 268, y: 58, r: 18, k: 'place' },
       { id: 'cote', name: 'La costa', x: 196, y: 250, r: 16, k: 'place', quiet: true }
     ],
@@ -257,9 +261,12 @@
       { pts: [[236, 122], [238, 104], [246, 96]], n: 1 }
     ],
     // the company of the depot that drills on the place (depot.js): its centre goes round these corners, wheeling at each
-    drill: { pts: [[cx + 10, cy - 12], [cx + 21, cy - 12], [cx + 21, cy + 12], [cx + 10, cy + 12]], h: 0, nFiles: 8 },
+    // (on the meadow north of the glacis since 16 December 2026: lesson 1's square and tents stand on the place)
+    drill: { pts: [[398, 182], [424, 182], [424, 204], [398, 204]], h: 0, nFiles: 8 },
     goal: 'Seguir les ordres del capità Le Jay: l\'estrella vermella (★) de la brúixola i del minimapa porta a la lliçó.',
     chapters: {},
+    // the ten lessons' places, built into this world (lessons3d.js)
+    after: api => { if (window.DEPOT_DRESS) window.DEPOT_DRESS(api); },
     post: [cx, cy], guard: [cx, cy, 0]
   };
 })();
