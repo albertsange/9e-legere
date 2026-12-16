@@ -20,7 +20,7 @@
   // The web game opens every level (UNLOCK_ALL), so its tutDone() is always true; the story needs the real test: every
   // tutorial level won (or the depot says so). «?campok» in the address still opens everything, for the checks.
   const tutLevels = () => LEVELS.filter(L => !L.locked);
-  const realTut = () => /[?&]campok\b/.test(location.search) || tutLevels().every(L => !!PROG.levels[L.n]);
+  const realTut = () => (window.DEV_HOST && /[?&]campok\b/.test(location.search)) || tutLevels().every(L => !!PROG.levels[L.n]);
   const tutDoneS = () => realTut() || !!call(window.DEPOT, 'done');
   // Chapter I in Nivells: open once the tutorial is done; a player who has already won campaign levels keeps them.
   const campOpenS = () => tutDoneS() || Object.keys(typeof CAMP_PROG === 'object' && CAMP_PROG || {}).length > 0;

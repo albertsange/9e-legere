@@ -73,7 +73,7 @@
   // a viewpoint, a thing carried or a day gone by) wakes everything at once, silently. «?awake=all» (or a list,
   // «?awake=shops,camp») wakes them for the checks without touching the save.
   const FEATS = ['cantiniere', 'shops', 'errands', 'items', 'hunting', 'stats', 'camp', 'letters', 'views', 'travel', 'company', 'stores'];
-  const WQS = (() => { try { const q = new URLSearchParams(location.search).get('awake'); return q ? (q === 'all' ? FEATS.concat('road') : q.split(',')) : []; } catch (e) { return []; } })();
+  const WQS = (() => { try { const q = window.DEV_HOST && new URLSearchParams(location.search).get('awake'); return q ? (q === 'all' ? FEATS.concat('road') : q.split(',')) : []; } catch (e) { return []; } })();
   function awakeInit() {
     if (W.awake && typeof W.awake === 'object') return;
     const n = o => (o && typeof o === 'object' ? Object.keys(o).length : 0);
@@ -1125,5 +1125,5 @@
   // The campaign screen's «Món obert» button is gone (docs/STORY_MODE.md): the world is reached by Jugar (STORY.play).
   // «#mon» in the address opens the world at once (for the checks; «?awake=all» wakes every feature)
   // (after boot3d.js has wrapped startLevel, which waits for the walk pack: a fixed delay lost that race on a slow load)
-  if (/#mon\b/.test(location.hash)) addEventListener('v3d-ready', () => setTimeout(() => startLevel(ID), 300), { once: true });
+  if (window.DEV_HOST && /#mon\b/.test(location.hash)) addEventListener('v3d-ready', () => setTimeout(() => startLevel(ID), 300), { once: true });
 })();

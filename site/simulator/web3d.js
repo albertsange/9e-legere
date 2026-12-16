@@ -3487,5 +3487,5 @@
 
   window.V3D_VIEW = { tileMs: TILE_MS, get flocks() { return flocks; }, birds: birdBody, cam3, scene, R3, gfx, AIR, dyn: DYN, taps: TAPS, fig: { bodyGeo, legGeo, shinGeo, armGeo, KNEE, musketGeo, UNIFORM, MAT }, get ghosted() { return world ? world.ghosted.size : 0; }, get world() { return world; }, get tilt() { return tilt; }, set tilt(v) { tilt = Math.max(TILT_MIN, Math.min(TILT_MAX, v)); } };   // for checks from the console
   // Prototype entry: «#nivell10» in the address opens level 10 straight away.
-  if (/nivell10/.test(location.hash)) setTimeout(() => { try { startLevel(9); } catch (e) { console.error(e); } }, 1200);
+  if (window.DEV_HOST && /nivell10/.test(location.hash)) setTimeout(() => { try { startLevel(9); } catch (e) { console.error(e); } }, 1200);
 })();

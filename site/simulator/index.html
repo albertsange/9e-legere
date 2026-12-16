@@ -616,7 +616,10 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.11.14';
+const GAME_VERSION = '1.11.15';
+// The checks' shortcuts in the address (#nivell10, #mon, ?campok, ?awake=…) and the open levels work only on a local
+// copy (owner, 2026-12-16, before the public beta); the published game ignores them.
+window.DEV_HOST = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
 /* =====================================================================
    MapKit — llibreria d'assets cartogràfics per a 9e Simulator
    Estil: full topogràfic anglès de 6 polzades (Ordnance Survey, c. 1880–1900):
@@ -1950,7 +1953,7 @@ function progDone(n) {
   if (PROG.levels[n]) return;
   PROG.levels[n] = { at: new Date().toISOString() }; progSaveLocal(); progQueue();
 }
-const UNLOCK_ALL = true;        // tots els nivells oberts
+const UNLOCK_ALL = window.DEV_HOST && !/[?&]locked\b/.test(location.search);   // 3D game (owner, 2026-12-16): the web opens every level; the published game opens each one after the one before (a local copy opens all, unless «?locked»)
 function levelUnlocked(i) { const L = LEVELS[i]; if (!L || L.locked) return false; if (UNLOCK_ALL) return true; return i === 0 || !!PROG.levels[LEVELS[i - 1].n]; }
 
 function reset() {
@@ -7537,7 +7540,7 @@ const CAMP = [{ id: 'c1n1', n: 1, title: 'El Bateig de Foc', desc: 'Philippevill
   { id: 'c1n2', n: 2, title: 'La Línia de Neerwinden', desc: 'Neerwinden, 18 de març de 1793. Creua els camps sota el foc de la bateria austríaca, aixafa els jägers del prat i desarma tres canons abans que caiguin els aliats, i ocupa el túmul de Middelwinden.', build: campFull(buildCampaign2) },
   { id: 'c1n3', n: 3, title: 'Esgotar el Perseguidor', desc: 'Prop de Lovaina, 22 de març de 1793, al capvespre. Escorta un carro de municions fins al pont i para les càrregues de la cavalleria lleugera austríaca fent un Ralliement.', build: campFull(buildCampaign3) },
   { id: 'c1n4', n: 4, title: 'Avançada cap a Hondschoote', desc: 'Hondschoote, 8 de setembre de 1793, matinada de boira densa. Creua el pantà evitant el fang fondo, silencia cinc piquets anglo-hannoverians amb la baioneta, sense disparar, i assegura la vora del bosc.', build: campFull(buildCampaign4) },
-  { id: 'c1n5', n: 5, title: 'La Càrrega a Hondschoote', desc: 'Hondschoote, 8 de setembre de 1793, a la tarda. Amb quaranta homes i els regiments de línia, travessa l\'estacada anglo-hannoveriana per una obertura i captura la zona protegida aguantant-hi un minut.', build: campFull(buildCampaign5) }].filter(L => !['c1n3', 'c1n4', 'c1n5'].includes(L.id) || UNLOCK_ALL);          // el nivell 3 encara és ocult al web: només es veu a la còpia de proves
+  { id: 'c1n5', n: 5, title: 'La Càrrega a Hondschoote', desc: 'Hondschoote, 8 de setembre de 1793, a la tarda. Amb quaranta homes i els regiments de línia, travessa l\'estacada anglo-hannoveriana per una obertura i captura la zona protegida aguantant-hi un minut.', build: campFull(buildCampaign5) }];          // 3D game: levels 3 to 5 are published (the web hid them unless UNLOCK_ALL)
 const CAMP_BY_ID = {}; for (const L of CAMP) CAMP_BY_ID[L.id] = L;
 // ---- The campaign: progress and thumbnails. The campaign screen (chapter timeline, theatre maps, date ribbon) is drawn by campmap.js ----
 const CAMP_IMG = {};                                     // the campaign thumbnails (400×189 webp, captured in the game): filled below
@@ -7813,7 +7816,7 @@ function campUnlocked() {
   if (window.STORY && STORY.campOpen) return STORY.campOpen();
   return UNLOCK_ALL || LEVELS.filter(L => !L.locked).every(L => !!PROG.levels[L.n]);
 }
-const tutDone = () => UNLOCK_ALL || /[?&]campok\b/.test(location.search) || LEVELS.filter(L => !L.locked).every(L => !!PROG.levels[L.n]);
+const tutDone = () => UNLOCK_ALL || (window.DEV_HOST && /[?&]campok\b/.test(location.search)) || LEVELS.filter(L => !L.locked).every(L => !!PROG.levels[L.n]);
 let campTry = 0;
 function louisGate() {
   let m = document.getElementById('louisGate');
@@ -8008,7 +8011,7 @@ requestAnimationFrame(t => { last = t; loop(t); });
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.11.14"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.11.15"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.
