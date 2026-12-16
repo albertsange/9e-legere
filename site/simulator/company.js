@@ -310,8 +310,7 @@
     #coPanel .bar{display:block;height:8px;border-radius:4px;background:var(--gtrack,rgba(0,0,0,.12));overflow:hidden;margin-top:3px}
     #coPanel .bar i{display:block;height:100%;border-radius:4px}
     #coPanel .kit{display:grid;grid-template-columns:200px 1fr;gap:18px;margin-top:14px;align-items:start}
-    #coPanel .kit svg.fig{width:200px;height:auto;display:block} #coPanel .kit svg.fig [data-p]{cursor:pointer} #coPanel .kit svg.fig [data-p]:hover{filter:brightness(1.25)}
-    #coPanel .kit svg.fig .sel{stroke:#f3d36b;stroke-width:2.6}
+    #coPanel .kit svg.fig{width:200px;height:auto;display:block} #coPanel .kit svg.fig [data-p]{cursor:pointer} #coPanel .kit svg.fig [data-p]:hover{filter:brightness(1.18)}
     #coPanel .pl{display:flex;flex-direction:column;gap:4px}
     #coPanel .pr{display:grid;grid-template-columns:92px 120px 1fr;gap:10px;align-items:center;padding:5px 8px;border-radius:8px;font:600 14px var(--glab,sans-serif);color:var(--gt,#2a2620);cursor:pointer}
     #coPanel .pr:hover{background:var(--gch,rgba(0,0,0,.05))} #coPanel .pr.on{background:var(--gch,rgba(47,107,58,.15))}
@@ -339,85 +338,19 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const fallback = (m, i) => window.JOURNAL && JOURNAL.portrait ? JOURNAL.portrait('soldier', 0, i) : '';
   const pic = (m, i) => '<img src="' + photo(m, i) + '" alt="" onerror="this.outerHTML=this.dataset.f" data-f="' + esc(fallback(m, i)) + '">';
-  // the soldier, front view; each piece takes the colour of its state and can be clicked. Drawn as by hand (owner,
-  // 16 December 2026): curved shapes in brown ink, an SVG filter that makes every line waver a little and lays a paper
-  // grain over the washes, a few hatched shadows, and the details (cords, piping, buttons, belts) in ink on top.
+  // the soldier, front view: the owner's approved line drawing of the designed chasseur (16 December 2026), split into
+  // the kit's pieces by tools/kit-line.py. Each piece's area is filled with the colour of its state under the drawing's
+  // lines; it lightens under the pointer, and the chosen piece is ringed in gold.
+  let KIT = null;
+  fetch('img/kit/chasseur.json').then(r => r.json()).then(j => { KIT = j; if (isOpen()) render(); }).catch(() => {});
   function figure(m) {
-    const INK = '#2b2318';
-    const P = (k, d) => '<path data-p="' + k + '" d="' + d + '" fill="' + col(m[k]) + '" fill-opacity=".86" stroke="' + INK + '" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"' + (k === selP ? ' class="sel"' : '') + '><title>' + tr(PK[k].n) + ' · ' + Math.round(m[k]) + '</title></path>' +
-      '<path d="' + d + '" fill="none" stroke="' + INK + '" stroke-width=".55" stroke-opacity=".5" transform="translate(.6 -.45) rotate(.35 80 140)" pointer-events="none"/>';
-    const D = (d, fill, w, extra) => '<path d="' + d + '" fill="' + (fill || 'none') + '" stroke="' + INK + '" stroke-width="' + (w || 0.9) + '" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"' + (extra || '') + '/>';
-    const H = d => '<path d="' + d + '" fill="none" stroke="' + INK + '" stroke-width=".55" stroke-opacity=".45" stroke-linecap="round" pointer-events="none"/>';   // hatching
-    const BTN = (x, y) => '<circle cx="' + x + '" cy="' + y + '" r="1.15" fill="#e6e7ea" stroke="' + INK + '" stroke-width=".5" pointer-events="none"/>';
-    const SKIN = '#e9c3a0', WHITE = '#f3efe4';
-    return '<svg class="fig" viewBox="0 -8 160 292">' +
-      '<defs><filter id="coHand" x="-5%" y="-5%" width="110%" height="110%">' +
-        '<feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="7" result="w"/>' +           // the wavering line
-        '<feDisplacementMap in="SourceGraphic" in2="w" scale="3.2" xChannelSelector="R" yChannelSelector="G" result="d"/>' +
-        '<feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="3" seed="11" result="b"/>' +           // the uneven wash
-        '<feColorMatrix in="b" type="matrix" values=".7 0 0 0 .5  .7 0 0 0 .5  .7 0 0 0 .5  0 0 0 0 1" result="bc"/>' +
-        '<feComposite in="bc" in2="d" operator="in" result="bm"/><feBlend in="d" in2="bm" mode="multiply" result="dw"/>' +
-        '<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" result="g"/>' +             // the paper grain
-        '<feColorMatrix in="g" type="matrix" values="0 0 0 0 .86  0 0 0 0 .83  0 0 0 0 .76  0 0 0 .7 0" result="gc"/>' +
-        '<feComposite in="gc" in2="dw" operator="in" result="gm"/>' +
-        '<feBlend in="dw" in2="gm" mode="multiply"/></filter></defs>' +
-      '<g filter="url(#coHand)">' +
-      // the knapsack, seen past his left side, and the greatcoat rolled on top of it
-      P('mx', 'M101 80 C110 77 122 77 128.5 80 C130.5 98 130.5 120 128 141 C120 143.5 110 144 103 142 Z') +
-      H('M123 88 L121 136 M126 90 L124.5 134') + D('M108 96 Q114 104 110 116 Q116 122 112 132', 'none', 0.5, ' stroke-opacity=".5"') +
-      P('ct', 'M97 70.5 C106 67 120 65 130 66.5 C135 69 135.5 78 131 81 C121 81.5 108 83 99.5 84.5 C95 81 94.5 74 97 70.5 Z') +
-      D('M131 66.5 C126.5 68 126 79.5 131 81 M129.5 70 C127.5 72 128 77 130.5 77.5') + D('M108 68.5 L109.5 83 M120 66.8 L121 81.6', 'none', 2.2, ' stroke="' + WHITE + '"') +
-      // the breeches, the gaiters (Hungarian, with the notch, the piping and the tassel) and the shoes
-      P('ca', 'M69.5 149 C76 151 84 151 90.5 149 C93.5 156 94.5 170 93.8 186 C93.5 196 93.2 204 93.4 210 L83.2 210.5 C82.4 196 81.6 182 80.4 170 C79 182 78 196 77.2 210.5 L66.8 210 C66.6 196 66 178 66.2 164 C66.3 157 67.4 152 69.5 149 Z') +
-      H('M89.5 172 C90.5 182 90.6 194 90.2 204 M73 174 C72.4 184 72 196 72 204') + D('M80.4 170 C80.2 162 80 157 80 152', 'none', 0.6) +
-      P('po', 'M66.3 205.5 L71.6 210 L77.6 205.5 C78.2 222 78.2 240 77.6 258 L66.6 258 C66 240 65.8 222 66.3 205.5 Z M82.6 205.5 L88.4 210 L93.8 205.5 C94.3 222 94.2 240 93.8 258 L83 258 C82.4 240 82.2 222 82.6 205.5 Z') +
-      D('M66.3 205.5 L71.6 210 L77.6 205.5 M82.6 205.5 L88.4 210 L93.8 205.5', 'none', 1.1, ' stroke="' + WHITE + '"') + H('M75.5 214 L75.2 252 M91.6 214 L91.4 252') +
-      '<path d="M70.6 209.5 l2 0 l.6 5 l-3.2 0 z M87.4 209.5 l2 0 l.6 5 l-3.2 0 z" fill="#2f6b3a" stroke="' + INK + '" stroke-width=".45" pointer-events="none"/>' +
-      P('sh', 'M66 256.5 C70 256 74.5 256 77.8 256.8 C78.6 259.5 78.8 262.5 78.4 265.3 C72.5 266.5 65.5 266.6 59.8 265.6 C59.6 261.8 62 258 66 256.5 Z M82.6 256.8 C86 256 90.5 256 94.2 256.5 C98.2 258 100.6 261.8 100.4 265.6 C94.6 266.6 87.6 266.5 81.8 265.3 C81.4 262.5 81.6 259.5 82.6 256.8 Z') +
-      D('M60.5 263.5 C66 264.5 72 264.4 77.8 263.4 M82.4 263.4 C88 264.4 94 264.5 99.6 263.5', 'none', 0.5) +
-      // the habit: body, short tails, sleeves; the waistcoat shows below the crossing of the belts
-      P('hb', 'M61 83 C67 79.5 73 78.5 80 78.5 C87 78.5 93 79.5 99 83 C103.5 88 105.5 99 105.4 112 C105.2 126 104 140 102.2 151 L99.6 176.5 L91.8 177.5 L89.4 152.5 C83 154.6 77 154.6 70.6 152.5 L68.2 177.5 L60.4 176.5 L57.8 151 C56 140 54.8 126 54.6 112 C54.5 99 56.5 88 61 83 Z ' +
-        'M59.5 86 C52.5 88.5 47.5 94 46 103 C44.8 112 43 124 40.4 135 L38.6 145.5 L47.6 148 L50.6 132 C52.4 122 55 112 57.6 104 Z ' +
-        'M100.5 86 C107.5 88.5 112.5 94 114 103 C115.4 113 116.6 126 117.4 137 L117.8 147 L108.4 148.5 L107.4 133 C106.8 122 105.2 112 102.6 104 Z') +
-      H('M101.8 120 C101.6 132 100.8 142 99.8 150 M115 112 L116.2 140 M98.2 158 L97.4 172') +
-      D('M68.4 84 C70 96 71 108 72.6 118 M91.6 84 C90 96 89 108 87.4 118', 'none', 1, ' stroke="' + WHITE + '"') +
-      BTN(70.4, 92) + BTN(71.2, 101) + BTN(72, 110) + BTN(89.6, 92) + BTN(88.8, 101) + BTN(88, 110) +
-      D('M39 143.5 L47.8 146.3 M117.6 144.8 L108.6 146.3', 'none', 1, ' stroke="' + WHITE + '"') +
-      P('ar', 'M72.6 117.5 C77.5 119 82.5 119 87.4 117.5 C88.4 129 89 141 89.4 152.5 C83 154.4 77 154.4 70.6 152.5 C71 141 71.6 129 72.6 117.5 Z') +
-      BTN(80, 128) + BTN(80, 137) + BTN(80, 146) + H('M86.6 124 L87.4 148') +
-      // the crossbelts
-      D('M60.5 84.5 L66.8 83 L101.4 148.6 L95.6 150.6 Z M99.5 84.5 L93.2 83 L58.6 148.6 L64.4 150.6 Z', WHITE, 0.8) +
-      // the collar, the epaulettes, the hands
-      D('M70.4 73.5 C76.5 72.4 83.5 72.4 89.6 73.5 L90.4 83 C84 85.6 76 85.6 69.6 83 Z', '#c2262d', 0.9) +
-      D('M56 83.5 C59.5 80.5 65.5 80 68.2 82.6 L66.4 89.6 C62.6 89.2 58.6 89.6 55 91 Z M104 83.5 C100.5 80.5 94.5 80 91.8 82.6 L93.6 89.6 C97.4 89.2 101.4 89.6 105 91 Z', '#2f6b3a', 0.8) +
-      D('M55.6 91 L55 95.5 M57.4 90.3 L56.9 95 M59.4 89.8 L59 94.6 M61.4 89.6 L61.2 94.4 M63.4 89.6 L63.4 94.4 M104.4 91 L105 95.5 M102.6 90.3 L103.1 95 M100.6 89.8 L101 94.6 M98.6 89.6 L98.8 94.4 M96.6 89.6 L96.6 94.4', 'none', 0.8, ' stroke="#2f6b3a"') +
-      D('M113.4 147.6 C116.8 147.6 118.8 150.6 118 154 C117 157 112.8 157.4 111.2 154.4 C110 151.6 110.8 148.4 113.4 147.6 Z', SKIN, 0.8) +
-      // the head
-      D('M75.4 66 L75.6 74 L84.4 74 L84.6 66 Z', SKIN, 0.8) +
-      D('M80 45.5 C86.6 45.5 90.6 50.5 90.4 57.5 C90.2 64.5 86 70 80 70 C74 70 69.8 64.5 69.6 57.5 C69.4 50.5 73.4 45.5 80 45.5 Z', SKIN, 1) +
-      D('M69.8 55.5 C68.2 55 67.6 57.5 68.8 60 C69.4 61.2 70.2 61.4 70.4 60.6 M90.2 55.5 C91.8 55 92.4 57.5 91.2 60 C90.6 61.2 89.8 61.4 89.6 60.6', SKIN, 0.7) +
-      D('M70.4 52 C70 56 70.6 60 71.6 62.8 M89.6 52 C90 56 89.4 60 88.4 62.8', 'none', 1.4, ' stroke="#5a3a22"') +
-      D('M74.4 54.6 C75.6 53.8 77.2 53.8 78.2 54.6 M81.8 54.6 C82.8 53.8 84.4 53.8 85.6 54.6', 'none', 0.8) +
-      '<circle cx="76.3" cy="57" r=".8" fill="' + INK + '"/><circle cx="83.7" cy="57" r=".8" fill="' + INK + '"/>' +
-      D('M80.2 57.5 C80.6 60 80.8 61.6 79.4 62.2 M77.6 65.6 C79.2 65.3 80.8 65.3 82.4 65.6', 'none', 0.7) + H('M72 63 C74 66 77 68.6 80 68.8') +
-      // the shako: its plume, cockade, plate and cords are drawn on it
-      P('sk', 'M64.6 12.5 C71 10.4 89 10.4 95.4 12.5 C94.6 22.5 93.8 33 93.2 44 C85 45.6 75 45.6 66.8 44 C66.2 33 65.4 22.5 64.6 12.5 Z') +
-      H('M91.6 16 L90.6 41 M93.6 15 L92.6 41') +
-      D('M65.6 44 C71 43 89 43 94.4 44 C95.4 46 94.6 48 92 49 C84 51 76 51 68 49 C65.4 48 64.6 46 65.6 44 Z', '#1d2433', 0.8) +
-      D('M80 11 C76.4 6 76.6 -1 80 -5.5 C83.4 -1 83.6 6 80 11 Z', '#2f6b3a', 0.8) + D('M80 -5.5 C78.2 -3.5 78 -1 78.8 0.6 C80 0 81.2 0 81.2 0.6 C82 -1 81.8 -3.5 80 -5.5 Z', '#c2262d', 0.6) +
-      '<circle cx="80" cy="13.5" r="3" fill="#c2262d" stroke="' + INK + '" stroke-width=".6"/><circle cx="80" cy="13.5" r="2" fill="' + WHITE + '"/><circle cx="80" cy="13.5" r="1.1" fill="#1f3f9a"/>' +
-      D('M80 20 L86 27.5 L80 35 L74 27.5 Z', '#c9a23a', 0.7) + D('M78 28 C79 26 81 26 82 28 M80 26 L80 31', 'none', 0.5) +
-      D('M66.4 22 C70 33 75 35.6 80 35.6 C85 35.6 90 33 93.6 22 M68 22.8 C71 30 75.4 32 80 32 C84.6 32 89 30 92 22.8', 'none', 1.1, ' stroke="' + WHITE + '"') +
-      D('M66.6 23 L66.2 31 M93.4 23 L93.8 31', 'none', 0.8, ' stroke="' + WHITE + '"') +
-      '<path d="M65 30.5 l2.4 0 l.5 4.5 l-3.4 0 z M92.6 30.5 l2.4 0 l.5 4.5 l-3.4 0 z" fill="' + WHITE + '" stroke="' + INK + '" stroke-width=".4" pointer-events="none"/>' +
-      // the musket, grounded at his right side, and the hand that holds it
-      P('mu', 'M33.6 46 L36.6 46 C37 80 37.4 120 38.2 150 C38.8 170 40 186 41.2 196 C43.4 214 45.4 238 45.8 260 C45.8 264 45 267.5 43.6 269 L31.2 269 C30.2 262 30.4 246 31.4 228 C32 214 32.8 200 33.2 190 C33.4 150 33.4 100 33.6 46 Z') +
-      D('M33.8 70 L36.9 70 M33.8 105 L37.1 105 M33.8 140 L37.6 140', 'none', 1.1, ' stroke="#8f979f"') +
-      D('M37.6 182 C40.6 183 42.4 186 42 190 L38.6 194 M33 196 C34.6 200 37.6 200 39.6 198', 'none', 0.8) +
-      D('M31.8 78 C30.8 110 30.4 150 31 196', 'none', 1.2, ' stroke="' + WHITE + '" stroke-opacity=".9"') +
-      D('M35 150 C38.6 147.6 43 148.6 44.4 151.6 C45.6 154.6 43.6 158.2 39.8 158.4 C36.8 158.6 34.4 156.4 34.6 153.6 Z', SKIN, 0.8) +
-      '</g>' +
-      '<text x="9" y="280" font-size="11" font-weight="700" fill="currentColor">' + tr('pedres') + ' ' + m.fl + '</text></svg>';
+    if (!KIT) return '<svg class="fig" viewBox="0 0 400 784"></svg>';
+    const W = KIT.w, H = KIT.h, K = ['mx', 'ct', 'ca', 'po', 'sh', 'hb', 'ar', 'sk', 'mu'];
+    return '<svg class="fig" viewBox="0 0 ' + W + ' ' + (H + 40) + '">' +
+      K.map(k => '<path data-p="' + k + '" d="' + KIT.pieces[k] + '" fill="' + col(m[k]) + '"><title>' + tr(PK[k].n) + ' · ' + Math.round(m[k]) + '</title></path>').join('') +
+      '<image href="img/kit/chasseur-line.webp" width="' + W + '" height="' + H + '" pointer-events="none"/>' +
+      (KIT.pieces[selP] ? '<path d="' + KIT.pieces[selP] + '" fill="none" stroke="#f3d36b" stroke-width="6" stroke-linejoin="round" pointer-events="none"/>' : '') +
+      '<text x="14" y="' + (H + 30) + '" font-size="24" font-weight="700" fill="currentColor">' + tr('pedres') + ' ' + m.fl + '</text></svg>';
   }
   function render() {
     if (!isOpen()) return;
