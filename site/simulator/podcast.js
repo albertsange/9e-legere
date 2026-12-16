@@ -605,6 +605,37 @@
   const BACKS = [['back-01', 'Anyway… where was I? Ah, yes.', 'En fi… on era? Ah, sí.'], ['back-02', 'But I was telling you…', 'Però t\'estava explicant…'], ['back-03', 'Right. Where were we…', 'Bé. On érem…']];
   const pickOf = (A, n) => A[n % A.length];
 
+  // the welcome on entering the world (owner, 16 December 2026): a greeting, where we are and what the orders are, and,
+  // if the column is not yet in the stretch of the order of the day, where to go. It names no date: the game's clock
+  // and the date on the panel can differ, so the moment of the campaign is told by what has happened.
+  const HELLO = [['hello-01', 'Ah, there you are, chasseur. Welcome back.', 'Ah, ja ets aquí, chasseur. Benvingut de nou.'],
+    ['hello-02', 'Back with us, chasseur? Good. Let me tell you where we are.', 'Tornes a ser amb nosaltres, chasseur? Bé. Deixa\'m dir-te on som.'],
+    ['hello-03', 'There you are at last. Come, walk with me a moment.', 'Per fi ets aquí. Vine, camina amb mi una estona.']];
+  const ORDERS = {
+    c1n1: ['orders-c1n1', 'This is where it all begins: our first campaign. The orders of the day take us to Philippeville, on the frontier.',
+      'Aquí comença tot: la nostra primera campanya. Les ordres del dia ens porten a Philippeville, a la frontera.'],
+    c1n2: ['orders-c1n2', 'The war is nearly a year old now. Coburg\'s Austrians have come back, and the orders take us to General Le Veneur\'s camp, near Tirlemont, before the great battle.',
+      'La guerra ja té gairebé un any. Els austríacs de Coburg han tornat, i les ordres ens porten al camp del general Le Veneur, a prop de Tirlemont, abans de la gran batalla.'],
+    c1n3: ['orders-c1n3', 'We lost at Neerwinden. The army is falling back towards Louvain, and the orders make us its rearguard.',
+      'Vam perdre a Neerwinden. L\'exèrcit es retira cap a Lovaina, i les ordres ens fan la seva rereguarda.'],
+    c1n4: ['orders-c1n4', 'Dumouriez has gone over to the enemy, and the war has moved north, to the sea. The orders take us to General Houchard\'s camp, to save Dunkirk.',
+      'Dumouriez s\'ha passat a l\'enemic, i la guerra s\'ha traslladat al nord, al mar. Les ordres ens porten al camp del general Houchard, per salvar Dunkerque.'],
+    c1n5: ['orders-c1n5', 'We\'ve just come through the marsh, on the Hanoverians\' flank. The orders are simple: Hondschoote.',
+      'Acabem de travessar el pantà, al flanc dels hannoverians. Les ordres són senzilles: Hondschoote.'],
+    c1n6: ['orders-c1n6', 'Hondschoote is ours, and Dunkirk is saved. Now the orders take us east, to the Lys, to join the advanced guard.',
+      'Hondschoote és nostra, i Dunkerque s\'ha salvat. Ara les ordres ens porten a l\'est, al Lys, a unir-nos a l\'avantguarda.'],
+    c1n7: ['orders-c1n7', 'After the Lys they sent us south. Maubeuge is besieged, and the orders take us to General Balland\'s camp.',
+      'Després del Lys ens van enviar al sud. Maubeuge està assetjada, i les ordres ens porten al camp del general Balland.'],
+    c1n8: ['orders-c1n8', 'Maubeuge is free, and the winter is nearly over. The orders take us through the Ardennes, to Bouillon.',
+      'Maubeuge és lliure, i l\'hivern s\'acaba. Les ordres ens porten per les Ardenes, fins a Bouillon.'],
+    c1n9: ['orders-c1n9', 'We\'re a half-brigade now, three battalions strong, and the orders take us back to Philippeville, where it all began.',
+      'Ara som una mitja brigada, de tres batallons, i les ordres ens tornen a portar a Philippeville, on va començar tot.'],
+    c1n10: ['orders-c1n10', 'We\'ve crossed the Sambre at Thuin, and it hasn\'t stopped raining since. The orders take us to the bridge at Châtelet.',
+      'Hem travessat el Sambre a Thuin, i des d\'aleshores no ha parat de ploure. Les ordres ens porten al pont de Châtelet.']
+  };
+  const AWAY = ['away-01', 'We\'re not there yet. Follow the red star on the compass, and I\'ll tell you more on the road.',
+    'Encara no hi som. Segueix l\'estrella vermella de la brúixola, i pel camí t\'explicaré més coses.'];
+
   // ---------- the saved state ----------
   const PS = () => { const W = WD().state(); if (!W.podcast) W.podcast = { heard: {}, queue: [], stack: [], hooks: {}, n: 0 }; return W.podcast; };
 
@@ -683,24 +714,40 @@
 
   // the next thing to say, once the voice is free
   function next() {
-    if (X.length) { const [seg, kind] = X.shift(); start(seg, kind); return true; }
+    if (X.length) {
+      const [seg, kind] = X.shift();
+      if (BACKS.includes(seg) && !playable(top())) return next();          // no way back to a march left behind on the road
+      start(seg, kind); return true;
+    }
     const S = PS(), fr = top(), E = epOf(fr);
-    if (E && fr.seg < E.segs.length) { const off = fr.off || 0; fr.off = 0; start(E.segs[fr.seg], 'main', off); return true; }
+    if (E && fr.seg < E.segs.length) {
+      if (playable(fr)) { const off = fr.off || 0; fr.off = 0; start(E.segs[fr.seg], 'main', off); return true; }
+      const q = S.queue.find(id => EP[id] && !S.heard[id]);                 // out of its stretch: a found history meanwhile
+      if (!q) return false;
+      S.queue.splice(S.queue.indexOf(q), 1); S.stack.push({ id: q, seg: 0, off: 0 }); WD().save(); return next();
+    }
     if (fr) {                                                               // an episode ended
       S.heard[fr.id] = true; S.stack.pop(); WD().save();
-      if (S.stack.length) { X.push([pickOf(BACKS, S.n++), 'extra']); return next(); }
+      if (S.stack.length && playable(top())) { X.push([pickOf(BACKS, S.n++), 'extra']); return next(); }
+      if (S.stack.length) return next();
     }
     const id = choose();
     if (!id) return false;
     S.stack.push({ id, seg: 0, off: 0 }); WD().save();
     return next();
   }
+  // a march's episode is told only inside its own stretch (owner, 16 December 2026: no talk of Oost-Cappel at Lille)
+  function inBlock(id) {
+    const d = D(), B = d && d.blocks.find(b => b.id === id), t = WD().head();
+    return !!B && B.box[0] <= t[0] && B.box[2] >= t[0] && B.box[1] <= t[1] && B.box[3] >= t[1];
+  }
+  const playable = fr => { const E = epOf(fr); return !!E && (E.kind !== 'march' || inBlock(E.block)); };
   function choose() {
     const S = PS(), mis = WD().active && WD().active(), d = D();
     for (const id in EP) {                                                  // the march of the order of the day comes first
       const E = EP[id]; if (E.kind !== 'march' || S.heard[id]) continue;
       const B = d && d.blocks.find(b => b.id === E.block);
-      if (B && B.mission === mis) return id;
+      if (B && B.mission === mis && inBlock(B.id)) return id;
     }
     while (S.queue.length) { const id = S.queue.shift(); if (EP[id] && !S.heard[id]) return id; }
     return null;
@@ -744,6 +791,7 @@
       S.queue.unshift(id); WD().save();                                     // taken in at the end of the paragraph playing (tick)
     }
     if (!marching() || !calm() || (V && V.cut != null)) return;
+    if ((V && V.kind === 'hello') || X.some(x => x[1] === 'hello')) return;     // the welcome first; a remark passed meanwhile waits
     for (const id in HOOKS) {
       const H = HOOKS[id]; if (S.hooks[id] || !near(H)) continue;
       S.hooks[id] = true; WD().save();
@@ -767,7 +815,9 @@
     if (live) lastTick = performance.now();
     vol();
     if (live) still = moving() ? 0 : still + dt;                            // while the world stands still the march is as it was
-    const ST = IL().state, hd = hard(), ok = hd && (!live || soft()) && (marching() || (V && V.kind === 'extra'));
+    if (live && !welcomed) welcome();
+    const ST = IL().state, hd = hard(), greet = (V && V.kind === 'hello') || (!V && X.length && X[0][1] === 'hello');
+    const ok = hd && (!live || soft()) && (marching() || (V && V.kind === 'extra') || greet) && (!V || V.kind !== 'main' || playable(top()));
     if (live) watch();
     if (V) {
       if (!hd) {                                                             // a dialogue, a chapter, a song: stop now, keep the sentence
@@ -800,6 +850,22 @@
     if (!ok) { ui(false); return; }
     if (hold > 0) { hold -= dt; myBusy = ST.busy = Math.max(ST.busy, ST.t + 0.6); return; }
     if (!next()) ui(false);
+  }
+  // the welcome, once a session, when the world first runs: a greeting (not on a new campaign), the orders of the day,
+  // and the way there if the column is not yet in that stretch
+  let welcomed = false;
+  function welcome() {
+    const W = WD(), mis = W.active && W.active(), d = D();
+    if (!mis || !d || !hard()) return;
+    welcomed = true;
+    const S = PS(), B = d.blocks.find(b => b.mission === mis), o = ORDERS[mis];
+    if (!o) return;
+    const old = Object.keys(S.heard).length || S.stack.length || mis !== 'c1n1';
+    const say = [];
+    if (old) say.push([HELLO[Math.floor(Math.random() * HELLO.length)], 'hello']);
+    say.push([o, 'hello']);
+    if (B && !inBlock(B.id)) say.push([AWAY, 'hello']);
+    X.unshift(...say);
   }
   function skip() {
     if (!V) return false;
@@ -836,9 +902,10 @@
       const fr = top(), E = V.kind === 'main' ? epOf(fr) : null;
       if (lastSeg !== V.seg) {
         lastSeg = V.seg;
-        const A = typeof AV !== 'undefined' ? AV : {}; el.querySelector('img').src = (V.kind === 'extra' ? A.biberon_somriu : A.biberon) || '';   // AV: the page's portraits (a global const, not on window)
+        const A = typeof AV !== 'undefined' ? AV : {}; el.querySelector('img').src = (V.kind !== 'main' ? A.biberon_somriu : A.biberon) || '';   // AV: the page's portraits (a global const, not on window)
         el.querySelector('.cap').textContent = V.text;
         if (E) el.querySelector('.ti').textContent = '· ' + E.title[lang()];
+        else if (V.kind === 'hello') el.querySelector('.ti').textContent = lang() === 'ca' ? '· Benvinguda' : '· Welcome';
         el.querySelector('.k').textContent = (lang() === 'ca' ? 'N: saltar' : 'N: skip');
       }
       if (!shown) { el.classList.add('show'); shown = true; draw(); }
@@ -864,10 +931,10 @@
   // ---------- into the world's clock ----------
   const H = window.WORLD_HOOKS;
   if (H) {
-    const r0 = H.reset; H.reset = function () { r0.apply(this, arguments); if (V && V.kind === 'main') park(0.1); else stopVoice(0.1); X = []; hold = 0; ui(false); };
+    const r0 = H.reset; H.reset = function () { r0.apply(this, arguments); if ((V && V.kind === 'hello') || X.some(x => x[1] === 'hello')) welcomed = false; if (V && V.kind === 'main') park(0.1); else stopVoice(0.1); X = []; hold = 0; ui(false); };
     const t0 = H.tick; H.tick = function (dt) { t0.apply(this, arguments); if (WD() && WD().inWorld()) tick(Math.min(dt, 0.1)); else if (V) { if (V.kind === 'main') park(0.1); else stopVoice(0.1); X = []; ui(false); } };
   }
-  window.PODCAST = { EP, HOOKS, LEADS, BACKS, skip, state: () => ({ v: V && { f: V.seg[0], kind: V.kind, pos: +V.pos.toFixed(1), dur: +V.dur.toFixed(1), audio: !!V.src }, x: X.length, ps: PS() }),
+  window.PODCAST = { EP, HOOKS, LEADS, BACKS, skip, state: () => ({ v: V && { f: V.seg[0], kind: V.kind, pos: +V.pos.toFixed(1), dur: +V.dur.toFixed(1), audio: !!V.src }, x: X.length, ac: ac && ac.state, hard: hard(), welcomed, ps: PS() }),
     speaking: () => !!V,
-    files: () => [].concat(...Object.values(EP).map(E => E.segs), Object.values(HOOKS).map(h => h.seg), LEADS, BACKS) };
+    files: () => [].concat(...Object.values(EP).map(E => E.segs), Object.values(HOOKS).map(h => h.seg), LEADS, BACKS, HELLO, Object.values(ORDERS), [AWAY]) };
 })();
