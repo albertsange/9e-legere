@@ -25,7 +25,7 @@
     ['El bivac', 'Al vespre, acampa (K): els homes munten les tendes, encenen els focs, mengen i dormen. Cada nit es menja una ració de pa; sense pa, la moral cau.'],
     ['Els miradors', 'Els molins i els campanars són miradors: fes Halte al peu i prem E per pujar-hi. Es dibuixa el mapa del voltant, i després hi pots tornar de pressa des del mapa.'],
     ['Les històries', 'Els rombes daurats ◆ són històries d\'en Biberon: passa-hi a prop i t\'explicarà què hi va passar l\'any 1792, el 1793 o el 1794.'],
-    ['Pels pobles', 'Els carrers dels pobles són estrets: la companyia hi passa amb les files serrades, i fora del poble les torna a obrir al pas de route. Ho fa sola: tu només dones el pas (W, 2, 3).'],
+    ['Pels pobles', 'Els carrers dels pobles són estrets: la companyia hi passa amb les files serrades. Si les duies obertes (Q), fora del poble les torna a obrir.'],
     ['De pressa', 'A marxa ràpida (T) el temps passa tres vegades més de pressa, i la companyia es cansa molt més.'],
     ['El minimapa', 'La roda del ratolí sobre el minimapa l\'apropa o l\'allunya; si l\'arrossegues, la càmera va a mirar més lluny. Doble clic la torna a la companyia.'],
     ['La companyia', 'A la Companyia (P) hi ha els vint homes, un per un: les sabates, el capot, el fusell, la salut, la fatiga i la moral. Des d\'allà els dones sabates noves o els envies al cirurgià.']
@@ -38,7 +38,7 @@
       ['El dipòsit', 'Longwy-Haut és una plaça forta de Vauban sobre la roca; a sota hi ha Longwy-Bas, la Chiers, el pont, el gual i el molí. Aquí la companyia aprèn l\'ofici abans d\'anar a la frontera.'],
       ['Les ordres del capità', 'El capità Le Jay dona l\'ordre del dia: l\'estrella vermella ★ de la brúixola i del minimapa porta al lloc de la lliçó. Quan hi arribis, fes Halte (Espai).'],
       ['Caminar', 'W marxa, A i D giren la columna, Espai fa alto. També pots clicar un lloc o una estrella per anar-hi tot sol.'],
-      ['Les portes', 'Les portes de la plaça són estretes: la companyia hi passa amb les files serrades, i fora les torna a obrir al pas de route. Ho fa sola.'],
+      ['Les portes', 'Les portes de la plaça són estretes: la companyia hi passa amb les files serrades, i fora les torna a obrir si les duies obertes.'],
       ['Les lliçons', 'Hi ha deu lliçons. Les dues primeres es fan a la plaça d\'armes; les altres, al camp de maniobres, a la clariana del bosc, a la vall, al camp de tir, als horts, als closos i al gual. Una lliçó guanyada es pot tornar a fer.']
     ]
   };

@@ -264,6 +264,7 @@
       p('Esborra el compte, la partida desada i les puntuacions del rànquing. No es pot desfer.');
       row(btn('Esborrar el compte', async () => { if (confirm(tr('Segur que vols esborrar el compte? Es perdrà tot el progrés desat i no es pot desfer.'))) { const r = await A.deleteAccount(); if (r.error) alert(r.error.message); } }));
     }
+    if (window.TESTER) TESTER.tab(t);                                          // the testers' tools (tester.js)
   }
 
   // ---- when to open ----

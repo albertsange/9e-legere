@@ -48,14 +48,14 @@
     //   Pas de route – MARCHE: the files open to about three paces, the step goes from 76 to 90 a minute;
     //   L'arme – À VOLONTÉ: each man carries his musket as he likes; Serrez vos rangs – MARCHE: the files close up
     //   again (at most at the pas accéléré for those behind) and the step is the ordinaire; Halte. Marquez le pas is
-    //   never an order: a file that has caught up with its distance simply waits. Since 15 December 2026 (owner) the
-    //   player orders only the pace (ordinaire, accéléré, charge): the files open and close by themselves (interlude.js).
+    //   never an order: a file that has caught up with its distance simply waits. Since 17 December 2026 (owner) the
+    //   files and the pace are two orders: the files open (Pas de route) or closed (Serrez vos rangs), and at either
+    //   the pace the player orders (ordinaire, accéléré, charge); the step is the pace's (interlude.js).
     road: {
       closedGap: 0.65,          // m between files, closed (one pace)
       openGap: 3 * 0.65,        // m between files at the pas de route (about three paces, EdP 62)
       closedWide: 0.55,         // m between the two men of a file, closed
       openWide: 0.8,            // and at the pas de route
-      cadStart: 76, cadRoute: 90, rampS: 8,   // the route step starts at 76 and reaches 90 in rampS seconds
       catchUp: 100,             // a file behind its distance closes at most at the pas accéléré
       gapRate: 0.35             // m/s: how fast the wanted distance between files opens or closes
     }
@@ -249,14 +249,13 @@
   function time(k) { if (k !== undefined) timeK = k > 1 ? k : 1; return timeK; }
 
   // ---- the column on the road (RULES.road): col = { s: [arc length of each file], v, gap, wide, mode, t, hold } ----
-  // mode: 'halt', 'route' (pas de route) or 'closed' (files closed, marching at col.pace: the ordinaire, the accéléré or
-  // the charge; owner, 15 December 2026). The head file walks at the mode's cadence; every other file walks to its
+  // mode: 'halt', 'route' (pas de route: files open) or 'closed' (files closed); at either the column marches at
+  // col.pace: the ordinaire, the accéléré or the charge (owner, 17 December 2026: the files and the pace are apart). The head file walks at the mode's cadence; every other file walks to its
   // distance behind the file ahead, never backwards and never faster than the pas accéléré (or, when the head itself
   // goes faster, a little faster than the head). The men are placed on the road at their file's arc length, facing
   // along it, the two of a file side by side: so each file turns exactly where the one ahead turned.
   function roadCad(col) {
-    const R = RULES.road;
-    return col.mode === 'route' ? R.cadStart + (R.cadRoute - R.cadStart) * Math.min(1, (col.t || 0) / R.rampS) : PACES[col.pace || 'ordinari'].cad;
+    return PACES[col.pace || 'ordinari'].cad;
   }
   function roadStep(col, path, dt) {
     const R = RULES.road, n = col.s.length;

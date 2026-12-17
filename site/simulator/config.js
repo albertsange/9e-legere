@@ -248,7 +248,7 @@
   let last = 'audio'; try { last = localStorage.getItem(TAB_KEY) || 'audio'; } catch (e) { /* private window */ }
   setTab(last);
   const isOpen = () => root.classList.contains('open');
-  function open(tab) { if (tab) setTab(tab); refresh(); if (typeof syncVoiceOpts === 'function') syncVoiceOpts(); root.classList.add('open'); root.querySelector('.tabs [aria-selected="true"]').focus(); }
+  function open(tab) { if (tab) setTab(tab); refresh(); if (window.TESTER) TESTER.refresh(); if (typeof syncVoiceOpts === 'function') syncVoiceOpts(); root.classList.add('open'); root.querySelector('.tabs [aria-selected="true"]').focus(); }
   function close() { root.classList.remove('open'); }
   root.querySelector('.bk').onclick = close;
   root.querySelector('.x').onclick = close;

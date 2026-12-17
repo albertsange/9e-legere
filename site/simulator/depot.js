@@ -657,7 +657,7 @@
       if (k === 'ask' || k === 'jour' || k === 'camp' || k === 'company' || k === 'diary' || k === 'stores' || k === 'finds') return true;   // none of these in the depot
       return false;
     },
-    village() { },   // the files open again by themselves (interlude.js, autoFiles)
+    village() { },   // out of a narrow street the column takes the ordered pace again (interlude.js, paceFiles)
     // A, D or Space (interlude.js asks on every press) take the column back from a walk to a mark at once (the same in
     // the open world: world.js)
     over(ctx, M) { if (WP.on && window.MARK3D) MARK3D.ring(ctx, M, WP.x, WP.y, 3, 'go', { on: WP.walk }); },   // the mark walked to, on the ground

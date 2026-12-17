@@ -847,7 +847,7 @@
     // the depot; the waypoint stays on the map
     over(ctx, M) { if (WP.on && window.MARK3D) MARK3D.ring(ctx, M, WP.x, WP.y, 3, 'go', { on: WP.walk }); },   // the waypoint on the ground
     takeBack() { if (!WP.walk) return; WP.walk = false; WP.about = false; WP.mine = false; IL().sayNow('biberon', 'La columna és teva, chasseur.', 2200); },
-    village() { W.stats.mor = Math.min(100, W.stats.mor + 1); }   // out of the village (the files open again by themselves: interlude.js, autoFiles)
+    village() { W.stats.mor = Math.min(100, W.stats.mor + 1); }   // out of the village (the column takes the ordered pace again: interlude.js, paceFiles)
   };
 
   // the keys of the world: M map, J journal, E the thing at hand, K camp, P the company (and Esc closes the cards)

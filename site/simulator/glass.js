@@ -18,7 +18,7 @@
   'use strict';
   // the windows (the first group are full-size dialogs, the second the small notices and toasts)
   const SURF = [
-    'body.cine #titleCard', '#acct .card', '#acct .say', '#cfg3 .dlg', '#tut .card', '#endmsg .card', '#news .card', '#vload .card',
+    'body.cine #titleCard', '#acct .card', '#acct .say', '#bug3 .card', '#cfg3 .dlg', '#tut .card', '#endmsg .card', '#news .card', '#vload .card',
     '#vtest .card', '#intlEnd .card', '#dCard .card', '#wCard .card', '#chap3 .card', '#jour3 .card', '#campCard', '#coPanel .cc',
     '#jPanel .jc', '#side .pn', '.screen .lvl', '.screen .lblk', '.screen .podium .pl', '.pop', '#feaP', '#detBar', '#wMap .mtip', '#wMap .mmenu', '#wMap .lg', '#storyCard', '#story .pick',
     '#priv3', '#gcrash', '#msg', '#info', '#unitTip', '#wHov', '#wToast', '#note3', '#wNote', '#wWake', '#open3 .toast', '#pod3 .b'

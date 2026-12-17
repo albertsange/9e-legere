@@ -19,7 +19,7 @@
   'use strict';
   const SB = Object.assign({ url: 'https://ukydzsrsrlltvdjvvbfv.supabase.co', key: 'sb_publishable_xeiQzKeBVr9vhDjqIbdwEQ_GUYIKvyx' }, window.GAME_ACCOUNT_CONFIG || {});
   const SB_LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js';
-  const SAVE_KEYS = ['9eProgress', '9e_campaign_v1', '9e_world_v1', '9e_story_v1', '9e_depot_v1', '9eVeu', '9eVeuTpl', '9eSkCfg'];
+  const SAVE_KEYS = ['9eProgress', '9e_campaign_v1', '9e_world_v1', '9e_story_v1', '9e_depot_v1', '9eVeu', '9eVeuTpl', '9eSkCfg', '9eBugs'];
   const SAVE_PREFIX = ['9eWalk_'];
   const SAVE_V = 1, SAVE_EPOCH = '2', EPOCH_KEY = '9eSaveEpoch', META_KEY = '9eSaveMeta', GUEST_KEY = '9eGuest';
   const LS = window.localStorage;

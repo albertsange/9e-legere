@@ -678,7 +678,9 @@
   // each file the left one; the trail is cut to the column and turned round.
   function openAbout() {
     const c = ST.col, T = ST.trail, n = c.s.length, sH = c.s[0], sT = c.s[n - 1], pts = [];
-    pts.push(DRILL.roadAt(T, sT)); for (let i = 0; i < T.pts.length; i++) if (T.cum[i] > sT && T.cum[i] < sH) pts.push({ x: T.pts[i][0], y: T.pts[i][1] }); pts.push(DRILL.roadAt(T, sH));
+    // a tail behind the trail's start (a column just seated on a short trail) stands on the trail's line drawn back
+    const at = sv => { if (sv >= T.cum[0] || T.pts.length < 2) return DRILL.roadAt(T, sv); const A = T.pts[0], B = T.pts[1], L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, k = T.cum[0] - sv; return { x: A[0] - (B[0] - A[0]) / L * k, y: A[1] - (B[1] - A[1]) / L * k }; };
+    pts.push(at(sT)); for (let i = 0; i < T.pts.length; i++) if (T.cum[i] > sT && T.cum[i] < sH) pts.push({ x: T.pts[i][0], y: T.pts[i][1] }); pts.push(DRILL.roadAt(T, sH));
     const N = { pts: [], cum: [], len: 0 }; for (let i = pts.length - 1; i >= 0; i--) trailPush(N, [pts[i].x, pts[i].y]);
     const s = c.s.slice(); for (let i = 0; i < n; i++) c.s[i] = sH - s[n - 1 - i];
     ST.files = ST.files.reverse().map(([r, l]) => [l, r]);
@@ -783,19 +785,19 @@
     for (let d = 0; d <= 2.001; d += 0.25) for (const t of d ? [turn + d, turn - d] : [turn]) if (t >= -1.001 && t <= 1.001 && !ahead(h, clamp(t, -1, 1), look)) return clamp(t, -1, 1);
     return null;
   }
-  // The files open and close by themselves (owner, 15 December 2026: «el pas de route s'hauria de fer automatic»): after
-  // ROUTE_T seconds of steady march at the ordinaire, out of any narrow street or gate, the company goes to the pas de
-  // route (Pas de route – Marche, EdP 62); at the accéléré or the charge, and before a narrow street or gate, the files
-  // close again (Serrez vos rangs – Marche). The player orders only the pace.
-  const ROUTE_T = 6;
-  function autoFiles(c, narrow, dt) {
-    if (c.mode === 'halt') { ST.openT = 0; return; }
-    if ((c.pace || 'ordinari') !== 'ordinari' || narrow) {
-      ST.openT = 0;
-      if (c.mode === 'route') { c.mode = 'closed'; if (co.arm === 'volonte') co.arm = 'portez'; }
-      return;
-    }
-    if (c.mode === 'closed' && !c.hold) { ST.openT = (ST.openT || 0) + dt; if (ST.openT >= ROUTE_T) { c.mode = 'route'; c.t = 0; } }
+  // The files and the pace are the player's, and apart (owner, 17 December 2026, replacing the automatic pas de route
+  // of 15 December): the files open (Pas de route – Marche) or closed (Serrez vos rangs – Marche), Q turning from one to
+  // the other, and at either the pace ordered (ordinaire 1, accéléré 2, charge 3). Neither is ever taken by itself, and
+  // both are kept halted (W marches off at them). Only a narrow street or a gate closes open files (an open column does
+  // not fit), and out of it they open again. ST.narrow says the files are closed for the street.
+  const PACE_KEYS_ = ['ordinari', 'accelerat', 'carrega'];
+  function paceFiles(c, narrow) {
+    if (ST.pace === 'route') { ST.pace = 'ordinari'; ST.open = true; }   // (the order of the first try)
+    ST.nearN = !!narrow; ST.narrow = !!ST.open && !!narrow;
+    c.pace = ST.pace || 'ordinari';
+    if (c.mode === 'halt') return;
+    const want = ST.open && !narrow ? 'route' : 'closed';
+    if (c.mode !== want) { c.mode = want; c.t = 0; if (want === 'closed' && co.arm === 'volonte') co.arm = 'portez'; }
   }
   function assist(h) {                          // on a road, with no key held: keep to the road (the branch the head is facing)
     const t = ST.trail.pts[ST.trail.pts.length - 1]; let best = null;
@@ -837,12 +839,12 @@
       code = ahead(ST.hd, turn);
       if (code && !want) ST.noWay = true;
     }
-    // the narrow street of a village or a gate: the files close by themselves before it (autoFiles), and the head marks
+    // the narrow street of a village or a gate: the files close before it (paceFiles), and the head marks
     // time (never an order) until they are closed
     const head = T.pts[T.pts.length - 1], vz = inStreet(head[0], head[1]);
     const tl = ST.files[ST.files.length - 1], tm = tl && (tl[0] || tl[1]);
     const near = vz || inStreet(head[0] + Math.cos(ST.hd) * 10, head[1] + Math.sin(ST.hd) * 10) || (tm && inStreet(tm.x, tm.y));
-    autoFiles(c, !!near, dt);
+    paceFiles(c, !!near);
     ST.blocked = c.mode === 'route' && vz;
     const vz2 = vz || inStreet(head[0] + Math.cos(ST.hd) * 10, head[1] + Math.sin(ST.hd) * 10);
     if (vz2 && !ST.warned) { ST.warned = true; SFX.chime(); sayNow('biberon_assenyala', vz2.say || D.street.say, 6000); }
@@ -852,7 +854,7 @@
     if (vz && c.mode === 'closed' && tight) ST.inVillage = true;
     if (ST.inVillage && !ST.village && !vz && co.members.every(m => !inStreet(m.x, m.y))) { ST.village = true;
       if (D.world) { ST.village = false; ST.inVillage = false; if (WH()) WH().village && WH().village(); }
-      else say('biberon_somriu', 'Fora del poble: d\'aquí a una estona les files tornaran a obrir-se al pas de route.', 6000); }
+      else if (ST.open) say('biberon_somriu', 'Fora del poble: les files tornen a obrir-se al pas de route.', 6000); }
     ST.code = code;
     c.hold = !!code || ST.blocked || ST.closing;
     const s0 = c.s[0];
@@ -1122,7 +1124,7 @@
       if (ST.blocked || ST.closing) return tr('La columna marca el pas mentre les files de darrere serren.');
       if (Math.hypot(t[0] - D.post[0], t[1] - D.post[1]) < 16) return tr('Ordena <b>Halte</b> (Espai) davant de la guàrdia.');
       if (ST.rest) return tr('Halte – Repos. Per continuar, marxa amb <b>W</b>.');
-      if (c.mode === 'halt') return tr('Marxa amb <b>W</b> · gira amb <b>A</b> i <b>D</b> · alto amb <b>Espai</b>.');
+      if (c.mode === 'halt') return tr('Marxa amb <b>W</b> · files obertes o serrades amb <b>Q</b> · el pas: <b>1</b> ordinaire, <b>2</b> accéléré, <b>3</b> charge · gira amb <b>A</b> i <b>D</b> · alto amb <b>Espai</b>.');
       if (ST.code) return tr('La columna no pot passar: gira amb <b>A</b> o <b>D</b>, o fes <b>Halte</b> (Espai) i <b>Demi-tour</b> (X).');
       return tr(R.dest.name) + ': <b>' + Math.round(Math.hypot(t[0] - D.post[0], t[1] - D.post[1])) + ' m</b> · ' + tr('històries') + ' ' + nf + ' / ' + D.pois.length + (ST.fast ? ' · ' + tr('marxa ràpida ×3') : '');
     }
@@ -1141,11 +1143,11 @@
     co.state = 'parat'; co.cansament = 100;                   // the web's own march is not used here: the column moves on the road
     const head = c.s[0], tail = c.s[c.s.length - 1], R = g.R;
     // Marquez le pas (never an order): at the village the head marks time while the files are open
-    autoFiles(c, head >= g.sV0 - 12 && tail <= g.sV1, dt * (ST.fast && c.mode !== 'halt' ? 3 : 1));   // the files close by themselves before the village
+    paceFiles(c, head >= g.sV0 - 12 && tail <= g.sV1);   // the files close before the village (and open again after it at the pas de route)
     ST.blocked = c.mode === 'route' && head >= g.sV0 - 4 && head < g.sV1;
     if (head >= g.sV0 - 12 && head < g.sV1 && !ST.warned) { ST.warned = true; SFX.chime(); sayNow('biberon_assenyala', 'Ve un poble i el carrer és estret: Serrez vos rangs – Marche!', 6000); }
     if (head >= g.sV0 - 4 && tail <= g.sV1 && c.mode === 'closed') ST.inVillage = true;
-    if (ST.inVillage && tail > g.sV1 && !ST.village) { ST.village = true; say('biberon_somriu', 'Fora del poble: d\'aquí a una estona les files tornaran a obrir-se al pas de route.', 6000); }
+    if (ST.inVillage && tail > g.sV1 && !ST.village) { ST.village = true; if (ST.open) say('biberon_somriu', 'Fora del poble: les files tornen a obrir-se al pas de route.', 6000); }
     let tight = true; for (let i = 1; i < c.s.length; i++) if (c.s[i - 1] - c.s[i] > DRILL.RULES.road.closedGap + 0.15) { tight = false; break; }
     ST.closing = c.mode === 'closed' && !tight && head >= g.sV0 - 4 && head < g.sV0 + 1;
     c.hold = ST.blocked || ST.closing;
@@ -1268,6 +1270,14 @@
     #intl3 .c3.wide{width:290px}
     #intl3 .c3.halte{background:rgba(201,71,58,.85);border-color:rgba(255,191,179,.45);color:#fff} #intl3 .c3.halte kbd{color:rgba(255,255,255,.75)}
     #intl3 .c3.halte.sel{background:rgba(160,48,38,.95)}
+    #intl3 .row.pace,#intl3 .row.files{gap:4px;align-items:center}
+    #intl3 .row .rl{width:34px;flex:none;font:700 9.5px var(--glab);letter-spacing:.08em;text-transform:uppercase;color:var(--gtm)}
+    #intl3 .row.files .c3.pc{width:124px}
+    #intl3 .c3.pc{width:81.3px;padding:0;justify-content:center}
+    #intl3 .c3.pc .l{flex:none;font-size:10.5px;letter-spacing:.02em;margin-right:6px}
+    #intl3 .c3.pc kbd{right:3px;top:1px;font-size:8.5px}
+    #intl3 .c3.pc.pick{border-color:var(--ga);box-shadow:inset 0 0 0 1px var(--ga);color:var(--ga)}
+    #intl3 .c3.pc.nar{opacity:.75;background-image:repeating-linear-gradient(135deg,transparent 0 5px,rgba(255,255,255,.14) 5px 9px)}
     #ask3{position:absolute;left:20px;bottom:150px;display:none;flex-direction:column;gap:6px;padding:12px 14px;border-radius:14px;width:min(380px,calc(100vw - 32px));box-sizing:border-box}
     #ask3.show{display:flex;}
     #ask3 .gh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:2px}
@@ -1292,21 +1302,29 @@
   document.body.appendChild(singEl);
   const ic = n => (window.UI3 && UI3.icon ? UI3.icon(n) : '');
   const GROUPS = [
-    ['Marxa', 'mx', [[['ordinari', 'route', 'En avant', 'W'], ['accelerat', 'fwd', 'Accéléré', '2']], [['carrega', 'skfwd', 'Charge', '3'], ['halt', 'halt', 'Halte', 'Espai']], [['rest', 'rest', 'Repos', 'R'], ['about', 'uturn', 'Demi-tour', 'X']]]],
+    ['Marxa', 'mx', [[['march', 'fwd', 'En avant', 'W'], ['halt', 'halt', 'Halte', 'Espai']], [['rest', 'rest', 'Repos', 'R'], ['about', 'uturn', 'Demi-tour', 'X']]]],
     ['Arma', 'ar', [[['portez', 'portez', 'Portez', '4'], ['bras', 'bras', 'Au bras', '5']], [['epaule', 'epaule', 'Épaule dr.', '6'], ['volonte', 'volonte', 'À volonté', '7']]]],
     ['Companyia', 'cp', [[['sing', 'sing', 'Cantar', 'C'], ['ask', 'ask', 'Preguntar', 'B']], [['fast', 'fwd', 'Ràpid ×3', 'T'], ['journal', 'ask', 'Històries', 'M']], [['skip', 'skip', 'Saltar el camí', 'N']]]]
   ];
   const panel = document.createElement('div'); panel.id = 'intl3'; panel.className = 'g3';
-  panel.innerHTML = GROUPS.map(([t, k, rows]) => '<div class="grp"><div class="gh"><b>' + t + '</b><small data-s="' + k + '"></small></div>' +
+  // the files and the pace (owner, 17 December 2026), two rows at the head of the march: the files open (pas de route)
+  // or closed, and the pace, slowest first; what is ordered stays marked, halted too, since En avant (W) marches off at it
+  const FILES_ = [['open', 'Obertes', 'Q', 'Pas de route: files obertes, cadascú al seu pas'], ['shut', 'Serrades', 'Q', 'Serrez vos rangs: files serrades, al pas']];
+  const PACES_ = [['ordinari', 'Ordinaire', '1', 'pas ordinaire: 76/min'], ['accelerat', 'Accéléré', '2', 'pas accéléré: 100/min'], ['carrega', 'Charge', '3', 'pas de charge: 120/min']];
+  const segRow = (cls, L, lab) => '<div class="row ' + cls + '"><span class="rl">' + lab + '</span>' + L.map(([o, l, key, t]) => '<div class="c3 pc" data-o="' + o + '" title="' + t + '"><span class="l cap3">' + l + '</span><kbd>' + key + '</kbd></div>').join('') + '</div>';
+  const paceRow = segRow('files', FILES_, 'Files') + segRow('pace', PACES_, 'Pas');
+  panel.innerHTML = GROUPS.map(([t, k, rows]) => '<div class="grp"><div class="gh"><b>' + t + '</b><small data-s="' + k + '"></small></div>' + (k === 'mx' ? paceRow : '') +
     rows.map(r => '<div class="row">' + r.map(([o, i, l, key]) => '<div class="c3' + (o === 'halt' ? ' halte' : '') + (r.length === 1 ? ' wide' : '') + '" data-o="' + o + '">' + ic(i) + '<span class="l cap3">' + l + '</span><kbd>' + key + '</kbd></div>').join('') + '</div>').join('') + '</div>').join('');
   const ask = document.createElement('div'); ask.id = 'ask3'; ask.className = 'g3';
   (document.getElementById('g3') || document.body).append(panel, ask);
-  // W, A and D steer the column (the arrow keys keep the camera); A and D are held, the others are orders. W (or 1) is En
-  // avant at the pas ordinaire, 2 the pas accéléré, 3 the pas de charge, Space Halte, X Demi-tour, R Repos, as in the
-  // battles (ui.js); the files open to the pas de route and close again by themselves (autoFiles). One keymap for both
-  // (owner, 15 December 2026; docs/CONTROLS_AUDIT.md): S, which is En arrière in the battles, does nothing on the march,
-  // and the quick march is T, since F is the fire chain in the battles.
-  const KEYS = { w: 'march', '1': 'ordinari', '2': 'accelerat', '3': 'carrega', ' ': 'halt', r: 'rest', '4': 'portez', '5': 'bras', '6': 'epaule', '7': 'volonte', c: 'sing', b: 'ask', t: 'fast', m: 'journal', n: 'skip', x: 'about', j: 'jour', e: 'act', k: 'camp', p: 'company', l: 'diary', i: 'stores', o: 'finds' };   // j e k p l i o: the open world only (world.js, journal.js)
+  // W, A and D steer the column (the arrow keys keep the camera); A and D are held, the others are orders. W is En
+  // avant with the files and at the pace ordered last (closed, the ordinaire at first); Q opens the files (Pas de route)
+  // or closes them (Serrez vos rangs), 1 the pas ordinaire, 2 the pas accéléré, 3 the pas de charge (owner, 17 December
+  // 2026: the files and the pace are apart, and neither is taken by itself);
+  // Space Halte, X Demi-tour, R Repos, as in the battles (ui.js). One keymap for both (owner, 15 December 2026;
+  // docs/CONTROLS_AUDIT.md): S, which is En arrière in the battles, does nothing on the march, and the quick march is
+  // T, since F is the fire chain in the battles.
+  const KEYS = { w: 'march', q: 'files', '1': 'ordinari', '2': 'accelerat', '3': 'carrega', ' ': 'halt', r: 'rest', '4': 'portez', '5': 'bras', '6': 'epaule', '7': 'volonte', c: 'sing', b: 'ask', t: 'fast', m: 'journal', n: 'skip', x: 'about', j: 'jour', e: 'act', k: 'camp', p: 'company', l: 'diary', i: 'stores', o: 'finds' };   // j e k p l i o: the open world only (world.js, journal.js)
 
   const end = document.createElement('div'); end.id = 'intlEnd';
   end.innerHTML = '<div class="card"><img alt="Biberon"><h3></h3><p></p><div class="row"><button class="btn-sec" type="button" data-go="map">Mapa de la campanya</button><button class="btn-main" type="button" data-go="next"></button></div></div>';
@@ -1321,9 +1339,19 @@
     if (k === 'jour') k = 'journal';                      // a walk out of the world: the journal of chapters is on M
     const moving = c.mode !== 'halt';
     const no = t => { sayNow('biberon', t, 4000); };
-    if (k === 'route' || k === 'closed' || k === 'march') k = 'ordinari';   // the files open and close by themselves (autoFiles)
+    if (ST.pace === 'route') { ST.pace = 'ordinari'; ST.open = true; }
+    if (k === 'files' || k === 'open' || k === 'shut') {           // Q, or a click on the files: open or close them, no step taken
+      const op = k === 'files' ? !ST.open : k === 'open';
+      if (op === !!ST.open) return;
+      ST.open = op; paceFiles(c, !!ST.nearN); SFX.click && SFX.click(); panelSync(); return;
+    }
+    if (k === 'route' || k === 'closed') {                          // Pas de route – Marche, Serrez vos rangs – Marche (the voice, the camp)
+      ST.open = k === 'route'; k = moving ? null : (ST.pace || 'ordinari');
+      if (!k) { paceFiles(c, !!ST.nearN); SFX.click && SFX.click(); panelSync(); return; }
+    }
+    if (k === 'march') k = ST.pace || 'ordinari';                       // En avant – Marche: with the files and at the pace ordered last
     if (VOICE_O[k] && !VOICE_RUN_ && typeof voiceLearnClick === 'function') voiceLearnClick(VOICE_O[k]);   // a phrase not understood, then this order by key or click: the voice learns it
-    if ((k === 'ordinari' || k === 'accelerat' || k === 'carrega') && moving && !ST.rest && (c.pace || 'ordinari') === k) return;
+    if (PACE_KEYS_.includes(k) && moving && !ST.rest && (ST.pace || 'ordinari') === k) return;
     if (k === 'fast') { ST.fast = !ST.fast; SFX.click && SFX.click(); panelSync(); return; }
     if (k === 'journal') { if (!G.open) return; if (jour.classList.contains('show')) jourClose(); else jourOpen(); return; }
     if (k === 'about') {                                  // Demi-tour: every man faces about where he stands; the last file leads
@@ -1331,11 +1359,11 @@
       if (moving || c.v > 0) return no('Primer, Halte. El demi-tour es fa amb la columna aturada.');
       openAbout(); SFX.click && SFX.click(); panelSync(); return;
     }
-    if (k === 'ordinari' || k === 'accelerat' || k === 'carrega') {   // En avant – Marche, Pas accéléré, Pas de charge
+    if (PACE_KEYS_.includes(k)) {             // En avant (Pas ordinaire), Pas accéléré, Pas de charge – Marche
       if (ST.rest || co.arm === 'repose') { ST.rest = false; co.arm = 'portez'; }
-      c.pace = k;
-      if (c.mode === 'halt') { c.mode = k === 'ordinari' && c.gap >= DRILL.RULES.road.openGap - 0.1 ? 'route' : 'closed'; c.t = 0; ST.openT = 0; }   // halted at the open order (the camp's fall-in): it marches off at the pas de route
-      else if (k !== 'ordinari' && c.mode === 'route') { c.mode = 'closed'; if (co.arm === 'volonte') co.arm = 'portez'; }
+      ST.pace = k;
+      if (c.mode === 'halt') { c.mode = ST.open ? 'route' : 'closed'; c.t = 0; }
+      paceFiles(c, !!ST.nearN);
     } else if (k === 'halt') { c.mode = 'halt'; songStop(); if (co.arm === 'volonte') co.arm = 'portez'; }
     else if (k === 'rest') {
       if (moving || c.v > 0) return no('Primer, Halte. La parada es fa amb la columna aturada.');
@@ -1343,7 +1371,7 @@
       ST.rest = true; co.arm = 'repose';
     } else if (k === 'portez' || k === 'bras' || k === 'epaule') { co.arm = k; ST.rest = false; }
     else if (k === 'volonte') {
-      if (c.mode !== 'route') return no('L\'arme à volonté només es dona a pas de route: marxa una estona al pas ordinaire i les files s\'obriran soles.');
+      if (c.mode !== 'route') return no(ST.narrow ? 'Al carrer estret les files van serrades: l\'arme à volonté, quan en sortim.' : 'L\'arme à volonté només es dona amb les files obertes, a pas de route: obre-les amb Q.');
       co.arm = 'volonte'; ST.rest = false;
     } else if (k === 'sing') {
       if (ST.sing) { songStop(); SFX.click && SFX.click(); return; }
@@ -1356,12 +1384,20 @@
   panel.onclick = e => { const b = e.target.closest('[data-o]'); if (b && !b.classList.contains('off')) order(b.dataset.o); };
   function panelSync() {
     const c = ST.col; if (!c) return;
-    const moving = c.mode !== 'halt', pace = c.pace || 'ordinari', sel = { ordinari: moving && pace === 'ordinari', accelerat: moving && pace === 'accelerat', carrega: moving && pace === 'carrega', halt: c.mode === 'halt' && !ST.rest, rest: ST.rest,
+    const moving = c.mode !== 'halt', pace = ST.pace || 'ordinari', sel = { march: moving, halt: c.mode === 'halt' && !ST.rest, rest: ST.rest,
       portez: co.arm === 'portez', bras: co.arm === 'bras', epaule: co.arm === 'epaule', volonte: co.arm === 'volonte', sing: !!ST.sing, ask: ask.classList.contains('show'),
       fast: !!ST.fast, journal: jour.classList.contains('show'), jour: jour.classList.contains('show') };
     const off = { volonte: c.mode !== 'route', rest: moving || c.v > 0, sing: !moving && !ST.sing, journal: !G.open, about: !G.open || moving || c.v > 0 };
-    for (const b of panel.querySelectorAll('[data-o]')) { const k = b.dataset.o; b.classList.toggle('sel', !!sel[k]); b.classList.toggle('off', !!off[k]); }
-    const mx = tr(c.mode === 'route' ? 'pas de route' : c.mode === 'closed' ? (c.hold ? 'marquez le pas' : { ordinari: 'pas ordinaire', accelerat: 'pas accéléré', carrega: 'pas de charge' }[pace]) : ST.rest ? 'repos' : 'alto');
+    for (const b of panel.querySelectorAll('[data-o]')) { const k = b.dataset.o;
+      if (b.classList.contains('pc')) { const on = k === 'open' ? !!ST.open : k === 'shut' ? !ST.open : k === pace;
+        b.classList.toggle('sel', moving && on); b.classList.toggle('pick', !moving && on); b.classList.toggle('nar', moving && k === 'open' && !!ST.narrow); continue; }
+      b.classList.toggle('sel', !!sel[k]); b.classList.toggle('off', !!off[k]); }
+    // the state of the march: moving, the pace and its cadence (the files closed for a street at the pas de route);
+    // halted, the pace W will march off at
+    const PN = { ordinari: 'ordinaire', accelerat: 'accéléré', carrega: 'charge' };
+    const fl = ST.narrow ? tr('serrades: carrer estret') : tr(ST.open ? 'route' : 'serrades');
+    const mx = moving ? (c.hold ? tr('marquez le pas') : fl + ' · ' + tr(PN[pace]) + ' · ' + Math.round(DRILL.roadCad(c)) + '/min')
+      : (ST.rest ? tr('repos') : tr('alto')) + ' · W: ' + fl + ', ' + tr(PN[pace]);
     const AR = { portez: 'portez armes', bras: 'au bras', epaule: 'épaule droite', volonte: 'à volonté', repose: 'reposez' };
     const sm = (k, t) => { const e = panel.querySelector('[data-s="' + k + '"]'); if (e && e.textContent !== t) e.textContent = t; };
     sm('mx', mx); sm('ar', AR[co.arm] || ''); sm('cp', ST.sing ? tr('cantant') : '');
@@ -1425,7 +1461,7 @@
   // the march's: each is said in the École's words, preventive – executive, and carried out by order() as its key.
   // The Sala d'instrucció (Configuració → Veu) opened on a walk records these. The battles' list is unchanged.
   const VOICE_WALK = [
-    ['ordinari', 'En avant – marche!'], ['ordinari', 'Pas ordinaire – marche!'], ['accelerat', 'Pas accéléré – marche!'], ['carrega', 'Pas de charge – marche!'],
+    ['march', 'En avant – marche!'], ['route', 'Pas de route – marche!'], ['closed', 'Serrez vos rangs – marche!'], ['ordinari', 'Pas ordinaire – marche!'], ['accelerat', 'Pas accéléré – marche!'], ['carrega', 'Pas de charge – marche!'],
     ['halt', 'Halte!'], ['about', 'Demi-tour – à droite!'], ['rest', 'En place – repos!'],
     ['portez', 'Portez – vos armes!'], ['bras', 'Arme – au bras!'], ['epaule', 'Arme sur l\'épaule – droite!'], ['volonte', 'L\'arme – à volonté!']
   ];
@@ -1436,6 +1472,8 @@
     if (k === 'about') return !G.open ? tr('pel camí no cal') : still ? true : tr('primer, Halte');
     if (k === 'rest') return still ? true : tr('primer, Halte');
     if (k === 'volonte') return c.mode === 'route' ? true : tr('només a pas de route');
+    if (PACE_KEYS_.includes(k) && c.mode !== 'halt' && (ST.pace || 'ordinari') === k) return tr('és el pas actual');
+    if ((k === 'route' && ST.open) || (k === 'closed' && !ST.open)) return tr('les files ja hi són');
     return true;
   }
   const VOICE_O = {}, VOICE_C = VOICE_WALK.map(([k, full], n) => {
@@ -1455,7 +1493,9 @@
   window.INTERLUDE = { state: ST, get g() { return G; }, order, walkView, songStart, songStop, key: KEY, chapClose,   // for the checks, and for world.js
     chapOpen, chapOn, sayNow, say, trailNew, blocked: (x, y) => blockedAt(x, y), placeOpen, panelSync, banner, inStreet, jourOpen, jourClose, openAbout, songOn: () => !!ST.sing, FILES,
     seat(pts) {                                  // the open world: the column stands anew on a trail (its head at the last point)
-      const c = ST.col; ST.trail = trailNew(pts); ST.hd = Math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0]);
+      const c = ST.col, need = (c.s.length - 1) * Math.max(c.gap, DRILL.RULES.road.closedGap) + 2, L = Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]) || 1;
+      if (L < need) pts = [[pts[1][0] - (pts[1][0] - pts[0][0]) / L * need, pts[1][1] - (pts[1][1] - pts[0][1]) / L * need], pts[1]];   // the trail reaches behind the tail: no file is heaped on its start
+      ST.trail = trailNew(pts); ST.hd = Math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0]);
       for (let i = 0; i < c.s.length; i++) c.s[i] = ST.trail.len - i * c.gap; c.mode = 'halt'; c.v = 0; placeOpen(c);
     } };
 

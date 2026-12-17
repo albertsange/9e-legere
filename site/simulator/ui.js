@@ -331,7 +331,7 @@
   function keysWalk() {
     const tr = t => (typeof i18nTr === 'function' ? i18nTr(t) : t);
     const world = !!(level && level.world), rows = [
-      ['W · 1', 'En avant, al pas ordinaire (les files s\'obren soles al pas de route)'], ['2 · 3', 'pas accéléré · pas de charge'],
+      ['W', 'En avant, amb les files i al pas que has triat'], ['Q', 'files obertes (pas de route) o serrades'], ['1 · 2 · 3', 'pas ordinaire · accéléré · de charge'],
       ['A D', 'mantingudes: gira el cap de la columna'], ['Espai', 'Halte'], ['X · R', 'Demi-tour · Repos (amb la columna aturada)'],
       ['4 5 6 7', 'Portez armes · Au bras · Épaule droite · À volonté'], ['T', 'marxa ràpida ×3'], ['C · B', 'cantar · preguntar a Biberon']
     ].concat(world ? [
