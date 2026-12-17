@@ -2074,6 +2074,7 @@
   const birdBody = inst(merge([piece(new T3.OctahedronGeometry(0.1, 0).scale(1.6, 0.45, 0.5), BIRD), piece(new T3.ConeGeometry(0.035, 0.1, 4), BIRD, 0.19, 0.01, 0, 0, 0, -Math.PI / 2),
     flatTris([[[-0.12, 0, 0], [-0.3, 0, 0.08], [-0.3, 0, -0.08]]], BIRD)]), NB, MAT, false);
   const wingL = inst(flatTris([[[0.06, 0, 0.02], [-0.1, 0, 0.02], [-0.16, 0, 0.38]]], BIRD), NB, MAT, false), wingR = inst(flatTris([[[0.06, 0, -0.02], [-0.16, 0, -0.38], [-0.1, 0, -0.02]]], BIRD), NB, MAT, false);
+  birdBody.name = 'birds-body'; wingL.name = wingR.name = 'birds-wing';   // named: the floating check (tools/float-audit.js) leaves what flies alone
   let flocks = null, flocksFor = null;
   const _bm = new T3.Matrix4(), _wm = new T3.Matrix4(), _bq = new T3.Quaternion(), _be = new T3.Euler(), _bv = new T3.Vector3(), _bs = new T3.Vector3(1, 1, 1);
   function animBirds(t) {
@@ -2111,6 +2112,7 @@
     const body = inst(merge([piece(new T3.OctahedronGeometry(0.1, 0).scale(1.6, 0.5, 0.55), W), piece(new T3.ConeGeometry(0.035, 0.1, 4), '#e0c060', 0.19, 0.01, 0, 0, 0, -Math.PI / 2),
       piece(new T3.OctahedronGeometry(0.05, 0), W, 0.13, 0.05, 0), flatTris([[[-0.12, 0, 0], [-0.3, 0, 0.08], [-0.3, 0, -0.08]]], W)]), NBIRD, MAT_TINT, false);
     const wl = inst(flatTris([[[0.06, 0, 0.02], [-0.1, 0, 0.02], [-0.16, 0, 0.38]]], W), NBIRD, MAT_TINT, false), wr = inst(flatTris([[[0.06, 0, -0.02], [-0.16, 0, -0.38], [-0.1, 0, -0.02]]], W), NBIRD, MAT_TINT, false);
+    body.name = 'birds-fauna'; wl.name = wr.name = 'birds-fauna-wing';   // the crows and ducks fly up: left alone by the floating check
     const heron = inst(merge([piece(cyl(0.015, 0.015, 0.75, 4), '#8a7a5a', 0.02, 0.37, 0.05), piece(cyl(0.015, 0.015, 0.75, 4), '#8a7a5a', -0.02, 0.37, -0.05),
       piece(new T3.OctahedronGeometry(0.2, 0).scale(1.6, 0.8, 0.7), '#9aa3a8', 0, 0.85, 0, 0, 0, 0.35), piece(cyl(0.03, 0.04, 0.45, 4), '#c9cfd2', 0.26, 1.1, 0, 0, 0, -0.5),
       piece(new T3.OctahedronGeometry(0.06, 0).scale(1.3, 1, 1), '#e6e8e8', 0.38, 1.3, 0), piece(new T3.ConeGeometry(0.02, 0.2, 4), '#d9a032', 0.5, 1.29, 0, 0, 0, -Math.PI / 2)]), NHERON, MAT, true);
@@ -2350,7 +2352,10 @@
     // much, so that nothing stands above the ground the player sees (a buried foot is not seen).
     const FINE = !!into && gfx.ground !== 'plain' && !!window.V3D_RELIEF && !!BAKE, e1 = 1.15;   // (the streamed tiles only, as tileLoad2)
     const foot = (x, y) => { const h = hgt(x, y); if (!FINE) return h;
-      const c = h - (hgt(x + e1, y) + hgt(x - e1, y) + hgt(x, y + e1) + hgt(x, y - e1)) / 4; return h - Math.max(0, c) * 1.2 - 0.04; };
+      const hx0 = hgt(x - e1, y), hx1 = hgt(x + e1, y), hz0 = hgt(x, y - e1), hz1 = hgt(x, y + e1), c = h - (hx0 + hx1 + hz0 + hz1) / 4;
+      const sl = Math.max(Math.abs(hx1 - hx0), Math.abs(hz1 - hz0)) / (2 * e1);   // (17 December 2026) on a steep bank the facets' jitter leaves a tuft 0.2 m up
+      const e2 = 2.3, c2 = h - (hgt(x + e2, y) + hgt(x - e2, y) + hgt(x, y + e2) + hgt(x, y - e2)) / 4;   // (17 December 2026) a bump wider than a facet
+      return h - Math.max(0, c * 1.2, c2 * 0.9) - 0.04 - (sl > 0.15 ? Math.min(0.3, 0.5 * sl) : 0); };
     const put = (m, x, y, sx, sy, sz, ry, rx = 0, dy = 0) => { M4.compose(V.set(x, foot(x, y) + dy, y), Q.setFromEuler(E.set(rx, ry, 0)), S.set(sx, sy, sz)); m.setMatrixAt(m.count++, M4); };
     // tufts: clumps of 2 to 6 (rich: tall grass on the verges and banks and now and then in the meadow, ferns in the woods)
     const BIO = L.world && rich && window.V3D_BIOMES && V3D_BIOMES.active() ? V3D_BIOMES : null, BI = BIO ? BIO.IDX : {};   // the open world's regions (biome.js)
@@ -2808,17 +2813,17 @@
     broad.forEach((t) => {
       const Rq = t.own ? RO : R, rr = t.r * (1.45 + Rq() * 0.3), hh = 2.0 * (0.9 + t.r * 0.3) + rr * 0.7;
       const ry = rr * (0.85 + Rq() * 0.25), E = _e.set(Rq() * 0.6, Rq() * 6.28, Rq() * 0.6), c = col(GREENS[Math.floor(Rq() * GREENS.length)]);
-      if (rich) { t.col = _cv.setRGB(0.94 + c.r * 0.2, 0.94 + c.g * 0.12, 0.94 + c.b * 0.2).clone(); if (BIO) { const q = BIO.TREE[BIO.at(t.x, t.y)]; t.col.r *= q[0]; t.col.g *= q[1]; t.col.b *= q[2]; } return; }   // the kit's colours, varied a little (and by region)
+      if (rich) { t.col = _cv.setRGB(0.94 + c.r * 0.2, 0.94 + c.g * 0.12, 0.94 + c.b * 0.2).clone(); if (BIO) { const q = BIO.TREE[BIO.at(t.x, t.y)]; t.col.r *= q[0]; t.col.g *= q[1]; t.col.b *= q[2]; } if (t.tint) { t.col.r *= t.tint[0]; t.col.g *= t.tint[1]; t.col.b *= t.tint[2]; } return; }   // t.tint: each wood tree's own shade (forest3d.js)   // the kit's colours, varied a little (and by region)
       _m4.compose(_v.set(t.x, hgt(t.x, t.y) + hh, t.y), _q.setFromEuler(E), _s.set(rr, ry, rr));
-      t.col = c.clone();
+      t.col = c.clone(); if (t.tint) { t.col.r *= t.tint[0]; t.col.g *= t.tint[1]; t.col.b *= t.tint[2]; }
       Object.assign(t, { cm: _m4.clone(), fm: _m4.clone(), fk: 'broad', cy: hgt(t.x, t.y) + hh, rx: rr * 0.9, ry: ry * 0.9 });
     });
     con.forEach((t) => {
       const Rq = t.own ? RO : R, rr = t.r * (1.2 + Rq() * 0.3);
       const sy = rr * (1.6 + Rq() * 0.5), a = Rq() * 6.28, c = col(CON_G[Math.floor(Rq() * CON_G.length)]);
-      if (rich) { t.col = _cv.setRGB(0.94 + c.r * 0.2, 0.94 + c.g * 0.12, 0.94 + c.b * 0.2).clone(); if (BIO) { const q = BIO.TREE[BIO.at(t.x, t.y)]; t.col.r *= q[0]; t.col.g *= q[1]; t.col.b *= q[2]; } return; }
+      if (rich) { t.col = _cv.setRGB(0.94 + c.r * 0.2, 0.94 + c.g * 0.12, 0.94 + c.b * 0.2).clone(); if (BIO) { const q = BIO.TREE[BIO.at(t.x, t.y)]; t.col.r *= q[0]; t.col.g *= q[1]; t.col.b *= q[2]; } if (t.tint) { t.col.r *= t.tint[0]; t.col.g *= t.tint[1]; t.col.b *= t.tint[2]; } return; }   // t.tint: each wood tree's own shade (forest3d.js)
       _m4.compose(_v.set(t.x, hgt(t.x, t.y) + 0.9, t.y), _q.setFromAxisAngle(UPY, a), _s.set(rr * 0.95, sy, rr * 0.95));
-      t.col = c.clone();
+      t.col = c.clone(); if (t.tint) { t.col.r *= t.tint[0]; t.col.g *= t.tint[1]; t.col.b *= t.tint[2]; }
       Object.assign(t, { cm: _m4.clone(), fm: _m4.clone(), fk: 'con', cy: hgt(t.x, t.y) + 0.9 + 0.9 * sy, rx: rr * 0.75, ry: 1.3 * sy });
     });
     _s.set(1, 1, 1);
@@ -2871,7 +2876,7 @@
       });
       if (window.V3D_PERF) {                                                     // the shared 96 m cells, rounded capacities, culled at the preset's detail distance (perf3d.js)
         const all = [].concat(...cells.values());
-        root.add(V3D_PERF.chunk.instanced(HC, W_BUSH, all.length, (i, m4, c) => { m4.copy(all[i][0]); c.copy(all[i][1]); return [m4.elements[12], m4.elements[14]]; }, { name: 'hedges', colors: true, kind: 'detail' }));
+        root.add(V3D_PERF.chunk.instanced(HC, W_BUSH, all.length, (i, m4, c) => { m4.copy(all[i][0]); c.copy(all[i][1]); return [m4.elements[12], m4.elements[14]]; }, { name: 'hedges', colors: true, kind: 'detail', cell: 192 }));
       } else for (const L0 of cells.values()) {
         const g = new T3.Group(), bm = new T3.InstancedMesh(HC, W_BUSH, L0.length);
         L0.forEach(([m, c], i) => { bm.setMatrixAt(i, m); bm.setColorAt(i, c); });
@@ -2892,8 +2897,8 @@
     }
     if (posts.length && L.world && window.V3D_PERF) {                             // a large map: by cells, at the detail distance (perf3d.js)
       const PG = merge([piece(box(0.13, 1.15, 0.13), '#7a5532', 0, 0.575, 0)]), RG = merge([piece(box(1, 0.09, 0.06), '#93693f')]);
-      root.add(V3D_PERF.chunk.instanced(PG, MAT, posts.length, (i, m4) => { const [x, y] = posts[i]; m4.compose(_v.set(x, hgt(x, y) - 0.05, y), _q.setFromAxisAngle(UPY, R()), _s.set(1, 0.9 + R() * 0.2, 1)); return [x, y]; }, { name: 'fence-posts', kind: 'detail' }));
-      root.add(V3D_PERF.chunk.instanced(RG, MAT, rails.length, (i, m4) => { const [x, hh, y, ang, len] = rails[i]; m4.compose(_v.set(x, hgt(x, y) + hh, y), _q.setFromAxisAngle(UPY, -ang), _s.set(len, 1, 1)); return [x, y]; }, { name: 'fence-rails', kind: 'detail' }));
+      root.add(V3D_PERF.chunk.instanced(PG, MAT, posts.length, (i, m4) => { const [x, y] = posts[i]; m4.compose(_v.set(x, hgt(x, y) - 0.05, y), _q.setFromAxisAngle(UPY, R()), _s.set(1, 0.9 + R() * 0.2, 1)); return [x, y]; }, { name: 'fence-posts', kind: 'detail', cell: 192, shadow: false }));
+      root.add(V3D_PERF.chunk.instanced(RG, MAT, rails.length, (i, m4) => { const [x, hh, y, ang, len] = rails[i]; m4.compose(_v.set(x, hgt(x, y) + hh, y), _q.setFromAxisAngle(UPY, -ang), _s.set(len, 1, 1)); return [x, y]; }, { name: 'fence-rails', kind: 'detail', cell: 192, shadow: false }));   // (17 December 2026) the depot's parcels: 192 m cells, and a rail's shadow is a thread nobody sees
       _s.set(1, 1, 1);
     } else if (posts.length) {
       const pm = new T3.InstancedMesh(merge([piece(box(0.13, 1.15, 0.13), '#7a5532', 0, 0.575, 0)]), MAT, posts.length);

@@ -99,7 +99,7 @@
   const EXTRA = {
     willow: { seeds: [31, 33], o: { style: 'umbrella', height: 4.4, spread: 2.7, trunkR: 0.46, gnarl: 0.95, leaf: ['#6c7a63', '#84927a', '#aab49c'], bark: ['#5f5446', '#7d7262'] }, hk: 0.78, own: pollard },   // the pollards (round crowns: pollard())
     alder: { seeds: [35, 37], o: { style: 'oak', height: 7.0, spread: 2.2, gnarl: 0.3, leaf: ['#4c5f40', '#5c7049', '#7b8c5d'], bark: ['#4f4a44', '#6c665e'] }, hk: 1.12 },
-    beech: { seeds: [41, 43], o: { style: 'oak', height: 8.6, spread: 3.6, gnarl: 0.25, trunkR: 0.34, leaf: ['#587440', '#6a874c', '#93a866'], bark: ['#7d7a72', '#a39f95'] }, hk: 1.42 },
+    beech: { seeds: [41, 43], o: { style: 'oak', height: 8.6, spread: 3.6, gnarl: 0.25, trunkR: 0.34, blobs: 9, padR: 1.7, leaf: ['#587440', '#6a874c', '#93a866'], bark: ['#7d7a72', '#a39f95'] }, hk: 1.42 },
     birch: { seeds: [51, 53], o: { style: 'oak', height: 7.6, spread: 1.7, gnarl: 0.2, trunkR: 0.17, leaf: ['#7f9a4e', '#93ad5a', '#b6c878'], bark: ['#d9d6cc', '#b9b5aa'] }, hk: 1.05 },   // the woods' edges and clearings (visual audit, 3 December 2026)
     walnut: { seeds: [45, 47], o: { style: 'umbrella', height: 6.0, spread: 3.9, gnarl: 0.6, leaf: ['#687848', '#7a8a52', '#9fa96e'], bark: ['#5e5248', '#857868'] }, hk: 1.0 }
   };
@@ -181,20 +181,60 @@
     return L.geometry([trunk, L.combine(balls)], { seed });
   }
 
+  // The variants of a kind differ in their green as well as in their shape (reviewer of the depot, 17 December 2026: «every
+  // tree is the same yellow-olive»): each variant's foliage is turned a little in hue (up to 8 degrees, towards blue-green
+  // or towards yellow), made darker or lighter (up to 15 per cent) and more or less saturated, so that a wood shows darker
+  // and lighter crowns side by side. The kinds keep their own palettes; the mean is a little darker and cooler than before.
+  // Only the foliage (a green vertex: green above red and blue) is changed; the bark is kept. Built once: no cost a frame.
+  const VARC = [[0.006, 0.94, 1.0], [0.022, 0.83, 1.06], [-0.018, 1.08, 0.94], [0.012, 0.9, 1.04], [-0.008, 1.02, 1.08], [0.02, 0.8, 0.98]];
+  function recolour(geo, kind, i) {
+    const C = geo.attributes && geo.attributes.color; if (!C) return;
+    const n = kind.length, [dh, dv, ds] = VARC[(i + n * 3) % VARC.length], A = C.array, c = new T3.Color(), hsl = {};
+    for (let v = 0; v < A.length; v += 3) {
+      if (!(A[v + 1] > A[v] * 1.02 && A[v + 1] > A[v + 2])) continue;
+      c.setRGB(A[v], A[v + 1], A[v + 2]).getHSL(hsl);
+      c.setHSL((hsl.h + dh + 1) % 1, Math.min(1, hsl.s * ds), Math.min(1, hsl.l * dv));
+      A[v] = c.r; A[v + 1] = c.g; A[v + 2] = c.b;
+    }
+    C.needsUpdate = true;
+  }
+  // a fuller crown (third round of the depot: «ball stacks», «an umbrella pine»): the kit's oak carries its clumps only
+  // above 42 per cent of its height, at its twigs' ends, so a crown read as a layer of balls on a long bare fork. Three
+  // clumps are added: one large inside (it fills the gaps between the balls: 20 faces, mostly hidden) and two lower on
+  // the crown's sides, so that the crown is a dome coming down round the bole. About 180 triangles more a tree.
+  function fuller(L, t, pal) {
+    const B = t.blobs; if (!B || !B.length) return t;
+    const R = L.rng(B.length * 31 + 7); let cx = 0, cy = 0, cz = 0, w = 0, lo = 1e9, rx = 0;
+    for (const b of B) { const q = b.r * b.r; cx += b.c[0] * q; cy += b.c[1] * q; cz += b.c[2] * q; w += q; lo = Math.min(lo, b.c[1] - b.r * 0.5); }
+    cx /= w; cy /= w; cz /= w; for (const b of B) rx = Math.max(rx, Math.hypot(b.c[0] - cx, b.c[2] - cz) + b.r * 0.6);
+    const add = [[cx, cy - 0.1, cz, rx * 0.72, 0]], a0 = R.range(0, 6.28);
+    for (let k = 0; k < 2; k++) { const a = a0 + k * 3.14 + R.range(-0.4, 0.4); add.push([cx + Math.cos(a) * rx * 0.48, Math.max(lo + 0.2, cy - rx * 0.32), cz + Math.sin(a) * rx * 0.48, rx * 0.5, 1]); }
+    const P = add.map(([x, y, z, r, d], i) => { const Q = L.crownBlob([x, y, z], r, { seed: L.hashSeed(B.length, 90 + i), detail: d, squash: 0.78, lumpy: 0.1, flatBottom: 0.3 }); leafColour(L, Q, [x, y, z], r, pal, R); return Q; });
+    const leaves = L.combine([t.leaves, ...P]), blobs = B.concat(add.map(([x, y, z, r]) => ({ c: [x, y, z], r })));
+    return Object.assign({}, t, { leaves, parts: [t.wood, leaves], blobs });
+  }
   function kitTrees(extra) {
     const L = window.LPK; if (!L) return null;
     const out = [], far = {};
     const fit = (k, i, built, geo) => {                            // the crown's bounds, for the trees that hide our men
+      recolour(geo, k, i);
       const b = L.bounds(built.leaves), rx = Math.max(Math.abs(b.lo[0]), b.hi[0], Math.abs(b.lo[2]), b.hi[2]);
       out.push({ key: k + i, kind: k, geo, cy: (b.lo[1] + b.hi[1]) / 2, ry: (b.hi[1] - b.lo[1]) / 2, rx, low: b.lo[1] });
     };
     const OAK = [2, 3, 6, 8, 11, 14], UMB = [4, 7, 9], PIN = [5, 12, 21];
     const RD = extra ? ROUND : {}, OPAL = extra ? OAK_R : SAGE;              // the open world: round crowns (above)
-    OAK.forEach((s, i) => { const t = L.branchTree(Object.assign({ seed: s, style: 'oak', height: 6.2, leaf: OPAL }, RD)); fit('oak', i, t, L.geometry(t.parts, { seed: s })); if (!i) far.oak = t; });
-    UMB.forEach((s, i) => { const t = L.branchTree(Object.assign({ seed: s, style: 'umbrella', height: 6.4, leaf: OPAL }, RD)); fit('umbrella', i, t, L.geometry(t.parts, { seed: s })); if (!i) far.umbrella = t; });
+    // the open world and the depot (extra; reviewer of the depot, third round: «ball stacks», «an umbrella pine»): the oak's
+    // crown of nine smaller clumps that run together into one mass instead of six or seven large balls, and the lone
+    // trees of the fields (kind 'umbrella', 30 per cent of the broad-leaved trees outside the woods) no longer a flat
+    // parasol on a long bare fork, which reads as a Mediterranean pine: a lime of the Lorraine fields, a short bole under
+    // a tall rounded crown of ten clumps
+    const XO = extra ? { blobs: 9 } : {}, XU = extra ? { style: 'oak', height: 7.2, spread: 3.0, gnarl: 0.35, reach: 0.22, blobs: 9, padR: 1.6 } : {};
+    const XF = extra ? t => fuller(L, t, OPAL) : t => t;
+    OAK.forEach((s, i) => { const t = XF(L.branchTree(Object.assign({ seed: s, style: 'oak', height: 6.2, leaf: OPAL }, RD, XO))); fit('oak', i, t, L.geometry(t.parts, { seed: s })); if (!i) far.oak = t; });
+    UMB.forEach((s, i) => { const t = XF(L.branchTree(Object.assign({ seed: s, style: 'umbrella', height: 6.4, leaf: OPAL }, RD, XU))); fit('umbrella', i, t, L.geometry(t.parts, { seed: s })); if (!i) far.umbrella = t; });
     PIN.forEach((s, i) => { const t = conifer(L, s, 7.5); fit('pine', i, t, L.geometry(t.parts, { seed: s })); });
     const xfar = {};
-    if (extra) for (const [k, E] of Object.entries(EXTRA)) E.seeds.forEach((s, i) => { const t = E.own ? E.own(L, s) : L.branchTree(Object.assign({ seed: s }, E.o, ROUND)); fit(k, i, t, L.geometry(t.parts, { seed: s })); out[out.length - 1].hk = E.hk; if (!i) xfar[k] = [t, s, E.o.leaf, E.own]; });
+    if (extra) for (const [k, E] of Object.entries(EXTRA)) E.seeds.forEach((s, i) => { const t = E.own ? E.own(L, s) : (k === 'birch' ? (x => x) : (x => fuller(L, x, E.o.leaf)))(L.branchTree(Object.assign({ seed: s }, E.o, ROUND))); fit(k, i, t, L.geometry(t.parts, { seed: s })); out[out.length - 1].hk = E.hk; if (!i) xfar[k] = [t, s, E.o.leaf, E.own]; });
     if (extra) [61, 63, 67].forEach((s, i) => { const t = poplar(L, s, 12); fit('poplar', i, t, L.geometry(t.parts, { seed: s })); out[out.length - 1].hk = 2.0; });   // the high roads' rows
     // the new kinds of the open world (vegetation v4): weeping willows, apple trees and the undergrowth's shrubs
     if (extra) {
@@ -269,9 +309,15 @@
         piece(new T3.IcosahedronGeometry(0.38, 0), '#456c31', -0.36, 0.28, -0.2), piece(new T3.IcosahedronGeometry(0.3, 0), '#6b9548', 0.1, 0.62, -0.1)]),
       log: merge([piece(new T3.CylinderGeometry(0.2, 0.24, 2.6, 7), '#6a4b33', 0, 0.2, 0, 0, 0, Math.PI / 2), piece(new T3.BoxGeometry(1.7, 0.06, 0.24), '#6f8f45', -0.2, 0.42, 0),
         piece(new T3.CylinderGeometry(0.205, 0.205, 0.02, 7), '#c9a274', 1.3, 0.2, 0, 0, 0, Math.PI / 2), piece(new T3.CylinderGeometry(0.06, 0.08, 0.5, 5), '#5c412c', 0.5, 0.35, 0.18, 0.6, 0, 0)]),
-      // a clump of corn stalks with their ears (the open world's fields, visual audit, 3 December 2026), white: tinted per crop
-      stalks: merge([[-0.08, 0.02, 0.86], [0.06, -0.05, 0.8], [0.01, 0.08, 0.92], [0.1, 0.06, 0.74], [-0.04, -0.09, 0.78]].flatMap(([x, z, h]) => [
-        piece(box(0.018, h, 0.018), '#e4dcc0', x, h / 2, z), piece(box(0.045, 0.13, 0.045), '#ffffff', x, h + 0.04, z)])),
+      // a clump of corn stalks with their ears (the open world's fields, visual audit, 3 December 2026), white: tinted per crop.
+      // Light (the depot's patchwork, 17 December 2026: some 4 000 clumps in view): each stalk two crossed blades, each ear
+      // a three-sided open cone, 35 triangles a clump (120 with boxes before)
+      stalks: (() => { const P = [], Cc = [], st = col('#e4dcc0');
+        for (const [x, z, h] of [[-0.08, 0.02, 0.86], [0.06, -0.05, 0.8], [0.01, 0.08, 0.92], [0.1, 0.06, 0.74], [-0.04, -0.09, 0.78]])
+          for (const [dx, dz] of [[0.012, 0], [0, 0.012]]) for (const w of [1, -1]) { const v = [[x - dx * w, 0, z - dz * w], [x + dx * w, 0, z + dz * w], [x, h, z]]; for (const q of v) { P.push(...q); Cc.push(st.r, st.g, st.b); } }
+        const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T3.Float32BufferAttribute(Cc, 3)); g.computeVertexNormals();
+        const ears = [[-0.08, 0.02, 0.86], [0.06, -0.05, 0.8], [0.01, 0.08, 0.92], [0.1, 0.06, 0.74], [-0.04, -0.09, 0.78]].map(([x, z, h]) => piece(new T3.ConeGeometry(0.035, 0.17, 3, 1, true), '#ffffff', x, h + 0.06, z));
+        return merge([g, ...ears]); })(),
       fern: fern(), umbel, spike, toad, rock: rock({ seed: 3 }), moss: rock({ seed: 7, moss: 1, col2: '#a9a796' })
     };
   }
@@ -329,5 +375,42 @@
     return out;
   }
 
-  K.flora = { farTrees, kitTrees, plants, shade, hedgeClump, bankPlants };
+  // ---------- the light plants of the depot's country (forest3d.js depotPlants, 17 December 2026) ----------
+  // Small things seen from the camera's height by the thousand: each is a few dozen triangles (the wild plants of
+  // wildlife.js, 270 to 400 triangles each, cost 400 000 triangles a frame in the depot). White or grey where it is tinted
+  // per instance. tuft: a clump of tall grass or sedge (0.4 to 0.8 m; 16 triangles); flower: a clump of stems with flat
+  // heads (white heads, tinted to the flower's colour; 16 triangles); mound: a low faceted mound for brambles, nettles and
+  // wild roses (20 triangles); frond: bracken, five arching fronds (40 triangles); mole: a molehill of bare earth.
+  function meadowPlants() {
+    const R = rnd(733), geo = (P, C) => { const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T3.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return g; };
+    const tuft = blades(8, 0.38, 0.8, 0.16, 0.04, '#8a8a8a', '#ffffff', 29);
+    const P = [], C = [], stem = [0.62, 0.72, 0.55], head = [1, 1, 1];
+    for (let k = 0; k < 4; k++) {                                              // the flower: four stems, each with a flat head of three petals
+      const a = k / 4 * 6.28 + R() * 0.7, d = 0.05 + R() * 0.12, x = Math.cos(a) * d, z = Math.sin(a) * d, h = 0.22 + R() * 0.2, w = 0.012;
+      for (const tri of [[[x - w, 0, z], [x + w, 0, z], [x, h, z]], [[x + w, 0, z], [x - w, 0, z], [x, h, z]]]) for (const v of tri) { P.push(...v); C.push(...stem); }
+      const r = 0.05 + R() * 0.03, b = R() * 6.28;
+      for (const s of [1, -1]) { const q = [0, 1, 2].map(j => [x + Math.cos(b + j * 2.09) * r, h + 0.01, z + Math.sin(b + j * 2.09) * r]); for (const v of (s > 0 ? q : [q[0], q[2], q[1]])) { P.push(...v); C.push(...head); } }
+    }
+    const flower = geo(P, C);
+    const m = new T3.IcosahedronGeometry(0.5, 0).toNonIndexed(), mp = m.attributes.position.array, mc = [];
+    for (let i = 0; i < mp.length; i += 3) { const y = mp[i + 1]; mp[i] *= 1 + (R() - 0.5) * 0.25; mp[i + 1] = Math.max(-0.05, y * 0.75 + 0.3); mp[i + 2] *= 1 + (R() - 0.5) * 0.25; const l = 0.7 + 0.45 * Math.max(0, Math.min(1, mp[i + 1] / 0.7)); mc.push(l, l, l); }
+    m.setAttribute('color', new T3.Float32BufferAttribute(mc, 3)); m.computeVertexNormals();
+    // (third round: the flat fronds caught the sun as pale paper; each half of a frond now falls away from a raised midrib,
+    // two facets in two tones, and the frond is darker: 80 triangles)
+    const F = [], FC = [], fb = [0.42, 0.42, 0.42], fm = [0.8, 0.8, 0.8], fe = [0.62, 0.62, 0.62];
+    for (let k = 0; k < 5; k++) {                                              // bracken: five fronds of two segments, arching out
+      const a = k / 5 * 6.28 + R() * 0.5, ca = Math.cos(a), sa = Math.sin(a), pts = [[0, 0], [0.3, 0.5], [0.62, 0.4]], ws = [0.02, 0.12, 0.01];
+      const P3 = (r, y, w, dy) => [r * ca - w * sa, y + dy, r * sa + w * ca];
+      for (let s = 0; s < 2; s++) { const [r0, y0] = pts[s], [r1, y1] = pts[s + 1], w0 = ws[s], w1 = ws[s + 1];
+        const m0 = P3(r0, y0, 0, 0), m1 = P3(r1, y1, 0, 0);
+        for (const sd of [1, -1]) { const e0 = P3(r0, y0, w0 * sd, -w0 * 0.55), e1 = P3(r1, y1, w1 * sd, -w1 * 0.55), cm = s ? fm : fb, ce = s ? fe : fb;
+          const T = sd > 0 ? [[m0, e0, e1], [m0, e1, m1]] : [[e0, m0, m1], [e0, m1, e1]], TC = sd > 0 ? [[cm, ce, fe], [cm, fe, fm]] : [[ce, cm, fm], [ce, fm, fe]];
+          T.forEach((t, j) => { for (const o of [[0, 1, 2], [0, 2, 1]]) for (const i of o) { F.push(...t[i]); FC.push(...TC[j][i]); } }); } }
+    }
+    const frond = geo(F, FC);
+    const mole = merge([piece(new T3.ConeGeometry(0.32, 0.16, 7, 1), '#6b5640', 0, 0.06, 0), piece(new T3.IcosahedronGeometry(0.06, 0), '#5e4b37', 0.22, 0.02, 0.1)]);
+    return { tuft, flower, mound: m, frond, mole };
+  }
+
+  K.flora = { farTrees, kitTrees, plants, shade, hedgeClump, bankPlants, meadowPlants };
 })();

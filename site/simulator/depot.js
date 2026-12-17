@@ -55,7 +55,7 @@
   const dateNow = () => { const d = due(); return d === null ? 'Abril de 1792' : DATES[d] || DATES[0]; };
   // Captain Le Jay's orders, one for each lesson (the lesson itself is the web's level, unchanged)
   const ORDERS = [
-    'Primera lliçó, a la plaça d\'armes. Sortireu del pati tancat, passareu entre les tendes i tornareu a formar.',
+    'Primera lliçó, a la plaça d\'armes. Sortireu del pati tancat, passareu entre els carros i tornareu a formar.',
     'Segona lliçó, al clos de l\'altiplà, a llevant de la fortalesa: els oblics, el Tournez i el Par peloton. Passareu una porta en diagonal i girareu una cantonada sense trencar la línia.',
     'Tercera lliçó, als prats de l\'est: tot el que heu après, i aquest cop sense ajuda. Una porta en oblic, un camí estret en filera, i al final la línia ben alineada.',
     'Baixeu pel camí del bosc fins a la clariana. Allà fareu el Par peloton en ligne i la contremarche: el camí estret en filera, la línia en marxa i la companyia girada del tot.',
@@ -347,26 +347,36 @@
       else if (Math.random() < dt / 40) f.wait = 2 + Math.random() * 5;    // a word with a neighbour
     }
   }
-  // the company of the depot that drills on the place: a line going round the corners, wheeling at each (drill.js)
-  let DR = null;
+  // the companies of the depot that drill: a line going round the corners, wheeling at each (drill.js). D().drill is
+  // the company on the meadow north of the glacis; D().drills (17 December 2026, owner: «altres unitats fent instrucció a
+  // la plaça») are the platoons of the 9e on the east half of the place d'armes, off lesson 1's square
+  let DRS = [];
   function drillBuild() {
-    const d = D().drill; if (!d || typeof buildEnemy !== 'function') return;
-    const P = d.pts, u = buildEnemy({ name: tr('La companyia del dipòsit'), flag: '9e', cx: P[0][0], cy: P[0][1], h: Math.atan2(P[1][1] - P[0][1], P[1][0] - P[0][0]), nFiles: d.nFiles || 8 });
-    Object.assign(u, { script: true, shoots: false, picket: true, rest: false });
-    ALLY.push(u); DR = { u, k: 1, halt: 0, laps: 0 };
+    DRS = [];
+    if (typeof buildEnemy !== 'function') return;
+    const all = [D().drill].concat(D().drills || []).filter(Boolean);
+    all.forEach((d, j) => {
+      const P = d.pts, k0 = d.k0 || 0, k1 = (k0 + 1) % P.length;
+      const u = buildEnemy({ name: tr(j ? 'Una secció del 9e' : 'La companyia del dipòsit'), flag: '9e', cx: P[k0][0], cy: P[k0][1], h: Math.atan2(P[k1][1] - P[k0][1], P[k1][0] - P[k0][0]), nFiles: d.nFiles || 8 });
+      Object.assign(u, { script: true, shoots: false, picket: true, rest: false });
+      ALLY.push(u); DRS.push({ u, d, k: k1, k0, halt: d.halt0 || 0, laps: 0 });
+    });
   }
   function drillTick(dt) {
-    if (!DR || !ALLY.includes(DR.u)) return;
-    const u = DR.u, P = D().drill.pts;
-    const hr = ((S.hour % 24) + 24) % 24; if (hr < 7 || hr >= 19) { u.rest = true; return; }   // no drill by night: it stands at rest
-    if (DR.halt > 0) { DR.halt -= dt; u.rest = DR.halt > 1.5; return; }
-    u.rest = false;
-    // it waits while our company (or a townsman) stands before its front
-    const c = Math.cos(u.h), s = Math.sin(u.h);
-    const block = co.members.some(m => { const a = (m.x - u.cx) * c + (m.y - u.cy) * s, l = -(m.x - u.cx) * s + (m.y - u.cy) * c; return a > -0.5 && a < 4.5 && Math.abs(l) < 4.2; });
-    if (block) return;
-    const t = P[DR.k], dl = DRILL.march(u, t[0], t[1], 'advance', dt, 0.25);
-    if (dl <= 0.25) { DR.k = (DR.k + 1) % P.length; if (DR.k === 1) { DR.laps++; DR.halt = 9; } }   // Halte at the end of each round, then En avant
+    const hr = ((S.hour % 24) + 24) % 24;
+    for (const DR of DRS) {
+      if (!ALLY.includes(DR.u)) continue;
+      const u = DR.u, P = DR.d.pts;
+      if (hr < 7 || hr >= 19) { u.rest = true; continue; }   // no drill by night: it stands at rest
+      if (DR.halt > 0) { DR.halt -= dt; u.rest = DR.halt > 1.5; continue; }
+      u.rest = false;
+      // it waits while our company stands before its front
+      const c = Math.cos(u.h), s = Math.sin(u.h);
+      const block = co.members.some(m => { const a = (m.x - u.cx) * c + (m.y - u.cy) * s, l = -(m.x - u.cx) * s + (m.y - u.cy) * c; return a > -0.5 && a < 4.5 && Math.abs(l) < 4.2; });
+      if (block) continue;
+      const t = P[DR.k], dl = DRILL.march(u, t[0], t[1], 'advance', dt, 0.25);
+      if (dl <= 0.25) { DR.k = (DR.k + 1) % P.length; if (DR.k === (DR.k0 + 1) % P.length) { DR.laps++; DR.halt = DR.d.halt || 9; } }   // Halte at the end of each round, then En avant
+    }
   }
   // the guard at the post of the order of the day
   function pickets() {

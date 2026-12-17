@@ -141,7 +141,8 @@
     quoin: '#cbbf a2'.replace(' ', ''), cordon: '#d0c4a6', grass: '#86a552', grassD: '#789b48', grassL: '#8fae5a', earth: '#a48f6c', gravel: '#ae9f80',
     sett: '#9c958a', wood: '#7a5634', woodD: '#5d4129', iron: '#3d3d42', slate: '#58626e', tile: '#a65a40', water: '#5f9db2', moat: '#39534c', ditch: '#7d8f4c', earthBank: '#8b8f55',
     terre: '#b39c74', terreD: '#a48d66', plank: '#8a6a45', roofTile: '#9c5a42', roofSlate: '#5d6670', lime: '#d8cfba', shot: '#2f3034',   // (v4)
-    rock: ['#8f897c', '#7f796d', '#9a9486', '#757064'], rockTop: '#7d8a55'   // (v4) the castles' crags
+    rock: ['#8f897c', '#7f796d', '#9a9486', '#757064'], rockTop: '#7d8a55',   // (v4) the castles' crags
+    glacis: '#85a352', glacisL: '#8baa57', stake: '#6b5e4c', stakeD: '#544a3d'   // (17 December 2026) the glacis' own turf (a smooth engineered slope) and the palisade's weathered oak
   };
 
   // ---------- water ----------
@@ -498,7 +499,8 @@
   // the points inside a triangle (never on its edges, which may meet masonry) are pushed out along its normal by up to
   // SOFT[col].a metres, so the parapets, ravelins, banks and glacis read as rounded, lumpy turf (9e_ref-fort-v5-*)
   const SOFT = {};
-  for (const k of ['grass', 'grassD', 'grassL']) SOFT[COL[k]] = { e: 2.3, a: 0.28, v: 0.2, y: 1 };
+  for (const k of ['grass', 'grassD', 'grassL']) SOFT[COL[k]] = { e: 2.3, a: 0.28, v: 0.11, y: 0.7 };   // (17 December 2026) v 0.2 -> 0.11: the glacis read as a chequer
+  SOFT[COL.glacis] = SOFT[COL.glacisL] = { e: 3.4, a: 0.05, v: 0.045, y: 0.35 };   // (17 December 2026) the glacis is a clean slope: hardly any facet shading (it read as a chequer)
   SOFT[COL.earthBank] = { e: 2.4, a: 0.12, v: 0.12, y: 0.5 };
   for (const k of ['earth', 'terre', 'terreD']) SOFT[COL[k]] = { e: 2.8, a: 0, v: 0.13, y: 0.3 };
   SOFT[COL.rockTop] = { e: 2.4, a: 0.15, v: 0.12, y: 0.5 };
@@ -558,7 +560,7 @@
     }
     function quad(a, b, c, d, col, hint, k = 1) { tri(a, b, c, col, hint, k); tri(a, c, d, col, hint, k); }
     // the grass of the earthworks (round 3): the triangles drawn in a grass colour are kept for the tufts (tuftChunks)
-    const GRASS = new Set([COL.grass, COL.grassD, COL.grassL]), sink = [];
+    const GRASS = new Set([COL.grass, COL.grassD, COL.grassL, COL.glacis, COL.glacisL]), sink = [];
     function grassTri(a, b, c, col) { if (GRASS.has(col)) sink.push([a, b, c]); }
     function geo(g, x = 0, y = 0, z = 0, ry = 0, col = '#ffffff', k = 1) {       // a three geometry (non-indexed), turned about y and placed
       const G = g.index ? g.toNonIndexed() : g, p = G.attributes.position, q = typeof col === 'string' ? colOf(col) : col, cs = Math.cos(ry), sn = Math.sin(ry);
@@ -588,18 +590,21 @@
   //   the walls within MAS_NEAR metres of the view and dropped beyond MAS_NEAR + 50 (V3D_FORT.tick, a few ms a frame).
   // Dressed quoins (long and short in turn) on the convex corners, a waterline stain on a wet ditch's escarp.
   const MAS = {
-    ashlar: { ch: [0.46, 0.6], len: [0.95, 1.85], gap: 0.07, d: [0.04, 0.11], bev: 0.07, jit: 0.02, vary: 0.06 },
-    rustic: { ch: [0.5, 0.5], len: [1.0, 1.6], gap: 0.12, d: [0.1, 0.16], bev: 0.12, jit: 0.0, vary: 0.04 },
-    rubble: { ch: [0.36, 0.56], len: [0.55, 1.15], gap: 0.08, d: [0.05, 0.13], bev: 0.12, jit: 0.07, vary: 0.09 },
-    brick: { ch: [0.19, 0.19], len: [0.56, 0.56], gap: 0.035, d: [0.02, 0.035], bev: 0, jit: 0, vary: 0.07 }
+    // (17 December 2026, owner: «les pedres son massa grans en comparació amb les cases») the stones at true scale:
+    // courses of 0.25-0.31 m and stones of 0.48-1.0 m (a 5 m escarp has about eighteen courses; the reviewer of round 2 still read 0.3-0.38 m as too coarse), as the ashlar of
+    // Longwy; q: the long and short quoins
+    ashlar: { ch: [0.25, 0.31], len: [0.48, 1.0], gap: 0.045, d: [0.025, 0.07], bev: 0.045, jit: 0.015, vary: 0.06, q: [0.95, 0.55], far: { len: [0.9, 1.9] } },   // far: two stones a quad (only seen beyond 150 m)
+    rustic: { ch: [0.42, 0.42], len: [0.8, 1.3], gap: 0.1, d: [0.08, 0.13], bev: 0.1, jit: 0.0, vary: 0.04, q: [1.1, 0.65] },
+    rubble: { ch: [0.26, 0.42], len: [0.4, 0.85], gap: 0.06, d: [0.04, 0.1], bev: 0.09, jit: 0.05, vary: 0.09, q: [0.9, 0.5] },
+    brick: { ch: [0.19, 0.19], len: [0.56, 0.56], gap: 0.035, d: [0.02, 0.035], bev: 0, jit: 0, vary: 0.07, q: [1.45, 0.8] }
   };
   const PAL = {
-    stone: { s: ['#b9ad93', '#ad9f84', '#c4b79c', '#a59779', '#b3a487', '#bfb08f'], m: '#8e846f', q: '#d4c9ad' },
+    stone: { s: ['#b9ad93', '#ad9f84', '#c4b79c', '#a59779', '#b3a487', '#bfb08f'], m: '#8e846f', q: '#ded4b9' },   // (third round) the quoins lighter, so the salients read from afar
     brick: { s: ['#9c6652', '#905d4a', '#a76f59', '#8a5a48', '#a06a55', '#ad7660'], m: '#b8a894',   // (round 6) a muted, rosier brick (v5 references)
       q: '#cdbf a2'.replace(' ', '') },
     med: { s: ['#aaa293', '#9d9586', '#b3ab9b', '#958d80', '#a29a88', '#8c857a'], m: '#7d776b', q: '#bdb5a3' }
   };
-  let MAS_NEAR = 150, masBudget = 4;
+  let MAS_NEAR = 100, masBudget = 4;                                         // (17 December 2026) 150 -> 100: the stones at true scale (0.25-0.31 m courses) are three times as many, and their relief is not seen beyond
   const V3 = {
     sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k],
     len: a => Math.hypot(a[0], a[1], a[2]), nrm: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
@@ -633,8 +638,8 @@
   const pN = p => [p.out[0], 0.15, p.out[1]];
   // lay a patch's courses; emit(c0, c1, c2, c3, col, d, rough, isQuoin) for each stone: c* are the (u, s) corners
   // (u along the top edge, s down the face from it), d its relief
-  function layPatch(p, emit) {
-    const M = MAS[p.kind], r = (() => { let a = p.seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
+  function layPatch(p, emit, far) {
+    const M = far && MAS[p.kind].far ? Object.assign({}, MAS[p.kind], MAS[p.kind].far) : MAS[p.kind], r = (() => { let a = p.seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
     const L = p.L, depth = u => { const t = u / L, a = lerp(p.T0, p.T1, t), b = lerp(p.F0, p.F1, t); return Math.hypot(len(sub(b, a)), p.yT(a[0], a[1]) - p.yF(b[0], b[1])); };
     const brick = p.kind === 'brick', gap = M.gap;
     let s = 0, row = 0; const sMax = Math.max(depth(0), depth(L));
@@ -643,7 +648,7 @@
       // the quoins: long and short in turn, the other face of the corner the other way round
       let u = 0, uEnd = L;
       const blk = brick ? Math.floor(row / 3) : row, first = !brick || row % 3 === 0, qs1 = brick ? s0 + ch * 3 : s1;
-      const qLen = par => (par ? 1.45 : 0.8);
+      const qLen = par => (par ? M.q[0] : M.q[1]);
       const quoin = (a, b) => { if (first) emit(a, s0 + gap / 2, b, qs1 - gap / 2, p.pal.q, 0, true); };
       if (p.q0) { const q = qLen(blk % 2 === 0); quoin(0, q - gap / 2); u = q + gap / 2; }
       if (p.q1) { const q = qLen(blk % 2 === 1); quoin(L - q + gap / 2, L); uEnd = L - q - gap / 2; }
@@ -674,23 +679,38 @@
       }
       layPatch(p, (a, s0, b, s1, qc, ci, isQ) => {
         if (!ok((a + b) / 2, s1)) return;
-        const col = isQ ? qc : p.pal.s[ci], k = isQ ? 1 : 0.92 + hash(a + p.seed % 97, s0) * 0.14;
+        const col = weather(p, B.colOf(isQ ? qc : p.pal.s[ci]), a, b, s0, s1), k = isQ ? 1 : 0.92 + hash(a + p.seed % 97, s0) * 0.14;
         B.quad(at(a, s0, 0.03), at(b, s0, 0.03), at(b, s1, 0.03), at(a, s1, 0.03), col, N, stainK(p, at, a, b, s1, k));
-      });
+      }, true);
     }
   }
   // the waterline: the stones just above the water darker and greener
   function stainK(p, at, a, b, s1, k) { if (!p.stain || p.wl == null) return k; const y = at((a + b) / 2, s1, 0)[1] - p.wl; return y < 0.9 ? k * (0.72 + 0.28 * Math.max(0, y) / 0.9) : k; }
+  // (17 December 2026) the weathering of a dry wall: dark streaks run down from the cordon where the rain leaves it
+  // (one column in four, 1-3.5 m long, greener at the top), and the rising damp darkens and greens the courses within
+  // 0.9 m of the foot; it returns the stone's colour (a scratch colour, read at once by the builder) for a base colour
+  const MOSS = [0.36, 0.42, 0.25], WX = { r: 0, g: 0, b: 0 };
+  function weather(p, base, a, b, s0, s1) {
+    if (p.wl != null || p.kind === 'brick') return base;
+    const u = (a + b) / 2 + p.u0, col = Math.floor(u / 1.3), h = hash(col * 1.7 + (p.seed % 89), 3.3);
+    let dk = 0.88 + 0.16 * hash(Math.floor(u / 4.5), p.seed % 53), ms = 0;                    // broad patches of a lighter or darker stone
+    if (h > 0.62) { const Ls = 1.5 + hash(col, 9.1) * 3.5, t = s0 / Ls; if (t < 1) { dk *= 0.56 + 0.44 * t; ms = Math.max(ms, 0.5 * (1 - t)); } }   // (round 2 of the review) wider, darker streaks
+    const t2 = p.L > 0 ? Math.min(1, (a + b) / 2 / p.L) : 0.5, A = lerp(p.T0, p.T1, t2), Bf = lerp(p.F0, p.F1, t2);
+    const dl = Math.hypot(len(sub(Bf, A)), p.yT(A[0], A[1]) - p.yF(Bf[0], Bf[1])) - 0.3, f = dl - s1;
+    if (f < 1.5) { const t = Math.max(0, f) / 1.5; dk *= 0.68 + 0.32 * t; ms = Math.max(ms, 0.5 * (1 - t)); }
+    WX.r = (base.r * (1 - ms) + MOSS[0] * ms) * dk; WX.g = (base.g * (1 - ms) + MOSS[1] * ms) * dk; WX.b = (base.b * (1 - ms) + MOSS[2] * ms) * dk;
+    return WX;
+  }
   // the near level: stones in relief
   function masonryNear(B, patches) {
     for (const p of patches) {
       const M = MAS[p.kind], at = patchAt(p), ok = patchOk(p), N = pN(p);
       layPatch(p, (a, s0, b, s1, qc, ci, isQ, r) => {
         if (!ok((a + b) / 2, s1)) return;
-        const base = B.colOf(isQ ? qc : p.pal.s[ci]), k0 = stainK(p, at, a, b, s1, isQ ? 1 : 0.92 + hash(a + p.seed, s0) * 0.14);
+        const w0 = weather(p, B.colOf(isQ ? qc : p.pal.s[ci]), a, b, s0, s1), base = w0 === WX ? { r: WX.r, g: WX.g, b: WX.b } : w0, k0 = stainK(p, at, a, b, s1, isQ ? 1 : 0.92 + hash(a + p.seed, s0) * 0.14);
         if (p.kind === 'brick') { const d = M.d[0] + hash(a, s0) * (M.d[1] - M.d[0]) + (isQ ? 0.03 : 0); B.quad(at(a, s0, d + 0.02), at(b, s0, d + 0.02), at(b, s1, d + 0.02), at(a, s1, d + 0.02), base, N, k0); return; }
         const rr = r || (() => hash(a * 3.1 + s0, b));
-        let d = M.d[0] + rr() * (M.d[1] - M.d[0]); if (isQ) d += 0.05; else if (rr() < 0.08) d += 0.07;          // now and then a stone stands out further
+        let d = M.d[0] + rr() * (M.d[1] - M.d[0]); if (isQ) d += 0.08; else if (rr() < 0.08) d += 0.07;          // now and then a stone stands out further
         const j = M.jit, bv = Math.min(M.bev, (b - a) * 0.3, (s1 - s0) * 0.3);
         const c = [[a + rr() * j, s0 + rr() * j], [b - rr() * j, s0 + rr() * j], [b - rr() * j, s1 - rr() * j], [a + rr() * j, s1 - rr() * j]];
         const mu = (a + b) / 2, ms = (s0 + s1) / 2, tu = (rr() - 0.5) * d * 0.5, ts = (rr() - 0.5) * d * 0.5;
@@ -765,6 +785,61 @@
     for (const c of by.values()) { c.c = [c.c[0] / c.n, c.c[1] / c.n]; TCHUNKS.push(c); }
     return by.size;
   }
+  // (17 December 2026) weeds at the foot of the dry walls: clumps of taller blades every 0.5-1.5 m along each faced
+  // patch's foot (not in water, not on brick), into the same tuft chunks (built near the view, with Gràfics → herba)
+  function footTufts(patches, parent, seed) {
+    let a = (seed * 2246822519) >>> 0; const rnd = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const by = new Map();
+    for (const p of patches) {
+      if (p.wl != null || p.kind === 'brick') continue;
+      { const M0 = lerp(p.T0, p.T1, 0.5), M1 = lerp(p.F0, p.F1, 0.5); if (p.yT(M0[0], M0[1]) - p.yF(M1[0], M1[1]) < 1.3) continue; }   // the parapet's revetment band stands on the cordon, not on the ground
+      for (let u = rnd() * 0.8; u < p.L; u += 0.45 + rnd() * 1.1) {
+        if (rnd() < 0.25) continue;
+        const t = u / p.L, F = lerp(p.F0, p.F1, t), y = p.yF(F[0], F[1]) + 0.3, n = rnd() < 0.3 ? 5 + Math.floor(rnd() * 4) : 2 + Math.floor(rnd() * 3);
+        for (let k = 0; k < n; k++) {
+          const o = 0.12 + rnd() * 0.55, sv = (rnd() - 0.5) * 0.6, x = F[0] + p.out[0] * o + p.e[0] * sv, z = F[1] + p.out[1] * o + p.e[1] * sv, key = Math.floor(x / 28) + ':' + Math.floor(z / 28);
+          let c = by.get(key); if (!c) by.set(key, c = { c: [0, 0], n: 0, pts: [], parent, mesh: null });
+          c.pts.push(x, y - 0.03, z, 1.2 + rnd() * 1.4, rnd() * TAU, 0.75 + rnd() * 0.3); c.c[0] += x; c.c[1] += z; c.n++;
+        }
+      }
+    }
+    for (const c of by.values()) { c.c = [c.c[0] / c.n, c.c[1] / c.n]; TCHUNKS.push(c); }
+    return by.size;
+  }
+  // (17 December 2026) the sward of a dry ditch: clumps on its lowered floor (the game's own tufts stand at hgt(), so
+  // they are kept off the works and would float there), scattered by a 1.7 m jittered grid, thicker at the foot of the
+  // counterscarp bank and the escarp where the mower does not reach; never on the bank itself (its slope) nor in a road
+  function ditchTufts(plan, G, parent, seed, mat) {
+    if (plan.kind !== 'vauban' || plan.spec.ditch === 'wet' || !plan.C || !plan.Mout) return 0;
+    let a = (seed * 2246822519) >>> 0; const rnd = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const fl = floorOf(plan, G), by = new Map(), C = plan.C, M = plan.Mout, st = 1.7;
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of C) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+    for (let gx = x0; gx < x1; gx += st) for (let gy = y0; gy < y1; gy += st) {
+      const x = gx + rnd() * st, z = gy + rnd() * st;
+      if (zone(plan, x, z) !== 3 || !inPoly(x, z, C) || inPoly(x, z, M)) continue;
+      const dc = polyDist(x, z, C), dm = polyDist(x, z, M); if (dc < 5 || dm < 0.5) continue;   // the ground facets (4.6 m) that cross the counterscarp are not lowered whole
+      if (rnd() > (dc < 6.2 || dm < 1.4 ? 0.5 : 0.14)) continue;
+      const y = fl(x, z), n = 2 + Math.floor(rnd() * 4), key = Math.floor(x / 28) + ':' + Math.floor(z / 28);
+      let c = by.get(key); if (!c) by.set(key, c = { c: [0, 0], n: 0, pts: [], parent, mesh: null });
+      for (let k = 0; k < n; k++) { const xx = x + (rnd() - 0.5) * 0.8, zz = z + (rnd() - 0.5) * 0.8; c.pts.push(xx, fl(xx, zz) - 0.03, zz, 0.9 + rnd() * 1.2, rnd() * TAU, 0.72 + rnd() * 0.34); c.c[0] += xx; c.c[1] += zz; c.n++; }
+    }
+    // (third round) stones fallen from the escarp along its foot, and a few over the floor: one merged mesh, always drawn
+    const T3 = window.V3D_KIT && V3D_KIT.T3;
+    if (T3 && mat) {
+      const R = builder(T3), rock = new T3.DodecahedronGeometry(1, 0), cols = ['#a89c82', '#968b74', '#b3a78c', '#8d8470'];
+      for (let i = 0; i < M.length; i++) { const a = M[i], b = M[(i + 1) % M.length], L = len(sub(b, a)), e = nrm(sub(b, a)), o = [e[1], -e[0]];
+        for (let u = rnd() * 3; u < L; u += 1.2 + rnd() * 3.2) {
+          const off = 0.5 + Math.pow(rnd(), 2) * 3.2, p = add(add(a, mul(e, u)), mul(o, off)); let q = p;
+          if (inPoly(q[0], q[1], M)) q = add(add(a, mul(e, u)), mul(o, -off));   // the outward side of this edge
+          if (inPoly(q[0], q[1], M) || zone(plan, q[0], q[1]) !== 3 || polyDist(q[0], q[1], C) < 5) continue;
+          const r = 0.12 + Math.pow(rnd(), 2) * 0.32, g = rock.clone(); g.scale(r * (1 + rnd() * 0.5), r * (0.55 + rnd() * 0.3), r);
+          R.geo(g, q[0], fl(q[0], q[1]) + r * 0.25, q[1], rnd() * TAU, cols[Math.floor(rnd() * 4)], 0.9 + rnd() * 0.15);
+        } }
+      if (R.count) { const m = R.mesh(mat); m.name = 'fort-rubble'; m.castShadow = false; parent.add(m); }
+    }
+    for (const c of by.values()) { c.c = [c.c[0] / c.n, c.c[1] / c.n]; TCHUNKS.push(c); }
+    return by.size;
+  }
   function tuftOn(c, on) {
     const KIT = window.V3D_KIT, T3 = KIT && KIT.T3; if (!T3) return;
     if (on && !c.mesh) {
@@ -818,7 +893,7 @@
     if (F.count) { const fm = F.mesh(mat); fm.castShadow = false; fm.name = 'fort-far-stones'; group.add(fm); }
     const chunks = chunkPatches(ctx.skin, group, plan);
     if (opts.near === 'all') for (const c of chunks) nearOn(c, true);
-    const t0t = TCHUNKS.length, ntc = tuftChunks(B.sink, group, ctx.sd + 101);
+    const t0t = TCHUNKS.length, ntc = tuftChunks(B.sink, group, ctx.sd + 101) + footTufts(ctx.skin, group, ctx.sd + 202) + ditchTufts(plan, G, group, ctx.sd + 303, mat);
     if (opts.near === 'all') for (const c of TCHUNKS.slice(t0t)) tuftOn(c, true);
     plan.masonry = { patches: ctx.skin.length, chunks: chunks.length, trisFar: F.count, msFar: Math.round(performance.now() - tm) };
     plan.masonry.tuftChunks = ntc; plan.masonry.tufts = TCHUNKS.slice(t0t).reduce((a, c) => a + c.pts.length / 6, 0);
@@ -992,7 +1067,11 @@
         parts = next;
       }
       // (v4) the terreplein in trodden earth, as in the concept art: the guns, platforms and magazines stand on it
-      for (const pg of parts) { fan(B, T3, pg, (x, y) => G(x, y) + Hc + PAR[PAR.length - 1][1], COL.terre); TP.push(pg); }
+      // (third round, the reviewer: «untextured tan slab») grass, with the trodden earth kept to the gun way behind the
+      // parapet (4.5 m)
+      const terCol = (x, y) => { if (polyDist(x, y, parBack) < 4.5 + hash(Math.round(x), Math.round(y)) * 1.2) return COL.terre;
+        return COL.grassD; };
+      for (const pg of parts) { fan(B, T3, pg, (x, y) => G(x, y) + Hc + PAR[PAR.length - 1][1], terCol); TP.push(pg); }
     }
     // 5. the inner talus (grass), cut at the gates
     const passSkip = (x, y) => plan.gates.some(g => { const v = [x - g.p[0], y - g.p[1]]; return Math.abs(dot(v, perp(g.d))) < P.passHW && dot(v, g.d) > -30 && dot(v, g.d) < 2; });
@@ -1075,15 +1154,15 @@
         const a = pal[i], b = pal[(i + 1) % nc], L = len(sub(b, a)), e = nrm(sub(b, a)), o = outNormal(C, i), q = [-o[0], -o[1]];
         let r0 = null;
         for (let u = 0.18; u < L; u += 0.36) { const p = add(a, mul(e, u)); if (cwSkip(p[0], p[1])) { r0 = null; continue; }
-          const y = G(p[0], p[1]) + 0.5, h = 1.32 + hash(i, u) * 0.16, w = 0.13, k = 0.88 + hash(u, i) * 0.2;
+          const y = G(p[0], p[1]) + 0.42, h = 1.02 + hash(i, u) * 0.3, w = 0.12, k = 0.8 + hash(u, i) * 0.32;   // (17 December 2026) lower: only the points show over the glacis crest
           const f = [add(p, mul(e, -w)), add(p, mul(e, w)), add(p, mul(q, w * 1.1))];          // a triangular stake, its edge out
           const fc = mul(add(add(f[0], f[1]), f[2]), 1 / 3);                                  // (round 5) its axis: the hint of the side f0-f1 was nil, so that side faced in or out by chance
           for (let m = 0; m < 3; m++) { const A = f[m], Bq = f[(m + 1) % 3], mid = lerp(A, Bq, 0.5), hn = sub(mid, fc);
-            B.quad(h3(A, y - 0.4), h3(Bq, y - 0.4), h3(Bq, y + h), h3(A, y + h), COL.wood, [hn[0], 0, hn[1]], k * (m === 2 ? 0.8 : 1));
-            B.tri(h3(A, y + h), h3(Bq, y + h), [p[0], y + h + 0.3, p[1]], COL.woodD, [hn[0], 0.6, hn[1]], k); }
+            B.quad(h3(A, y - 0.4), h3(Bq, y - 0.4), h3(Bq, y + h), h3(A, y + h), COL.stake, [hn[0], 0, hn[1]], k * (m === 2 ? 0.8 : 1));
+            B.tri(h3(A, y + h), h3(Bq, y + h), [p[0] + q[0] * 0.04, y + h + 0.26, p[1] + q[1] * 0.04], COL.stakeD, [hn[0], 0.6, hn[1]], k); }
           const rp = add(add(a, mul(e, u)), mul(q, w * 1.1 + 0.05));
           if (r0) for (const yy of [0.45, 1.05]) for (const sg of [1, -1]) { const o = mul(q, sg < 0 ? -0.06 : 0), r0o = add(r0, o), rpo = add(rp, o);   // a plank 6 cm thick: both faces
-            B.quad(h3(r0o, G(r0[0], r0[1]) + 0.5 + yy), h3(rpo, y + yy), h3(rpo, y + yy + 0.12), h3(r0o, G(r0[0], r0[1]) + 0.5 + yy + 0.12), COL.woodD, [sg * q[0], 0, sg * q[1]]); }
+            B.quad(h3(r0o, G(r0[0], r0[1]) + 0.42 + yy * 0.85), h3(rpo, y + yy * 0.85), h3(rpo, y + yy * 0.85 + 0.12), h3(r0o, G(r0[0], r0[1]) + 0.42 + yy * 0.85 + 0.12), COL.stakeD, [sg * q[0], 0, sg * q[1]]); }
           r0 = rp; }
       }
       cutCheeks(ctx, R, hs, cTs, cwSkip);
@@ -1120,12 +1199,13 @@
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (let i = 0; i < pg.length; i++) { const a = pg[i], b = pg[(i + 1) % pg.length], L = len(sub(b, a)), m = Math.max(1, Math.round(L / 1.3)); for (let k = 0; k < m; k++) addP(lerp(a, b, k / m));
       x0 = Math.min(x0, a[0]); y0 = Math.min(y0, a[1]); x1 = Math.max(x1, a[0]); y1 = Math.max(y1, a[1]); }
-    const nb = pts.length, grass = col === COL.grass || col === COL.grassD || col === COL.grassL;
+    // (third round) col may be a function (x, y) -> colour: the terreplein is grass with a trodden band behind the parapet
+    const cf = typeof col === 'function' ? col : () => col, isG = c => c === COL.grass || c === COL.grassD || c === COL.grassL, nb = pts.length;
     for (let y = y0 + 1.1; y < y1; y += 2.0) for (let x = x0 + 1.1; x < x1; x += 2.3) { const p = [x + (hash(x, y) - 0.5) * 1.1, y + (hash(y, x) - 0.5) * 1.0]; if (inPoly(p[0], p[1], pg) && polyDist(p[0], p[1], pg) > 1.05) addP(p); }
-    const H = pts.map((p, i) => h(p[0], p[1]) + (grass && i >= nb ? (hash(p[0] * 2.1, p[1] * 1.3) - 0.3) * 0.2 : 0));
+    const H = pts.map((p, i) => h(p[0], p[1]) + (i >= nb && isG(cf(p[0], p[1])) ? (hash(p[0] * 2.1, p[1] * 1.3) - 0.3) * 0.2 : 0));
     for (const [i, j, k] of delaunay(pts)) {
       const a = pts[i], b = pts[j], c = pts[k], m = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3]; if (!inPoly(m[0], m[1], pg)) continue;
-      const A = h3(a, H[i]), Bb = h3(b, H[j]), C = h3(c, H[k]); B.tri(A, Bb, C, col, hint, 0.96 + hash(a[0], b[1]) * 0.08); B.grassTri(A, Bb, C, col);
+      const cl = cf(m[0], m[1]), A = h3(a, H[i]), Bb = h3(b, H[j]), C = h3(c, H[k]); B.tri(A, Bb, C, cl, hint, 0.96 + hash(a[0], b[1]) * 0.08); B.grassTri(A, Bb, C, cl);
     }
   }
   function cannon(B, T3, p, ang, y) {
@@ -1533,10 +1613,10 @@
       const a = pts[i], b = pts[(i + 1) % pts.length]; if (!a || !b || a.wet || b.wet) continue;
       const mth = a.th + wrapA(b.th - a.th) / 2; if (inCut(mth)) continue;
       const hk = p => G(p[0], p[1]) + P.crest, hm = p => G(p[0], p[1]) + P.crest * 0.42, ht = p => G(p[0], p[1]) - 0.35;
-      const sh = 0.95 + hash(i, 5) * 0.09;
+      const sh = 0.97 + hash(i, 5) * 0.04;
       const K0 = h3(a.k, hk(a.k)), K1 = h3(b.k, hk(b.k)), M1 = h3(b.m, hm(b.m)), M0 = h3(a.m, hm(a.m)), T1 = h3(b.t, ht(b.t)), T0 = h3(a.t, ht(a.t));
-      B.quad(K0, K1, M1, M0, COL.grassL, UP, sh); B.quad(M0, M1, T1, T0, COL.grass, UP, sh);
-      B.grassTri(K0, K1, M1, COL.grassL); B.grassTri(K0, M1, M0, COL.grassL); B.grassTri(M0, M1, T1, COL.grass); B.grassTri(M0, T1, T0, COL.grass);
+      B.quad(K0, K1, M1, M0, COL.glacisL, UP, sh); B.quad(M0, M1, T1, T0, COL.glacis, UP, sh);
+      B.grassTri(K0, K1, M1, COL.glacisL); B.grassTri(K0, M1, M0, COL.glacisL); B.grassTri(M0, M1, T1, COL.glacis); B.grassTri(M0, T1, T0, COL.glacis);
       // a cheek where the next sector is cut
       for (const [p, o] of [[a, b], [b, a]]) { const oth = p === a ? a.th - 0.001 : b.th + 0.001; if (!inCut(oth)) continue;
         const side = perp(nrm(sub(p.t, p.k))), dir = mul(side, p === a ? -1 : 1);   // perp turns towards the larger angle: a's cut lies below it, b's above
@@ -1718,7 +1798,8 @@
     g.save();
     if (plan.kind === 'vauban') {
       if (plan.K) { g.beginPath(); path(plan.K); path(plan.C); g.fillStyle = '#ad9e7e'; g.fill('evenodd'); }
-      g.beginPath(); path(plan.C); path(plan.Mout); g.fillStyle = plan.spec.ditch === 'wet' ? '#5f8e99' : '#8a7c5e'; g.fill('evenodd');
+      g.beginPath(); path(plan.C); path(plan.Mout); g.fillStyle = plan.spec.ditch === 'wet' ? '#5f8e99' : '#71804a'; g.fill('evenodd');   // (17 December 2026) a dry ditch is a damp sward, not bare earth (ditchTufts)
+      if (plan.spec.ditch !== 'wet') { g.save(); g.beginPath(); path(plan.Mout); g.lineJoin = 'round'; g.strokeStyle = '#8c7f60'; g.globalAlpha = 0.85; g.lineWidth = 3.4; g.stroke(); g.restore(); }   // (third round) the trodden strip at the escarp's foot
       g.beginPath(); path(plan.Mout); path(plan.inToe); g.fillStyle = '#6f9447'; g.fill('evenodd');
       for (const r of plan.Rout) { g.beginPath(); path(r); g.fillStyle = '#6f9447'; g.fill(); }
       g.beginPath(); path(plan.M); g.strokeStyle = plan.spec.stone === 'brick' ? '#8d5a48' : '#a99e86'; g.lineWidth = 0.9; g.stroke();

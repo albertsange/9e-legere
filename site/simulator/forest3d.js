@@ -136,13 +136,54 @@
         made++;
       }
     }
+    // 5. the depot of Longwy (lessons3d.js country(), 17 December 2026): the trees of its parcels and of the place d'armes
+    // (apple trees, lime trees), and a mantle at the edge of every wood: shrubs, young trees and birches, so that a wood
+    // does not end as a wall of equal round trees
+    if (L.walk === 'dep0' && C.D) {
+      n0.depot = 0;
+      // the woods of mixed kinds and sizes: oaks with beeches, birches, alders and walnuts, some tall, some young
+      const hq = (x, y, k) => { const v = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
+      for (const it of C.woods) for (const t of it.trees) { if (t.k === 'con' || t._dep) continue; t._dep = 1; const u = hq(t.x, t.y, 1);
+        t.sp = u < 0.4 ? null : u < 0.62 ? 'beech' : u < 0.76 ? 'birch' : u < 0.88 ? 'alder' : u < 0.93 ? 'walnut' : 'umbrella'; if (!t.sp) delete t.sp;
+        t.r = (t.r || 1.2) * (0.7 + hq(t.x, t.y, 2) * 0.7); }
+      // each tree its own green (reviewer, 17 December 2026): a multiplier of the crown's colour, lighter or darker by up
+      // to 15 per cent and warmer or cooler (some 8 degrees of hue); read by web3d.js where it sets t.col (t.tint)
+      const tint = t => { const v = 0.85 + hq(t.x, t.y, 3) * 0.3, w = (hq(t.x, t.y, 4) - 0.5) * 0.16; t.tint = [v * (1 + w), v * (1 + w * 0.15), v * (1 - w * 1.4)]; };
+      for (const it of C.woods) for (const t of it.trees) if (!t.tint) tint(t);
+      for (const t of C.D._extraTrees || []) { own({ x: t.x, y: t.y, r: t.r || 1.1, k: 'broad', sp: t.sp, depot: true }); n0.depot++; }
+      const RL = window.LESSONS3D ? LESSONS3D.PLACES.map((p, i) => LESSONS3D.rectOf(i, 2)).filter(Boolean) : [];
+      const GD = C.D._grid, code = (x, y) => { if (!GD) return 0; const xi = Math.floor(x), yi = Math.floor(y); return xi < 0 || yi < 0 || xi >= GD.w || yi >= GD.h ? 1 : GD.g[yi * GD.w + xi]; };
+      const okM = (x, y) => { const c = code(x, y); return (c === 0 || c === 4 || c === 7) && C.roadD(x, y) > 4.5 && C.wetD(x, y) > 2.5 && !C.blocked(x, y) && !RL.some(r => x > r[0] && x < r[2] && y > r[1] && y < r[3]) && !C.town(x, y, 0); };
+      if (!window.V3D_GFX || V3D_GFX.get('trees') !== 'simple') for (const it of C.woods) {   // the mantle: not in Baixa
+        const P = it.poly; let acc = R() * 3;
+        for (let i = 0; i < P.length; i++) {
+          const a = P[i], b = P[(i + 1) % P.length], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / d, ny = -(b[0] - a[0]) / d;
+          const sgn = inPoly((a[0] + b[0]) / 2 + nx * 2, (a[1] + b[1]) / 2 + ny * 2, P) ? -1 : 1;   // the outward side
+          for (; acc < d; acc += 2.6 + R() * 2.2) {
+            const k = acc / d, off = -1.5 + R() * 5, x = a[0] + (b[0] - a[0]) * k + nx * sgn * off, y = a[1] + (b[1] - a[1]) * k + ny * sgn * off;
+            if (!okM(x, y)) continue;
+            const u = R();
+            if (u < 0.5) own({ x, y, r: 0.75 + R() * 0.5, k: 'broad', w: 1, sp: 'shrub', under: true });
+            else if (u < 0.72) own({ x, y, r: 0.8 + R() * 0.25, k: 'broad', w: 1, sp: R() < 0.5 ? 'birch' : 'alder', young: true });
+            else if (u < 0.84) own({ x, y, r: 1.0 + R() * 0.25, k: 'broad', w: 1, sp: 'birch' });
+            else continue;
+            n0.depot++;
+          }
+          acc -= d;
+        }
+      }
+    }
+    // the depot: no trunk in a wall or a fence of the patchwork (lessons3d.js country(): D._lines, 1 a hedge, 2 a wall, 3 a fence)
+    if (L.walk === 'dep0' && C.D && C.D._lines) { const NL = C.D._lines.near; for (let k = out.length - 1; k >= 0; k--) if (NL(out[k].x, out[k].y, out[k].under ? 1.0 : 1.4, true)) out.splice(k, 1); }
+    if (L.walk === 'dep0') for (const t of out) if (!t.tint) { const hq = (x, y, k) => { const v = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
+      const v = 0.85 + hq(t.x, t.y, 3) * 0.3, w = (hq(t.x, t.y, 4) - 0.5) * 0.16; t.tint = [v * (1 + w), v * (1 + w * 0.15), v * (1 - w * 1.4)]; }
     STATS.trees = Object.assign({ ms: Math.round(performance.now() - t0), total: out.length }, n0);
     return out;
   }
 
   // ---------- the meshes ----------
   // A square of the map holds its instances per kind and its strips (vertex-coloured, flat-shaded triangles).
-  function squares(root, mats) {
+  function squares(root, mats, CH = 768) {
     const S = new Map(), M4 = new T3.Matrix4(), Q = new T3.Quaternion(), E = new T3.Euler(), V = new T3.Vector3(), Sc = new T3.Vector3(), Cl = new T3.Color();
     const sq = (x, y) => { const k = Math.floor(x / CH) * 65536 + Math.floor(y / CH); let q = S.get(k); if (!q) S.set(k, q = { inst: new Map(), P: [], C: [] }); return q; };
     return {
@@ -158,9 +199,9 @@
           const g = new T3.Group(); g.name = 'forest3d';
           for (const [kind, L] of q.inst) {
             const geo = geos[kind]; if (!geo) continue;
-            const m = new T3.InstancedMesh(geo, mats[kind] || mats.base, L.length / 2);
+            const m = new T3.InstancedMesh(geo, mats[kind] || (kind.startsWith('w_') && mats.dbl) || mats.base, L.length / 2);
             for (let i = 0; i < L.length; i += 2) { m.setMatrixAt(i / 2, L[i]); if (L[i + 1]) m.setColorAt(i / 2, L[i + 1]); }
-            m.castShadow = kind === 'log' || kind.startsWith('split'); m.receiveShadow = true; m.computeBoundingSphere(); m.computeBoundingBox(); g.add(m); n++;
+            m.name = 'forest3d-' + kind; m.castShadow = kind === 'log' || kind.startsWith('split'); m.receiveShadow = true; m.computeBoundingSphere(); m.computeBoundingBox(); g.add(m); n++;
             if (kind.endsWith('W') && window.V3D_WATER) m.renderOrder = V3D_WATER.ORDER;   // in a sunk river channel (water3d.js): drawn before its depth mask
             tri += geo.attributes.position.count / 3 * L.length / 2;
           }
@@ -291,8 +332,133 @@
         }
       }
     }
+    if (rich && L.walk === 'dep0') try { depotPlants(L, items, root, C, full); } catch (e) { console.warn('forest3d: depot plants', e); }
     const st = SQ.build({ split: PL.split, stake: PL.stake, root: PL.root, fern: PL.fern, moss: PL.moss, log: PL.log, reed: PL.reed, sedge: PL.sedge, iris: PL.iris, gravel: PL.gravel });
     STATS.dress = Object.assign({ ms: Math.round(performance.now() - t0) }, cnt, st);
+  }
+
+  // ---------- the depot's small plants (lessons3d.js country(), owner 17 December 2026: «falten plantetes») ----------
+  // Placed once with the world. Along every hedge, wall and fence a band of tall grass and sedge with brambles, nettles,
+  // thistles and cow parsley; at the edge of every wood bracken, brambles and tall grass (the wood's skirt); at the
+  // margins of the crops poppies and cornflowers; over the meadows wild flowers in drifts of one kind (some 20 m across,
+  // with bare gaps between), clumps of tall grass where the grass is patchy, and lines of molehills in the pastures. The
+  // drill grounds of the lessons take only their drifts of flowers (ankle high): nothing there stands in the men's way.
+  // Never on a road, the water, a crop, a house or the fortress' works. Mitjana: the edges, sparser; Alta (Plantes
+  // «Rica»): denser, and the meadows. Cost (reviewer, 17 December 2026): the plants are flora.js's light shapes (16 to 40
+  // triangles), one instanced mesh per kind in cells of 128 m, and a cell is drawn only within 160 m of the
+  // camera (120 m in Mitjana): its own distance on the frame's stream (V3D_PERF), under the world's own culling.
+  function depotPlants(L, items, root, C, full) {
+    const MP = K.flora.meadowPlants && K.flora.meadowPlants(); if (!MP) return;
+    const t0 = performance.now(), R = K.seeded(1949), hgt = K.hgt, D = C.D, GD = D._grid, CELL = 128, NEAR = full ? 160 : 120;
+    const code = (x, y) => { if (!GD) return 0; const xi = Math.floor(x), yi = Math.floor(y); return xi < 0 || yi < 0 || xi >= GD.w || yi >= GD.h ? 1 : GD.g[yi * GD.w + xi]; };
+    const RL = window.LESSONS3D ? LESSONS3D.PLACES.map((p, i) => LESSONS3D.rectOf(i, 1)).filter(Boolean) : [];
+    const inLes = (x, y) => RL.some(r => x > r[0] && x < r[2] && y > r[1] && y < r[3]);
+    const works = window.V3D_FORT ? (x, y) => V3D_FORT.covers(x, y, L) : () => false;
+    const ok = (x, y, road = 2.4) => { const c = code(x, y); return (c === 0 || c === 4 || c === 5 || c === 7) && C.roadD(x, y) > road && C.wetD(x, y) > 1.6 && !C.blocked(x, y) && !C.crossing(x, y) && !inLes(x, y) && !C.town(x, y, -4) && !works(x, y); };
+    const crops = items.filter(it => it._k === 'field' && (it._a[1] || {}).kind === 'arable' && it._a[0].length < 9).map(it => it._a[0]);
+    const pastures = items.filter(it => it._k === 'field' && (it._a[1] || {}).kind === 'meadow' && it._a[0].length < 9).map(it => it._a[0]);
+    const inCrop = (x, y) => crops.some(P => inPoly(x, y, P));
+    const cells = new Map(), cnt = {}, _c = new T3.Color(), M4 = new T3.Matrix4(), Q = new T3.Quaternion(), E = new T3.Euler(), V = new T3.Vector3(), S = new T3.Vector3();
+    const put = (k, x, y, s, sy, c) => {
+      const key = Math.floor(x / CELL) + ',' + Math.floor(y / CELL); let q = cells.get(key);
+      if (!q) cells.set(key, q = { x: (Math.floor(x / CELL) + 0.5) * CELL, z: (Math.floor(y / CELL) + 0.5) * CELL, by: {} });
+      (q.by[k] || (q.by[k] = [])).push(M4.compose(V.set(x, hgt(x, y) - 0.03, y), Q.setFromEuler(E.set(0, R() * TAU, 0)), S.set(s, s * sy, s)).clone(), c.clone());
+      cnt[k] = (cnt[k] || 0) + 1;
+    };
+    // the tints (the shapes are white or grey where they take them)
+    const T = {
+      tall: () => _c.setRGB(0.56 + R() * 0.12, 0.66 + R() * 0.1, 0.32 + R() * 0.08), dry: () => _c.setRGB(0.8 + R() * 0.08, 0.74 + R() * 0.06, 0.45 + R() * 0.06),
+      sedge: () => _c.setRGB(0.42 + R() * 0.06, 0.55 + R() * 0.06, 0.34 + R() * 0.05), bramble: () => _c.setRGB(0.3 + R() * 0.05, 0.42 + R() * 0.06, 0.24 + R() * 0.04),
+      nettle: () => _c.setRGB(0.4 + R() * 0.05, 0.54 + R() * 0.05, 0.28 + R() * 0.04), bracken: () => R() < 0.12 ? _c.setRGB(0.6, 0.42, 0.24, T3.SRGBColorSpace) : _c.setRGB(0.4 + R() * 0.07, 0.56 + R() * 0.07, 0.25 + R() * 0.05, T3.SRGBColorSpace)   // (third round: an sRGB tint; read as linear, the fronds were pale as paper)
+    };
+    const FL = { poppy: [1, 0.24, 0.16], cornfl: [0.38, 0.52, 1], daisy: [1, 1, 0.94], butter: [1, 0.86, 0.22], clover: [0.92, 0.58, 0.78], thistle: [0.72, 0.42, 0.78], parsley: [0.96, 0.95, 0.88], fox: [0.88, 0.42, 0.7] };
+    const flower = (k, x, y, s = 1, sy = 1) => { const f = FL[k], v = 0.9 + R() * 0.15; put('flower', x, y, s * (0.8 + R() * 0.4), sy * (0.85 + R() * 0.3), _c.setRGB(f[0] * v, f[1] * v, f[2] * v)); };
+    const walk = (P, step, closed, f) => { let acc = R() * step; const n = closed ? P.length : P.length - 1;
+      for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % P.length], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / d, ny = (b[0] - a[0]) / d;
+        for (; acc < d; acc += step * (0.7 + R() * 0.6)) f(a[0] + (b[0] - a[0]) * acc / d, a[1] + (b[1] - a[1]) * acc / d, nx, ny); acc -= d; } };
+    const k1 = full ? 1 : 1.7;
+    // 1. the feet of the hedges, walls and fences: a band of tall grass and sedge, with brambles, nettles and thistles
+    for (const it of items) if (it._k === 'hedge' || it._k === 'wall' || it._k === 'fence') {
+      const P = it._k === 'hedge' && window.MapKit ? MapKit.smooth(it._a[0]) : it._a[0], hedge = it._k === 'hedge';
+      walk(P, 1.15 * k1, false, (x, y, nx, ny) => {
+        const sd = R() < 0.5 ? -1 : 1, off = (hedge ? 1.15 : it._k === 'wall' ? 0.6 : 0.3) + R() * 0.55, px = x + nx * sd * off, py = y + ny * sd * off;
+        if (!ok(px, py) || inCrop(px, py) && R() < 0.5) return; const u = R();
+        if (u < 0.5) put('tuft', px, py, 0.8 + R() * 0.45, 1, (R() < 0.3 ? T.sedge : R() < 0.2 ? T.dry : T.tall)());
+        else if (u < (hedge ? 0.68 : 0.58)) put('mound', px, py, 0.75 + R() * 0.6, 0.8 + R() * 0.5, (R() < 0.6 ? T.bramble : T.nettle)());
+        else if (u < 0.68) flower('thistle', px, py, 1, 1.8);
+        else if (u < 0.75) flower('parsley', px, py, 1.1, 1.7);
+        else if (u < 0.8 && hedge) put('frond', px, py, 0.9 + R() * 0.4, 1, T.bracken());
+      });
+    }
+    // 2. the edges of the woods: their skirt of bracken, brambles and tall grass (a little into the wood and out of it)
+    for (const w of C.woods) walk(w.poly, 1.0 * k1, true, (x, y, nx, ny) => {
+      const sd = inPoly(x + nx * 2, y + ny * 2, w.poly) ? -1 : 1, off = -2.5 + R() * 5.5, px = x + nx * sd * off, py = y + ny * sd * off;
+      if (!ok(px, py, 3)) return; const u = R();
+      if (u < 0.38) put('frond', px, py, 1.0 + R() * 0.6, 0.9 + R() * 0.4, T.bracken());
+      else if (u < 0.6) put('mound', px, py, 0.9 + R() * 0.7, 0.8 + R() * 0.5, T.bramble());
+      else if (u < 0.88) put('tuft', px, py, 0.85 + R() * 0.4, 1, T.tall());
+      else if (u < 0.93) flower('fox', px, py, 1, 2.2);
+    });
+    // 3. the margins of the crops: poppies or cornflowers, one kind along a side, and tall grass
+    for (const P of crops) walk(P, 1.1 * k1, true, (x, y, nx, ny) => {
+      if (R() > 0.75) return; const sd = inPoly(x + nx, y + ny, P) ? -1 : 1, off = 0.3 + R() * 0.7, px = x + nx * sd * off, py = y + ny * sd * off;
+      if (!ok(px, py)) return; const kind = Math.floor(x / 9 + y / 7) % 3 ? 'poppy' : 'cornfl';
+      if (R() < 0.6) flower(kind, px, py); else put('tuft', px, py, 0.7 + R() * 0.3, 1, T.tall());
+    });
+    // 4. the meadows: wild flowers in drifts of one kind, the drifts some 20 m across with bare gaps between (V3D_FIELDS.patch
+    // at a third of its scale); clumps of tall grass where the grass is patchy; lines of molehills in the pastures
+    const PT = window.V3D_FIELDS && V3D_FIELDS.patch;
+    if (PT) {
+      const KINDS = ['daisy', 'butter', 'clover', 'daisy', 'butter', 'poppy', 'cornfl'], n = Math.round(D.w * D.h / (full ? 40 : 80));
+      for (let i = 0; i < n; i++) {
+        const x = 6 + R() * (D.w - 12), y = 6 + R() * (D.h - 12), dr = PT(x * 0.3, y * 0.3, 5);
+        if (dr < 0.5 || R() > (dr - 0.5) * 2.2) continue;
+        const les = inLes(x, y);
+        if (les ? code(x, y) !== 0 || C.roadD(x, y) < 2 || C.town(x, y, 0) : (code(x, y) !== 0 || !ok(x, y, 3) || inCrop(x, y))) continue;
+        const kind = KINDS[Math.floor(PT(x * 0.11, y * 0.11, 9) * 6.99)];
+        for (let j = 2 + Math.floor(R() * 4); j > 0; j--) { const px = x + (R() - 0.5) * 2.2, py = y + (R() - 0.5) * 2.2; if (code(px, py) === 0) flower(kind, px, py, les ? 0.85 : 1, les ? 0.7 : 1); }
+      }
+      if (full) for (let i = 0, m = Math.round(D.w * D.h / 160); i < m; i++) {
+        const x = 6 + R() * (D.w - 12), y = 6 + R() * (D.h - 12), pk = PT(x, y, 7);
+        if (R() > pk * 0.9 || code(x, y) !== 0 || !ok(x, y, 3) || inCrop(x, y)) continue;
+        for (let j = 1 + Math.round(R() * 3 * pk); j > 0; j--) { const px = x + (R() - 0.5) * 2.4, py = y + (R() - 0.5) * 2.4; if (ok(px, py, 3) && !inCrop(px, py)) put('tuft', px, py, 0.7 + R() * 0.5, 0.9, (R() < 0.25 ? T.dry : T.tall)()); }
+      }
+      // (third round: «the meadows read flat at eye level») ankle-high grass in groups of three to eight, thicker where the
+      // grass is patchy, everywhere on the grass, the lessons' grounds too (ankle-high: nothing there stands in the way)
+      for (let i = 0, m = Math.round(D.w * D.h / (full ? 90 : 200)); i < m; i++) {
+        const x = 6 + R() * (D.w - 12), y = 6 + R() * (D.h - 12), pk = PT(x * 0.7, y * 0.7, 11);
+        if (R() > 0.25 + pk * 0.75 || code(x, y) !== 0 || inCrop(x, y) || C.roadD(x, y) < 2.5 || C.town(x, y, 0) || works(x, y) || C.wetD(x, y) < 1.6) continue;
+        for (let j = 3 + Math.floor(R() * 6); j > 0; j--) { const px = x + (R() - 0.5) * 3, py = y + (R() - 0.5) * 3; if (code(px, py) === 0) put('tuft', px, py, 0.55 + R() * 0.3, 0.42 + R() * 0.15, (R() < 0.2 ? T.dry : R() < 0.5 ? T.sedge : T.tall)()); }
+      }
+      for (const P of pastures) if (R() < 0.6) {                               // molehills: a wandering line of four to nine
+        let x = P.reduce((s, p) => s + p[0], 0) / P.length + (R() - 0.5) * 6, y = P.reduce((s, p) => s + p[1], 0) / P.length + (R() - 0.5) * 6, h = R() * TAU;
+        for (let j = 4 + Math.floor(R() * 6); j > 0; j--) { h += (R() - 0.5) * 1.2; x += Math.cos(h) * (1.4 + R()); y += Math.sin(h) * (1.4 + R()); if (inPoly(x, y, P) && ok(x, y)) put('mole', x, y, 0.8 + R() * 0.5, 0.8 + R() * 0.5, _c.setRGB(0.9 + R() * 0.15, 0.9 + R() * 0.1, 0.9 + R() * 0.1)); }
+      }
+    }
+    // the meshes: a cell of 128 m holds one instanced mesh per kind (its capacity rounded: V3D_PERF.capacity)
+    const mat = new T3.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T3.DoubleSide });
+    const top = new T3.Group(), inner = new T3.Group(); top.name = 'forest3d-plants'; top.add(inner); root.add(top);
+    const cap = n => window.V3D_PERF ? V3D_PERF.capacity(n) : n;
+    let meshes = 0, tris = 0;
+    for (const q of cells.values()) {
+      const g = new T3.Group(); g.userData.at = [q.x, q.z];
+      for (const k in q.by) {
+        const L2 = q.by[k], n = L2.length / 2, m = new T3.InstancedMesh(MP[k], mat, cap(n));
+        for (let i = 0; i < n; i++) { m.setMatrixAt(i, L2[i * 2]); m.setColorAt(i, L2[i * 2 + 1]); }
+        m.count = n; m.name = 'forest3d-plants-' + k; m.receiveShadow = true; m.computeBoundingSphere(); g.add(m); meshes++; tris += n * MP[k].attributes.position.count / 3;
+      }
+      inner.add(g);
+    }
+    // each cell drawn only near the camera (small plants are seen by their distance from the eye; the world's root is
+    // shifted for a lesson, so the cell's centre is taken in the scene); a rebuilt world registers its own, and the
+    // stream ends when its world is gone
+    if (window.V3D_PERF) V3D_PERF.stream.add('depot-plants', (x, z) => {
+      const W = top.parent; if (!W || !W.parent) { V3D_PERF.stream.remove('depot-plants'); return; }
+      const cam = window.V3D_VIEW && V3D_VIEW.cam3, lim = NEAR + CELL * 0.71;
+      const cx = cam ? cam.position.x - W.position.x : x, cz = cam ? cam.position.z - W.position.z : z;
+      for (const g of inner.children) g.visible = Math.hypot(g.userData.at[0] - cx, g.userData.at[1] - cz) < lim;
+    }, 0);
+    STATS.depot = Object.assign({ ms: Math.round(performance.now() - t0), meshes, triangles: Math.round(tris), cells: cells.size }, cnt);
   }
 
   const STATS = {};

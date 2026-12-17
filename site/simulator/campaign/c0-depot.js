@@ -205,7 +205,7 @@
     ]),
     solids: BUILD.filter(b => b[4]).map(b => b[4]).concat([[224, 506, 22, 5, -0.15]]),
     props: BUILD.filter(b => !BIG[b[0]]).map(([k, x, y, r]) => [k, +x.toFixed(2), +y.toFixed(2), r, 0]).concat([
-      ['butts', 224, 506, -0.15, 0], ['target', 219, 501.2, -Math.PI / 2 - 0.15, 0], ['target', 224, 500.4, -Math.PI / 2 - 0.15, 0], ['target', 229, 499.6, -Math.PI / 2 - 0.15, 0],
+      ['butts', 224.2, 507.4, -0.15, 0], ['target', 219, 501.2, -Math.PI / 2 - 0.15, 0], ['target', 224, 500.4, -Math.PI / 2 - 0.15, 0], ['target', 229, 499.6, -Math.PI / 2 - 0.15, 0],
       ['chapel', 252, 115.5, Math.PI / 2, 4.5],                                               // the chapel of Longwy-Bas, on its little square
       ['cart', 284, 117, 0.1, 2], ['barrels', 262, 135, 0.4, 1.4], ['hay', 552, 250, 0.4, 1.6], ['woodpile', 528, 258, 0.2, 1.4], ['hay', 112, 478, 1.2, 1.6],
       ['woodpile', 50, 134, 0.1, 1.4], ['laundry', 212, 116, 0.2, 2], ['tub', 214, 114, 0, 1], ['crates', 364, 106, 0.3, 1.2], ['sack', 366, 104, 0, 0],
@@ -263,6 +263,13 @@
     // the company of the depot that drills on the place (depot.js): its centre goes round these corners, wheeling at each
     // (on the meadow north of the glacis since 16 December 2026: lesson 1's square and tents stand on the place)
     drill: { pts: [[398, 182], [424, 182], [424, 204], [398, 204]], h: 0, nFiles: 8 },
+    // (17 December 2026, owner: «altres unitats fent instrucció a la plaça (de 9e, mateix model)») two platoons of the 9e
+    // on the east half of the place d'armes, off lesson 1's square (x < 416) and its tents, inside the townsfolk's walk
+    // round the place (cx ± 29.5, cy ± 23); one goes round, the other forward and back with a wheel at each end
+    drills: [
+      { pts: [[cx + 9, cy - 13], [cx + 20, cy - 13], [cx + 20, cy - 3], [cx + 9, cy - 3]], nFiles: 5, halt: 12 },
+      { pts: [[cx + 20, cy + 15], [cx + 20, cy + 5], [cx + 10, cy + 5], [cx + 10, cy + 15]], nFiles: 4, halt: 7, halt0: 4 }
+    ],
     goal: 'Segueix les ordres del capità Le Jay. L\'estrella vermella (★) de la brúixola i del minimapa marca on és la lliçó.',
     chapters: {},
     // the ten lessons' places, built into this world (lessons3d.js)

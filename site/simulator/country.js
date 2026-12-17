@@ -34,6 +34,16 @@
     const g0 = hgt(x, y) + dy;
     for (const g of parts) { g.rotateY(-door); g.translate(x, g0, y); out.push(g); }
   }
+  // The props placed by K.build, for the checks (tools/float-audit.js PROP_AUDIT; owner, 17 December 2026: «si
+  // afegeixes elements, llavors hauràs de passar el control als nous elements»): each prop's kind, place, the box of
+  // what a man could walk into (its parts below 1.8 m over its foot) and its lowest points, in the scene's coordinates.
+  K.PLACED = [];
+  function placed(k, parts, x, y, foot) {
+    const base = hgt(x, y); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9, mY = 1e9; const low = [];
+    for (const g of parts) { const p = g.attributes.position.array; for (let i = 0; i < p.length; i += 3) { const vy = p[i + 1]; if (vy < mY) mY = vy; if (vy < base + 1.8) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 2]); z1 = Math.max(z1, p[i + 2]); } } }
+    for (const g of parts) { const p = g.attributes.position.array; for (let i = 0; i < p.length && low.length < 24; i += 3) if (p[i + 1] < mY + 0.04) low.push([p[i], p[i + 1], p[i + 2]]); }
+    K.PLACED.push({ k, x, z: y, base, box: x0 <= x1 ? [x0, z0, x1, z1] : null, foot: foot || null, low });   // foot: a building's walls (its grid marks), when given
+  }
 
   // ---------- props (local +x = front) ----------
   const CANVAS = '#ece4cd', CANVAS2 = '#dcd2b8', WOOD = '#8a5e38', WOOD2 = '#6b4a2b', STONE = '#a7a196', IRON = '#3b3b40';
@@ -707,6 +717,163 @@
   // range's butts and targets.
   const WALL = '#e4d9bf', WALL2 = '#d8ccb0', SLATE = '#5f6872', TILE = '#9b5b3f', WIN = '#3a3f47', DOORC = '#4b3524';
   const windows = (o, x, z0, z1, ys, n, w = 0.9, h = 1.4) => { for (const y of ys) for (let k = 0; k < n; k++) { const z = z0 + (z1 - z0) * (k + 0.5) / n; o.push(piece(box(0.12, h, w), WIN, x, y, z), piece(box(0.16, 0.12, w + 0.25), '#cbbd9c', x, y - h / 2 - 0.06, z)); } };
+  // ---------- the barracks of lesson 1 (17 December 2026, second round; target 9e_tut-barracks-yard) ----------
+  // The reviewer: three cottages and a cardboard arch. Now each wing is one long block of two storeys under one slate
+  // roof, its bays regular (a window on each floor, doors on the yard), dormers over every other bay, chimney stacks on
+  // the ridge, a floor band, a cornice, a plinth and quoins, and walls of dressed stone in small courses (half the size
+  // of the houses' rubble). The north wing runs into the west wing up to its ridge, so that their roofs meet in a valley
+  // as one roof; the east wing shows the place its centre under a pediment. houses3d.js builds the body (walls, recessed
+  // windows and doors, the slate roof and its dormers) from a plan of its own; this file adds the stone skin and the
+  // dressings. Local frame of a block (houses3d's): x along the wing, z across it, the front (the yard) at +z.
+  const CAS = { top: 5.6, fl: 3.0, Z: 3.5, pitch: 46 };
+  const CAS_STONE = ['#d9cfb6', '#d1c6ab', '#ddd2b8', '#cbbfa3', '#d5cab0', '#c6ba9e', '#e0d6be', '#cfc5ae'];
+  const _cc = new T3.Color();
+  const linC = (hex, m = 1) => { _cc.set(hex); return [_cc.r * m, _cc.g * m, _cc.b * m]; };
+  // a flat accumulator of quads (position, normal, colour), one geometry at the end
+  function Skin() { this.p = []; this.n = []; this.c = []; }
+  Skin.prototype.quad = function (a, b, c, d, n, col) {                       // the winding is turned to face n
+    const cr = (p, q, r) => { const u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], v = [r[0] - p[0], r[1] - p[1], r[2] - p[2]]; return (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2]; };
+    let w = cr(a, b, c); if (Math.abs(w) < 1e-9) w = cr(a, c, d);
+    if (w < 0) [b, d] = [d, b];
+    for (const q of [a, b, c, a, c, d]) { this.p.push(q[0], q[1], q[2]); this.n.push(n[0], n[1], n[2]); this.c.push(col[0], col[1], col[2]); }
+  };
+  Skin.prototype.geo = function () {
+    const g = new T3.BufferGeometry();
+    g.setAttribute('position', new T3.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T3.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new T3.Float32BufferAttribute(this.c, 3));
+    return g;
+  };
+  // a face of a block: f 0 front (+z), 1 back, 2 the +x end, 3 the -x end; u runs so that u × up is the outward normal
+  function casFace(f, X, Z) {
+    return [{ p: (u, v, d) => [u, v, Z + d], n: [0, 0, 1], w: 2 * X }, { p: (u, v, d) => [-u, v, -Z - d], n: [0, 0, -1], w: 2 * X },
+      { p: (u, v, d) => [X + d, v, -u], n: [1, 0, 0], w: 2 * Z }, { p: (u, v, d) => [-X - d, v, u], n: [-1, 0, 0], w: 2 * Z }][f];
+  }
+  // dressed stone in courses on a face, from v0 to v1 (cut by `top(u)` where given, the gable's rake), round the holes
+  // [u0, u1, v0, v1], with joints of the mortar below (the wall's own wash); skip: bands of v left bare
+  function ashlar(S, F, u0, u1, v0, v1, holes, rnd, o = {}) {
+    const ch = o.ch || 0.27, gap = 0.024, d = o.d || 0.008, skip = o.skip || [], pal = (o.pal || CAS_STONE).map(h => linC(h));
+    const spans = []; let a = v0;                                             // the courses, in runs between the bare bands
+    for (const [s0, s1] of skip.concat([[v1, v1 + 1]]).sort((p, q) => p[0] - q[0])) { if (s0 > a + 0.05) spans.push([a, Math.min(s0, v1)]); a = Math.max(a, s1); if (a >= v1) break; }
+    for (const [c0, c1] of spans) {
+      const n = Math.max(1, Math.round((c1 - c0) / ch)), h = (c1 - c0) / n;
+      for (let i = 0; i < n; i++) {
+        const t0 = c0 + i * h, t1 = t0 + h;
+        let runs = [[u0, u1]];
+        for (const H of holes) { if (H[3] <= t0 || H[2] >= t1) continue; const out = []; for (const [p, q] of runs) { if (H[1] <= p || H[0] >= q) { out.push([p, q]); continue; } if (H[0] > p) out.push([p, H[0]]); if (H[1] < q) out.push([H[1], q]); } runs = out; }
+        for (let [p, q] of runs) {
+          if (o.top) { const lim = o.top(t1 + 0.03); p = Math.max(p, -lim); q = Math.min(q, lim); }
+          if (q - p < 0.12) continue;
+          let s = p, first = true;
+          while (s < q - 0.05) {
+            let len = first ? 0.18 + rnd() * 0.45 : 0.36 + rnd() * 0.42; first = false;
+            if (q - (s + len) < 0.26) len = q - s;
+            const col = pal[Math.floor(rnd() * pal.length)], m = 0.95 + rnd() * 0.1;
+            const a0 = s + gap / 2, a1 = s + len - gap / 2, b0 = t0 + gap / 2, b1 = t1 - gap / 2;
+            S.quad(F.p(a0, b0, d), F.p(a1, b0, d), F.p(a1, b1, d), F.p(a0, b1, d), F.n, [col[0] * m, col[1] * m, col[2] * m]);
+            s += len;
+          }
+        }
+      }
+    }
+  }
+  // a box on a face: u0..u1 along it, v0..v1 up, standing d0..d1 out of it
+  function fBox(out, F, u0, u1, v0, v1, d0, d1, hex) {
+    const c = F.p((u0 + u1) / 2, (v0 + v1) / 2, (d0 + d1) / 2), along = Math.abs(F.n[0]) > 0.5;
+    out.push(piece(box(along ? d1 - d0 : u1 - u0, v1 - v0, along ? u1 - u0 : d1 - d0), hex, c[0], c[1], c[2]));
+  }
+  // a quad prism: four points (z, y) of a section, extruded along x from x0 to x1 (voussoirs, spandrels, pediments)
+  function prism4(S, Q, x0, x1, col) {
+    const P0 = Q.map(([z, y]) => [x0, y, z]), P1 = Q.map(([z, y]) => [x1, y, z]);
+    const nrm = (a, b, c) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1; return n.map(x => x / l); };
+    const cen = [(x0 + x1) / 2, Q.reduce((s, q) => s + q[1], 0) / 4, Q.reduce((s, q) => s + q[0], 0) / 4];
+    const put = (a, b, c, d) => { let n = nrm(a, b, c); const m = [(a[0] + c[0]) / 2 - cen[0], (a[1] + c[1]) / 2 - cen[1], (a[2] + c[2]) / 2 - cen[2]];
+      if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < 0) { [b, d] = [d, b]; n = n.map(x => -x); } S.quad(a, b, c, d, n, col); };
+    put(P0[0], P0[1], P0[2], P0[3]); put(P1[0], P1[1], P1[2], P1[3]);
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; put(P0[i], P0[j], P1[j], P1[i]); }
+  }
+  // the palettes of the barracks: one plan of houses3d (its slate, the region's stone), the same for the three wings
+  function casBase() {
+    if (casBase.Q !== undefined) return casBase.Q;
+    const H = window.V3D_HOUSES; casBase.Q = null; if (!H || !H.plan || !H.buildGeometry) return null;
+    for (let k = 0; k < 400; k++) { const Q = H.plan({ x: 4100 + k * 1.37, y: 3100 - k * 0.91, w: 14, h: 7 }, 'house', 'valley', 14, 7); if (Q.cover === 'slate' && Q.coverPal) { casBase.Q = Q; break; } }
+    return casBase.Q;
+  }
+  // o: L (length), seed, bays (x of each bay), hide [[x0, x1]] per long face (inside another wing: no opening, no
+  // stone), doors [bay indices] per long face, ends ['free' | 'blind' | 'party'] for the +x and the -x end, dorm (x of
+  // the dormers, on both slopes), chim (x of the stacks on the ridge), ped (a pediment over the back's centre, its
+  // width), ovg (the verge)
+  function casBlock(o) {
+    const H = window.V3D_HOUSES, Q = casBase(); if (!Q) return null;
+    const L = o.L, X = L / 2, Z = CAS.Z, top = CAS.top, fl = CAS.fl, k = Math.tan(CAS.pitch * Math.PI / 180), rh = Z * k, ovg = o.ovg != null ? o.ovg : 0.3;
+    const rnd = seeded(o.seed), O = [[], [], [], []], ends = o.ends;
+    const hid = (f, x) => ((o.hide || [])[f] || []).some(([a, b]) => x > a && x < b);
+    o.bays.forEach((x, i) => { for (const f of [0, 1]) {
+      if (hid(f, x)) continue; const uc = f ? -x : x;
+      if (((o.doors || [])[f] || []).includes(i)) O[f].push(o.ped && f === 1 && Math.abs(x) < 0.01 ? { t: 'door', st: 'panel', uc, vb: 0.3, w: 1.5, h: 2.2, fan: true, steps: true } : { t: 'door', st: 'panel', uc, vb: 0.3, w: 1.25, h: 2.15, fan: true, steps: true });
+      else O[f].push({ t: 'win', uc, vb: 0.95, w: 0.95, h: 1.55 });
+      O[f].push({ t: 'win', uc, vb: fl + 0.68, w: 0.95, h: 1.38 });
+    } });
+    ends.forEach((e, j) => { if (e !== 'free') return; const f = 2 + j;
+      for (const s of [-1, 1]) O[f].push({ t: 'win', uc: s * 1.35, vb: 0.95, w: 0.9, h: 1.5 }, { t: 'win', uc: s * 1.35, vb: fl + 0.68, w: 0.9, h: 1.3 });
+      O[f].push({ t: 'oculus', uc: 0, vb: top + 1.0, w: 0.7, h: 0.7 }); });
+    const P = Object.assign({}, Q, { kind: 'house', Lx: L, Lz: 2 * Z, openings: O, body: { cx: 0, cz: 0, X, Z }, wall: 'white', upper: 'white', storeys: 2, cover: 'slate', shape: 'gable',
+      pitch: CAS.pitch, top, rh, k, ov: 0.44, ovg, ys: top + rh, k2: k, parapet: false, lean: null, stair: null, barn: false, big: false, split: top, white: '#ada18a', tar: false,
+      terrace: true, party: [false, false, ends[0] === 'party', ends[1] === 'party'], street: 0, cornice: false, bands: [fl - 0.04], dress: 'stone', quoin: '#ddd3bb', frame: '#ebe5d5',
+      shutter: null, door: '#4f4434', dormers: (o.dorm || []).map(x => ({ x, w: 0.95 })), dormersBack: true, dormerSz: 1, chimney: null, ridge: top + rh, xr: X + ovg, civic: null,
+      church: null, yard: null, town: true, floors: [0, fl], seed: o.seed, ovS: null, partyH: null });
+    const out = [H.buildGeometry(P, 0)], S = new Skin();
+    // the stone skin, round the openings (the surrounds stand over its edge), the floor band and the cornice left bare
+    const env = (vv) => Z * (1 - (vv - top) / rh);                               // the gable's half width at height vv
+    for (let f = 0; f < 4; f++) {
+      if (f >= 2 && ends[f - 2] === 'party') continue;
+      const F = casFace(f, X, Z), hw = F.w / 2;
+      const holes = O[f].map(q => q.t === 'oculus' ? [q.uc - 0.5, q.uc + 0.5, q.vb - 0.16, q.vb + q.h + 0.16] : [q.uc - q.w / 2 - 0.1, q.uc + q.w / 2 + 0.1, q.t === 'door' ? -1 : q.vb - 0.1, q.vb + q.h + (q.fan ? 0.5 : 0) + 0.12]);
+      if (f < 2) for (const [a, b] of (o.hide || [])[f] || []) holes.push(f ? [-b, -a, -1, 99] : [a, b, -1, 99]);
+      if (f === 1 && o.ped) holes.push([-o.ped / 2 + 0.05, -o.ped / 2 + 0.55, -1, 99], [o.ped / 2 - 0.55, o.ped / 2 - 0.05, -1, 99]);   // the pilasters
+      ashlar(S, F, -hw, hw, 0.56, f < 2 ? top - 0.42 : top + rh, holes, rnd, { skip: [[fl - 0.12, fl + 0.1]], top: f >= 2 ? (vv) => (vv <= top ? hw : env(vv)) : null });
+    }
+    const pc = [];                                                               // plinth, cornice, quoins, stacks, pediment
+    for (let f = 0; f < 4; f++) {
+      if (f >= 2 && ends[f - 2] === 'party') continue;
+      const F = casFace(f, X, Z), hw = F.w / 2;
+      fBox(pc, F, -hw - 0.07, hw + 0.07, -0.3, 0.56, 0, 0.07, '#b8ad95');
+      fBox(pc, F, -hw - 0.09, hw + 0.09, 0.5, 0.6, 0, 0.1, '#c9bfa6');
+      if (f < 2) { fBox(pc, F, -hw - 0.1, hw + 0.1, top - 0.42, top - 0.28, 0, 0.1, '#d6ccb3'); fBox(pc, F, -hw - 0.16, hw + 0.16, top - 0.28, top - 0.14, 0, 0.2, '#cfc5ab'); fBox(pc, F, -hw - 0.22, hw + 0.22, top - 0.14, top + 0.02, 0, 0.3, '#dad0b8'); }
+    }
+    const qc = ['#e3dac4', '#dcd2ba', '#e6ddc8'];                                 // quoins, long and short in turn on the two faces of each free corner
+    for (const sx of [-1, 1]) { const e = ends[sx > 0 ? 0 : 1]; if (e === 'party') continue;
+      for (const sz of [-1, 1]) for (let i = 0, v = 0.6; v < top - 0.5; i++, v += 0.54) {
+        const lg = (i + (sx * sz > 0 ? 0 : 1)) % 2 ? 0.62 : 0.34, c = qc[i % 3], v1 = Math.min(v + 0.5, top - 0.44);
+        const Fl = casFace(sz > 0 ? 0 : 1, X, Z), ul = sz > 0 ? sx * X : -sx * X;
+        fBox(pc, Fl, Math.min(ul, ul - Math.sign(ul) * lg), Math.max(ul, ul - Math.sign(ul) * lg), v, v1, 0, 0.045, c);
+        const Fg = casFace(sx > 0 ? 2 : 3, X, Z), ug = sx > 0 ? -sz * Z : sz * Z, lg2 = lg > 0.5 ? 0.34 : 0.62;
+        fBox(pc, Fg, Math.min(ug, ug - Math.sign(ug) * lg2), Math.max(ug, ug - Math.sign(ug) * lg2), v, v1, 0, 0.045, c);
+      } }
+    for (const x of o.chim || []) {                                               // the stacks: dressed stone, a band and a cap, two pots
+      const y0 = top + rh - 1.1, y1 = top + rh + 1.35;
+      pc.push(piece(box(1.5, y1 - y0, 0.8), '#cfc4aa', x, (y0 + y1) / 2, 0), piece(box(1.62, 0.12, 0.92), '#bdb299', x, y1 - 0.32, 0), piece(box(1.68, 0.16, 0.98), '#d8cfb7', x, y1 + 0.08, 0),
+        piece(box(1.3, 0.04, 0.6), '#2a2622', x, y1 + 0.17, 0));
+      for (const s of [-1, 1]) pc.push(piece(cyl(0.1, 0.12, 0.38, 6), '#9a5a3e', x + s * 0.38, y1 + 0.35, 0));
+    }
+    if (o.ped) {                                                                  // the centre of the back: pilasters, an entablature, a pediment
+      const F = casFace(1, X, Z), pw = o.ped / 2;
+      for (const s of [-1, 1]) for (let i = 0, v = 0.6; v < top - 0.5; i++, v += 0.45) fBox(pc, F, s > 0 ? pw - 0.55 : -pw + 0.05, s > 0 ? pw - 0.05 : -pw + 0.55, v + 0.02, Math.min(v + 0.43, top - 0.44), 0, i % 2 ? 0.1 : 0.14, i % 2 ? '#d9cfb7' : '#e2d9c3');
+      fBox(pc, F, -pw - 0.15, pw + 0.15, top - 0.45, top + 0.12, 0, 0.56, '#d8ceb5');
+      fBox(pc, F, -pw - 0.25, pw + 0.25, top + 0.02, top + 0.18, 0, 0.66, '#e0d7c0');
+      const hp = 1.75, yb = top + 0.18, ya = yb + hp, zf = -Z - 0.62, hwp = pw + 0.25, zB = (ya + 0.15 - top) / k - Z, zb = -Z + 0.3 / k;
+      const sl = linC(P.coverPal ? P.coverPal[0] : '#5f6872', 0.95), st = linC('#e0d7c0'), ty = linC('#d6ccb2');
+      for (const s of [-1, 1]) { const n = [s * hp, hwp, 0], l = Math.hypot(...n);   // the two slopes of its roof, running back into the main roof
+        S.quad([s * hwp, yb, zf], [s * hwp, yb, zb], [0, ya, zB], [0, ya, zf], n.map(x => x / l), sl); }
+      S.quad([-hwp + 0.25, yb, zf + 0.06], [0, ya - 0.18, zf + 0.06], [0, ya - 0.18, zf + 0.06], [hwp - 0.25, yb, zf + 0.06], [0, 0, -1], ty);   // the tympanum
+      S.quad([-hwp, yb, zf], [0, ya, zf], [0, ya, zf], [hwp, yb, zf], [0, 0, -1], st);
+      const ang = Math.atan2(hp, hwp), rl = Math.hypot(hp, hwp);
+      for (const s of [-1, 1]) pc.push(piece(box(rl + 0.2, 0.2, 0.3), '#e4dbc6', s * hwp / 2, yb + hp / 2 + 0.04, zf - 0.08, 0, 0, s * -ang));   // the raking cornices
+      pc.push(piece(new T3.CylinderGeometry(0.42, 0.42, 0.1, 12), '#e6ddc8', 0, yb + 0.72, zf - 0.02, Math.PI / 2, 0, 0), piece(new T3.CylinderGeometry(0.32, 0.32, 0.1, 12), '#2f3c58', 0, yb + 0.72, zf - 0.05, Math.PI / 2, 0, 0),
+        piece(box(0.09, 0.3, 0.06), '#c9a44a', 0, yb + 0.72, zf - 0.11));
+    }
+    out.push(S.geo(), ...pc);
+    for (const g of out) g.rotateY(Math.PI / 2);                                  // houses3d's front is +z, a prop's +x
+    return out;
+  }
   function casWing(L, doors) {                                              // a barracks wing: 7 m deep, two storeys (low enough for the view to see into the yard), slate roof
     const o = [piece(box(7, 6.6, L), WALL, 0, 3.3, 0)], rf = prism(L + 0.3, 7.6, 2.8); rf.rotateY(Math.PI / 2); o.push(piece(rf, SLATE, 0, 6.6, 0));
     const n = Math.max(2, Math.round(L / 3)); windows(o, 3.54, -L / 2, L / 2, [2.2, 5.0], n); windows(o, -3.54, -L / 2, L / 2, [5.0], n);
@@ -715,6 +882,215 @@
     o.push(piece(box(7.2, 0.3, L + 0.2), '#cfc2a4', 0, 0.15, 0));
     return o;
   }
+  // a tent's geometry less its guy lines: the triangles reaching 0.3 m beyond the canvas's side (or, given hx, its
+  // gable ends) above the ground (the lines, their runners and pegs); the trodden ring on the ground stays. Lesson 1's
+  // tents stand 0.7 m apart and face the lane from the gateway with their gables (third round: the lane kept clear).
+  function noSideGuys(g, hz, hx = 1e9) {
+    const src = g.index ? g.toNonIndexed() : g, P = src.attributes.position.array, keep = [];
+    for (let i = 0; i < P.length / 9; i++) { let far = false, hi = false; for (let j = 0; j < 3; j++) { if (Math.abs(P[i * 9 + j * 3 + 2]) > hz + 0.3 || Math.abs(P[i * 9 + j * 3]) > hx + 0.3) far = true; if (P[i * 9 + j * 3 + 1] > 0.03) hi = true; } if (!(far && hi)) keep.push(i); }
+    const out = new T3.BufferGeometry();
+    for (const [k, A] of Object.entries(src.attributes)) { const n = A.itemSize, a = new A.array.constructor(keep.length * 3 * n); keep.forEach((t, m) => a.set(A.array.subarray(t * 3 * n, t * 3 * n + 3 * n), m * 3 * n)); out.setAttribute(k, new T3.BufferAttribute(a, n)); }
+    return out;
+  }
+  // ---------- the place d'armes round lesson 1 (17 December 2026) ----------
+  // A border of setts with a kerb round the sand where the company drills (the lesson's map: depot x 398..442,
+  // y 326..374; the setts lie on its last metre and a half and outside it), stone bollards every 4 m outside the map,
+  // and the darker tracks worn in the sand by the drill (flat, a few centimetres above the ground). The prop stands at
+  // the map's centre (depot 420, 350; lessons3d.js DECOR of lesson 1), heading 0, so its local x, z are the depot's x,
+  // y less the centre; each piece follows the ground there.
+  const YARD_O = [420, 350];
+  // the bornes' places round the place (local x, z; every third one a lantern post): shared with the walk's grid
+  // (lessons3d.js blocks each) and the checks (each is listed in V3D_KIT.PLACED as 'borne' or 'lantern')
+  function casBornes() {
+    const bol = [];
+    for (let z = -22; z <= 25; z += 4) { if (Math.abs(z) > 4) bol.push([24.9, z]); if (z > 11 && z !== 18) bol.push([-24.9, z]); }   // the west: not by lesson 1's post (depot 395, 352), nor on the depot's crates (394, 367.5)
+    for (let x = -22; x <= 22; x += 4) if (Math.abs(x) > 3) bol.push([x, 24.9]);
+    for (let x = 11; x <= 22; x += 4) bol.push([x, -26.5]);
+    return bol;
+  }
+  K.casBornes = () => casBornes().map(([x, z], i) => [YARD_O[0] + x, YARD_O[1] + z, i % 3 === 1 ? 'lantern' : 'borne']);
+  function casPlace() {
+    const S = new Skin(), o = [], rnd = seeded(4421), g0 = hgt(YARD_O[0], YARD_O[1]), gh = (x, z) => hgt(YARD_O[0] + x, YARD_O[1] + z) - g0;
+    const SET = ['#a9a499', '#9f9a8f', '#b2ada2', '#96918a', '#aca698', '#a29c90'].map(h => linC(h)), JOINT = linC('#7c776d'), up = [0, 1, 0];
+    // bands [x0, z0, x1, z1, along x?, kerb side (the drill's side): 'x0' | 'x1' | 'z0' | 'z1']
+    const bands = [[22.4, -26.2, 24.6, 26.8, false, 'x0'], [-24.6, 22.4, 22.4, 24.6, true, 'z0'], [-24.6, -3.6, -22.4, 22.4, false, 'x1'], [9.5, -26.2, 22.4, -24, true, 'z1']];
+    for (const [x0, z0, x1, z1, ax, kb] of bands) {
+      const La = ax ? x1 - x0 : z1 - z0, Wd = ax ? z1 - z0 : x1 - x0, P = (a, b) => ax ? [x0 + a, z0 + b] : [x0 + b, z0 + a];
+      for (let a = 0; a < La - 0.01; a += 2) {                                   // the bed of the joints, in 2 m pieces that follow the ground
+        const a1 = Math.min(La, a + 2), q = [P(a, 0), P(a1, 0), P(a1, Wd), P(a, Wd)].map(([x, z]) => [x, gh(x, z) + 0.03, z]);
+        S.quad(q[0], q[1], q[2], q[3], up, JOINT);
+      }
+      const nr = Math.round(Wd / 0.23), rw = Wd / nr;
+      for (let r = 0; r < nr; r++) {                                              // the setts in rows along the band
+        let a = -rnd() * 0.3;
+        while (a < La) {
+          const l = 0.24 + rnd() * 0.14, b0 = Math.max(0, a) + 0.025, b1 = Math.min(La, a + l) - 0.025; a += l;
+          if (b1 - b0 < 0.08) continue;
+          const c = SET[Math.floor(rnd() * SET.length)], m = 0.93 + rnd() * 0.14, [cx, cz] = P((b0 + b1) / 2, (r + 0.5) * rw), y = gh(cx, cz) + 0.05 + rnd() * 0.012;
+          const q = [P(b0, r * rw + 0.022), P(b1, r * rw + 0.022), P(b1, (r + 1) * rw - 0.022), P(b0, (r + 1) * rw - 0.022)].map(([x, z]) => [x, y, z]);
+          S.quad(q[0], q[1], q[2], q[3], up, [c[0] * m, c[1] * m, c[2] * m]);
+        }
+      }
+      for (let a = 0; a < La - 0.05; a += 0.9) {                                  // the kerb on the drill's side
+        const l = Math.min(0.88, La - a), [kx, kz] = kb === 'x0' ? [x0 + 0.12, z0 + a + l / 2] : kb === 'x1' ? [x1 - 0.12, z0 + a + l / 2] : kb === 'z0' ? [x0 + a + l / 2, z0 + 0.12] : [x0 + a + l / 2, z1 - 0.12];
+        o.push(piece(box(ax ? l : 0.24, 0.16, ax ? 0.24 : l), rnd() < 0.5 ? '#b8b3a8' : '#aea99e', kx, gh(kx, kz) + 0.06, kz));
+      }
+    }
+    // the bornes, outside the map, but at the streets' and the lane's mouths (third round, 17 December 2026: squat
+    // dressed stones, octagonal with a domed head and a darker footing, in a few shades of the barracks' stone)
+    const bol = casBornes();
+    const BS = ['#c4b89c', '#bcb093', '#cabfa4', '#b6aa8d'];
+    bol.forEach(([x, z], i) => {
+      const y = gh(x, z);
+      if (i % 3 === 1) {                                                          // every third one a lantern post (fifth round): an octagonal moulded stone foot, an iron post with a collar and a ladder bar, a glazed lantern
+        const L1 = '#b6ab90', L2 = '#c9bfa5', L3 = '#d6ccb2', IR = '#2e2d2c', F = FY(x, 0, z);
+        lathe(S, [[0.3, y - 0.05], [0.3, y + 0.14, L1], [0.24, y + 0.2, L2], [0.2, y + 0.26, L1], [0.18, y + 0.62, L1], [0.24, y + 0.68, L2], [0.24, y + 0.74, L3], [0.1, y + 0.78, L3], [0, y + 0.79, IR]], 8, F, Math.PI / 8);
+        o.push(rod(0.045, IR, [x, y + 0.76, z], [x, y + 3.02, z], 6), piece(cyl(0.075, 0.075, 0.1, 6), IR, x, y + 2.3, z), piece(box(0.56, 0.03, 0.03), IR, x, y + 2.78, z));
+        lathe(S, [[0.12, y + 3.04], [0.17, y + 3.42, '#efe2a6']], 4, F, Math.PI / 4);   // the panes
+        for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a); o.push(rod(0.014, IR, [x + ca * 0.125, y + 3.04, z + sa * 0.125], [x + ca * 0.175, y + 3.42, z + sa * 0.175], 3)); }
+        o.push(piece(box(0.22, 0.05, 0.22), IR, x, y + 3.02, z), piece(new T3.ConeGeometry(0.27, 0.2, 4), IR, x, y + 3.52, z, 0, Math.PI / 4, 0), piece(new T3.SphereGeometry(0.035, 5, 3), IR, x, y + 3.66, z));
+        return;
+      }
+      const c = BS[Math.floor(rnd() * BS.length)], head = new T3.SphereGeometry(0.2, 8, 3, 0, TAU, 0, Math.PI / 2); head.scale(1, 0.7, 1);
+      o.push(piece(cyl(0.29, 0.31, 0.12, 8), '#9c937f', x, y + 0.04, z), piece(cyl(0.19, 0.24, 0.6, 8), c, x, y + 0.4, z, 0, rnd() * 0.4, 0),
+        piece(cyl(0.215, 0.215, 0.06, 8), '#d6ccb2', x, y + 0.67, z), piece(head, c, x, y + 0.7, z));
+    });
+    // the worn tracks (fifth round): arcs of trodden sand with bare gaps between them, their line wobbling by up to
+    // 0.3 m and their width changing (0.8 to 1.6 m), fading and narrowing into the sand at their ends; along the two
+    // platoons' rounds (campaign/c0-depot.js drills) and the lane from the gateway
+    const TR = linC('#d0bd97'), SAND = linC('#dcc8a0');
+    const track = (pts, seed) => {
+      const rk = seeded(seed), L = [];
+      for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(d / 0.9)); for (let k = 0; k < n; k++) L.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
+      L.push(pts[pts.length - 1]);
+      let len = 0; const S1 = L.map((p, i) => (len += i ? Math.hypot(p[0] - L[i - 1][0], p[1] - L[i - 1][1]) : 0));
+      const ph = [rk() * TAU, rk() * TAU, rk() * TAU], arcs = [];
+      for (let a = rk() * 2; a < len;) { const l = 5 + rk() * 6; arcs.push([a, Math.min(len, a + l)]); a += l + 1.5 + rk() * 2.5; }
+      const fade = t => { const A = arcs.find(([a, b]) => t >= a && t <= b); return A ? Math.min(1, (t - A[0]) / 2, (A[1] - t) / 2) : -1; };
+      const E = L.map((p, i) => {
+        const q = L[Math.min(L.length - 1, i + 1)], r = L[Math.max(0, i - 1)], dx = q[0] - r[0], dz = q[1] - r[1], l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l, t = S1[i];
+        const off = 0.3 * Math.sin(t / 4.3 + ph[0]) * Math.cos(t / 9.1 + ph[2]), hw = (1.2 + 0.4 * Math.sin(t / 6.1 + ph[1])) / 2 * (0.35 + 0.65 * Math.max(0, fade(t)));
+        const cx = p[0] + nx * off, cz = p[1] + nz * off; return [[cx + nx * hw, cz + nz * hw], [cx - nx * hw, cz - nz * hw]];
+      });
+      for (let i = 1; i < L.length; i++) {
+        const f = fade((S1[i - 1] + S1[i]) / 2); if (f < 0) continue;
+        const m = 0.985 + rnd() * 0.03, c = [0, 1, 2].map(j => (SAND[j] + (TR[j] - SAND[j]) * Math.min(1, f + 0.15)) * m);
+        const q = [E[i - 1][0], E[i][0], E[i][1], E[i - 1][1]].map(([x, z]) => [x, gh(x, z) + 0.02, z]); S.quad(q[0], q[1], q[2], q[3], up, c);
+      }
+    };
+    const round = (x0, z0, x1, z1, r) => {                                       // a rectangle with rounded corners, closed
+      const P = [], C = [[x1 - r, z0 + r, -Math.PI / 2], [x1 - r, z1 - r, 0], [x0 + r, z1 - r, Math.PI / 2], [x0 + r, z0 + r, Math.PI]];
+      for (const [cx, cz, a0] of C) for (let k = 0; k <= 3; k++) { const a = a0 + k * Math.PI / 6; P.push([cx + r * Math.cos(a), cz + r * Math.sin(a)]); }
+      P.push(P[0]); return P;
+    };
+    const T = [
+      [[-12.15, -3.2], [-12.15, 6.2], [-11.3, 7.6], [-9.9, 8.1], [-2.5, 8.1]],                 // from the gateway through the tents' lane, then east
+      round(9, -13, 20, -3, 1.8), round(10, 5, 20, 15, 1.8),                                   // the two platoons' rounds
+      [[20, 0], [28, 0]]                                                                        // to the Porte de Bourgogne
+    ];
+    T.forEach((p, n) => track(p, 61 + n * 17));
+    // (fourth round, 17 December 2026) the ground's life: a stone gutter along each kerb on the sand's side with a grate
+    // every 12 m, broad patches of sand a shade lighter or darker, and a few shallow puddles by the kerbs (flat paint, a
+    // centimetre or two above the ground)
+    const GU = [linC('#9d978b'), linC('#a8a296')], GR = linC('#1f1e1c'), GB = linC('#4a4844');
+    for (const [x0, z0, x1, z1, ax, kb] of bands) {
+      const La = ax ? x1 - x0 : z1 - z0, s0 = ax ? x0 : z0, c = kb === 'x0' ? [x0 - 0.34, x0] : kb === 'x1' ? [x1, x1 + 0.34] : kb === 'z0' ? [z0 - 0.34, z0] : [z1, z1 + 0.34];
+      for (let a = 0, i = 0; a < La - 0.05; a += 1, i++) {
+        const a1 = Math.min(La, a + 1), Q = (u, v) => ax ? [s0 + u, v] : [v, s0 + u];
+        const q = [Q(a + 0.02, c[0]), Q(a1 - 0.02, c[0]), Q(a1 - 0.02, c[1]), Q(a + 0.02, c[1])].map(([x, z]) => [x, gh(x, z) + 0.03, z]);
+        S.quad(q[0], q[1], q[2], q[3], up, GU[i % 2]);
+        if (i % 12 === 6) {                                                       // (fifth round) a drain grate, 0.5 x 0.3: five iron bars over a dark recess
+          const cu = (a + a1) / 2, cv = (c[0] + c[1]) / 2, Pt = (u, v, h) => { const [x, z] = Q(cu + u, cv + v); return [x, gh(x, z) + h, z]; };
+          S.quad(Pt(-0.25, -0.15, 0.033), Pt(0.25, -0.15, 0.033), Pt(0.25, 0.15, 0.033), Pt(-0.25, 0.15, 0.033), up, GR);
+          for (let b = 0; b < 5; b++) { const u = -0.2 + b * 0.1; S.quad(Pt(u - 0.018, -0.16, 0.04), Pt(u + 0.018, -0.16, 0.04), Pt(u + 0.018, 0.16, 0.04), Pt(u - 0.018, 0.16, 0.04), up, GB); }
+        }
+      }
+    }
+    const blob = (cx, cz, R, col, lift, n = 12) => {                             // a ragged flat disc, a little longer than wide
+      const f = []; for (let k = 0; k < n; k++) f.push(0.72 + rnd() * 0.4);
+      const pts = f.map((r, k) => [cx + Math.cos(TAU * k / n) * R * r, cz + Math.sin(TAU * k / n) * R * r * 0.8]); pts.push(pts[0]);
+      const C = [cx, gh(cx, cz) + lift, cz], P3 = ([x, z]) => [x, gh(x, z) + lift, z];
+      for (let k = 0; k < n; k += 2) S.quad(C, P3(pts[k]), P3(pts[k + 1]), P3(pts[k + 2]), up, col);
+    };
+    const PT = [linC('#dcc59b'), linC('#e5d1a9'), linC('#d9c297')], rp = seeded(5179);
+    for (let k = 0, m = 0; k < 40 && m < 16; k++) {
+      const x = -21 + rp() * 42, z = -22 + rp() * 44; if (x < 1 && z < -3.5) continue;   // not in the barracks' block
+      m++; blob(x, z, 1.8 + rp() * 2.6, PT[m % 3], 0.012, 18);
+    }
+    // (fifth round) a few small puddles, only by the gutters: a ring of wet sand round a dark centre
+    for (const [x, z, r] of [[2.5, 21.7, 0.5], [21.7, 9.0, 0.52], [21.7, -14.0, 0.45]]) {
+      blob(x, z, r * 1.35, linC('#b8a07a'), 0.016, 14); blob(x, z, r * 0.7, linC('#5d6a6c'), 0.02, 14);
+    }
+    o.push(S.geo());
+    return o;
+  }
+  // ---------- the place's props, fifth round (17 December 2026; targets 9e_tut-wagons-guns-closeup and
+  // 9e_tut-fountain-sentry-closeup) ----------
+  // Shared pieces drawn as single-sided faces into a Skin (no hidden caps, no hidden faces): a solid of revolution, a
+  // spoked wheel, a raised strip and a flat plate on a face.
+  Skin.prototype.tri = function (a, b, c, n, col) {                         // one triangle, its winding turned to face n
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    if ((u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2] < 0) [b, c] = [c, b];
+    for (const q of [a, b, c]) { this.p.push(q[0], q[1], q[2]); this.n.push(n[0], n[1], n[2]); this.c.push(col[0], col[1], col[2]); }
+  };
+  const PIRON = '#2b2a28', POLIVE = '#4f5a3e';
+  // the frames of lathe(): its axis upright at (cx, cy, cz), along +x, or along z (sg: the way the profile runs)
+  const FY = (cx, cy, cz) => ({ p: (h, u, v) => [cx + u, cy + h, cz + v], n: (c, s, rad, ax) => [c * rad, ax, s * rad] });
+  const FX = (cx, cy, cz) => ({ p: (h, u, v) => [cx + h, cy + u, cz + v], n: (c, s, rad, ax) => [ax, c * rad, s * rad] });
+  const FZ = (cx, cy, cz, sg = 1) => ({ p: (h, u, v) => [cx + u, cy + v, cz + sg * h], n: (c, s, rad, ax) => [c * rad, s * rad, sg * ax] });
+  // a solid of revolution: prof [[r, h, hex]...] runs from its foot (or the axis) round the outside to its top (or the
+  // axis); each segment takes the colour given with its end; n sides, the first at angle a0
+  function lathe(S, prof, n, F, a0 = 0) {
+    for (let i = 1; i < prof.length; i++) {
+      const [r0, h0] = prof[i - 1], [r1, h1, hex] = prof[i], dr = r1 - r0, dh = h1 - h0, col = linC(hex);
+      if (r0 < 1e-4 && r1 < 1e-4) continue;
+      const q = (r, h, t) => F.p(h, r * Math.cos(t), r * Math.sin(t));
+      for (let k = 0; k < n; k++) {
+        const t0 = a0 + TAU * k / n, t1 = a0 + TAU * (k + 1) / n, tm = (t0 + t1) / 2, nn = F.n(Math.cos(tm), Math.sin(tm), dh, -dr);
+        if (r0 < 1e-4) S.tri(q(0, h0, 0), q(r1, h1, t0), q(r1, h1, t1), nn, col);
+        else if (r1 < 1e-4) S.tri(q(r0, h0, t0), q(r0, h0, t1), q(0, h1, 0), nn, col);
+        else S.quad(q(r0, h0, t0), q(r0, h0, t1), q(r1, h1, t1), q(r1, h1, t0), nn, col);
+      }
+    }
+  }
+  // a spoked wheel standing in the x-y plane at (cx, cy, cz), its outer face towards sg (±z): a felloe of ten segments
+  // (0.09 deep and thick) whose outer face is the iron tyre, ns spokes of three faces (a flat one outwards), and the
+  // nave with an iron band and cap. both: the felloe's face on the body's side too (a gun's open carriage shows it).
+  function wheel(S, cx, cy, cz, R, ns, sg, wood = POLIVE, both = false) {
+    const N = 10, d = 0.045, ri = R - 0.09, W = linC(wood), W2 = linC(wood, 0.78), I = linC(PIRON);
+    const P3 = (r, t, z) => [cx + r * Math.cos(t), cy + r * Math.sin(t), cz + z];
+    for (let k = 0; k < N; k++) {
+      const t0 = TAU * k / N, t1 = TAU * (k + 1) / N, c = Math.cos((t0 + t1) / 2), s = Math.sin((t0 + t1) / 2);
+      S.quad(P3(R, t0, -d), P3(R, t1, -d), P3(R, t1, d), P3(R, t0, d), [c, s, 0], I);
+      S.quad(P3(ri, t0, -d), P3(ri, t1, -d), P3(ri, t1, d), P3(ri, t0, d), [-c, -s, 0], W2);
+      for (const z of both ? [-1, 1] : [sg]) S.quad(P3(ri, t0, z * d), P3(ri, t1, z * d), P3(R, t1, z * d), P3(R, t0, z * d), [0, 0, z], z === sg ? W : W2);
+    }
+    for (let k = 0; k < ns; k++) {
+      const t = TAU * (k + 0.5) / ns, c = Math.cos(t), s = Math.sin(t), e = [];
+      for (let j = 0; j < 3; j++) { const a = -sg * Math.PI / 2 + j * TAU / 3, ca = Math.cos(a) * 0.026, sa = Math.sin(a) * 0.026; e.push([-s * ca, c * ca, sa]); }
+      const A = [cx + c * 0.1, cy + s * 0.1, cz], B = [cx + c * (ri + 0.02), cy + s * (ri + 0.02), cz], add = (p, o) => [p[0] + o[0], p[1] + o[1], p[2] + o[2]];
+      for (let j = 0; j < 3; j++) { const a = e[j], b = e[(j + 1) % 3]; S.quad(add(A, a), add(A, b), add(B, b), add(B, a), [a[0] + b[0], a[1] + b[1], a[2] + b[2]], W); }
+    }
+    lathe(S, [[0.11, -0.12], [0.11, 0.07, wood], [0.125, 0.15, PIRON], [0, 0.18, PIRON]], 6, FZ(cx, cy, cz, sg));
+  }
+  // a strip of width w from a to b on a face whose outward normal is n (a unit axis), standing d proud: its face and
+  // its two long edges
+  function strip(S, a, b, w, d, n, hex) {
+    const t = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...t) || 1, q = [(n[1] * t[2] - n[2] * t[1]) / l * w / 2, (n[2] * t[0] - n[0] * t[2]) / l * w / 2, (n[0] * t[1] - n[1] * t[0]) / l * w / 2];
+    const P3 = (p, s, h) => [p[0] + s * q[0] + h * n[0], p[1] + s * q[1] + h * n[1], p[2] + s * q[2] + h * n[2]], col = linC(hex), ql = Math.hypot(...q) || 1;
+    S.quad(P3(a, -1, d), P3(b, -1, d), P3(b, 1, d), P3(a, 1, d), n, col);
+    for (const s of [-1, 1]) S.quad(P3(a, s, 0), P3(b, s, 0), P3(b, s, d), P3(a, s, d), q.map(x => s * x / ql), col);
+  }
+  // a flat plate: its centre c, half-sides u and v, facing n
+  function plate(S, c, u, v, n, hex) {
+    const P3 = (s, t) => [c[0] + s * u[0] + t * v[0], c[1] + s * u[1] + t * v[1], c[2] + s * u[2] + t * v[2]];
+    S.quad(P3(-1, -1), P3(1, -1), P3(1, 1), P3(-1, 1), n, linC(hex));
+  }
+  // a small barrel standing at (x, y, z): staves bellied, iron hoops at its ends, its heads
+  function keg(S, x, y, z, s = 1) {
+    lathe(S, [[0, 0], [0.27 * s, 0, '#6e4b2d'], [0.29 * s, 0.1 * s, IRON], [0.31 * s, 0.4 * s, WOOD], [0.29 * s, 0.7 * s, WOOD], [0.27 * s, 0.8 * s, IRON], [0, 0.8 * s, '#6e4b2d']], 7, FY(x, y, z));
+  }
+  let casLimeN = 0;
   Object.assign(P, {
     church() {
       const o = [piece(box(17, 9, 10), WALL, -3.5, 4.5, 0), piece(prism(17.4, 10.8, 4.6), SLATE, -3.5, 9, 0)];
@@ -737,13 +1113,251 @@
     },
     // The barracks of lesson 1 round its walled yard (owner, 16 December 2026: «perquè al mig d'una plaça hi ha un
     // campament muntat i un mur de pedra?» → «Pati de la caserna»): three wings 7 m deep, their fronts (+x) on the
-    // yard, and the yard's gateway in its south wall (lessons3d.js, DECOR of lesson 1).
-    casW() { return casWing(21.2, true); }, casN() { return casWing(11.2, false); }, casE() { return casWing(14.2, true); },
+    // yard, and the yard's gateway in its south wall (lessons3d.js, DECOR of lesson 1). Second round (17 December
+    // 2026): long blocks (casBlock); the north wing runs from the west wing's ridge (lesson x 0.4) to x 15.1.
+    casW() { const B = 21.2 / 9; return casBlock({ L: 21.2, seed: 9101, bays: [...Array(9)].map((_, i) => -10.6 + B * (i + 0.5)), hide: [[[3.0, 11]]], doors: [[1, 4]],
+      ends: ['free', 'free'], dorm: [-7.07, -2.36, 1.9], chim: [-5.9, 0.9, 6.85] }) || casWing(21.2, true); },
+    casN() { return casBlock({ L: 14.7, seed: 9203, bays: [0, 1, 2, 3, 4].map(i => -3.85 + 2.24 * (i + 0.5)), hide: [[[-8, -3.6]], [[-8, -3.6]]], doors: [[2]],
+      ends: ['blind', 'party'], dorm: [-0.49, 3.99], chim: [1.75, 5.9], ovg: 0.05 }) || casWing(11.2, false); },
+    casE() { const B = 14.2 / 7; return casBlock({ L: 14.2, seed: 9307, bays: [...Array(7)].map((_, i) => -7.1 + B * (i + 0.5)), doors: [[1, 5], [3]],
+      ends: ['free', 'blind'], dorm: [-4.06, 4.06], chim: [-5.6, 5.6], ped: 6.6 }) || casWing(14.2, true); },
     casGate() {
-      const o = [];
-      for (const z of [-2.06, 2.06]) o.push(piece(box(0.7, 4.0, 0.62), WALL2, 0, 2.0, z), piece(box(0.85, 0.35, 0.78), '#cfc2a4', 0, 4.17, z));
-      o.push(piece(box(0.7, 0.7, 4.8), WALL2, 0, 4.7, 0), piece(box(0.85, 0.22, 5.0), '#cfc2a4', 0, 5.16, 0), piece(box(0.12, 0.42, 1.6), '#3a4a6a', 0.38, 4.7, 0));
+      // (17 December 2026, third round) the yard's gateway set in the yard's wall, which runs from the west wing to the
+      // east wing (local z 5.95 .. -5.25; front +x, the place): a gate block 1.3 m deep (1.5 m with its pilasters and
+      // plinth) between the web's fence line and its tents, rusticated piers with smooth pilasters on both faces, an
+      // elliptical arch of thin voussoirs vaulted through the block, an entablature with a carved stone tablet, a full
+      // cornice, a low pediment with a cartouche, a stone ball on each pier, and the two leaves of the gate standing
+      // open against the yard's side. The clear opening (3.4 m) keeps the web's gap in the fence (3.2 m).
+      const o = [], S = new Skin(), rnd = seeded(733), ST = '#c8bc9e', ST2 = '#c2b393', ST3 = '#d6cbb2';   // (fifth round) ST and ST3 5% darker
+      const hw = 1.7, pw = 0.7, wt = 0.5, wh = 2.6, imp = 3.0, ys = imp + 0.16, rise = 0.72, ent = 4.2, t = 0.34;
+      const XB = -0.75, XF = 0.55, XC = (XB + XF) / 2, D = XF - XB, zp0 = hw + pw / 2;
+      for (const [z0, z1] of [[hw + pw - 0.05, 5.95], [-5.25, -hw - pw + 0.05]]) {        // the wall, both faces in small courses, a coping
+        const zc = (z0 + z1) / 2, len = z1 - z0;
+        o.push(piece(box(wt, wh + 0.3, len), '#ada18a', 0, wh / 2 - 0.15, zc));
+        for (const sx of [-1, 1]) {
+          const F = sx > 0 ? { p: (u, v, d) => [wt / 2 + d, v, -u], n: [1, 0, 0] } : { p: (u, v, d) => [-wt / 2 - d, v, u], n: [-1, 0, 0] };
+          const ua = sx > 0 ? -z1 : z0, ub = sx > 0 ? -z0 : z1;
+          ashlar(S, F, ua, ub, 0.42, wh - 0.02, [], rnd);
+          fBox(o, F, ua, ub, -0.3, 0.42, 0, 0.06, '#b8ad95');
+        }
+        o.push(piece(box(wt + 0.18, 0.12, len), '#c9bfa6', 0, wh + 0.04, zc), piece(box(wt + 0.06, 0.12, len), '#d9d0b8', 0, wh + 0.16, zc));
+      }
+      for (const s of [-1, 1]) {                                                   // the piers: rusticated courses through the block's depth
+        const zp = s * zp0;
+        o.push(piece(box(D + 0.16, 0.45, pw + 0.12), ST2, XC, 0.2, zp));
+        for (let k = 0; k < 5; k++) { const y0 = 0.43 + k * 0.514; o.push(piece(box(k % 2 ? D - 0.04 : D + 0.03, 0.47, k % 2 ? pw - 0.06 : pw), k % 2 ? ST : ST3, XC, y0 + 0.235, zp)); }
+        o.push(piece(box(D + 0.12, 0.16, pw + 0.1), ST3, XC, imp + 0.08, zp));   // the impost
+        o.push(piece(box(D, ent - ys, pw), ST, XC, (ys + ent) / 2, zp));
+        for (const [xf, sg] of [[XF, 1], [XB, -1]]) {                                // a smooth pilaster on each face, its base and capital
+          o.push(piece(box(0.1, ent - 0.72, 0.44), ST3, xf + sg * 0.05, 0.45 + (ent - 0.72) / 2, zp));
+          o.push(piece(box(0.18, 0.32, 0.56), ST2, xf + sg * 0.09, 0.58, zp), piece(box(0.06, 0.06, 0.6), ST3, xf + sg * 0.1, 0.77, zp));
+          o.push(piece(box(0.18, 0.2, 0.56), ST2, xf + sg * 0.09, ent - 0.1, zp), piece(box(0.12, 0.06, 0.5), ST3, xf + sg * 0.07, ent - 0.23, zp));
+        }
+      }
+      const n = 11, pt = (a, r) => { const z = hw * Math.cos(a), y = ys + rise * Math.sin(a), nz = Math.cos(a) / hw, ny = Math.sin(a) / rise, l = Math.hypot(nz, ny); return [z + nz / l * r, y + ny / l * r]; };
+      for (let i = 0; i < n; i++) {                                               // the arch, vaulted through the block: voussoirs from impost to impost, the keystone proud
+        const a0 = Math.PI * i / n, a1 = Math.PI * (i + 1) / n, key = i === (n - 1) / 2, e = 0.012 / hw;
+        prism4(S, [pt(a0, 0), pt(a1, 0), pt(a1, t), pt(a0, t)], XB + 0.02, XF - 0.02, linC('#a39880'));   // the mortar behind the joints
+        const tk = key ? t + 0.14 : t;
+        prism4(S, [pt(a0 + e, 0), pt(a1 - e, 0), pt(a1 - e, tk), pt(a0 + e, tk)], key ? XB - 0.06 : XB, key ? XF + 0.06 : XF, linC(key ? ST3 : CAS_STONE[i % CAS_STONE.length], 0.97 + rnd() * 0.06));
+        const p0 = pt(a0, t), p1 = pt(a1, t);                                     // the spandrel above it, set back a little
+        prism4(S, [p0, p1, [p1[0], ent], [p0[0], ent]], XB + 0.03, XF - 0.03, linC(CAS_STONE[(i * 3) % CAS_STONE.length], 0.98));
+      }
+      const W = 2 * (hw + pw);
+      // the entablature: architrave, frieze, and a cornice of bed mould, corona and cyma, each projecting further
+      o.push(piece(box(D + 0.22, 0.28, W + 0.1), ST, XC, ent + 0.14, 0), piece(box(D + 0.14, 0.42, W), ST2, XC, ent + 0.49, 0));
+      o.push(piece(box(D + 0.34, 0.08, W + 0.16), ST3, XC, ent + 0.74, 0), piece(box(D + 0.54, 0.14, W + 0.36), ST, XC, ent + 0.85, 0), piece(box(D + 0.64, 0.07, W + 0.46), ST3, XC, ent + 0.955, 0));
+      // the tablet on the frieze over the arch: a stone panel in a moulded frame, its inscription cut in two lines
+      const xt = XF + 0.07, yt = ent + 0.49;
+      o.push(piece(box(0.04, 0.3, 1.36), '#e6ddc6', xt + 0.02, yt, 0));
+      for (const dy of [-0.17, 0.17]) o.push(piece(box(0.07, 0.05, 1.5), '#c6b996', xt + 0.035, yt + dy, 0));
+      for (const dz of [-0.73, 0.73]) o.push(piece(box(0.07, 0.39, 0.05), '#c6b996', xt + 0.035, yt, dz));
+      o.push(piece(box(0.01, 0.2, 1.2), '#d2c7ab', xt + 0.042, yt, 0));        // (fifth round) a plain sunk field in the frame, no letters
+      const top = ent + 0.99, hp = 0.6, hwp = W / 2 + 0.05;                     // the pediment, low, a cartouche in its tympanum
+      prism4(S, [[-hwp, top], [hwp, top], [0, top + hp], [0, top + hp]], XC - D / 2 - 0.08, XC + D / 2 + 0.08, linC(ST3));
+      prism4(S, [[-hwp - 0.14, top - 0.01], [hwp + 0.14, top - 0.01], [0, top + hp + 0.09], [0, top + hp + 0.09]], XC + D / 2 + 0.08, XC + D / 2 + 0.16, linC(ST2));
+      prism4(S, [[-hwp + 0.22, top + 0.06], [hwp - 0.22, top + 0.06], [0, top + hp - 0.1], [0, top + hp - 0.1]], XC + D / 2 + 0.08, XC + D / 2 + 0.17, linC(ST));
+      const cart = cyl(0.19, 0.19, 0.06, 12); cart.scale(1, 1, 0.8);
+      o.push(piece(cart, '#e6ddc6', XC + D / 2 + 0.2, top + 0.24, 0, 0, 0, Math.PI / 2), piece(cyl(0.22, 0.22, 0.03, 12), '#c6b996', XC + D / 2 + 0.17, top + 0.24, 0, 0, 0, Math.PI / 2));
+      for (const s of [-1, 1]) o.push(piece(box(0.44, 0.26, 0.44), ST2, XC, top + 0.13, s * zp0), piece(new T3.SphereGeometry(0.2, 8, 6), ST3, XC, top + 0.46, s * zp0));
+      // the two leaves of the gate, boarded, ledged and braced, hinged at the yard's side of the opening and folded back
+      // against the yard (within the web's fence line; the lesson's company passes through the opening between them)
+      const lh = imp - 0.08, lw = hw - 0.02, PL = ['#5d4630', '#584229', '#634b33', '#563f2a', '#5f4830'];
+      for (const s of [-1, 1]) {
+        const th = 176 * Math.PI / 180, dx = -Math.sin(th), dz = -s * Math.cos(th), ry = Math.atan2(-dz, dx), nx = -dz, nz = dx, hx = XB - 0.2, hz = s * (hw - 0.02);   // behind the pilasters' bases
+        const at = (u, y, nn, g, col) => o.push(piece(g, col, hx + dx * u + nx * nn, y, hz + dz * u + nz * nn, 0, ry, 0));
+        for (let k = 0; k < 5; k++) at(lw * (k + 0.5) / 5, 0.06 + lh / 2, 0, box(lw / 5 - 0.012, lh, 0.07), PL[k]);
+        for (const nn of [-0.05, 0.05]) for (const y of [0.45, 1.5, 2.55]) at(lw / 2, y, nn, box(lw - 0.1, 0.14, 0.04), '#4b3825');
+        for (const y of [0.45, 2.55]) at(lw * 0.36, y, 0.08, box(lw * 0.66, 0.05, 0.012), '#2e2d2c');
+        const P = (u, y, nn) => [hx + dx * u + nx * nn, y, hz + dz * u + nz * nn];
+        o.push(rod(0.045, '#4b3825', P(0.12, 0.55, 0.06), P(lw - 0.12, 1.42, 0.06), 4), rod(0.045, '#4b3825', P(0.12, 1.62, 0.06), P(lw - 0.12, 2.45, 0.06), 4));
+        o.push(rod(0.035, '#2e2d2c', P(-0.02, 0.15, 0), P(-0.02, lh - 0.05, 0), 5));   // the hinge post's pintles
+      }
+      o.push(S.geo());
       return o;
+    },
+    casPlace() { return casPlace(); },
+    // the place's furniture (17 December 2026; target 9e_tut-barracks-yard): a lime tree clipped to a round crown, an
+    // arms rack, a stone trough, a bench, a cooking tripod over the fire
+    lime() {
+      const crown = new T3.IcosahedronGeometry(1.7, 1).toNonIndexed(); crown.scale(1, 0.92, 1);
+      const p = piece(crown, '#8fa95c', 0, 4.0, 0), c = p.attributes.color.array, rnd = seeded(77 + (casLimeN++) * 131);
+      const G = ['#8fa95c', '#86a154', '#98b266', '#7f9a4f', '#a0b86e'].map(h => linC(h));
+      for (let i = 0; i < c.length; i += 9) { const g = G[Math.floor(rnd() * G.length)], y = p.attributes.position.array[i + 1], m = y < 3.6 ? 0.86 : 1; for (let j = 0; j < 9; j += 3) { c[i + j] = g[0] * m; c[i + j + 1] = g[1] * m; c[i + j + 2] = g[2] * m; } }
+      return [p, piece(cyl(0.13, 0.19, 2.6, 7), '#6a5844', 0, 1.3, 0), piece(cyl(0.07, 0.09, 0.9, 5), '#6a5844', 0.25, 2.8, 0.1, 0, 0, -0.45)];
+    },
+    armsRack() {                                                             // two trestles, a rail and a sill; (fifth round) eight muskets on the front, all at one angle
+      const out = [];
+      for (const z of [-1.05, 1.05]) out.push(rod(0.04, WOOD2, [-0.45, 0, z], [0, 1.25, z], 4), rod(0.04, WOOD2, [0.45, 0, z], [0, 1.25, z], 4));
+      out.push(rod(0.035, WOOD, [0, 1.2, -1.12], [0, 1.2, 1.12], 5), rod(0.03, WOOD, [0.47, 0.05, -1.1], [0.47, 0.05, 1.1], 4));
+      const at = f => [0.4 - 0.47 * f, 0.06 + 1.54 * f];                     // a musket from its butt on the ground (f 0) to its muzzle (f 1)
+      for (let k = 0; k < 8; k++) {
+        const z = -0.88 + k * 0.25, p = f => [...at(f), z];
+        out.push(rod(0.04, '#4a2f1c', p(0), p(0.2), 4), rod(0.022, '#5b3b22', p(0.2), p(0.36), 4), rod(0.014, '#8d9095', p(0.36), p(1), 4));   // the walnut butt and stock, the barrel
+        if (k % 3 === 0) { const a = at(0.18), b = at(0.62); out.push(rod(0.008, '#e8e4d8', [a[0] + 0.05, a[1], z], [b[0] + 0.05, b[1], z], 3)); }   // a white sling
+      }
+      return out;
+    },
+    stoneTrough() {                                                          // (fifth round; roads3d.js has its own 'trough' with a pump) a stone trough: a base, four walls 0.1 thick, a coping on the walls only, the water 0.08 below it (sixth round); a post with its spout
+      const T = '#b3aa98', C = '#c4bcaa';
+      return [piece(box(0.7, 0.06, 2.2), '#a49b89', 0, 0.03, 0),
+        ...[-0.3, 0.3].map(x => piece(box(0.1, 0.5, 2.2), T, x, 0.31, 0)), ...[-1.05, 1.05].map(z => piece(box(0.5, 0.5, 0.1), T, 0, 0.31, z)),
+        ...[-0.3, 0.3].map(x => piece(box(0.14, 0.05, 2.24), C, x, 0.585, 0)), ...[-1.05, 1.05].map(z => piece(box(0.46, 0.05, 0.14), C, 0, 0.585, z)),
+        piece(box(0.49, 0.02, 1.99), '#4e6870', 0, 0.52, 0), piece(box(0.24, 0.9, 0.24), '#a49b89', 0, 0.45, 1.25), piece(box(0.05, 0.05, 0.2), PIRON, 0, 0.72, 1.06)];
+    },
+    bench() { return [piece(box(0.36, 0.06, 1.9), '#8d6b47', 0, 0.45, 0), ...[-0.72, 0.72].map(z => piece(box(0.3, 0.42, 0.07), WOOD2, 0, 0.21, z)), piece(box(0.06, 0.07, 1.37), WOOD2, 0, 0.14, 0)]; },   // (fifth round) a stretcher between the legs
+    tripod() {                                                               // three poles tied at the top, a chain and a pot over the fire
+      const out = [], H = 1.65;
+      for (let k = 0; k < 3; k++) { const a = k * TAU / 3 + 0.3; out.push(rod(0.03, WOOD2, [Math.cos(a) * 0.85, 0, Math.sin(a) * 0.85], [0, H, 0])); }
+      const pot = new T3.SphereGeometry(0.26, 8, 5, 0, TAU, Math.PI * 0.25, Math.PI * 0.75); pot.scale(1, 0.85, 1);
+      out.push(rod(0.008, IRON, [0, H, 0], [0, 0.78, 0], 3), piece(pot, '#2b2b2e', 0, 0.62, 0), piece(cyl(0.2, 0.2, 0.03, 8), '#3a3a3a', 0, 0.82, 0));
+      return out;
+    },
+    // (17 December 2026, fourth round; owner: «no m'agrada que hi hagin tendes al mig de la plaça, no té sentit») the
+    // intendance's wagons that stand in the web's tents' places in lesson 1 (each inside its tent's obstacle box,
+    // 4.55 x 2.5 m: everything within x ±2.2, z ±1.2), and the place's furniture: a field gun and its limber, a fountain.
+    // A wagon's pole is its -x (the box's outer side), its tail +x (the corridor's side). kind 0: a covered wagon, a
+    // canvas tilt over the bed; 1: a closed box wagon of the army; 2: an open wagon with barrels, sacks and a crate.
+    // (Fifth round, target 9e_tut-wagons-guns-closeup) spoked wheels, the front ones smaller; a single pole on a forked
+    // prop and a splinter bar; iron straps; the tilt over five hoops, sagging between them, drawn in at its ends and open
+    // at the tail; the box wagon framed, with iron corners, two rear doors on hinges and the service's plate.
+    fourgon(kind = 0) {
+      const out = [], S = new Skin(), OL3 = '#3d4530', WW = kind === 1 ? POLIVE : '#6b5236', OL = kind === 1 ? POLIVE : '#6b5236', OL2 = kind === 1 ? '#454f36' : '#57422b', SEAM = kind === 1 ? OL3 : '#4a3825';
+      // (sixth round) kinds 0 and 2 in weathered wood, the box wagon in the army's olive; both faces of every felloe, the far wheel's inner face being seen under the bed
+      out.push(piece(box(2.9, 0.14, 1.36), OL2, 0.55, 0.98, 0));                             // the bed
+      for (const z of [-0.42, 0.42]) out.push(piece(box(3.0, 0.1, 0.1), PIRON, 0.5, 0.86, z)); // the frame's rails
+      for (const [wx, r, ns] of [[1.45, 0.62, 10], [-0.45, 0.5, 8]]) {                       // the wheels and their axles
+        for (const sz of [-1, 1]) wheel(S, wx, r, sz * 0.8, r, ns, sz, WW, true);
+        out.push(piece(box(0.12, 0.12, 1.5), PIRON, wx, r, 0));
+      }
+      out.push(rod(0.05, WOOD2, [-0.55, 0.6, 0], [-2.15, 0.36, 0], 5), piece(box(0.08, 0.08, 1.1), WOOD2, -1.05, 0.56, 0));   // the pole, the splinter bar
+      for (const s of [-1, 1]) out.push(rod(0.025, WOOD2, [-1.95, 0, s * 0.14], [-1.95, 0.35, 0], 3));                      // the pole's forked prop
+      if (kind === 1) {                                                                     // the closed box wagon
+        const x0 = -0.75, x1 = 1.95, yb = 1.05, yt = 2.17, zs = 0.68;
+        out.push(piece(box(x1 - x0, yt - yb, 2 * zs), OL, (x0 + x1) / 2, (yb + yt) / 2, 0));
+        const rf = new T3.CylinderGeometry(0.74, 0.74, x1 - x0 + 0.12, 6, 1, false, 0, Math.PI); rf.rotateZ(Math.PI / 2); rf.scale(1, 0.34, 1);
+        out.push(piece(rf, OL3, (x0 + x1) / 2, yt, 0));                                     // the roof, overhanging 0.06
+        for (const sg of [-1, 1]) {
+          const z = sg * zs, n = [0, 0, sg], F = (x, y) => [x, y, z];
+          for (const y of [yb + 0.05, yt - 0.05]) strip(S, F(x0, y), F(x1, y), 0.07, 0.04, n, OL3);
+          for (const x of [x0 + 0.04, 0.6, x1 - 0.04]) strip(S, F(x, yb + 0.085), F(x, yt - 0.085), 0.07, 0.04, n, OL3);
+          strip(S, F(0.66, yb + 0.1), F(x1 - 0.1, yt - 0.1), 0.06, 0.04, n, OL3);           // the brace of the back panel
+          for (const [x, y] of [[x0 + 0.04, yb + 0.14], [x0 + 0.04, yt - 0.14], [x1 - 0.04, yb + 0.14], [x1 - 0.04, yt - 0.14]]) plate(S, [x, y, z + sg * 0.043], [0.05, 0, 0], [0, 0.12, 0], n, PIRON);
+          plate(S, [-0.06, 1.72, z + sg * 0.003], [0.36, 0, 0], [0, 0.13, 0], n, PIRON);    // the service's plate, its lettering as one long stroke over a short one
+          for (const [dx, dy, w] of [[0, 0.04, 0.46], [-0.11, -0.04, 0.22]]) plate(S, [-0.06 + dx, 1.72 + dy, z + sg * 0.005], [w / 2, 0, 0], [0, 0.017, 0], n, '#cfc6ab');
+        }
+        const nx = [1, 0, 0], R = (y, z) => [x1, y, z];                                     // the two rear doors
+        for (const y of [yb + 0.05, yt - 0.05]) strip(S, R(y, -zs), R(y, zs), 0.07, 0.04, nx, OL3);
+        for (const z of [-zs + 0.04, 0, zs - 0.04]) strip(S, R(yb + 0.085, z), R(yt - 0.085, z), z ? 0.07 : 0.03, 0.04, nx, OL3);
+        for (const s of [-1, 1]) for (const y of [1.32, 1.9]) plate(S, [x1 + 0.004, y, s * 0.48], [0, 0, 0.16], [0, 0.026, 0], nx, PIRON);   // the hinges
+        for (const s of [-1, 1]) plate(S, [x1 + 0.005, 1.62, s * 0.07], [0, 0, 0.018], [0, 0.07, 0], nx, PIRON);                         // the handles
+        out.push(piece(box(0.4, 0.1, 1.2), WOOD2, -0.95, 1.45, 0), piece(box(0.06, 0.35, 1.2), OL2, -1.12, 1.27, 0), piece(box(0.36, 0.04, 1.1), WOOD2, -1.36, 1.0, 0, 0, 0, 0.35));   // the driver's seat, its footboard
+      } else {
+        for (const sz of [-0.66, 0.66]) out.push(piece(box(2.9, 0.38, 0.06), OL, 0.55, 1.24, sz));
+        out.push(piece(box(0.06, 0.38, 1.36), OL, 1.98, 1.24, 0), piece(box(0.06, 0.38, 1.36), OL, -0.88, 1.24, 0));
+        for (const sg of [-1, 1]) {
+          const zf = sg * 0.693;
+          plate(S, [0.55, 1.24, zf], [1.45, 0, 0], [0, 0.007, 0], [0, 0, sg], SEAM);         // the seam between the planks
+          for (const x of [-0.25, 0.55, 1.35]) plate(S, [x, 1.24, zf + sg * 0.003], [0.025, 0, 0], [0, 0.19, 0], [0, 0, sg], PIRON);   // the iron straps
+        }
+        if (kind === 0) {                                                                   // the tilt
+          const C = linC('#cfc6ab'), HP = linC('#a89f86'), DK = linC('#2a2420'), y0 = 1.36, hz = 0.74, hy = 1.05, M = 6;
+          const hoops = [-0.85, -0.15, 0.55, 1.25, 1.95], st = [[-1.1, 0.8]];               // stations along the tilt [x, size, a hoop]
+          hoops.forEach((h, i) => { if (i) st.push([(hoops[i - 1] + h) / 2, 0.97]); st.push([h - 0.035, 1.03], [h + 0.035, 1.03, 1]); });
+          st.push([2.2, 0.8]);
+          const pt = (x, s, m) => { const t = Math.PI * m / M, e = s > 0.9 ? 1 + (s - 1) * Math.sin(t) : s; return [x, y0 + hy * s * Math.sin(t), hz * e * Math.cos(t)]; };   // (sixth round) the hoops and the sag above the hem only: the hem runs straight outside the planks
+          for (let i = 1; i < st.length; i++) for (let m = 0; m < M; m++) {
+            const tm = Math.PI * (m + 0.5) / M, [xa, sa] = st[i - 1], [xb, sb, hp] = st[i];
+            S.quad(pt(xa, sa, m), pt(xb, sb, m), pt(xb, sb, m + 1), pt(xa, sa, m + 1), [0, Math.sin(tm) / hy, Math.cos(tm) / hz], hp ? HP : C);
+          }
+          const cf = [-1.13, y0 + 0.35, 0];                                                 // the front, closed
+          for (let m = 0; m < M; m++) S.tri(cf, pt(-1.1, 0.8, m), pt(-1.1, 0.8, m + 1), [-1, 0, 0], C);
+          S.tri(cf, pt(-1.1, 0.8, M), pt(-1.1, 0.8, 0), [-1, 0, 0], C);
+          const yc = y0 + 0.3, inr = m => { const p = pt(2.2, 0.8, m); return [2.2, yc + (p[1] - yc) * 0.6, p[2] * 0.6]; };   // the tail, a dark oval opening
+          for (let m = 0; m < M; m++) { S.quad(pt(2.2, 0.8, m), pt(2.2, 0.8, m + 1), inr(m + 1), inr(m), [1, 0, 0], C); S.tri([2.2, yc, 0], inr(m), inr(m + 1), [1, 0, 0], DK); }
+          S.quad(pt(2.2, 0.8, M), pt(2.2, 0.8, 0), inr(0), inr(M), [1, 0, 0], C); S.tri([2.2, yc, 0], inr(M), inr(0), [1, 0, 0], DK);
+        } else {                                                                            // the open wagon's load: two barrels, sacks tied at the neck, a crate
+          keg(S, 1.4, 1.05, -0.3); keg(S, 1.4, 1.05, 0.32);
+          for (const [x, y, z, ry, rz, c] of [[0.6, 1.17, 0.3, 0.2, 0, '#c4b08a'], [-0.08, 1.17, 0.32, -0.15, 0, '#bba680'], [0.95, 1.36, -0.02, 0.1, 0.6, '#c9b690']]) {   // (sixth round) soft sacks: two in the bed, one leaning on the barrels
+            const g = new T3.IcosahedronGeometry(0.3, 1); g.scale(1.1, 0.5, 0.7); out.push(piece(g, c, x, y, z, 0, ry, rz));
+          }
+          out.push(piece(box(0.6, 0.45, 0.55), '#b08a58', -0.35, 1.28, -0.3), piece(box(0.62, 0.04, 0.57), '#9a7648', -0.35, 1.5, -0.3));
+        }
+      }
+      out.push(S.geo());
+      return out;
+    },
+    fourgonBox() { return P.fourgon(1); },
+    fieldGun() {                                                             // (fifth round) a field gun, its muzzle +x: olive carriage with black straps, a bronze barrel
+      const out = [], S = new Skin(), OL = '#55603f', BK = '#1d1c1a', a = 0.27, k = 0.062;
+      for (const sz of [-1, 1]) wheel(S, 0, 0.68, sz * 0.72, 0.68, 12, sz, OL, true);
+      out.push(piece(box(0.14, 0.13, 1.5), PIRON, 0, 0.68, 0));                              // the axle tree
+      for (const sz of [-1, 1]) {                                                           // the cheeks, flat planks from the axle (top 1.0) to the trail on the ground, closing in
+        out.push(piece(box(2.6, 0.32, 0.09), OL, -0.86, 0.5, sz * 0.185, 0, -sz * k, a));     // (sixth round) closing to 0.12 apart at the trail
+        for (const t of [1.05, 0.05, -0.95]) out.push(piece(box(0.05, 0.34, 0.11), BK, -0.86 + t * Math.cos(a), 0.5 + t * Math.sin(a), sz * (0.185 + t * k), 0, -sz * k, a));
+        const yT = x => 0.5 + (x + 0.86) * Math.tan(a) + 0.16 / Math.cos(a), zc = x => sz * (0.185 + (x + 0.86) / Math.cos(a) * k);
+        out.push(piece(box(0.3, 0.08, 0.09), OL, -0.42, yT(-0.27) + 0.03, zc(-0.42), 0, -sz * k, 0), piece(box(0.22, 0.08, 0.09), OL, -0.38, yT(-0.27) + 0.11, zc(-0.38), 0, -sz * k, 0));   // the stepped top behind the trunnions
+        out.push(rod(0.012, PIRON, [-1.78, 0.36, sz * 0.15], [-1.78, 0.36, sz * 0.24], 3), rod(0.012, PIRON, [-1.78, 0.36, sz * 0.24], [-1.98, 0.36, sz * 0.24], 3), rod(0.012, PIRON, [-1.98, 0.36, sz * 0.24], [-1.98, 0.36, sz * 0.15], 3));   // a lifting handle at the trail
+      }
+      for (const [x, w] of [[-0.45, 0.4], [-1.5, 0.28]]) out.push(piece(box(0.12, 0.1, w), OL, x, 0.5 + (x + 0.86) * Math.tan(a), 0));   // the transoms
+      const lun = new T3.TorusGeometry(0.07, 0.018, 4, 8); lun.rotateX(Math.PI / 2);
+      out.push(piece(box(0.35, 0.28, 0.36), OL, -1.9, 0.18, 0), piece(box(0.3, 0.04, 0.34), PIRON, -2.02, 0.02, 0), piece(lun, PIRON, -2.14, 0.06, 0));   // the trail block, its plate and the iron lunette
+      out.push(rod(0.022, PIRON, [-0.45, 0.6, 0], [-0.45, 0.86, 0], 5), rod(0.012, PIRON, [-0.45, 0.68, -0.14], [-0.45, 0.68, 0.14], 3)); // the elevating screw
+      const BR = '#9c8550', BR2 = '#75633a', DK = '#2a241a';                                // (sixth round: gun bronze, 12 sides) the barrel: cascabel, base ring, reinforce, chase, muzzle swell
+      lathe(S, [[0, -0.2], [0.065, -0.17, BR], [0.035, -0.1, BR], [0.15, -0.04, BR], [0.185, 0, BR2], [0.185, 0.08, BR2], [0.16, 0.1, BR], [0.15, 0.76, BR], [0.16, 0.8, BR2],
+        [0.14, 0.84, BR2], [0.11, 1.6, BR], [0.115, 1.72, BR], [0.15, 1.78, BR2], [0.15, 1.9, BR2], [0.06, 1.9, DK], [0.045, 1.86, DK], [0, 1.86, DK]], 12, FX(-0.6, 1.02, 0), Math.PI / 12);
+      for (const sz of [-1, 1]) out.push(piece(cyl(0.06, 0.06, 0.12, 8), BR2, 0.1, 1.0, sz * 0.24, Math.PI / 2, 0, 0), piece(box(0.15, 0.03, 0.1), PIRON, 0.1, 1.07, sz * 0.25));   // the trunnions on the cheeks, their capsquares
+      out.push(S.geo());
+      return out;
+    },
+    limber() {                                                               // (fifth round) its limber: the ammunition chest on two wheels, its lid with iron corners, the pole +x and a splinter bar
+      const out = [], S = new Skin(), OL = '#55603f', OL2 = '#454f36';
+      for (const sz of [-1, 1]) wheel(S, 0, 0.62, sz * 0.72, 0.62, 10, sz, OL, true);
+      out.push(piece(box(0.14, 0.13, 1.5), PIRON, 0, 0.62, 0), piece(box(1.5, 0.1, 0.9), OL2, 0.3, 0.73, 0));
+      out.push(piece(box(0.7, 0.5, 1.1), OL, 0, 1.03, 0), piece(box(0.8, 0.07, 1.2), OL2, 0, 1.315, 0));
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) out.push(piece(box(0.12, 0.08, 0.12), PIRON, sx * 0.36, 1.32, sz * 0.56));
+      for (const sz of [-1, 1]) plate(S, [0, 1.0, sz * 0.553], [0.1, 0, 0], [0, 0.02, 0], [0, 0, sz], PIRON);   // the handles
+      out.push(rod(0.05, WOOD2, [0.9, 0.7, 0], [2.45, 0.62, 0], 5), piece(box(0.08, 0.08, 1.1), WOOD2, 1.15, 0.77, 0));   // (sixth round) the pole straight out of the frame, the splinter bar on it
+      for (const s of [-1, 1]) out.push(rod(0.025, WOOD2, [2.25, 0, s * 0.14], [2.25, 0.6, 0], 3));                         // the pole's forked prop
+      out.push(S.geo());
+      return out;
+    },
+    fountain() {                                                             // (fifth round) an octagonal basin as a ring with its water inside, a moulded pillar with four bronze spouts, a bowl, a finial
+      const S = new Skin(), ST = '#c9bea2', ST2 = '#b5aa8e', ST3 = '#ddd3ba', WA = '#4e6870', BZ = '#7a5f34', a8 = Math.PI / 8, F = FY(0, 0, 0);
+      lathe(S, [[2.12, 0], [2.12, 0.12, ST2], [2.0, 0.12, ST2], [2.0, 0.56, ST], [2.06, 0.58, ST3], [2.06, 0.66, ST3], [1.74, 0.66, ST3], [1.78, 0.6, ST2], [1.78, 0.5, ST2], [0, 0.5, WA]], 8, F, a8);
+      lathe(S, [[0.44, 0.5], [0.44, 0.66, ST2], [0.36, 0.72, ST3], [0.31, 0.8, ST], [0.29, 1.62, ST], [0.36, 1.7, ST3], [0.36, 1.8, ST3], [0.3, 1.84, ST2], [0.62, 2.05, ST], [0.66, 2.15, ST3],
+        [0.58, 2.15, ST3], [0.58, 2.09, ST2], [0, 2.09, WA]], 8, F, a8);
+      lathe(S, [[0.1, 2.09], [0.12, 2.2, ST2], [0.07, 2.35, ST], [0.13, 2.45, ST3], [0, 2.6, ST3]], 6, F);
+      const out = [];
+      for (const a of [0, -Math.PI / 2]) {                                                  // (sixth round) two spouts at 1.1 m on the faces towards the drill ground (+x, -z), each jet falling short and steep, a splash ring on the water
+        const c = Math.cos(a), s = Math.sin(a), P3 = (r, y) => [c * r, y, s * r];
+        out.push(piece(box(0.06, 0.14, 0.14), BZ, c * 0.3, 1.12, s * 0.3, 0, -a, 0), rod(0.035, BZ, P3(0.3, 1.12), P3(0.5, 1.08), 5));
+        const J = [[0.5, 1.08], [0.62, 1.01], [0.71, 0.82], [0.75, 0.55]];
+        for (let j = 1; j < J.length; j++) out.push(rod(0.018, '#e6f0f2', P3(...J[j - 1]), P3(...J[j]), 4));
+        out.push(piece(cyl(0.13, 0.15, 0.03, 8), '#eef3f3', c * 0.75, 0.51, s * 0.75));
+      }
+      out.push(S.geo());
+      return out;
     },
     govHouse() {
       const o = [piece(box(9, 8, 14), WALL2, 0, 4, 0), piece((() => { const g = prism(14.4, 9.6, 3.6); g.rotateY(Math.PI / 2); return g; })(), TILE, 0, 8, 0)];
@@ -756,18 +1370,44 @@
       o.push(piece(box(0.2, 2.2, 1.3), '#3d2f22', 3.56, 1.1, 0), piece(box(0.12, 0.25, 0.5), WIN, 3.56, 3.3, -2.5), piece(box(0.12, 0.25, 0.5), WIN, 3.56, 3.3, 2.5));
       return o;
     },
-    well() {
-      return [piece(cyl(1.0, 1.05, 0.9, 12), '#b3a78c', 0, 0.45, 0), piece(cyl(0.78, 0.78, 0.05, 12), '#2f3a3e', 0, 0.88, 0),
-        rod(0.07, WOOD2, [0, 0, -0.95], [0, 2.3, -0.95]), rod(0.07, WOOD2, [0, 0, 0.95], [0, 2.3, 0.95]), rod(0.05, WOOD2, [0, 1.9, -1.0], [0, 1.9, 1.0]),
-        piece(prism(0.9, 2.6, 0.7), TILE, 0, 2.3, 0, 0, Math.PI / 2, 0), piece(cyl(0.18, 0.15, 0.3, 8), WOOD, 0.1, 1.45, 0)];
-    },
-    flagpole() {
-      const o = [piece(box(1.2, 0.4, 1.2), '#b3a78c', 0, 0.2, 0), rod(0.08, '#efe8d8', [0, 0.4, 0], [0, 12, 0], 6), piece(new T3.SphereGeometry(0.14, 6, 4), '#c9a44a', 0, 12.1, 0)];
-      [['#1f3a78', 0.5], ['#f4f1e8', 1.5], ['#b0392e', 2.5]].forEach(([c, x]) => o.push(piece(box(1.0, 2.1, 0.03), c, 0, 10.85, x)));
+    well() {                                                                 // (fifth round) a stone well with a windlass, its crank, the rope and its bucket, a slate roof with eaves
+      const o = [piece(cyl(1.0, 1.05, 0.9, 12), '#b3a78c', 0, 0.45, 0), piece(cyl(1.04, 1.04, 0.08, 12), '#c6bb9f', 0, 0.94, 0), piece(cyl(0.8, 0.8, 0.05, 12), '#2f3a3e', 0, 0.99, 0)];
+      o.push(rod(0.07, WOOD2, [0, 0.5, -0.95], [0, 2.35, -0.95], 5), rod(0.07, WOOD2, [0, 0.5, 0.95], [0, 2.35, 0.95], 5));
+      o.push(piece(cyl(0.11, 0.11, 1.8, 8), WOOD, 0, 1.6, 0, Math.PI / 2, 0, 0), ...[-0.6, 0.6].map(z => piece(cyl(0.12, 0.12, 0.05, 8), PIRON, 0, 1.6, z, Math.PI / 2, 0, 0)));
+      o.push(rod(0.02, PIRON, [0, 1.6, 0.98], [0, 1.6, 1.12], 4), rod(0.02, PIRON, [0, 1.6, 1.12], [0, 1.32, 1.12], 4), rod(0.025, WOOD2, [0, 1.32, 1.12], [0, 1.32, 1.3], 4));
+      o.push(rod(0.012, '#9b8a68', [0.11, 1.6, 0.15], [0.11, 1.22, 0.15], 3), piece(cyl(0.15, 0.12, 0.24, 8), WOOD, 0.11, 1.1, 0.15), piece(cyl(0.155, 0.155, 0.03, 8), PIRON, 0.11, 1.19, 0.15));
+      const rf = prism(2.6, 1.6, 0.7); rf.rotateY(Math.PI / 2);
+      o.push(piece(rf, SLATE, 0, 2.35, 0), piece(box(1.5, 0.04, 2.45), WOOD2, 0, 2.33, 0), piece(box(0.08, 0.08, 2.65), '#4f565e', 0, 3.06, 0));
       return o;
     },
-    sentry() { return [piece(box(1.1, 2.3, 1.1), '#d6c8a2', 0, 1.15, 0), piece(prism(1.3, 1.3, 0.55), '#5f6872', 0, 2.3, 0), piece(box(0.06, 1.8, 0.7), '#3a2e22', 0.56, 1.0, 0),
-      piece(box(1.12, 0.3, 1.12), '#2f5a8a', 0, 1.9, 0), piece(box(1.12, 0.3, 1.12), '#b0392e', 0, 1.4, 0)]; },
+    flagpole() {                                                             // (fifth round) a stepped plinth, a tapered staff, a gilt finial, the halyard to its cleat, one tricolour
+      const S = new Skin(), top = 10.5, o = [piece(box(1.4, 0.2, 1.4), '#b3a78c', 0, 0.1, 0), piece(box(1.0, 0.25, 1.0), '#c2b69a', 0, 0.325, 0), piece(cyl(0.2, 0.22, 0.3, 8), '#cfc4a8', 0, 0.6, 0)];
+      o.push(piece(cyl(0.05, 0.09, top - 0.75, 8), '#efe8d8', 0, (top + 0.75) / 2, 0), piece(cyl(0.075, 0.075, 0.07, 8), '#c9a44a', 0, top + 0.03, 0),
+        piece(new T3.SphereGeometry(0.11, 8, 5), '#c9a44a', 0, top + 0.17, 0), piece(new T3.ConeGeometry(0.035, 0.2, 5), '#c9a44a', 0, top + 0.36, 0));
+      o.push(rod(0.008, '#d8d2c2', [0, top - 0.05, 0.09], [0, 1.2, 0.11], 3), piece(box(0.04, 0.16, 0.05), PIRON, 0, 1.2, 0.1));
+      // the flag, 2.25 x 1.5 m, in three upright bands, blue at the hoist, in one plane but for a slight wave, the fly
+      // turned 0.1 rad and drooping a little; both faces
+      const W = 2.25, Hf = 1.5, y1 = top - 0.12, cols = ['#2a3f6e', '#2a3f6e', '#e6e0cf', '#e6e0cf', '#9a3a2e', '#9a3a2e'].map(h => linC(h));
+      const col = j => { const z = 0.1 + W * j / 6; return [0.06 * Math.sin(j * Math.PI / 2) - Math.sin(0.1) * (z - 0.1), z, 0.05 * (j / 6) ** 2]; };
+      for (let j = 0; j < 6; j++) {
+        const [xa, za, da] = col(j), [xb, zb, db] = col(j + 1), l = Math.hypot(xb - xa, zb - za);
+        const q = [[xa, y1 - da, za], [xb, y1 - db, zb], [xb, y1 - Hf - db, zb], [xa, y1 - Hf - da, za]];
+        for (const s of [-1, 1]) S.quad(q[0], q[1], q[2], q[3], [s * (zb - za) / l, 0, -s * (xb - xa) / l], cols[j]);
+      }
+      o.push(S.geo());
+      return o;
+    },
+    sentry() {                                                               // (fifth round) a sentry box open on its front, dark inside with a seat; a plinth; a pyramid roof with eaves and a ball; the tricolour upright on its sides
+      const WL = '#d9d2bf', DK = '#2a2420', o = [piece(box(1.2, 0.1, 1.2), '#b3a78c', 0, 0.05, 0)];
+      o.push(piece(box(0.08, 2.1, 1.0), WL, -0.46, 1.15, 0), ...[-1, 1].map(s => piece(box(1.0, 2.1, 0.08), WL, 0, 1.15, s * 0.46)), piece(box(0.1, 0.26, 1.0), WL, 0.46, 2.07, 0));
+      o.push(piece(box(0.02, 1.9, 0.84), DK, -0.41, 1.1, 0), ...[-1, 1].map(s => piece(box(0.86, 1.9, 0.02), DK, -0.02, 1.1, s * 0.41)), piece(box(0.84, 0.02, 0.84), DK, 0, 0.11, 0));
+      o.push(piece(box(0.3, 0.05, 0.82), WOOD, -0.25, 0.55, 0), ...[-1, 1].map(s => piece(box(0.26, 0.04, 0.04), WOOD2, -0.25, 0.51, s * 0.38)));   // the seat on two cleats
+      for (const s of [-1, 1]) o.push(piece(box(0.3, 1.94, 0.012), '#2f4a6e', 0.33, 1.15, s * 0.506), piece(box(0.3, 1.94, 0.012), '#8e3a2e', -0.33, 1.15, s * 0.506));
+      o.push(piece(box(0.012, 0.18, 1.0), '#2f4a6e', 0.516, 2.07, 0), piece(box(0.012, 1.94, 0.08), '#2f4a6e', 0.506, 1.15, 0.46), piece(box(0.012, 1.94, 0.08), '#8e3a2e', 0.506, 1.15, -0.46));   // (sixth round) the front: a blue band over the opening, the posts blue on the left and red on the right
+      o.push(piece(box(1.42, 0.07, 1.42), '#4f565e', 0, 2.235, 0), piece(new T3.ConeGeometry(1.0, 0.52, 4), SLATE, 0, 2.53, 0, 0, Math.PI / 4, 0),
+        piece(cyl(0.03, 0.03, 0.14, 5), '#4f565e', 0, 2.84, 0), piece(new T3.SphereGeometry(0.07, 6, 4), '#c9a44a', 0, 2.95, 0));
+      return o;
+    },
     chapel() {
       const o = [piece(box(8, 5.2, 5), WALL, 0, 2.6, 0), piece(prism(8.3, 5.6, 2.8), SLATE, 0, 5.2, 0), piece(box(0.5, 2.4, 1.6), WALL2, 4.1, 7.0, 0), piece(box(0.14, 1.0, 0.7), WIN, 4.36, 7.1, 0)];
       o.push(piece(box(0.16, 2.4, 1.4), DOORC, 4.04, 1.2, 0), piece(box(0.05, 0.9, 0.08), IRON, 4.3, 8.8, 0), piece(box(0.05, 0.08, 0.5), IRON, 4.3, 9.0, 0));
@@ -806,6 +1446,7 @@
     WIDE = !!(L && L.world);
     items = K.mergeBridges(items);
     const R = seeded(97), RS = seeded(211), parts = [], glow = [];   // RS: the bank stones, apart so the rest keeps its layout
+    K.PLACED = [];
     // the crossings as rectangles along the way (a bridge with its wing walls, a ford with its approaches): no reeds or
     // bank stones on them (roads3d.js runs the way over the deck and down to the water there)
     const crossings = items.filter(it => it._k === 'bridge' || it._k === 'ford').map(it => { const [x, y, ang, o = {}] = it._a;
@@ -890,11 +1531,13 @@
     }
     // walls: dry stone along the web lines (level 1 keeps only its two short south walls, the rest are its tents)
     const camp = isCamp(items);
+    const FW = [];                                                          // the depot's field walls (lessons3d.js country): fieldWalls below
     for (const it of items) if (it._k === 'wall') {
       const pts = it._a[0];
       for (let i = 1; i < pts.length; i++) {
         const a = pts[i - 1], b = pts[i]; if (camp && !(a[1] === 20 && b[1] === 20)) continue;
         const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(d / 0.7)), ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        if (it._a[1] && it._a[1].field) { for (let k = 0; k < n * 5; k++) R(); FW.push([a, b]); continue; }   // (the old blocks' random numbers still drawn)
         // with houses3d.js, a dry-stone wall built as the houses' walls are (V3D_HOUSES.drystoneGeo); the random numbers
         // of the old blocks are still drawn, so that every later item keeps its place
         const HS = window.V3D_HOUSES;
@@ -906,12 +1549,19 @@
     }
     // tents of the web map: troop tents, entrance towards the corridor (away from the web's apse)
     // (with houses3d.js, the tent is built as the houses are: V3D_HOUSES.tentGeo, about 2 000 triangles)
+    // (o.tight: tents pitched in rows too close for their side guy lines, lesson 1's yard: those lines and their pegs
+    // are left out, so that the lines of two rows do not cross; the lines ahead and behind stay)
+    // (o.wagon: lesson 1's tents are drawn as the intendance's wagons, fourth round; the web's obstacle is unchanged)
     for (const it of items) if (it._k === 'tent') { const [x, y, o = {}] = it._a, w = o.w || 2.5, HS = window.V3D_HOUSES;
-      at(HS && HS.tentGeo ? [HS.tentGeo(1.82 * w, w, 1.75, Math.round(x * 13 + y * 7))] : P.troopTent(1.82 * w, w, 1.75), parts, x, y, (o.rot || 0) + Math.PI); }
+      if (o.wagon != null) { const wg = P.fourgon(o.wagon); at(wg, parts, x, y, (o.rot || 0) + Math.PI); placed('wagon', wg, x, y); continue; }
+      const tg = HS && HS.tentGeo ? [HS.tentGeo(1.82 * w, w, 1.75, Math.round(x * 13 + y * 7))] : P.troopTent(1.82 * w, w, 1.75);
+      at(o.tight ? tg.map(g => noSideGuys(g, w / 2, 0.91 * w)) : tg, parts, x, y, (o.rot || 0) + Math.PI); }
     // level 1: the camp
     if (camp) for (const [k, x, y, door] of campProps()) at(P[k](), k === 'flame' ? glow : parts, x, y, door);
     // any level may list props of its own (level.props: [kind, x, y, heading]), e.g. the first interlude's camp and cart
-    for (const [k, x, y, door] of L.props || []) if (P[k]) at(P[k](), k === 'flame' ? glow : parts, x, y, door || 0);
+    for (const [k, x, y, door, foot] of L.props || []) if (P[k]) { const g = P[k](); at(g, k === 'flame' ? glow : parts, x, y, door || 0); placed(k, g, x, y, foot); }
+    // the place's bornes and lantern posts (inside casPlace's mesh), each listed for the checks with its foot on the ground
+    if ((L.props || []).some(p => p[0] === 'casPlace')) for (const [x, z, k] of K.casBornes()) { const r = k === 'lantern' ? 0.31 : 0.3, y0 = hgt(x, z); K.PLACED.push({ k, x, z, base: y0, box: [x - r, z - r, x + r, z + r], foot: null, low: [[x, y0, z]] }); }
     // the open world's boulders (campaign/c1-world.js): on the Ardennes heights, by the walls, in the fields
     { const RK = L && (L.rocks || (L.world && window.WALK_OPEN && WALK_OPEN.mon1 && WALK_OPEN.mon1.rocks)); if (RK) { const RR = seeded(401); for (const [x, y, sz] of RK) if (!(window.V3D_FORT && V3D_FORT.covers(x, y, L))) parts.push(bankRock(RR, x, y, sz)); } }   // the walk's own (the depot's escarpment)
     if (L && L.vauban) fortress(L.vauban, parts);                           // the depot's fortress of Longwy-Haut
@@ -919,16 +1569,101 @@
     buildMarsh(items, root, parts);
     // a large map: one mesh per 96 m cell (V3D_PERF, perf3d.js), so that each is culled on its own; it was one mesh of
     // the whole open world (about 2.6 million triangles, drawn in every pass of every frame)
+    if (FW.length) root.add(fieldWalls(FW));
     if (parts.length && L && L.world && window.V3D_PERF) root.add(V3D_PERF.chunk.parts(parts, merge, MAT, { name: 'country-props', cell: 96 }));
     else if (parts.length) { const m = new T3.Mesh(merge(parts), MAT); m.castShadow = m.receiveShadow = true; root.add(m); }
     if (glow.length) root.add(new T3.Mesh(merge(glow), GLOW));
   };
 
+  // ---------- the depot's field walls (reviewer, 17 December 2026: «dry-stone walls, not ranch fences») ----------
+  // The patchwork of lessons3d.js country() closes most of its parcels with low dry-stone walls of the Lorraine limestone.
+  // The houses' wall (V3D_HOUSES.drystoneGeo) costs some 300 triangles a metre, so these are built more simply, some 50
+  // triangles a metre: three courses of stones, each stone a face on either side standing a little proud of or back
+  // from its neighbours (the dark core behind shows as the joints), the wall battered (0.62 m thick at the foot, 0.46 at
+  // the top), and a coping of rough stones on edge. Every stone stands on the ground under its own middle, so a wall
+  // follows the relief instead of floating over a hollow; its foot goes 0.25 m into the ground. Merged into one mesh per
+  // 96 m cell, in two: the stones within some 90 m of the camera (they cast their shadows), and beyond it a plain wall of
+  // the same shape and tones (no shadow), drawn up to the drawing distance (V3D_PERF), by its own stream under the
+  // world's culling.
+  const FW_PAL = ['#b9ae97', '#a89e88', '#c4baa3', '#9d9583', '#b1a58c', '#a7a08f', '#bdb39b'].map(h => new T3.Color(h));
+  const FW_CORE = new T3.Color('#4f4a42'), FW_MOSS = new T3.Color('#7d8456'), FW_COP = ['#9c9786', '#8f8b7c', '#a8a291'].map(h => new T3.Color(h));
+  function fieldWalls(runs) {
+    const R = seeded(1777), CELL = 96, NEARW = 90, cells = new Map(), _c = new T3.Color();
+    const cellOf = (x, z) => { const k = Math.floor(x / CELL) + ',' + Math.floor(z / CELL); let q = cells.get(k); if (!q) cells.set(k, q = { x: (Math.floor(x / CELL) + 0.5) * CELL, z: (Math.floor(z / CELL) + 0.5) * CELL, P: [], C: [], FP: [], FC: [] }); return q; };
+    for (const [a0, b0] of runs) {
+      const dx0 = b0[0] - a0[0], dz0 = b0[1] - a0[1], L0 = Math.hypot(dx0, dz0); if (L0 < 0.5) continue;
+      const ux = dx0 / L0, uz = dz0 / L0, nx = -uz, nz = ux, ext = 0.2, L = L0 + 2 * ext, ox = a0[0] - ux * ext, oz = a0[1] - uz * ext;
+      const Q = cellOf(ox + ux * L / 2, oz + uz * L / 2), P = Q.P, C = Q.C;
+      const tri = (p, q, r, c) => { P.push(...p, ...q, ...r); for (let k = 0; k < 3; k++) C.push(c.r, c.g, c.b); };
+      const quad = (p, q, r, t, c) => { tri(p, q, r, c); tri(p, r, t, c); };
+      const W = (u, side, off, y) => [ox + ux * u + nx * side * off, y, oz + uz * u + nz * side * off];   // a point u along, off out on a side
+      const g = u => hgt(ox + ux * u, oz + uz * u);
+      const ROWS = [[0, 0.27], [0.27, 0.52], [0.52, 0.72]], th = y => 0.31 - y * 0.11, HT = 0.72;
+      // the core (the mortar-dark joints between the stones), along the wall in steps of 2 m, both faces and the top
+      const ns = Math.max(1, Math.ceil(L / 2));
+      for (let i = 0; i < ns; i++) {
+        const u0 = i / ns * L, u1 = (i + 1) / ns * L, g0 = g(u0), g1 = g(u1);
+        for (const s of [1, -1]) { const p = W(u0, s, th(0) - 0.035, g0 - 0.25), q = W(u1, s, th(0) - 0.035, g1 - 0.25), r = W(u1, s, th(HT) - 0.035, g1 + HT), t = W(u0, s, th(HT) - 0.035, g0 + HT); s > 0 ? quad(p, q, r, t, FW_CORE) : quad(q, p, t, r, FW_CORE); }
+        // the far wall (beyond some 90 m): the same battered wall as plain faces of 2 m in the stones' tones, with its coping
+        // as a ridge (eight triangles in 2 m, against some hundred)
+        const c = _c.copy(FW_PAL[Math.floor(R() * FW_PAL.length)]).multiplyScalar(0.92 + R() * 0.12), cc = FW_COP[i % 3], H2 = HT + 0.14;
+        const fq = (p, q, r, t, k) => { Q.FP.push(...p, ...q, ...r, ...p, ...r, ...t); for (let j = 0; j < 6; j++) Q.FC.push(k.r, k.g, k.b); };
+        for (const s of [1, -1]) { const p = W(u0, s, th(0), g0 - 0.25), q = W(u1, s, th(0), g1 - 0.25), r = W(u1, s, th(HT), g1 + HT), t = W(u0, s, th(HT), g0 + HT); s > 0 ? fq(p, q, r, t, c) : fq(q, p, t, r, c.clone().multiplyScalar(0.94));
+          const a = W(u0, s, th(HT), g0 + HT), b = W(u1, s, th(HT), g1 + HT), b2 = W(u1, 0, 0, g1 + H2), a2 = W(u0, 0, 0, g0 + H2); s > 0 ? fq(a, b, b2, a2, cc) : fq(b, a, a2, b2, cc); }
+      }
+      // the courses: stones of 0.35 to 0.8 m, each course starting at another place
+      for (const [y0, y1] of ROWS) {
+        let u = y0 > 0 ? R() * 0.35 : 0;
+        while (u < L - 0.05) {
+          const len = Math.min(L - u, 0.35 + R() * 0.45), um = u + len / 2, gm = g(um), base = y0 === 0 ? Math.min(g(u), g(u + len)) - gm - 0.25 : y0;
+          const c = _c.copy(FW_PAL[Math.floor(R() * FW_PAL.length)]).multiplyScalar(0.9 + R() * 0.18);
+          if (y0 === 0 && R() < 0.3) c.lerp(FW_MOSS, 0.35);
+          for (const s of [1, -1]) {
+            const pr = (R() - 0.35) * 0.05, ob = th(y0) + pr, ot = th(y1) + pr * 0.6, yb = gm + base + 0.01, yt = gm + y1 - 0.012, ua = u + 0.012, ub = u + len - 0.012;
+            const cc = c.clone().multiplyScalar(0.94 + R() * 0.1);
+            const p = W(ua, s, ob, yb), q = W(ub, s, ob, yb), r = W(ub, s, ot, yt), t = W(ua, s, ot, yt);
+            s > 0 ? quad(p, q, r, t, cc) : quad(q, p, t, r, cc);
+          }
+          u += len;
+        }
+      }
+      // the ends of the run, and the coping: rough stones on edge, 0.14 to 0.26 m long, leaning a little
+      for (const [ue, sgn] of [[0, -1], [L, 1]]) { const ge = g(ue), p = W(ue, 1, th(0), ge - 0.25), q = W(ue, -1, th(0), ge - 0.25), r = W(ue, -1, th(HT), ge + HT), t = W(ue, 1, th(HT), ge + HT); sgn > 0 ? quad(p, q, r, t, FW_PAL[3]) : quad(q, p, t, r, FW_PAL[3]); }
+      let u = 0.02;
+      while (u < L - 0.06) {
+        const w = Math.min(L - 0.02 - u, 0.14 + R() * 0.12), gm = g(u + w / 2), h = 0.13 + R() * 0.09, lean = (R() - 0.5) * 0.06, t0 = th(HT) + 0.02, t1 = t0 - 0.05;
+        const c = _c.copy(FW_COP[Math.floor(R() * 3)]).multiplyScalar(0.9 + R() * 0.2), y0 = gm + HT - 0.03, y1 = gm + HT + h;
+        const a = W(u, 1, t0, y0), b = W(u + w, 1, t0, y0), bt = W(u + w + lean, 1, t1, y1), at2 = W(u + lean, 1, t1, y1);
+        const a2 = W(u, -1, t0, y0), b2 = W(u + w, -1, t0, y0), bt2 = W(u + w + lean, -1, t1, y1), at3 = W(u + lean, -1, t1, y1);
+        quad(a, b, bt, at2, c.clone().multiplyScalar(1.0)); quad(b2, a2, at3, bt2, c.clone().multiplyScalar(0.95));
+        quad(at2, bt, bt2, at3, c.clone().multiplyScalar(1.08));                                     // the top
+        quad(a2, a, at2, at3, c.clone().multiplyScalar(0.84)); quad(b, b2, bt2, bt, c.clone().multiplyScalar(0.84));   // the two ends
+        u += w + 0.012 + R() * 0.02;
+      }
+    }
+    const top = new T3.Group(), inner = new T3.Group(); top.name = 'field-walls'; top.add(inner);
+    let tris = 0;
+    const mk = (P, C, nm) => { const geo = new T3.BufferGeometry(); geo.setAttribute('position', new T3.Float32BufferAttribute(P, 3)); geo.setAttribute('color', new T3.Float32BufferAttribute(C, 3)); geo.computeVertexNormals(); geo.computeBoundingSphere();
+      const m = new T3.Mesh(geo, MAT); m.name = nm; m.receiveShadow = true; return m; };
+    let ftris = 0;   // a cell's walls are merged in one mesh, named as V3D_PERF's merged chunks ('chunk-cell'): its box is no solid object
+    for (const q of cells.values()) {
+      const n = mk(q.P, q.C, 'field-walls-chunk-cell'), f = mk(q.FP, q.FC, 'field-walls-far'); n.castShadow = true; f.castShadow = false; f.visible = false;
+      n.userData.at = f.userData.at = [q.x, q.z]; n.userData.far = f; inner.add(n, f); tris += q.P.length / 9; ftris += q.FP.length / 9;
+    }
+    K.fieldWallStats = { runs: runs.length, cells: cells.size, triangles: tris, far: ftris };
+    if (window.V3D_PERF) { const name = 'field-walls'; V3D_PERF.stream.add(name, (x, z) => {
+      const Wd = top.parent; if (!Wd || !Wd.parent) { V3D_PERF.stream.remove(name); return; }
+      const cam = window.V3D_VIEW && V3D_VIEW.cam3, cx = cam ? cam.position.x - Wd.position.x : x, cz = cam ? cam.position.z - Wd.position.z : z, far = V3D_PERF.budget().far + 40;
+      for (const m of inner.children) { const f = m.userData.far; if (!f) continue; const d = Math.hypot(m.userData.at[0] - cx, m.userData.at[1] - cz) - CELL * 0.71; m.visible = d < NEARW; f.visible = d >= NEARW && d < far; }
+    }, 0); }
+    return top;
+  }
+
   // ---------- things that move (the walking interludes): mills and animals ----------
   // level.mills: [{ k: 'wind' | 'water', x, y, h }] (h: the way the sails or the wheel face); level.animals: [{ k: 'cow' |
   // 'sheep' | 'hen', x, y, h, r }] grazing round where they stand (r: how far they wander). Built with the level, turned
   // by K.tick every frame; they never come near the road (the level places them in the fields).
-  const LIVE = { mills: [], beasts: [] };
+  const LIVE = { mills: [], beasts: [], coats: [] };
   const mesh = (parts) => { const m = new T3.Mesh(merge(parts), MAT); m.castShadow = m.receiveShadow = true; return m; };
   function windmill() {                                                    // a post mill: trestle, the wooden body on its post, four sails
     const G = new T3.Group(), body = [], sail = [];
@@ -970,25 +1705,25 @@
       for (const [lx, lz] of [[0.6, 0.24], [0.6, -0.24], [-0.6, 0.24], [-0.6, -0.24]]) body.push(piece(box(0.16, 0.7, 0.16), c, lx, 0.35, lz), piece(box(0.17, 0.1, 0.17), '#2a2420', lx, 0.05, lz));
       body.push(rod(0.03, c, [-0.78, 1.25, 0], [-0.86, 0.55, 0], 4));
       const head = [piece(box(0.5, 0.4, 0.36), c, 0.28, 0, 0), piece(box(0.16, 0.24, 0.3), '#d8b0a0', 0.55, -0.08, 0), rod(0.025, '#e9e2cf', [0.18, 0.18, 0.16], [0.24, 0.32, 0.3], 3), rod(0.025, '#e9e2cf', [0.18, 0.18, -0.16], [0.24, 0.32, -0.3], 3)];
-      return { body, head, neck: [0.72, 1.2, 0], speed: 0.35 };
+      return { body, head, neck: [0.72, 1.2, 0], speed: 0.35, key: c + p };
     },
     sheep(R) {
       const wool = R() < 0.85 ? '#ece6d6' : '#3b3430', body = [], g = new T3.IcosahedronGeometry(0.5, 0); g.scale(1.25, 0.8, 0.85);
       body.push(piece(g, wool, 0, 0.66, 0));
       for (const [lx, lz] of [[0.32, 0.17], [0.32, -0.17], [-0.32, 0.17], [-0.32, -0.17]]) body.push(piece(box(0.09, 0.45, 0.09), '#2e2a28', lx, 0.22, lz));
       const head = [piece(box(0.3, 0.24, 0.2), '#2e2a28', 0.14, 0, 0), piece(box(0.06, 0.1, 0.16), '#2e2a28', 0.02, 0.08, 0.13), piece(box(0.06, 0.1, 0.16), '#2e2a28', 0.02, 0.08, -0.13)];
-      return { body, head, neck: [0.55, 0.78, 0], speed: 0.4 };
+      return { body, head, neck: [0.55, 0.78, 0], speed: 0.4, key: wool };
     },
     hen(R) {
       const c = R() < 0.5 ? '#f1ece0' : R() < 0.5 ? '#a8602c' : '#3a2a22', body = [], g = new T3.IcosahedronGeometry(0.17, 0); g.scale(1.25, 1, 0.9);
       body.push(piece(g, c, 0, 0.3, 0), piece(box(0.1, 0.14, 0.12), c, -0.2, 0.4, 0, 0, 0, 0.6));
       for (const lz of [0.06, -0.06]) body.push(rod(0.012, '#d9a032', [0, 0.18, lz], [0, 0, lz], 3));
       const head = [piece(box(0.12, 0.13, 0.1), c, 0.05, 0, 0), piece(box(0.07, 0.07, 0.03), '#c8282a', 0.04, 0.09, 0), piece(box(0.06, 0.03, 0.04), '#d9a032', 0.13, -0.01, 0)];
-      return { body, head, neck: [0.17, 0.42, 0], speed: 0.5 };
+      return { body, head, neck: [0.17, 0.42, 0], speed: 0.5, key: c };
     }
   };
   K.live = function (L, root) {
-    LIVE.mills = []; LIVE.beasts = [];
+    LIVE.mills = []; LIVE.beasts = []; LIVE.coats = [];
     for (const m of L.mills || []) {
       const wm = m.k === 'water' && window.V3D_WATER && V3D_WATER.wants(L) && V3D_WATER.mill ? V3D_WATER.mill(m, root) : null;   // by its race on a sunken river (water3d.js)
       if (wm) { LIVE.mills.push(wm); continue; }
@@ -1000,14 +1735,24 @@
           f.position.set((RF() - 0.5) * 2.4, -0.55, (RF() - 0.5) * 1.6); F.add(f); o.foam.push({ f, ph: RF() * TAU, sp: 1.5 + RF() * 1.5 }); }
       }
     }
-    const R = seeded(71);
+    // the beasts (third round of the depot's country, 17 December 2026): one instanced mesh for the bodies and one for the
+    // heads of each kind and coat, so that a hundred and fifty beasts cost a few draw calls (each was two meshes of its
+    // own, with their shadows); K.tick sets their matrices. The random numbers are drawn as before.
+    const R = seeded(71), coats = new Map();
     for (const a of L.animals || []) {
       const b = BEAST[a.k] ? BEAST[a.k](R) : null; if (!b) continue;
-      const G = new T3.Group(), Hd = new T3.Group(); G.add(mesh(b.body)); Hd.position.set(...b.neck); Hd.add(mesh(b.head)); G.add(Hd); root.add(G);
+      const key = a.k + b.key; let V = coats.get(key); if (!V) coats.set(key, V = { b, n: 0 });
       Object.assign(a, { x0: a.x0 ?? a.x, y0: a.y0 ?? a.y, tx: null, wait: R() * 6, gr: R() * 3 });
-      LIVE.beasts.push({ a, G, Hd, sp: b.speed, R });
+      LIVE.beasts.push({ a, V, i: V.n++, neck: b.neck, sp: b.speed, R });
     }
+    for (const V of coats.values()) {
+      // the head turns about the neck, so its instances stand at the neck and not on the ground ('beasts-head')
+      const mk = (parts, nm) => { const m = new T3.InstancedMesh(merge(parts), MAT, V.n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(T3.DynamicDrawUsage); m.name = nm; root.add(m); return m; };
+      V.body = mk(V.b.body, 'beasts'); V.head = mk(V.b.head, 'beasts-head'); V.b = null;
+    }
+    LIVE.coats = [...coats.values()];
   };
+  const _bm = new T3.Matrix4(), _hm = new T3.Matrix4(), _bq = new T3.Quaternion(), _be = new T3.Euler(), _bv = new T3.Vector3(), _bs = new T3.Vector3(1, 1, 1);
   K.tick = function (dt, t) {
     for (const o of LIVE.mills) { if (o.axis === 'z') o.spin.rotation.z += o.rate * dt; else o.spin.rotation.x += o.rate * dt;
       if (o.foam) for (const q of o.foam) { const k = (t * q.sp * 0.25 + q.ph) % 1; q.f.scale.setScalar(0.5 + k * 0.9); q.f.position.y = -0.55 + 0.08 * Math.sin(t * q.sp + q.ph); q.f.material.opacity = 0.85; } }
@@ -1022,7 +1767,7 @@
         if (Math.abs(turn) < 0.4) { const st = Math.min(d, B.sp * dt); a.x += Math.cos(a.h) * st; a.y += Math.sin(a.h) * st; }
         if (d < 0.05) { a.tx = null; a.wait = 3 + R() * 9; }
       }
-      B.G.position.set(a.x, hgt(a.x, a.y), a.y); B.G.rotation.y = -a.h;
+      _bm.compose(_bv.set(a.x, hgt(a.x, a.y), a.y), _bq.setFromAxisAngle(_up, -a.h), _bs); B.V.body.setMatrixAt(B.i, _bm);
       // phase 2 (3 December 2026): when the column passes within 26 m, a cow or a sheep standing still raises its head
       // and turns it towards the men (as far as the neck allows), and goes back to grazing once they have gone by
       const dw = W ? Math.hypot(W.x - a.x, W.y - a.y) : 1e9, look = a.k !== 'hen' && a.wait > 0 && dw < 26;
@@ -1030,8 +1775,10 @@
       const want = look ? Math.max(-1.1, Math.min(1.1, Math.atan2(Math.sin(Math.atan2(W.y - a.y, W.x - a.x) - a.h), Math.cos(Math.atan2(W.y - a.y, W.x - a.x) - a.h)))) : 0;
       B.yaw = (B.yaw || 0) + (want - (B.yaw || 0)) * Math.min(1, dt * 2.5);
       const graze = (a.wait > 0 ? 0.5 + 0.5 * Math.sin(a.gr * (a.k === 'hen' ? 5 : 0.7)) : 0) * (1 - B.lk);   // grazing (pecking): the head goes down while it stands
-      B.Hd.rotation.z = -graze * (a.k === 'hen' ? 1.0 : 0.95) + B.lk * 0.15; B.Hd.rotation.y = -B.yaw;
+      _hm.compose(_bv.set(B.neck[0], B.neck[1], B.neck[2]), _bq.setFromEuler(_be.set(0, -B.yaw, -graze * (a.k === 'hen' ? 1.0 : 0.95) + B.lk * 0.15)), _bs);
+      B.V.head.setMatrixAt(B.i, _hm.premultiply(_bm));
     }
+    for (const V of LIVE.coats || []) { V.body.instanceMatrix.needsUpdate = V.head.instanceMatrix.needsUpdate = true; }
   };
 
   // ---------- copses and woods out in the country ----------

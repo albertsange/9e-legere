@@ -860,7 +860,7 @@
   "k": ": ara ja sé que és «"
  },
  {
-  "k": "Has tocat una tenda: torna-ho a provar"
+  "k": "Has tocat un carro: torna-ho a provar"
  },
  {
   "k": "Has tocat la tanca: torna-ho a provar"
@@ -945,14 +945,14 @@
   "k": "Avançar i recular"
  },
  {
-  "k": "<b>En avant</b> fa caminar la unitat al <b>pas ordinaire</b> fins que dius <b>Halte</b>. <b>En arrière</b> la fa recular a mitjos passos: serveix per corregir una posició, no per fer camí. Surt de la plaça per l'obertura i entra al corredor de tendes sense tocar-les.",
+  "k": "<b>En avant</b> fa caminar la unitat al <b>pas ordinaire</b> fins que dius <b>Halte</b>. <b>En arrière</b> la fa recular a mitjos passos: serveix per corregir una posició, no per fer camí. Surt de la plaça per l'obertura i entra al corredor de carros sense tocar-los.",
   "h": 1
  },
  {
   "k": "fa caminar la unitat al"
  },
  {
-  "k": "la fa recular a mitjos passos: serveix per corregir una posició, no per fer camí. Surt de la plaça per l'obertura i entra al corredor de tendes sense tocar-les."
+  "k": "la fa recular a mitjos passos: serveix per corregir una posició, no per fer camí. Surt de la plaça per l'obertura i entra al corredor de carros sense tocar-los."
  },
  {
   "k": "Mentre camina pots canviar la <b>cadència</b>. L'<b>École du soldat</b> en té tres: <b>pas ordinaire</b> (76 passos per minut), <b>pas accéléré</b> (100) i <b>pas de charge</b> (120). Amb més passos per minut, la unitat cobreix més terreny.",
@@ -997,7 +997,7 @@
   "k": "fa que la columna canviï de rumb: la primera filera gira just on has donat l'ordre i les altres giren pel mateix punt."
  },
  {
-  "k": "Segueix caminant pel corredor. Quan l'<b>últim soldat</b> hagi passat l'<b>última tenda</b> t'avisaré: llavors, a <b>Formacions</b>, prem <b>Par file → gauche</b>.",
+  "k": "Segueix caminant pel corredor. Quan l'<b>últim soldat</b> hagi passat l'<b>últim carro</b> t'avisaré: llavors, a <b>Formacions</b>, prem <b>Par file → gauche</b>.",
   "h": 1
  },
  {
@@ -1043,7 +1043,7 @@
   "k": "perquè tornin el cap al front. Amb la línia ben alineada dins la placeta, el nivell estarà complet."
  },
  {
-  "k": "Surt de la plaça, travessa el corredor de tendes i torna a formar en línia alineada, de cara al sud, dins la placeta marcada."
+  "k": "Surt de la plaça, travessa el corredor de carros i torna a formar en línia alineada, de cara al sud, dins la placeta marcada."
  },
  {
   "k": "Molt bé, chasseur: has sortit de la plaça, has passat el corredor i has tornat a formar i alinear la línia."
@@ -1221,7 +1221,7 @@
   "k": "Sortir de la plaça"
  },
  {
-  "k": "Tutorial: surt d'una plaça tancada, passa un corredor de tendes i torna a formar."
+  "k": "Tutorial: surt d'una plaça tancada, passa un corredor de carros i torna a formar."
  },
  {
   "k": "La porta i la cantonada"
@@ -1467,7 +1467,7 @@
   "k": "hagi passat l'"
  },
  {
-  "k": "última tenda"
+  "k": "últim carro"
  },
  {
   "k": "mig pas"
@@ -1542,7 +1542,7 @@
   "k": "Sortir de la plaça per l'obertura del sud"
  },
  {
-  "k": "Travessar el corredor de tendes sense tocar-les"
+  "k": "Travessar el corredor de carros sense tocar-los"
  },
  {
   "k": "Girar cap a l'est amb el Par file"
@@ -2030,7 +2030,7 @@
   "h": 1
  },
  {
-  "k": "Segueix caminant pel corredor. Quan l'<b>últim soldat</b> hagi passat l'<b>última tenda</b> t'avisaré: llavors, a <b>Girs</b>, prem <b>Par file → gauche</b>.",
+  "k": "Segueix caminant pel corredor. Quan l'<b>últim soldat</b> hagi passat l'<b>últim carro</b> t'avisaré: llavors, a <b>Girs</b>, prem <b>Par file → gauche</b>.",
   "h": 1
  },
  {
@@ -3682,5 +3682,44 @@
  },
  {
   "k": "Hi ha deu lliçons. Les dues primeres es fan a la plaça d'armes; les altres, al camp de maniobres, a la clariana del bosc, a la vall, al camp de tir, als horts, als closos i al gual. Una lliçó guanyada es pot tornar a fer."
+ },
+ {
+  "k": "Has tocat el pou: torna-ho a provar"
+ },
+ {
+  "k": "Has tocat una garita: torna-ho a provar"
+ },
+ {
+  "k": "Has tocat el pal de la bandera: torna-ho a provar"
+ },
+ {
+  "k": "Has tocat la font: torna-ho a provar"
+ },
+ {
+  "k": "Has tocat un canó: torna-ho a provar"
+ },
+ {
+  "k": "Has tocat un avantrè: torna-ho a provar"
+ },
+ {
+  "k": "Has tocat l'abeurador: torna-ho a provar"
+ },
+ {
+  "k": "Has tocat un banc: torna-ho a provar"
+ },
+ {
+  "k": "Has tocat un armer: torna-ho a provar"
+ },
+ {
+  "k": "Has tocat les bótes: torna-ho a provar"
+ },
+ {
+  "k": "Has tocat les caixes: torna-ho a provar"
+ },
+ {
+  "k": "Has tocat la llenya: torna-ho a provar"
+ },
+ {
+  "k": "Has tocat un obstacle: torna-ho a provar"
  }
 ]

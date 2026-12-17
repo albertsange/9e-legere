@@ -250,9 +250,14 @@
   }
 
   // ---------- 3. the facets ----------
-  // a facet's colour: a broad warm or cool patch (some 20 m across), a light or dark facet, a little hue of its own
+  // a facet's colour: a broad warm or cool patch (some 20 m across), a light or dark facet, a little hue of its own; and
+  // (reviewer of the depot, 17 December 2026: «the meadows are one flat yellow-green») larger, soft patches some 60 m
+  // across of lusher, darker and cooler grass and of drier, lighter and warmer grass
   function tint(x, z, r) {
-    const p = vn(x / 21, z / 21, 3) - 0.5, q = vn(x / 7, z / 7, 9) - 0.5, l = 0.9 + 0.1 * r + q * 0.05, w = p * 0.13 + (r - 0.5) * 0.025;
+    // (third round: «the meadows still read flat at eye level»: the patches stronger, a damp hollow darker and cooler, a dry
+    // rise paler and warmer, with a second, smaller patch of some 30 m inside the large ones)
+    const d = sst(0.25, 0.75, vn(x / 62, z / 62, 23)) - 0.5 + (sst(0.3, 0.7, vn(x / 31, z / 31, 29)) - 0.5) * 0.45;
+    const p = vn(x / 21, z / 21, 3) - 0.5, q = vn(x / 7, z / 7, 9) - 0.5, l = 0.9 + 0.1 * r + q * 0.05 + d * 0.3, w = p * 0.13 + d * 0.34 + (r - 0.5) * 0.025;
     return [l * (1 + w), l * (1 + w * 0.25), l * (1 - w * 1.3)];
   }
   // A near tile of the open world, its facets cut in four: each edge's midpoint is shared by the two facets on it (a
@@ -394,7 +399,8 @@
     for (const [x, y] of P) { cx += x; cy += y; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } cx /= P.length; cy /= P.length;
     const u = hs(Math.round(cx * 10), Math.round(cy * 10), 77), u2 = hs(Math.round(cy * 10), Math.round(cx * 10), 78);
     let k = null;
-    if (o.kind === 'meadow') k = (x1 - x0) < 120 && (y1 - y0) < 120 ? 'pasture' : null;   // not the meadow under the whole map
+    if (o.look && LOOK[o.look]) k = o.look;                                   // a field whose data names its look (the depot's patchwork, lessons3d.js)
+    else if (o.kind === 'meadow') k = (x1 - x0) < 120 && (y1 - y0) < 120 ? 'pasture' : null;   // not the meadow under the whole map
     else if (o.kind === 'arable') {
       const BIO = window.V3D_BIOMES, world = BIO && BIO.active(), D = world && window.WALK_OPEN && WALK_OPEN.mon1;
       if (!world) k = CROP_OF[o.crop] || (u < 0.5 ? 'plough' : 'stubble');            // the web game's levels: their own crops

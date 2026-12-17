@@ -20,8 +20,8 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 })();
 </script>
 <script>try { document.documentElement.dataset.theme = localStorage.getItem('web3d.theme') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }</script>   <!-- the theme, before the boot check is drawn (ui.js sets it again) -->
-<script src="fail.js?v=1.11.42"></script>
-<script src="account.js?v=1.11.42"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
+<script src="fail.js?v=1.11.43"></script>
+<script src="account.js?v=1.11.43"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>9e Simulator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -626,7 +626,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.11.42';
+const GAME_VERSION = '1.11.43';
 // The checks' shortcuts in the address (#nivell10, #mon, ?campok, ?awake=…) and the open levels work only on a local
 // copy (owner, 2026-12-16, before the public beta); the published game ignores them.
 window.DEV_HOST = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
@@ -5869,7 +5869,7 @@ function buildLevel1() {
     tents.push({ x: 8.1 - TL / 2, y, rot: Math.PI, x0: 8.1 - TL, x1: 8.1, y0: y - TW / 2, y1: y + TW / 2 });
     tents.push({ x: 11.6 + TL / 2, y, rot: 0, x0: 11.6, x1: 11.6 + TL, y0: y - TW / 2, y1: y + TW / 2 });
   }
-  for (const t of tents) { sc.push(A.tent(t.x, t.y, { w: TW, rot: t.rot })); obs.push({ x0: t.x0, y0: t.y0, x1: t.x1, y1: t.y1, msg: 'Has tocat una tenda: torna-ho a provar' }); }
+  for (const t of tents) { sc.push(A.tent(t.x, t.y, { w: TW, rot: t.rot })); obs.push({ x0: t.x0, y0: t.y0, x1: t.x1, y1: t.y1, msg: 'Has tocat un carro: torna-ho a provar' }); }
   // Plaça tancada per tanques; l'única sortida és l'obertura del sud (cap a la dreta de la unitat)
   const wall = (pts) => { sc.push(A.wall(pts)); for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
     obs.push({ x0: Math.min(x0, x1) - 0.15, y0: Math.min(y0, y1) - 0.15, x1: Math.max(x0, x1) + 0.15, y1: Math.max(y0, y1) + 0.15, msg: 'Has tocat la tanca: torna-ho a provar' }); } };
@@ -5885,7 +5885,7 @@ function buildLevel1() {
   const cx = () => co.members.reduce((a, m) => a + m.x, 0) / co.members.length;
   const maxY = () => Math.max(...co.members.map(m => m.y));
   const minY = () => Math.min(...co.members.map(m => m.y));
-  const lastPast = () => minY() > 29.6;      // l'últim home ha passat l'última tenda (arriba a y = 29,45)
+  const lastPast = () => minY() > 29.6;      // l'últim home ha passat l'últim carro (arriba a y = 29,45)
   const steps = [
     { title: 'Benvinguts al 9e Léger', pose: 'saluda', hl: [], unlock: [], tag: 'Benvinguda', intro: true, btn: 'Comencem',
       text: '<b>Chasseur</b>, sóc el <b>capità Le Jay</b>. Aquí aprendràs a moure la companyia del 9<sup>e</sup> Léger amb les ordres de l\'<b>École du soldat</b>. Comencem per la càmera.',
@@ -5904,20 +5904,20 @@ function buildLevel1() {
       text: 'Ara ja pot girar. <b>Par le flanc droite / gauche</b> la fa girar un quart de volta sense moure\'s del lloc; <b>Demi-tour à droite</b>, mitja volta. La sortida és al sud, a la teva dreta: gira la unitat amb <b>Par le flanc droite</b>.',
       done: () => co.state === 'parat' && Math.abs(wrapA(co.members[0].h - Math.PI / 2)) < 0.1 },
     { title: 'Avançar i recular', hl: ['avant'], unlock: ['mov'],
-      text: '<b>En avant</b> (dalt de la rosa, tecla <b>W</b>) fa caminar la unitat al <b>pas ordinaire</b> fins que dius <b>Halte</b>. <b>En arrière</b> (a baix, tecla <b>S</b>) la fa recular a mig pas: és per corregir la posició, no per fer camí. Surt de la plaça per l\'obertura i fica\'t pel corredor de tendes sense tocar-ne cap.',
+      text: '<b>En avant</b> (dalt de la rosa, tecla <b>W</b>) fa caminar la unitat al <b>pas ordinaire</b> fins que dius <b>Halte</b>. <b>En arrière</b> (a baix, tecla <b>S</b>) la fa recular a mig pas: és per corregir la posició, no per fer camí. Surt de la plaça per l\'obertura i fica\'t pel corredor de carros sense tocar-ne cap.',
       done: () => co.state === 'marxa' },
     { title: 'Pas accéléré', hl: ['p_accelerat'], unlock: ['pace'],
       text: ['Mentre la unitat camina, pots canviar la <b>cadència</b>. L\'<b>École du soldat</b> en té tres: <b>pas ordinaire</b> (76 passos per minut), <b>pas accéléré</b> (100) i <b>pas de charge</b> (120). Com més passos per minut, més de pressa avança.',
         'Passa el ratolí per la <b>vora de la rosa</b> i tria <b>Accéléré</b> (o prem la tecla <b>2</b>). Compte: com més de pressa va la unitat, menys temps tens per donar l\'ordre següent.'],
-      done: () => (co.state === 'marxa' && co.pace !== 'ordinari') || lastPast() },      // si ja han passat les tendes sense accelerar, no es bloqueja: passa directament al Par file
+      done: () => (co.state === 'marxa' && co.pace !== 'ordinari') || lastPast() },      // si ja han passat els carros sense accelerar, no es bloqueja: passa directament al Par file
     { title: 'Girar la columna en marxa', unlock: ['parfile'],
-      when: () => maxY() > 25.2,      // el diàleg surt quan el davanter és a l'alçada de la tenda del mig
+      when: () => maxY() > 25.2,      // el diàleg surt quan el davanter és a l'alçada del carro del mig
       get hl() { return lastPast() ? ['pfG'] : []; },
       cue: () => lastPast() ? 'Ara! Par file à gauche!' : '',
       get text() {
         const base = 'Al final del corredor cal girar cap a l\'est sense aturar-se. Amb <b>Par file à gauche / droite</b> la columna canvia de direcció: la primera filera gira just allà on dones l\'ordre, i les altres giren quan arriben al mateix punt.';
-        return lastPast() ? [base, 'L\'últim home ja ha passat l\'última tenda (si no has accelerat, no passa res: el pas accéléré no era obligatori). <b>Ara</b>, sense aturar-te, prem <b>Par file</b> a l\'esquerra de la rosa (tecla <b>A</b>).']
-          : [base, 'Continua pel corredor. Quan l\'<b>últim home</b> hagi passat l\'<b>última tenda</b>, t\'avisaré: llavors prem <b>Par file</b> a l\'esquerra de la rosa (tecla <b>A</b>).'];
+        return lastPast() ? [base, 'L\'últim home ja ha passat l\'últim carro (si no has accelerat, no passa res: el pas accéléré no era obligatori). <b>Ara</b>, sense aturar-te, prem <b>Par file</b> a l\'esquerra de la rosa (tecla <b>A</b>).']
+          : [base, 'Continua pel corredor. Quan l\'<b>últim home</b> hagi passat l\'<b>últim carro</b>, t\'avisaré: llavors prem <b>Par file</b> a l\'esquerra de la rosa (tecla <b>A</b>).'];
       },
       done: () => co.state === 'marxa' && !co.pf && Math.abs(wrapA(co.members[0].h)) < 0.1 && maxY() > 29 },
     { title: 'Tornar a formar', hl: ['bat'], unlock: ['bataille'],
@@ -5934,12 +5934,12 @@ function buildLevel1() {
     tutorial: { steps, gardeStep: 3 },
     objectives: [
       { t: 'Sortir de la plaça per l\'obertura del sud', ok: () => minY() > 20.4 },
-      { t: 'Travessar el corredor de tendes sense tocar-les', ok: () => lastPast() },
+      { t: 'Travessar el corredor de carros sense tocar-los', ok: () => lastPast() },
       { t: 'Girar cap a l\'est amb el Par file', ok: () => lastPast() && co.state === 'marxa' && !co.pf && Math.abs(wrapA(co.members[0].h)) < 0.1 },
       { t: 'Tornar a formar en línia dins la placeta', ok: () => co.state === 'parat' && formationName() === 'línia' && inLevelZone() },
       { t: 'Alinear la línia, de cara al sud', ok: () => OBJ.complete }
     ],
-    goalText: 'Surt de la plaça, travessa el corredor de tendes i torna a formar en línia alineada, de cara al sud, dins la placeta marcada.',
+    goalText: 'Surt de la plaça, travessa el corredor de carros i torna a formar en línia alineada, de cara al sud, dins la placeta marcada.',
     endText: 'Per ser el primer dia, no ha estat malament. Demà, més.'
   };
 }
@@ -7545,7 +7545,7 @@ Object.assign(CAMP_IMG, {
   c1n10: 'img/camp/c1n10.webp',
 });
 
-const LEVELS = [{ n: 1, title: 'Sortir de la plaça', desc: 'Primers passos: treu la unitat d\'una plaça tancada, passa un corredor de tendes i torna a formar.', build: buildLevel1 },
+const LEVELS = [{ n: 1, title: 'Sortir de la plaça', desc: 'Primers passos: treu la unitat d\'una plaça tancada, passa un corredor de carros i torna a formar.', build: buildLevel1 },
   { n: 2, title: 'La porta i la cantonada', desc: 'Oblics, Tournez i Par peloton: passa una porta en diagonal, gira una cantonada sense trencar la línia i fes front a l\'enemic amb una conversió des d\'aturat.', build: buildLevel2 }];
 LEVELS.push({ n: 3, title: 'Repàs general', desc: 'Practica el que has après: porta en oblic, camí estret en columna i formació final alineada, sense ajuda.', build: buildLevel3 });
 LEVELS.push({ n: 4, title: 'La clariana', desc: 'Par peloton en ligne i contremarche: baixa per un camí estret en columna, forma la línia en marxa i gira tota la unitat.', build: buildLevel4 });
@@ -8076,15 +8076,15 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.11.42"></script>
-<script src="cadre.js?v=1.11.42"></script>
-<script src="voicetpl.js?v=1.11.42"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
+<script src="drill.js?v=1.11.43"></script>
+<script src="cadre.js?v=1.11.43"></script>
+<script src="voicetpl.js?v=1.11.43"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.11.42"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.11.43"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.
