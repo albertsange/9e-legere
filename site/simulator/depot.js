@@ -125,9 +125,10 @@
     if (!again) { S.seenOrder = i; save(); }
     const body = '<p>' + tr(ORDERS[i] || '') + '</p><p class="sig">' + tr(SIG) + '</p>' +
       '<div class="eff">' + pic('order') + '<span>' + tr('Lliçó') + ' ' + L.n + ' · <b>' + tr(L.title) + '</b>' + (placeName(p) !== L.title ? ' · ' + tr(placeName(p)) : '') + '. ' +
-      (here ? tr('Sou al lloc: quan vulguis, comença.') : tr('L\'estrella vermella de la brúixola i del minimapa hi porta. Fes Halte (Espai) en arribar-hi.')) + '</span></div>';
-    const btns = here ? [[tr('Encara no'), 'close', false], [tr(again ? 'Tornar a fer la lliçó' : 'Començar') + ' ▸', 'go', true]] : [[tr('A les ordres'), 'close', true]];
+      (here ? tr('Sou al lloc: quan vulguis, comença.') : tr('«Anar-hi» us hi porta ara mateix; a peu, l\'estrella vermella de la brúixola i del minimapa hi porta.')) + '</span></div>';
+    const btns = here ? [[tr('Encara no'), 'close', false], [tr(again ? 'Tornar a fer la lliçó' : 'Començar') + ' ▸', 'go', true]] : [[tr('Hi vaig a peu'), 'close', false], [tr('Anar-hi') + ' ▸', 'travel', true]];
     ACT.go = () => { closeCard(false); begin(i); };
+    ACT.travel = () => { closeCard(false); if (!(!won(i) && i === due() && S.wx !== i && STORY_ON() && interval(i))) travel(i); };
     openCard(again ? 'aprova' : 'serios', tr('Ordre del dia') + ' · ' + tr(dateNow()), tr(L.title), body, btns, then);
   }
   function welcomeCard(then) {
@@ -484,6 +485,60 @@
       [[tr('Encara no'), 'close', false], [tr('Marxar cap a la frontera') + ' ▸', 'out', true]]);
     ACT.out = () => { closeCard(false); marchOut(); };
   }
+  // ---------- from one lesson's post to the next: a fade to black (owner, 17 December 2026) ----------
+  // «entre capitol i capitol del tutorial he de caminar un porron … quan surti de la porta, fosa a negre i et mogui a la
+  // seguent zona»: the company sets off towards the next post for a few seconds, the view fades to black, and it
+  // stands at that post, where Le Jay's order card is open. now: the screen is black already (the filmed start after
+  // lesson 1, opening.js), so no fade in.
+  let travelling = null;
+  function travel(i, now) {
+    const p = postOf(i); if (!p || !p.spawn || !inDepot()) return false;
+    if (cardOn()) closeCard(false);
+    const tk = travelling = {};
+    if (now) { fade.style.transition = 'none'; fade.classList.add('on'); void fade.offsetWidth; fade.style.transition = ''; }
+    else fade.classList.add('on');
+    setTimeout(() => {
+      if (travelling !== tk) return;
+      if (!inDepot()) { travelling = null; fade.classList.remove('on'); return; }
+      seatAt(i);
+      if (typeof centreCam === 'function') centreCam();
+      setTimeout(() => {
+        if (travelling !== tk) return; travelling = null;
+        fade.classList.remove('on');
+        if (inDepot()) setTimeout(() => { if (inDepot() && !cardOn()) { near = nearest(head()); orderCard(i, null, true); } }, 700);
+      }, 350);
+    }, now ? 60 : 950);
+    return true;
+  }
+  // ---------- the interval between two lessons (owner, 17 December 2026) ----------
+  // «vull que et pensis MOLT BE com fer el joc millor en aquest ambit»: between two lessons weeks pass (October 1791 to
+  // April 1792). A filmed interval (opening.js, OPENING.interval) shows it: the column marching off, a flight over
+  // Longwy to the next place with the time gone by and the season's weather while Biberon remembers, and a crane down
+  // onto the company formed at the next post, where Le Jay gives the order. It plays once per lesson (S.wx: the season
+  // reached); a skip lands in the same place. Revisits and lessons already seen go by the fade (travel).
+  // The season's weather while each lesson is due (view only: level.wx, web3d.js; never level.rain, which the open
+  // world's company feels): grey (overcast), mist, rain.
+  const WX = [null, null, { mist: 0.6 }, { grey: 0.5 }, { grey: 0.6, mist: 0.25 }, { grey: 0.15 }, { grey: 0.4 }, { mist: 0.45 }, { rain: 1 }, null];
+  function applyWx() { if (inDepot() || (typeof level !== 'undefined' && level && level.walk === ID)) level.wx = S.wx != null ? WX[S.wx] || null : null; }
+  function seatAt(i) {                                  // the company formed at lesson i's post, facing it
+    const p = postOf(i); if (!p || !p.spawn) return false;
+    clearWaypoint(); IL().seat(p.spawn.slice(-2)); S.justDone = null; savePos();
+    near = null; saidLock = {}; asked = true;
+    return true;
+  }
+  function interval(i) {
+    if (!window.OPENING || !OPENING.interval || !postOf(i) || !inDepot() || S.wx === i) return false;   // once per lesson
+    return OPENING.interval(i, {
+      seat() { seatAt(i); S.wx = i; S.seenOrder = i; S.hour = 8.4; save(); applyWx(); },
+      done(skipped) {
+        if (!inDepot()) return;
+        if (skipped) { fade.style.transition = 'none'; fade.classList.add('on'); void fade.offsetWidth; fade.style.transition = ''; setTimeout(() => fade.classList.remove('on'), 60); }
+        if (typeof centreCam === 'function') centreCam();
+        setTimeout(() => { if (inDepot() && !cardOn()) { near = nearest(head()); orderCard(i, null, true); } }, skipped ? 900 : 350);
+      }
+    });
+  }
+
   let marching = null;
   function marchOut() {
     fade.classList.add('on');
@@ -539,6 +594,8 @@
       else pts = d.start;
       S.spawn = null;
       IL().seat(pts); savePos();
+      if (S.wx == null) S.wx = S.arrived ? due() : 0;  // a depot saved before the seasons: the season of the lesson due
+      applyWx();
       document.body.classList.add('dpt');
       panelLabels(true);
       hud._h = ''; hudSync();
@@ -551,14 +608,17 @@
         if (first) {
           S.arrived = true; save();
           // after lesson 1 in the story: no welcome card and no order card, but a filmed start towards the next post (opening.js)
-          if (won(0) && nx !== null && STORY_ON() && window.OPENING && OPENING.depotIntro && OPENING.depotIntro(nx, () => { S.seenOrder = nx; S.after = null; save(); })) return;
-          welcomeCard(go); return;
+          const free = S.go === 'free'; S.go = null; S.after = null; save();
+          if (won(0) && nx !== null && STORY_ON() && !free && interval(nx)) return;
+          welcomeCard(free ? null : go); return;
         }
         if (S.after != null) {                         // just back from a victory: the next order, at once if its post is near
-          const a = S.after; S.after = null; save();
+          const a = S.after, free = S.go === 'free'; S.after = null; S.go = null; save();
+          if (free) return IL().sayNow('assenyala', 'El dipòsit és vostre. Quan vulgueu, l\'ordre del dia (M) us porta a la lliçó següent.', 8000);
+          if (STORY_ON() && interval(a)) return;
           const p = postOf(a), t = head();
           if (p && Math.hypot(p.x - t[0], p.y - t[1]) < 40) return orderCard(a, null, true);
-          return orderCard(a, null, false);
+          return travel(a);
         }
         if (nx === null && !S.seenDone) { S.seenDone = true; save(); return doneCard(); }
         go();
@@ -627,6 +687,7 @@
     if (i !== ID && cardOn()) closeCard(false);
     const r = _start.apply(this, arguments);
     document.body.classList.toggle('dpt', inDepot());
+    if (S.from && i === S.from.i && level && !(window.STORY && STORY.mode === 'levels')) level.wx = WX[i] || null;   // the lesson in the season's weather (view only)
     return r;
   };
   const _show = showScreen;
@@ -634,7 +695,13 @@
   // the end card of a lesson started here: «Tornar al dipòsit ▸» (story.js hides it in the levels mode)
   const bd = document.createElement('button'); bd.id = 'btnDepot'; bd.className = 'btn-main'; bd.type = 'button'; bd.style.display = 'none';
   { const nb = document.getElementById('btnNext'); if (nb) nb.parentNode.insertBefore(bd, nb); else document.querySelector('#endmsg .row').appendChild(bd); }
-  bd.onclick = () => back();
+  // and, after a first win with a lesson still to come, «Explorar el dipòsit»: back in the depot where the lesson ended,
+  // with no interval and no order card (owner, 17 December 2026: the names must not be confused: one goes on to the
+  // next lesson, the other stays free in the depot)
+  const bx = document.createElement('button'); bx.id = 'btnDepotFree'; bx.className = 'btn-sec'; bx.type = 'button'; bx.style.display = 'none';
+  bd.parentNode.insertBefore(bx, bd);
+  bd.onclick = () => { S.go = 'next'; save(); back(); };
+  bx.onclick = () => { S.go = 'free'; save(); back(); };
   // (watched on the card itself: a lesson's end may come from its steps as well as from checkLevel)
   const em = document.getElementById('endmsg');
   let emOn = em.classList.contains('show');
@@ -647,7 +714,16 @@
       if (P) { S.end = [c.x + P.ox, c.y + P.oy, Math.atan2(sy, sx)]; save(); }
     }
     bd.style.display = on ? '' : 'none';
-    if (on) { bd.textContent = tr('Continuar la marxa') + ' ▸'; const st = document.getElementById('btnStory'); if (st) st.style.display = 'none'; }
+    // the labels: a first win with a lesson to come → «Lliçó següent ▸» and «Explorar el dipòsit»; the last lesson →
+    // «Cap a la frontera ▸» (the closing); a lesson lost or played again → «Tornar al dipòsit ▸»
+    const L = LEVELS[S.from ? S.from.i : -1], cur = L && PROG.levels[L.n], win = !!(on && cur && (cur.at || 1) !== S.from.prev);
+    const last = on && S.from.i === 9, more = win && S.from.prev == null && !last;
+    bx.style.display = more ? '' : 'none';
+    if (on) {
+      bd.textContent = tr(more ? 'Lliçó següent' : win && last ? 'Cap a la frontera' : 'Tornar al dipòsit') + ' ▸';
+      bx.textContent = tr('Explorar el dipòsit');
+      const st = document.getElementById('btnStory'); if (st) st.style.display = 'none';
+    }
   }).observe(em, { attributes: true, attributeFilter: ['class'] });
 
   // «#depot» in the address opens the depot
@@ -658,6 +734,6 @@
   window.DEPOT = {
     enter, back, done, begin, won,
     info: () => { const d = due(), p = d !== null ? postOf(d) : null; return { place: 'Dipòsit de Longwy', date: dateNow(), hour: S.hour, order: d !== null ? LEVELS[d].n + '. ' + LEVELS[d].title : 'Instrucció acabada', orderPlace: p ? placeName(p) : null, sig: SIG }; },
-    state: () => S, due, save, orderCard, marchOut, closingPlay, waypoint: { set: setWaypoint, state: WP }, postOf, placeName: p => tr(placeName(p))
+    state: () => S, due, save, orderCard, marchOut, travel, interval, dateOf: i => tr(DATES[i] || DATES[0]), WX, closingPlay, waypoint: { set: setWaypoint, state: WP }, postOf, placeName: p => tr(placeName(p))
   };
 })();

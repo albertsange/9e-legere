@@ -370,16 +370,23 @@
       night: h < 4.3 || h > 21 ? 1 : h < 5.6 ? (5.6 - h) / 1.3 : h > 19.6 ? (h - 19.6) / 1.4 : 0 };
   }
   const SUN0 = SUN_DIR.clone(), MOON = new T3.Vector3(0.35, 0.62, 0.5).normalize(), _sv = new T3.Vector3();
-  let todH = null;
+  let todH = null, todWx = '';
   function todTick() {                                     // once a frame: the light of the hour, when it has moved enough
     const L = level, h = L && L.tod ? L.tod() : null;
     if (h == null) {                                       // no hour any more (the menu's cinematic left): the level's own light again
       if (todH !== null) { todH = null; SUN_DIR.copy(SUN0); if (L) { ATM = L.night ? ATMOS.night : L.rain ? ATMOS.rain : L.fogR ? ATMOS.mist : null; L.nightK = 0; applyLight(); } }
       return;
     }
-    if (todH !== null && Math.abs(h - todH) < 0.03) return;
-    todH = h;
+    const wk = L.wx ? (L.wx.rain || 0) + ':' + (L.wx.mist || 0) + ':' + (L.wx.grey || 0) : '';   // the depot's weather of the season (depot.js, view only)
+    if (todH !== null && Math.abs(h - todH) < 0.03 && wk === todWx) return;
+    todH = h; todWx = wk;
     let T = todLight(h);
+    if (L.wx) {                                            // mixed into the hour's light: grey (overcast), mist, rain, each 0…1
+      const mixA = (A, k) => { if (!(k > 0)) return; const m = (x, y) => x + (y - x) * k; T = Object.assign(T, { sky: mixC(T.sky, A.sky, k), ground: mixC(T.ground, A.ground, k), hemi: m(T.hemi, A.hemi),
+        sun: mixC(T.sun, A.sun, k), power: m(T.power, A.power), haze: mixC(T.haze, A.haze, k), far: mixC(T.far, A.far, k), shade: m(T.shade, A.shade), stops: T.stops.map((c, j) => mixC(c, A.stops[j], k)),
+        fog: [m(T.fog[0], A.fog[0]), m(T.fog[1], A.fog[1])], zen: mixC(T.zen, A.zen, k), cover: m(T.cover, A.cover), cloud: T.cloud.map((c, j) => mixC(c, cloudOf(A)[j], k)) }); };
+      mixA(ATMOS.rain, Math.max(L.wx.grey || 0, L.wx.rain ? 0.7 : 0)); mixA(ATMOS.mist, L.wx.mist || 0);
+    }
     if (L.rain) { const r = ATMOS.rain, m = (x, y) => x + (y - x) * 0.7; T = Object.assign(T, { sky: mixC(T.sky, r.sky, 0.7), ground: mixC(T.ground, r.ground, 0.7), hemi: m(T.hemi, r.hemi),
       sun: mixC(T.sun, r.sun, 0.7), power: m(T.power, r.power), haze: mixC(T.haze, r.haze, 0.7), far: mixC(T.far, r.far, 0.7), shade: m(T.shade, r.shade), stops: T.stops.map((c, j) => mixC(c, r.stops[j], 0.7)), fog: r.fog,
       zen: mixC(T.zen, r.zen, 0.7), cover: 1, cloud: T.cloud.map((c, j) => mixC(c, r.cloud[j], 0.7)) }); }
@@ -3255,7 +3262,7 @@
     return { m, p, d: Array.from({ length: RAIN_N }, () => ({ x: 0, y: -1, z: 0 })) };
   })();
   function rainTick() {
-    const on = !!(level && level.rain && gfx.rain !== false); RAIN.m.visible = on; if (!on) return;
+    const on = !!(level && (level.rain || (level.wx && level.wx.rain)) && gfx.rain !== false); RAIN.m.visible = on; if (!on) return;
     const c = co.members.length ? unitCentre() : { x: level.w / 2, y: level.h / 2 }, R = 38, dt = Math.min(0.05, FRAME_DT), p = RAIN.p;
     RAIN.d.forEach((q, i) => {
       if (q.y < 0 || Math.abs(q.x - c.x) > R || Math.abs(q.z - c.y) > R) { q.x = c.x + (Math.random() * 2 - 1) * R; q.z = c.y + (Math.random() * 2 - 1) * R; q.y = q.y < -0.5 ? Math.random() * 26 : 22 + Math.random() * 4; }

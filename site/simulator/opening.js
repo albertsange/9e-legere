@@ -102,7 +102,7 @@
     let ogg = true; try { ogg = !!new Audio().canPlayType('audio/ogg; codecs=opus'); } catch (e) { /* mp3 then */ }
     return BUF[f] = (async () => {
       for (const e of ogg ? ['.ogg', '.mp3'] : ['.mp3', '.ogg']) {
-        try { const r = await fetch('audio/vox/opening/' + f + e); if (!r.ok) continue; return BUF[f] = await ac.decodeAudioData(await r.arrayBuffer()); } catch (err) { /* the other one */ }
+        try { const r = await fetch('audio/vox/' + (f.includes('/') ? f : 'opening/' + f) + e); if (!r.ok) continue; return BUF[f] = await ac.decodeAudioData(await r.arrayBuffer()); } catch (err) { /* the other one */ }
       }
       return BUF[f] = null;
     })();
@@ -193,9 +193,12 @@
     const wasOn = C.on;
     C.on = false; C.armed = false; C.cam = null; hush(); setSeen();
     if (wasOn && level && C.mode === 'open') { if (C.tod) level.tod = C.tod; else delete level.tod; }
-    if (C.mode === 'dep') {
-      const f = C.then; C.then = null; C.mode = null; if (f) f();
-      if (window.INTERLUDE && INTERLUDE.sayNow) INTERLUDE.sayNow('assenyala', tr('La companyia va tota sola cap a l\'estrella. Amb W, A, D o Espai la comandeu vosaltres.'), 10000);
+    if (C.mode === 'int') {                                // the interval: the depot opens the order card (on black after a skip)
+      const v = C.iv, sk = !!C.skipped; C.iv = null; C.mode = null; C.skipped = false;
+      document.body.classList.remove('opening'); subEl.classList.remove('on'); titleEl.classList.remove('on');
+      setTimeout(() => { if (!C.on) fadeEl.style.opacity = 0; }, 80);
+      if (typeof MUSIC === 'object' && MUSIC.sync) MUSIC.sync();
+      if (v) { if (!v.seated) { try { v.hooks.seat(); } catch (e) { console.error(e); } } try { v.hooks.done(sk); } catch (e) { console.error(e); } }
       return;
     }
     document.body.classList.remove('opening');
@@ -215,7 +218,7 @@
       return;
     }
     if (!C.on) return;
-    if (C.mode === 'dep') return depTick(dt);
+    if (C.mode === 'int') return intTick(dt);
     if (typeof screen === 'undefined' || screen !== 'game' || curLevel !== 0) { finish(); return; }
     C.t += dt;
     aim(); texts();
@@ -271,38 +274,151 @@
   }
   setInterval(() => { try { revealTick(); } catch (e) { reveal.err = String(e); } }, 150);
 
-  // ---------- after lesson 1: the company sets off towards the next post, filmed ----------
-  // In place of the depot's welcome card and order card (depot.js, reset): the company, where lesson 1 left it, marches
-  // off by itself towards the next lesson's post (the depot's walk to a mark), the camera low beside it rising over
-  // the place d'armes, and Le Jay gives the order in one line. Then the column is the player's: it goes on walking to
-  // the star until W, A, D or Space takes it back.
-  const DEP_T = 9.5, DEP_CUT = 3.4;
-  function depotIntro(nx, then) {
-    const D = window.DEPOT, I = window.INTERLUDE, p = D && D.postOf && D.postOf(nx);
-    if (!p || !I || !I.state || !I.state.trail || C.on || C.armed) return false;
-    const T = I.state.trail.pts, h = T[T.length - 1];
-    C.mode = 'dep'; C.on = true; C.t = 0; C.ending = 0; C.last = performance.now(); C.then = then;
-    C.dep = { h: { x: h[0], y: h[1] }, p: { x: p.x, y: p.y } };
-    document.body.classList.add('opening'); el.classList.remove('open'); fadeEl.style.opacity = 0;
-    $('.skip').textContent = tr('Saltar') + ' ▸'; titleEl.classList.remove('on');
-    subEl.innerHTML = '<em>Le Jay</em>'; subEl.appendChild(document.createTextNode(tr('Molt bé, chasseurs. La lliçó següent:') + ' ' + D.placeName(p) + '. ' + tr('Seguiu l\'estrella vermella.')));
-    subEl._k = 'dep'; setTimeout(() => { if (C.mode === 'dep') subEl.classList.add('on'); }, 900);
-    setTimeout(() => { if (C.mode === 'dep' && D.waypoint) D.waypoint.set(p.x, p.y, D.placeName(p), null); }, 700);   // the column marches off by itself
+  // ---------- between two lessons: the interval (owner, 17 December 2026) ----------
+  // Weeks pass between two lessons. Three shots, about 18 s, once per lesson (depot.js, interval):
+  //   A. the column marches off from where the lesson ended, the camera low beside its head;
+  //   B. (through black: the company is set down at the next post, the season's weather and a new morning come) a
+  //      flight high over Longwy from the old place to the next one, with the time gone by and the date as a title, while
+  //      Biberon remembers;
+  //   C. a crane down onto the company formed at the post, and Le Jay gives the order of the day.
+  // A skip (the button, Space, Escape or Enter) fades to black and lands in the same place. The texts: [the time gone
+  // by en, ca], Biberon [en, ca] (audio/vox/interval/int-N, when recorded), Le Jay [en, ca]. N = the lesson's index.
+  const IV = {
+    1: [['A few days later', 'Uns dies després'],
+      ['Those first days we got lost even on the square. But the captain was in no hurry… and little by little, we learned to march together.',
+        'Els primers dies ens perdíem fins i tot a la plaça. Però el capità no tenia pressa… i nosaltres, a poc a poc, vam aprendre a marxar junts.'],
+      ['Chasseurs! Today, the close on the plateau: a gate on the diagonal, and a corner. Without breaking the line.',
+        'Chasseurs! Avui, al clos de l\'altiplà: una porta en diagonal i una cantonada. Sense trencar la línia.']],
+    2: [['Three weeks later', 'Tres setmanes després'],
+      ['November came, and every morning the mist rose from the Chiers. Le Jay said a good soldier marches the same in fog as in sunshine.',
+        'Va arribar el novembre, i cada matí la boira pujava de la Chiers. Le Jay deia que un bon soldat marxa igual amb boira que amb sol.'],
+      ['The eastern meadows. Today, no help: everything you have learned. I want the last line dressed straight.',
+        'Els prats de l\'est. Avui, sense ajuda: tot el que heu après. Vull la línia final ben alineada.']],
+    3: [['A week later', 'Una setmana després'],
+      ['One day the captain told us: you are no longer a flock. He didn\'t smile when he said it… but to us it was like a medal.',
+        'Un dia el capità ens va dir: ja no sou un ramat. No ho va dir somrient… però per a nosaltres va ser com una medalla.'],
+      ['Down the forest track to the clearing. There: the line on the march, and the countermarch.',
+        'Pel camí del bosc fins a la clariana. Allà: la línia en marxa i la contramarxa.']],
+    4: [['The cold sets in', 'Arriba el fred'],
+      ['December came in cold and grey. At the mill, Sergeant-Major Louis was waiting for us… and Lefon, already grumbling before we had begun.',
+        'El desembre va arribar fred i gris. Al molí ens esperava el sergent-major Louis… i en Lefon, que ja rondinava abans de començar.'],
+      ['The mill road. Three bases, and when you halt, dress the unit. A tired soldier must still form up well.',
+        'La carretera del molí. Tres bases, i quan pareu, alineeu la unitat. Un soldat cansat també ha de formar bé.']],
+    5: [['A new year', 'Un any nou'],
+      ['With the new year they gave us real muskets, and powder. Lefon didn\'t know which end to load… and to be honest, neither did I.',
+        'Amb l\'any nou ens van donar mosquets de debò, i pólvora. En Lefon no sabia per quina punta es carregava… i jo tampoc, la veritat.'],
+      ['The firing ground. You will load, and fire at a regiment of wood and straw. Imagine it is real.',
+        'El camp de tir. Carregareu i fareu foc contra un regiment de fusta i palla. Imagineu-vos que és de debò.']],
+    6: [['A month later', 'Un mes després'],
+      ['The first time we fired all together, half the company\'s ears rang all day. After that, no more. You get used to anything.',
+        'El primer cop que vam disparar tots junts, a mitja companyia li van xiular les orelles tot el dia. Després, ja no. Un s\'acostuma a tot.'],
+      ['The southern gardens: direct fire and oblique fire. Two regiments will turn towards you. Fire first.',
+        'Els horts del sud: foc recte i foc oblic. Dos regiments es giraran cap a vosaltres. Dispareu primer.']],
+    7: [['A few days later', 'Pocs dies després'],
+      ['In February they taught us the true trade of the chasseurs: spread out, take aim, cover your comrades. That was what we had come for.',
+        'Al febrer ens van ensenyar l\'ofici de debò dels chasseurs: escampar-se, apuntar, cobrir els companys. Per a això havíem vingut.'],
+      ['The western closes. Open the files and advance firing: the skirmishers cover the column.',
+        'Els closos de l\'oest. Obriu les files i avanceu disparant: els tiradors cobreixen la columna.']],
+    8: [['The rains come', 'Arriben les pluges'],
+      ['In March came the rains, and the Chiers rose. And with the rain, the rumours: they said Vienna and Berlin were already getting ready for war.',
+        'Al març van arribar les pluges, i la Chiers va créixer. I amb la pluja, els rumors: deien que a Viena i a Berlín ja es preparaven per a la guerra.'],
+      ['The ford of the Chiers. Today, orders by voice. Four simple orders, and fire when the Austrians come back.',
+        'El gual de la Chiers. Avui, ordres amb veu. Quatre ordres senzilles, i foc quan tornin els austríacs.']],
+    9: [['Spring', 'La primavera'],
+      ['By April we were no longer recruits. We marched, wheeled and fired as one man. Only the last test was left.',
+        'A l\'abril ja no érem reclutes. Marxàvem, giràvem i fèiem foc com un sol home. Només faltava l\'última prova.'],
+      ['The manoeuvre ground. You will march beside another company of the 9e, against two regiments.',
+        'El camp de maniobres. Marxareu al costat d\'una altra companyia del 9e, contra dos regiments.']]
+  };
+  const IV_A = 4.6, IV_B = 12.4, IV_T = 19.5, IV_DIP = 0.55, IV_BIB = 1.0;
+  const ivHead = () => { const I = window.INTERLUDE, T = I && I.state && I.state.trail ? I.state.trail.pts : null; return T ? T[T.length - 1] : null; };
+  const ivHd = () => { const I = window.INTERLUDE; return I && I.state ? I.state.hd || 0 : 0; };
+  function interval(i, hooks) {
+    const D = window.DEPOT, p = D && D.postOf && D.postOf(i), h = ivHead();
+    if (!p || !h || !IV[i] || C.on || C.armed) return false;
+    C.mode = 'int'; C.on = true; C.t = 0; C.ending = 0; C.last = performance.now(); C.said = new Set();
+    C.iv = { i, hooks, seated: false, jT: IV_B + 0.4, T: IV_T, h0: { x: h[0], y: h[1] }, hd0: ivHd(), p: { x: p.x, y: p.y }, sm: { x: h[0], y: h[1] } };
+    { const a = ivHd(); C.iv.sA = ivSide(C.iv.h0, V(Math.cos(a), Math.sin(a)), 3, 9); }
+    document.body.classList.add('opening'); el.classList.remove('open'); fadeEl.style.transition = ''; fadeEl.style.opacity = 0;
+    $('.skip').textContent = tr('Saltar') + ' ▸'; titleEl.classList.remove('on'); titleEl._k = ''; subEl.classList.remove('on'); subEl._k = '';
+    setTimeout(() => { if (C.mode === 'int' && !C.iv.seated && D.waypoint) D.waypoint.set(p.x, p.y, D.placeName(p), null); }, 300);   // the column marches off
     if (typeof MUSIC === 'object' && MUSIC.sync) MUSIC.sync();
     return true;
   }
-  function depTick(dt) {
+  function ivSeat() {
+    const v = C.iv; if (v.seated) return; v.seated = true;
+    try { v.hooks.seat(); } catch (e) { console.error(e); }
+    const h = ivHead(); v.c = h ? { x: h[0], y: h[1] } : { x: v.p.x, y: v.p.y }; v.hd = ivHd();
+    v.sC = ivSide(v.c, V(Math.cos(v.hd), Math.sin(v.hd)), 7, 6.5);
+  }
+  function ivSub(who, text) {
+    const k = who + text;
+    if (subEl._k === k) return; subEl._k = k;
+    if (!text) { subEl.classList.remove('on'); return; }
+    subEl.innerHTML = '<em>' + who + '</em>'; subEl.appendChild(document.createTextNode(text)); subEl.classList.add('on');
+  }
+  const ivDur = s => 1.4 + s.split(/\s+/).length / 2.7;
+  // the side of a shot that no wall or house hides: the free cells of the depot's grid along the line of sight
+  function ivSide(c, d, fwd, dist) {
+    const g = window.INTERLUDE && INTERLUDE.g, ok = (x, y) => { if (!g || !g.grid) return true; const xi = Math.floor(x), yi = Math.floor(y); if (xi < 0 || yi < 0 || xi >= g.W || yi >= g.H) return false; const q = g.grid[yi * g.W + xi]; return !q || q === 7; };
+    const sd = V(-d.y, d.x);
+    for (const m of [1, 1.35, 0.75]) for (const s of [1, -1]) {
+      const ex = c.x + d.x * fwd + sd.x * s * dist * m, ey = c.y + d.y * fwd + sd.y * s * dist * m; let clear = true;
+      for (let k = 0.25; k <= 1.001 && clear; k += 0.08) clear = ok(c.x + (ex - c.x) * k, c.y + (ey - c.y) * k) && ok(c.x + (ex - c.x) * k + d.x * 2, c.y + (ey - c.y) * k + d.y * 2);
+      if (clear) return s * m;
+    }
+    return 1.6;                                            // no side is clear: farther and higher
+  }
+  function intTick(dt) {
     C.t += dt;
-    const I = window.INTERLUDE, T = I && I.state && I.state.trail ? I.state.trail.pts : null, h = T ? T[T.length - 1] : [C.dep.h.x, C.dep.h.y];
-    C.dep.h.x += (h[0] - C.dep.h.x) * Math.min(1, dt * 2); C.dep.h.y += (h[1] - C.dep.h.y) * Math.min(1, dt * 2);
-    const H = C.dep.h, P = C.dep.p, L = Math.hypot(P.x - H.x, P.y - H.y) || 1, d = V((P.x - H.x) / L, (P.y - H.y) / L), sd = V(-d.y, d.x);
-    // two shots: low beside the marching files, then a cut to a crane high over the roofs that follows the column
-    const low = C.t < DEP_CUT, k = low ? ease(C.t / DEP_CUT) : ease(Math.min(1, (C.t - DEP_CUT) / (DEP_T - DEP_CUT)));
-    const ahead = low ? lerp(3, 5, k) : lerp(-2, 6, k), back = low ? lerp(7, 6, k) : lerp(16, 22, k), off = low ? lerp(5, 4.5, k) : lerp(9, 6, k);
-    const at = V(H.x + d.x * ahead, H.y + d.y * ahead);
-    C.cam = { px: H.x - d.x * back + sd.x * off, pz: H.y - d.y * back + sd.y * off, ph: low ? 1.7 : lerp(28, 38, k), ax: at.x, az: at.y, ah: low ? 1.3 : 0, fov: low ? 40 : 44, fogN: 60, fogF: 420 };
-    if (C.t > DEP_T - 1.6) { el.classList.add('open'); subEl.classList.remove('on'); }
-    if (C.t >= DEP_T || C.ending) finish();
+    const v = C.iv, t = C.t, L = IV[v.i], ca = lang() === 'ca' ? 1 : 0, K = window.V3D_KIT;
+    const gh = (x, y) => (K && K.hgt ? K.hgt(x, y) : 0);
+    // the fades: at the cut A → B (the company set down at the next post under the black), and at a skip
+    if (C.ending) {
+      C.ending += dt; fadeEl.style.opacity = Math.min(1, C.ending / 0.6); subEl.classList.remove('on'); titleEl.classList.remove('on');
+      if (C.ending >= 0.6) { if (!v.seated) ivSeat(); C.skipped = true; finish(); }
+      return;
+    }
+    if (t < IV_A) fadeEl.style.opacity = Math.max(0, (t - (IV_A - IV_DIP)) / IV_DIP);
+    else { if (!v.seated) ivSeat(); fadeEl.style.opacity = Math.max(0, 1 - (t - IV_A) / 0.9); }
+    if (t < IV_A) {                                        // A: low beside the head of the marching column
+      const h = ivHead() || [v.h0.x, v.h0.y];
+      v.sm.x += (h[0] - v.sm.x) * Math.min(1, dt * 2); v.sm.y += (h[1] - v.sm.y) * Math.min(1, dt * 2);
+      const H = v.sm, a = v.hd0, d = V(Math.cos(a), Math.sin(a)), sd = V(-d.y, d.x), k = ease(t / IV_A), m = v.sA;
+      if (Math.abs(m) > 1.5) {                             // walls on both sides (lesson 1's yard): from behind and above the column
+        const at = V(H.x + d.x * 6, H.y + d.y * 6);
+        C.cam = { px: H.x - d.x * lerp(16, 13, k), pz: H.y - d.y * lerp(16, 13, k), ph: lerp(11, 9, k), ax: at.x, az: at.y, ah: 0.5, fov: 46, fogN: 60, fogF: 380 };
+      } else {
+        const at = V(H.x - d.x * lerp(3, 1, k), H.y - d.y * lerp(3, 1, k));    // the head and the first files
+        C.cam = { px: H.x + d.x * lerp(5, 3, k) + sd.x * 9 * m, pz: H.y + d.y * lerp(5, 3, k) + sd.y * 9 * m, ph: 2.1, ax: at.x, az: at.y, ah: 1.3, fov: 44, fogN: 60, fogF: 380 };
+      }
+    } else if (t < IV_B) {                                 // B: high over Longwy, from the old place to the next one
+      const k = ease((t - IV_A) / (IV_B - IV_A)), A = v.h0, P = v.c || v.p, dx = P.x - A.x, dy = P.y - A.y, L0 = Math.hypot(dx, dy) || 1, u = V(dx / L0, dy / L0), sd = V(-u.y, u.x);
+      const back = lerp(40, 70, k), from = V(lerp(A.x, P.x, k * 0.8) - u.x * back + sd.x * 22, lerp(A.y, P.y, k * 0.8) - u.y * back + sd.y * 22);
+      const at = V(lerp(lerp(A.x, P.x, 0.45), P.x, k), lerp(lerp(A.y, P.y, 0.45), P.y, k));
+      const ph = Math.max(46, gh(at.x, at.y) - gh(from.x, from.y) + 40);
+      C.cam = { px: from.x, pz: from.y, ph, ax: at.x, az: at.y, ah: 0, fov: 46, fogN: 120, fogF: 700 };
+    } else {                                               // C: a crane down onto the company at the post
+      // high over the post, down in five seconds to a front three-quarter on the head of the company, then a slow push
+      const k = ease(Math.min(1, (t - IV_B) / 5)), u = Math.max(0, t - IV_B - 5) / 12, c = v.c || v.p, a = v.hd || 0, d = V(Math.cos(a), Math.sin(a)), sd = V(-d.y, d.x), m = v.sC || 1, hi = Math.abs(m) > 1.5 ? 5 : 0;
+      const fwd = lerp(20, 7, k) - u * 1.5, side = lerp(16, 6.5, k) * m - u * Math.sign(m), at = V(c.x - d.x * lerp(0, 3.5, k), c.y - d.y * lerp(0, 3.5, k));
+      C.cam = { px: c.x + d.x * fwd + sd.x * side, pz: c.y + d.y * fwd + sd.y * side, ph: lerp(28, 2.3 + hi, k), ax: at.x, az: at.y, ah: lerp(0, 1.25, k), fov: lerp(46, 38, k), fogN: 60, fogF: 420 };
+    }
+    // the title of the time gone by and the date (B), Biberon (B and C), Le Jay (C)
+    const tt = t > IV_A + 0.6 && t < IV_B - 0.4 ? ['Longwy', L[0][ca], window.DEPOT && DEPOT.dateOf ? DEPOT.dateOf(v.i) : ''] : null, key = tt ? tt.join('|') : '';
+    if (titleEl._k !== key) {
+      titleEl._k = key;
+      if (tt) { $('.title small').textContent = tt[0]; $('.title b').textContent = tt[1]; $('.title i').textContent = tt[2]; titleEl.classList.add('on'); }
+      else titleEl.classList.remove('on');
+    }
+    // Biberon from the march off (A) through the flight (B); Le Jay over the crane (C), once Biberon is done
+    if (t >= IV_BIB && !C.said.has('b')) { C.said.add('b'); say('interval/int-' + v.i); }
+    const bib = t >= IV_BIB && (t < IV_BIB + ivDur(L[1][ca]) || performance.now() < voiceUntil);
+    if (bib) { ivSub('Biberon', L[1][ca]); v.jT = Math.max(IV_B + 0.4, t + 0.3); v.T = Math.max(IV_T, v.jT + ivDur(L[2][ca]) + 0.9); }
+    else if (t >= v.jT && t < v.T - 0.6) ivSub('Le Jay', L[2][ca]);
+    else ivSub('', '');
+    if (t > v.T - 1.4) el.classList.add('open');
+    if (t >= v.T) finish();
   }
 
   // ---------- the depot's tools, one at a time ----------
@@ -332,7 +448,7 @@
   setInterval(() => { try { depotReveal(); } catch (e) { /* not built yet */ } }, 400);
 
   window.OPENING = {
-    depotIntro,
+    interval,
     due: () => !seen() && !(window.STORY && STORY.mode === 'levels'),
     arm, skip, seen,
     get on() { return C.on || C.armed; },

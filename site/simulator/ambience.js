@@ -537,7 +537,7 @@
       bed_village: [townK * (0.15 + 0.85 * band(h, 6.5, 21.5, 1.5)), pan(town, town.d)],
       bed_fire: [campK, pan(fire, fire.d)],
       bed_talk: [fall(fire.d, 14, 110) * (0.3 + 0.7 * band(h, 6, 23, 1.5)), pan(fire, fire.d)],
-      bed_rain: [level && level.rain ? 1 : 0, 0],
+      bed_rain: [level && (level.rain || (level.wx && level.wx.rain)) ? 1 : 0, 0],
       bed_wind: [wind * (1 - forestK * 0.5), 0]
     };
     for (const id in lv) { want(id); bedSet(id, lv[id][0], lv[id][1]); AMBI.levels[id] = +lv[id][0].toFixed(3); }

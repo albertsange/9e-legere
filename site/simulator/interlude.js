@@ -883,7 +883,8 @@
     // the footsteps of every pace, on the ground under each file, are ambience.js's (the web's SFX.step without it)
     if (!window.AMB && c.mode === 'closed' && c.v > 0 && !c.hold) { ST.stepT += dt; if (ST.stepT >= 60 / DRILL.roadCad(c)) { ST.stepT = 0; SFX.step(co.members.length, false); } } else ST.stepT = 0;
     // the places: a banner the first time the head enters one
-    for (const p of D.places) if (!ST.seen[p.id] && Math.hypot(head[0] - p.x, head[1] - p.y) < p.r) { ST.seen[p.id] = true; if (D.world && window.NOTE) NOTE('<b>' + tr(p.name) + '</b><small>' + tr(D.region) + ' · ' + tr(D.date) + '</small>', { ms: 4200 }); else banner(p); }
+    // (a place with no name, a lesson's plateau of lessons3d.js, is not announced)
+    for (const p of D.places) if (p.name && !ST.seen[p.id] && Math.hypot(head[0] - p.x, head[1] - p.y) < p.r) { ST.seen[p.id] = true; if (D.world && window.NOTE) NOTE('<b>' + tr(p.name) + '</b><small>' + tr(D.region) + ' · ' + tr(D.date) + '</small>', { ms: 4200 }); else banner(p); }
     // the fingerposts
     for (let i = 0; i < D.signs.length; i++) { const s = D.signs[i]; if (!ST.signs[i] && Math.hypot(head[0] - s.x, head[1] - s.y) < 7) { ST.signs[i] = true; signToast(s); } }
     // the chapters: Biberon draws the player to each place once, and tells the chapter there
