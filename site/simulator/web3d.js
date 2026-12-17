@@ -457,7 +457,7 @@
     }
     const down = to < from, nm = tr(PRESETS[to][0]);
     el.innerHTML = '<span></span><button type="button" style="font:inherit;color:#f2ece0;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:3px 10px;cursor:pointer"></button>';
-    el.firstChild.textContent = down ? tr('Qualitat %s perquè el joc vagi fluid').replace('%s', nm) : tr('El joc va sobrat: qualitat %s').replace('%s', nm);
+    el.firstChild.textContent = down ? tr('Qualitat %s, perquè el joc vagi fluid').replace('%s', nm) : tr('El joc va sobrat: qualitat %s').replace('%s', nm);
     el.lastChild.textContent = tr('Desfer');
     el.lastChild.onclick = () => {                                           // back to the preset before, and no more automatic steps
       for (const [k, v] of Object.entries(PRESETS[from][1])) if (k !== 'light' && k !== 'men' && k !== 'palette') gfx[k] = v;
@@ -3617,8 +3617,9 @@
       const p = proj(k.x, hgt(k.x, k.y) + 2.45, k.y);
       if (p.ok) {
         ctx.font = '700 12px "Alegreya Sans SC", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,250,235,.9)';
-        ctx.strokeText('Capità Le Jay', p.x, p.y); ctx.fillStyle = '#7a5d14'; ctx.fillText('Capità Le Jay', p.x, p.y);
-        if (k.near && (co.arm === 'charge' || co.reloading || (co.sk && co.members.some(m => m.rl)))) { ctx.strokeText('recàrrega −5 s', p.x, p.y - 14); ctx.fillStyle = '#2e7d32'; ctx.fillText('recàrrega −5 s', p.x, p.y - 14); }
+        const trK = t => (typeof i18nTr === 'function' ? i18nTr(t) : t), kN = trK('Capità Le Jay'), kR = trK('recàrrega −5 s');   // canvas text: the page's translator does not see it
+        ctx.strokeText(kN, p.x, p.y); ctx.fillStyle = '#7a5d14'; ctx.fillText(kN, p.x, p.y);
+        if (k.near && (co.arm === 'charge' || co.reloading || (co.sk && co.members.some(m => m.rl)))) { ctx.strokeText(kR, p.x, p.y - 14); ctx.fillStyle = '#2e7d32'; ctx.fillText(kR, p.x, p.y - 14); }
       }
     }
     drawAlignPick(); drawBubbles(); updateTip();

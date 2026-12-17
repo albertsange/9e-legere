@@ -91,7 +91,7 @@
     const l = h('label', 'f'); l.append(h('span', '', label));
     const w = h('div', 'fi'), i = h('input'); i.type = type; i.name = name; i.autocomplete = opts.ac || 'on'; if (opts.max) i.maxLength = opts.max; if (opts.ph) i.placeholder = opts.ph; i.required = true;
     w.append(i);
-    if (type === 'password') { const b = h('button', '', 'Mostra'); b.type = 'button'; b.onclick = () => { const s = i.type === 'password'; i.type = s ? 'text' : 'password'; b.textContent = s ? 'Amaga' : 'Mostra'; i.focus(); }; w.append(b); }
+    if (type === 'password') { const b = h('button', '', 'Mostrar'); b.type = 'button'; b.onclick = () => { const s = i.type === 'password'; i.type = s ? 'text' : 'password'; b.textContent = s ? 'Amagar' : 'Mostrar'; i.focus(); }; w.append(b); }
     if (opts.dice) { const b = h('button', '', '🎲'); b.type = 'button'; b.title = 'Un nom de guerre a l\'atzar'; b.setAttribute('aria-label', b.title); b.onclick = () => { i.value = NOMS[Math.floor(Math.random() * NOMS.length)]; i.focus(); }; w.append(b); }
     l.append(w); if (opts.hint) l.append(h('div', 'hint', opts.hint)); return [l, i];
   }
@@ -119,28 +119,28 @@
   }
   function renderForm() {
     const up = mode === 'up';
-    say.textContent = up ? 'Un recluta! Signa el registre de la companyia i tria el teu nom de guerre.' : 'Passem llista. El teu correu i la contrasenya, soldat.';
+    say.textContent = up ? 'Un recluta nou? Signa el registre de la companyia i tria un nom de guerre.' : 'Passem llista, chasseur. El teu correu i la contrasenya.';
     head(up ? 'Allistar-se' : 'Passar llista', up ? 'Crea un compte per desar el teu progrés i entrar al rànquing.' : 'Entra al teu compte per continuar on ho vas deixar.');
     const tabs = h('div', 'tabs'); tabs.setAttribute('role', 'tablist');
-    for (const [k, t] of [['in', 'Passar llista'], ['up', 'Allistar-se']]) { const b = h('button', k === mode ? 'on' : '', t); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', k === mode); b.onclick = () => { mode = k; render(); focusFirst(); }; tabs.append(b); }
+    for (const [k, t] of [['in', 'Entrar'], ['up', 'Crear un compte']]) { const b = h('button', k === mode ? 'on' : '', t); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', k === mode); b.onclick = () => { mode = k; render(); focusFirst(); }; tabs.append(b); }
     box.append(tabs);
     const f = h('form'); f.noValidate = true;
     const [le, em] = field('Correu electrònic', 'email', 'email', { ac: 'email', ph: 'nom@exemple.cat' });
     const [lp, pw] = field('Contrasenya', 'password', 'password', { ac: up ? 'new-password' : 'current-password', hint: up ? 'Almenys 8 caràcters.' : '' });
     f.append(le, lp);
     let nm = null; if (up) { const [ln, n] = field('Nom de guerre', 'text', 'nom', { ac: 'nickname', max: 32, dice: true, hint: 'És el nom que veuran els altres al rànquing. Els soldats de l\'època en tenien un: La Tulipe, Sans-Souci…' }); nm = n; f.append(ln); }
-    const go = h('button', 'go', up ? 'Signar el registre' : 'Passar llista'); go.type = 'submit'; f.append(go, h('p', 'msg'));
+    const go = h('button', 'go', up ? 'Signar el registre' : 'Entrar'); go.type = 'submit'; f.append(go, h('p', 'msg'));
     f.lastChild.setAttribute('aria-live', 'polite');
     f.onsubmit = async e => {
       e.preventDefault(); setMsg('');
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em.value.trim())) { setMsg('Escriu un correu electrònic vàlid.'); em.focus(); return; }
       if (pw.value.length < (up ? 8 : 1)) { setMsg(up ? 'La contrasenya ha de tenir almenys 8 caràcters.' : 'Escriu la contrasenya.'); pw.focus(); return; }
-      if (up && !nm.value.trim()) { setMsg('Tria un nom de guerre (el dau en proposa un).'); nm.focus(); return; }
+      if (up && !nm.value.trim()) { setMsg('Tria un nom de guerre (el dau te\'n proposa un).'); nm.focus(); return; }
       busy(go, true);
       let r; try { r = up ? await A.signUp(em.value, pw.value, nm.value) : await A.signIn(em.value, pw.value); } catch (err) { r = { error: err }; }
       busy(go, false);
       if (r.error) { setMsg(errText(r.error)); return; }
-      if (r.confirm) { setMsg('Fet! T\'hem enviat un correu per confirmar l\'adreça. Obre l\'enllaç i després passa llista aquí.', true); return; }
+      if (r.confirm) { setMsg('Fet! T\'hem enviat un correu per confirmar l\'adreça. Obre l\'enllaç i després entra aquí.', true); return; }
       if (r.conflict) return renderConflict(r.conflict);
       if (r.reload) return;
       renderDone(r.claimed);
@@ -149,7 +149,7 @@
     const links = h('div', 'links');
     if (!up) { const fg = h('button', 'lk', 'He oblidat la contrasenya'); fg.type = 'button'; fg.onclick = () => { mode = 'forgot'; render(); focusFirst(); }; links.append(fg); }
     box.append(links);
-    if (!up) { const v = h('div', 'vet'); v.append(h('i', '', '★'), h('span', '', 'Jugaves abans amb el compte de la web del 9e? Entra amb el mateix correu i contrasenya: el teu compte s\'ha passat al joc i ets dels primers soldats de la companyia.')); box.append(v); }
+    if (!up) { const v = h('div', 'vet'); v.append(h('i', '', '★'), h('span', '', 'Jugaves abans amb el compte de la web del 9e? Entra amb el mateix correu i contrasenya. El teu compte ja és al joc.')); box.append(v); }
     const g = h('button', 'lk guest', canClose ? 'Tornar' : 'Jugar sense compte'); g.type = 'button';
     g.title = canClose ? '' : 'El progrés només es desarà en aquest navegador';
     g.onclick = () => { if (!canClose) A.setGuest(); close(); }; box.append(g);
@@ -157,7 +157,7 @@
     box.lastChild && (box.lastChild.style.textAlign = 'center');
   }
   function renderForgot() {
-    say.textContent = 'Has perdut el passi? T\'enviarem un enllaç per triar-ne un de nou.';
+    say.textContent = 'Contrasenya perduda? Dona\'m el correu i ho arreglem.';
     head('Contrasenya oblidada', 'Escriu el correu del teu compte i t\'enviarem un enllaç per triar una contrasenya nova.');
     const f = h('form'); f.noValidate = true; const [le, em] = field('Correu electrònic', 'email', 'email', { ac: 'email' });
     const go = h('button', 'go', 'Enviar l\'enllaç'); go.type = 'submit'; f.append(le, go, h('p', 'msg')); f.lastChild.setAttribute('aria-live', 'polite');
@@ -166,12 +166,12 @@
       busy(go, true); let r; try { r = await A.resetPassword(em.value); } catch (err) { r = { error: err }; } busy(go, false);
       setMsg(r.error ? errText(r.error) : 'Si el correu té compte, rebràs l\'enllaç en uns minuts. Mira també el correu brossa.', !r.error);
     };
-    box.append(f); const b = h('button', 'lk', '‹ Tornar a passar llista'); b.type = 'button'; b.onclick = () => { mode = 'in'; render(); focusFirst(); };
+    box.append(f); const b = h('button', 'lk', '‹ Tornar a l\'entrada'); b.type = 'button'; b.onclick = () => { mode = 'in'; render(); focusFirst(); };
     const l = h('div', 'links'); l.append(b); box.append(l);
   }
   function renderRecover() {
-    say.textContent = 'Tria un passi nou i torna a files.';
-    head('Contrasenya nova', 'Tria la contrasenya nova del teu compte.');
+    say.textContent = 'Tria una contrasenya nova i torna a files.';
+    head('Contrasenya nova', 'La contrasenya nova substituirà l\'antiga.');
     const f = h('form'); f.noValidate = true; const [lp, pw] = field('Contrasenya nova', 'password', 'password', { ac: 'new-password', hint: 'Almenys 8 caràcters.' });
     const go = h('button', 'go', 'Desar la contrasenya'); go.type = 'submit'; f.append(lp, go, h('p', 'msg'));
     f.onsubmit = async e => {
@@ -183,7 +183,7 @@
     box.append(f);
   }
   function renderConflict(c) {
-    box.textContent = ''; say.textContent = 'Tenim dues fulles de servei. Quina val?';
+    box.textContent = ''; say.textContent = 'Tinc dues fulles de servei amb el teu nom. Amb quina ens quedem?';
     head('Dues partides', 'Aquest navegador té una partida sense compte, i el teu compte en té una altra. Quina vols conservar? L\'altra es perdrà.');
     const desc = s => s.levels + ' nivells · ' + s.missions + ' missions · dia ' + s.day;
     const two = h('div', 'two');
@@ -192,8 +192,8 @@
     two.append(a, b); box.append(two);
   }
   function renderDone(claimed) {
-    box.textContent = ''; const p = A.profile || {}, nom = p.nom_guerre || 'soldat';
-    say.textContent = p.alpha ? 'Benvingut de nou, veterà. Ets dels primers: el regiment no ho oblidarà.' : 'Present! A files, soldat.';
+    box.textContent = ''; const p = A.profile || {}, nom = p.nom_guerre || 'chasseur';
+    say.textContent = p.alpha ? 'Bentornat, veterà. Tu ja hi eres al principi.' : 'Molt bé. A files, chasseur.';
     const d = h('div', 'done'); const s = h('div', 'seal'); s.innerHTML = '9<sup>e</sup>';
     const tx = h('p'); if (claimed) tx.append(h('span', '', 'El teu compte de la web s\'ha passat al joc.'), document.createTextNode(' '));
     tx.append(h('span', '', 'Has entrat com a'), document.createTextNode(' '), h('b', '', nom), document.createTextNode('. '), h('span', '', 'El teu progrés es desa al teu compte.'));
@@ -214,11 +214,11 @@
     if (!l) { l = h('div'); l.id = 'acctLine'; const v = document.getElementById('verTitle'); card.insertBefore(l, v && v.parentNode === card ? v : null); }
     l.textContent = '';
     if (A.user) {
-      const p = A.profile || {}; l.append(h('span', '', 'Soldat'), document.createTextNode(' '), h('b', '', p.nom_guerre || '—'));
+      const p = A.profile || {}; l.append(h('span', '', 'Chasseur'), document.createTextNode(' '), h('b', '', p.nom_guerre || '—'));
       if (p.alpha) { const a = h('span', 'al', 'α'); a.title = 'Veterà de l\'alfa'; l.append(a); }
       l.append(document.createTextNode(' · ')); const b = h('button', '', 'Compte'); b.type = 'button'; b.onclick = () => window.CFG3 ? CFG3.open('compte') : open('manual-in'); l.append(b);
     } else {
-      l.append(h('span', '', 'Sense compte'), document.createTextNode(' · ')); const b = h('button', '', 'Passar llista'); b.type = 'button'; b.onclick = () => open('manual-in'); l.append(b);
+      l.append(h('span', '', 'Sense compte'), document.createTextNode(' · ')); const b = h('button', '', 'Entrar'); b.type = 'button'; b.onclick = () => open('manual-in'); l.append(b);
     }
   }
 
@@ -246,7 +246,7 @@
       row(btn('Desar ara', async () => { await A.push(); renderTab(); }), btn('Tancar la sessió', () => A.signOut()));
     } else {
       p('No has entrat a cap compte: el progrés només es desa en aquest navegador.');
-      row(btn('Passar llista', () => { CFG3.close(); open('manual-in'); }), btn('Allistar-se', () => { CFG3.close(); open('manual-up'); }));
+      row(btn('Entrar', () => { CFG3.close(); open('manual-in'); }), btn('Crear un compte', () => { CFG3.close(); open('manual-up'); }));
     }
     sec('La partida');
     p('Pots desar una còpia de la partida en un fitxer i recuperar-la després, en aquest o en un altre navegador.');

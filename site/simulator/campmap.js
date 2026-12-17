@@ -11,7 +11,7 @@
   const tr = s => (typeof i18nTr === 'function' ? i18nTr(s) : s);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const CHAPTERS = [
-    ['I', 'Els chasseurs de les Cévennes', '1792–1793', 1, 7, 1], ['II', 'La mitja brigada de Marceau', '1794–1795', 8, 16, 1],
+    ['I', 'Els Chasseurs des Cévennes', '1792–1793', 1, 7, 1], ['II', 'La mitja brigada de Marceau', '1794–1795', 8, 16, 1],
     ['III', 'Del Rin a París', '1797–1799', 17, 19], ['IV', 'L\'Exèrcit de Reserva', '1800', 20, 26], ['V', 'Marengo', '14 de juny de 1800', 27, 30],
     ['VI', 'L\'Incomparable', '1801–1805', 31, 33], ['VII', 'El Danubi', '1805', 34, 38], ['VIII', 'Prússia', '1806', 39, 41],
     ['IX', 'L\'àliga trencada', '1807', 42, 47], ['X', 'Friedland', '14 de juny de 1807', 48, 49], ['XI', 'Bailén', '1808', 50, 52],
@@ -50,9 +50,9 @@
       if (big) sc.push(A.building({ x, y: y - 0.2, w: 0.7, h: 1.4, kind: 'church' }));
       sc.push(A.label(tr(name), x + (big ? 7.5 : 6), y + 0.5, { kind: 'place', scale: big ? 1.05 : 0.85 }));
     };
-    [['Dunkerque', 2.38, 51.03, 1], ['Lille', 3.06, 50.63, 1], ['Ieper', 2.88, 50.85], ['Tournai', 3.39, 50.61], ['Valenciennes', 3.52, 50.36, 1], ['Cambrai', 3.24, 50.18],
-      ['Maubeuge', 3.97, 50.28], ['Mons', 3.95, 50.45, 1], ['Charleroi', 4.44, 50.41], ['Namur', 4.87, 50.46, 1], ['Brussel·les', 4.35, 50.85, 1], ['Gant', 3.72, 51.05, 1],
-      ['Lieja', 5.57, 50.63, 1], ['Givet', 4.82, 50.14], ['Sedan', 4.94, 49.7], ['Malines', 4.48, 51.03], ['Courtrai', 3.26, 50.83]].forEach(t => town(t[0], t[1], t[2], t[3]));
+    [['Dunkerque', 2.38, 51.03, 1], ['Lille', 3.06, 50.63, 1], ['Ypres', 2.88, 50.85], ['Tournai', 3.39, 50.61], ['Valenciennes', 3.52, 50.36, 1], ['Cambrai', 3.24, 50.18],
+      ['Maubeuge', 3.97, 50.28], ['Mons', 3.95, 50.45, 1], ['Charleroi', 4.44, 50.41], ['Namur', 4.87, 50.46, 1], ['Bruxelles', 4.35, 50.85, 1], ['Gand', 3.72, 51.05, 1],
+      ['Liège', 5.57, 50.63, 1], ['Givet', 4.82, 50.14], ['Sedan', 4.94, 49.7], ['Malines', 4.48, 51.03], ['Courtrai', 3.26, 50.83]].forEach(t => town(t[0], t[1], t[2], t[3]));
     sc.push(A.label(tr('Mar del Nord'), 20, 3.2, { kind: 'place', scale: 1.5 }), A.label(tr('Les Ardenes'), 120, 82, { kind: 'place', scale: 1.6 }),
       A.label(tr('Flandes'), 32, 22, { kind: 'place', scale: 1.4 }), A.label(tr('Brabant'), 88, 20, { kind: 'place', scale: 1.4 }), A.label(tr('Mosa'), 98, 66, { kind: 'place', scale: 0.95 }),
       A.label(tr('Sambre'), 66, 53, { kind: 'place', scale: 0.85 }), A.label(tr('Escalda'), 49, 42, { kind: 'place', scale: 0.85 }), A.label(tr('Lys'), 19, 35, { kind: 'place', scale: 0.85 }));
@@ -176,7 +176,7 @@
       return;
     }
     const wrap = document.createElement('div'); wrap.className = 'cMap'; wrap.innerHTML = '<canvas></canvas>'; body.appendChild(wrap);
-    const cap = document.createElement('div'); cap.className = 'cCap'; cap.textContent = tr('Passa el ratolí per sobre d\'una parada.'); body.appendChild(cap);
+    const cap = document.createElement('div'); cap.className = 'cCap'; cap.textContent = tr('Passa el ratolí per sobre d\'una etapa del mapa.'); body.appendChild(cap);
     const rib = document.createElement('div'); rib.className = 'cRib'; body.appendChild(rib);
     const cv = wrap.querySelector('canvas');
     for (const L of lvls().filter(L => L.n >= TH1.from && L.n <= TH1.to)) {
@@ -190,7 +190,7 @@
     const hit = e => { const rc = cv.getBoundingClientRect(), x = e.clientX - rc.left, y = e.clientY - rc.top; return (cv._stops || []).find(q => Math.hypot(q.x - x, q.y - y) <= q.r + 6); };
     cv.onmousemove = e => {
       const q = hit(e); cv.style.cursor = q ? 'pointer' : 'default';
-      cap.innerHTML = q ? q.ls.map(L => '<b>' + L.n + '. ' + esc(tr(L.t)) + '</b> · ' + esc(tr(L.d))).join(' &nbsp;|&nbsp; ') : esc(tr('Passa el ratolí per sobre d\'una parada.'));
+      cap.innerHTML = q ? q.ls.map(L => '<b>' + L.n + '. ' + esc(tr(L.t)) + '</b> · ' + esc(tr(L.d))).join(' &nbsp;|&nbsp; ') : esc(tr('Passa el ratolí per sobre d\'una etapa del mapa.'));
     };
     cv.onclick = e => {
       e.stopPropagation(); const q = hit(e); if (!q) { closeCard(); return; }

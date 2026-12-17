@@ -12,7 +12,7 @@
 // known on the day of the walk. The texts are Catalan; the English is in i18n/en.json.
 (() => {
   const P = Math.PI, O = window.WALK_OPEN = window.WALK_OPEN || {};
-  const say = v => 'El carrer de ' + v + ' és estret. Per un poble es passa amb les files serrades: Serrez vos rangs – Marche!';
+  const say = v => (/^[aeiouhyàèéíòóú]/i.test(v) ? 'El carrer d\'' : 'El carrer de ') + v + ' és estret. El capità manarà «Serrez vos rangs», i hi passarem amb les files serrades.';
 
   // ---- w2 · Tirlemont to the camp of Le Veneur's division, 17 March 1793 ----
   O.w2 = {
@@ -44,34 +44,34 @@
     ],
     pois: [
       { id: 'valmy', x: 116, y: 62, r: 11, lure: 45, at: 'moli', lure_t: 'Aquell molí dalt del turó em recorda un altre molí, el de Valmy. Si hi pugem, t\'ho explico.' },
-      { id: 'rei', x: 153, y: 98, r: 8, lure: 30, at: 'wommersom', lure_t: 'L\'església de Wommersom. Passant-hi per davant t\'explicaré què li ha passat al rei.' },
+      { id: 'rei', x: 153, y: 98, r: 8, lure: 30, at: 'wommersom', lure_t: 'Si passem per l\'església de Wommersom, et parlo del rei.' },
       { id: 'coburg', x: 262, y: 128, r: 8, lure: 34, at: 'creu', prop: ['calvary', 2, 3], lure_t: 'A la creu del camí t\'explico per què l\'exèrcit torna a recular.' }
     ],
     signs: [{ x: 92, y: 114, to: ['moli', 'wommersom', 'camp', 'tirlemont'] }, { x: 57, y: 123, to: ['bost', 'wommersom', 'tirlemont'] }, { x: 266, y: 119, to: ['camp', 'bost', 'wommersom'] }],
     post: [328, 115.5], guard: [333, 124.5, -P / 2 - 0.1],
     chapters: {
       any: { title: 'Un any de guerra', when: 'de maig de 1792 a març de 1793', pose: 'biberon',
-        paras: ['Ha passat gairebé un any des de Philippeville. Aquell dia de maig els austríacs ens van sorprendre al bosc, i el 9e va cobrir dues hores la retirada del general Gouvion. Hi van morir el lieutenant-colonel Saint-Sauveur i el capità Dupin.',
-          'A l\'estiu els prussians i els austríacs van entrar a França. Al setembre els vam aturar a Valmy, i al novembre Dumouriez va guanyar a Jemappes i vam entrar a Bèlgica: Brussel·les, Lieja, Anvers.',
+        paras: ['Ha passat gairebé un any des d\'aquell dia al bosc de Philippeville, i de llavors ençà han canviat moltes coses.',
+          'A l\'estiu els prussians i els austríacs van entrar a França. Al setembre els vam aturar a Valmy, i al novembre Dumouriez va guanyar a Jemappes i vam entrar a Bèlgica: Bruxelles, Liège, Anvers.',
           'Aquest hivern tot ha canviat. Els austríacs han tornat, i ara som a Tirlemont, a punt per a una gran batalla.'],
         map: { towns: ['Philippeville', 'Valmy', 'Valenciennes', 'Jemappes', 'Brussel·les', 'Lieja', 'Anvers', 'Tirlemont', 'Namur'], here: 'Tirlemont', ext: [2.6, 6.2, 48.9, 51.35],
           arrows: [['Valenciennes', 'Jemappes', '#1f3a78'], ['Jemappes', 'Brussel·les', '#1f3a78', 'novembre de 1792'], ['Brussel·les', 'Lieja', '#1f3a78'], ['Brussel·les', 'Anvers', '#1f3a78']],
           notes: [[3.3, 49.35, 'FRANÇA', 15]] } },
       valmy: { title: 'Valmy i la República', when: 'setembre de 1792', pose: 'biberon_assenyala',
-        paras: ['Al setembre els prussians del duc de Brunswick van entrar a França per l\'est. Van prendre Longwy i Verdun, i el camí de París semblava obert.',
+        paras: ['A l\'agost els prussians del duc de Brunswick van entrar a França per l\'est. Van prendre Longwy, després Verdun, i el camí de París semblava obert.',
           'El 20 de setembre, al turó del molí de Valmy, els van esperar els exèrcits de Dumouriez i de Kellermann. Hi va haver un gran canoneig, i els prussians no van gosar atacar.',
           'L\'endemà, a París, la Convenció va abolir la monarquia. Pocs dies després els prussians se\'n tornaven, i la República tenia la seva primera victòria.'],
         map: { towns: ['Longwy', 'Verdun', 'Valmy', 'Reims', 'Sedan', 'Mézières'], here: 'Valmy', ext: [3.7, 6.1, 48.75, 49.95],
           arrows: [['Longwy', 'Verdun', '#b3261e', 'Brunswick'], ['Verdun', 'Valmy', '#b3261e']], crosses: [], notes: [[4.3, 49.85, 'FRANÇA', 13]] } },
       rei: { title: 'La mort del rei', when: '21 de gener de 1793', pose: 'biberon',
         paras: ['El rei Lluís XVI va ser jutjat per la Convenció per traïció a la nació. El 21 de gener el van guillotinar a París, a la plaça de la Revolució.',
-          'Els reis d\'Europa s\'hi han girat en contra. L\'1 de febrer la Convenció va declarar la guerra a Anglaterra i a Holanda, i al març també a Espanya.',
+          'Els reis d\'Europa s\'han girat contra nosaltres. L\'1 de febrer la Convenció va declarar la guerra a Anglaterra i a Holanda, i al març també a Espanya.',
           'Ara la República lluita contra mitja Europa. Per això calen tants homes: al febrer la Convenció en va demanar 300.000 més.'],
         list: { title: 'En guerra amb la República (març de 1793)', mark: -1, items: ['Àustria (abril de 1792)', 'Prússia (juliol de 1792)', 'Sardenya (setembre de 1792)', 'Gran Bretanya (febrer de 1793)', 'Holanda (febrer de 1793)', 'Espanya (març de 1793)'] } },
       coburg: { title: 'Coburg torna', when: 'març de 1793', pose: 'biberon_assenyala',
         paras: ['Al febrer Dumouriez va entrar a Holanda, i mentrestant els nostres assetjaven Maastricht. Però l\'1 de març els austríacs del príncep de Coburg van passar el Roer i ens van sorprendre a Aldenhoven.',
-          'Vam haver d\'aixecar el setge de Maastricht i deixar Lieja. Dumouriez va tornar d\'Holanda per refer l\'exèrcit.',
-          'Ahir vam recuperar Tirlemont. Ara Coburg és darrere la Petite Gette, a Neerwinden, i Dumouriez vol la gran batalla. Demà.'],
+          'Vam haver d\'aixecar el setge de Maastricht i deixar Liège. Dumouriez va tornar d\'Holanda per refer l\'exèrcit.',
+          'Ahir vam recuperar Tirlemont. Ara Coburg és darrere la Petite Gette, a Neerwinden, i Dumouriez vol la gran batalla per demà.'],
         map: { towns: ['Breda', 'Anvers', 'Maastricht', 'Aldenhoven', 'Lieja', 'Tirlemont', 'Neerwinden', 'Brussel·les', 'Lovaina'], here: 'Tirlemont', ext: [3.9, 6.6, 50.5, 51.75],
           arrows: [['Anvers', 'Breda', '#1f3a78', 'Dumouriez'], ['Aldenhoven', 'Maastricht', '#b3261e', 'Coburg'], ['Lieja', 'Tirlemont', '#1f3a78', '', true]], crosses: ['Aldenhoven'] } }
     }
@@ -102,35 +102,35 @@
       { id: 'boutersem', name: 'Boutersem', x: 229, y: 114, r: 28, k: 'town', lx: 229, ly: 94 },
       { id: 'molins', name: 'Els molins', x: 300, y: 60, r: 13, k: 'place' },
       { id: 'roosbeek', name: 'Roosbeek', x: 282, y: 192, r: 22, k: 'town' },
-      { id: 'creu', name: 'La creu de Lovaina', x: 100, y: 128, r: 9, k: 'place' },
+      { id: 'creu', name: 'La creu de Louvain', x: 100, y: 128, r: 9, k: 'place' },
       { id: 'rere', name: 'La rereguarda', x: 40, y: 116, r: 34, k: 'place', lx: 36, ly: 100 }
     ],
     pois: [
-      { id: 'voluntaris', x: 229, y: 108, r: 8, lure: 30, at: 'boutersem', lure_t: 'L\'església de Boutersem. Al davant t\'explicaré per què l\'exèrcit es buida.' },
+      { id: 'voluntaris', x: 229, y: 108, r: 8, lure: 30, at: 'boutersem', lure_t: 'Has vist quants voluntaris falten? A l\'església de Boutersem t\'explico on són.' },
       { id: 'cavalleria', x: 298, y: 64, r: 11, lure: 40, at: 'molins', lure_t: 'Des del turó dels molins es veu tota la plana que deixem enrere. Hi pugem?' },
-      { id: 'lovaina', x: 104, y: 133, r: 8, lure: 34, at: 'creu', prop: ['calvary', 1.5, 3], lure_t: 'A la creu del camí t\'explico on anem i què passa a l\'exèrcit.' }
+      { id: 'lovaina', x: 104, y: 133, r: 8, lure: 34, at: 'creu', prop: ['calvary', 1.5, 3], lure_t: 'Tirem cap a la creu del camí? T\'he de dir on anem.' }
     ],
     signs: [{ x: 314, y: 119, to: ['roosbeek', 'boutersem', 'molins'] }, { x: 104, y: 123, to: ['rere', 'roosbeek', 'boutersem'] }],
     post: [66, 120.5], guard: [60, 129.5, -P / 2 + 0.1],
     chapters: {
       neerwinden: { title: 'Neerwinden', when: '18 de març de 1793', pose: 'biberon',
-        paras: ['A Neerwinden el 9e va prendre el túmul de Middelwinden pel flanc. Hi van caure 250 austríacs, i ens vam quedar molts cavalls.',
+        paras: ['A Neerwinden, al nostre costat, ens va anar bé: vam prendre el túmul de Middelwinden, i els seus cavalls.',
           'Però a l\'altra ala, la del general Miranda, els nostres van recular. Al vespre els austríacs van recuperar Overwinden, i Dumouriez va perdre la batalla.',
-          'Des d\'aleshores l\'exèrcit recula. Ahir va fer cara davant de Lovaina i avui continua la retirada; nosaltres en guardem la cua.'],
+          'Des d\'aleshores l\'exèrcit recula. Ahir va fer cara davant de Louvain i avui continua la retirada; nosaltres en guardem la cua.'],
         map: { towns: ['Neerwinden', 'Tirlemont', 'Boutersem', 'Lovaina', 'Brussel·les', 'Lieja', 'Namur'], here: 'Boutersem', ext: [4.2, 5.75, 50.4, 51.05],
           arrows: [['Neerwinden', 'Tirlemont', '#b3261e', '', true], ['Tirlemont', 'Lovaina', '#b3261e', '', true], ['Lieja', 'Neerwinden', '#5b5b5b', 'Coburg']], crosses: ['Neerwinden'] } },
       voluntaris: { title: 'Els voluntaris se\'n van', when: 'març de 1793', pose: 'biberon',
         paras: ['L\'exèrcit té dues meitats: els batallons vells, com el nostre, i els batallons de voluntaris nacionals que es van allistar el 1791 i el 1792.',
           'Molts voluntaris es van allistar per una sola campanya. Ara diuen que el seu temps s\'ha acabat i se\'n tornen a casa, i després d\'una derrota encara en marxen més.',
-          'Un batalló que es buida no aguanta la línia. Per això la rereguarda la fan els batallons vells: nosaltres no ens movem si no ens ho manen.'],
+          'Un batalló mig buit no pot aguantar una línia. Per això la rereguarda la fan els batallons vells com el nostre, que no es mouen si no els ho manen.'],
         list: { title: 'L\'exèrcit de 1793', mark: 1, items: ['Infanteria de línia: soldats de carrera, casaca blanca', 'Infanteria lleugera: els chasseurs, casaca verda', 'Voluntaris nacionals: casaca blava', 'Cavalleria i artilleria'] } },
       cavalleria: { title: 'La cavalleria que ens segueix', when: 'des del turó dels molins', pose: 'biberon_assenyala',
         paras: ['Mira la plana que deixem enrere. Per allà vénen els hússars i els chevau-légers austríacs: cavalleria lleugera, ràpida, que cau sobre qui es queda enrere.',
           'Una columna pel camí no pot fer foc: només les primeres files veuen l\'enemic. Si la cavalleria ens hi agafa, ens trinxa.',
-          'Per això la rereguarda marxa sempre en ordre i a punt. A una veu formem en línia, i rebem els cavalls amb foc i baioneta.'],
-        list: { title: 'Com es fa una rereguarda', mark: -1, items: ['Marxar en ordre, sense deixar ningú enrere', 'Els tiradors vigilen els flancs', 'Si ve la cavalleria: alto, i en línia', 'Foc a pocs passos, baionetes calades', 'Tornar a marxar quan s\'aturen'] } },
-      lovaina: { title: 'Cap a Lovaina', when: '22 de març de 1793', pose: 'biberon',
-        paras: ['Lovaina és a prop. És una vila d\'estudiants, amb una universitat molt antiga, i l\'exèrcit hi ha de passar el riu Dijle.',
+          'Per això la rereguarda marxa sempre en ordre i a punt. A la primera ordre formem en línia i rebem la cavalleria amb foc i baioneta.'],
+        list: { title: 'Com es fa una rereguarda', mark: -1, items: ['Marxar en ordre, sense deixar ningú enrere', 'Els tiradors vigilen els flancs', 'Si ve la cavalleria: aturar-se i formar en línia', 'Foc a pocs passos, baionetes calades', 'Tornar a marxar quan s\'aturen'] } },
+      lovaina: { title: 'Cap a Louvain', when: '22 de març de 1793', pose: 'biberon',
+        paras: ['Louvain és a prop. És una vila d\'estudiants, amb una universitat molt antiga, i l\'exèrcit hi ha de passar el riu Dyle.',
           'Corre la veu que Dumouriez parla amb els austríacs. Diuen que vol una treva per sortir de Bèlgica sense més batalles.',
           'Mentrestant la rereguarda ha d\'aguantar. Aquesta nit acamparem aquí, i si la cavalleria austríaca ve, la rebrem.'],
         map: { towns: ['Lovaina', 'Brussel·les', 'Boutersem', 'Tirlemont', 'Anvers', 'Malines'], here: 'Boutersem', ext: [4.05, 5.15, 50.6, 51.25],
@@ -167,7 +167,7 @@
       { id: 'camp', name: 'Camp de l\'exèrcit de Houchard', x: 368, y: 112, r: 38, k: 'place', lx: 372, ly: 132 }
     ],
     pois: [
-      { id: 'llevada', x: 213, y: 140, r: 8, lure: 30, at: 'rexpoede', lure_t: 'L\'església de Rexpoëde. Al davant t\'explicaré per què ara som tants.' },
+      { id: 'llevada', x: 213, y: 140, r: 8, lure: 30, at: 'rexpoede', lure_t: 'A l\'església de Rexpoëde t\'explico per què aviat serem molts més.' },
       { id: 'dunkerque', x: 120, y: 74, r: 10, lure: 40, at: 'oost', lure_t: 'Pel camí del nord, a Oost-Cappel, et puc explicar què passa a Dunkerque.' },
       { id: 'houchard', x: 232, y: 206, r: 9, lure: 34, at: 'moli', lure_t: 'Aquell molí… Si hi passem, t\'explico què hem fet aquests dos últims dies.' }
     ],
@@ -175,16 +175,16 @@
     post: [346, 109], guard: [350, 117.5, -P / 2 - 0.15],
     chapters: {
       segond: { title: 'La traïció de Dumouriez', when: 'abril de 1793', pose: 'biberon',
-        paras: ['Aquell 22 de març, prop de Lovaina, el 9e va tenir 55 baixes. L\'exèrcit va sortir de Bèlgica, i Dumouriez es va girar contra la República.',
-          'El 5 d\'abril Dumouriez es va passar als austríacs, i el nostre cap, Segond, se\'n va anar amb ell. Abans va intentar endur-se el tresor de l\'exèrcit, dos milions en monedes, que el batalló guardava a Fresnes.',
-          'Els granaders del 47e van arribar primer i el van posar a recer. El batalló es va quedar amb la República, i aquest estiu hem marxat fins a Flandes.'],
+        paras: ['Després de Louvain l\'exèrcit va sortir de Bèlgica, i Dumouriez es va girar contra la República.',
+          'El 5 d\'abril Dumouriez es va passar als austríacs. Volia endur-se tot l\'exèrcit, però els soldats no el van seguir.',
+          'El batalló es va quedar amb la República, i aquest estiu hem marxat fins a Flandes.'],
         map: { towns: ['Lovaina', 'Mons', 'Fresnes', 'Valenciennes', 'Lille', 'Cassel', 'Dunkerque'], here: 'Cassel', ext: [2.1, 4.95, 50.2, 51.15],
           arrows: [['Lovaina', 'Fresnes', '#1f3a78', 'retirada', true], ['Fresnes', 'Mons', '#b3261e'], ['Valenciennes', 'Cassel', '#1f3a78', 'cap a Flandes']] } },
-      llevada: { title: 'La llevada en massa', when: '23 d\'agost de 1793', pose: 'biberon_assenyala',
+      llevada: { title: 'La lleva en massa', when: '23 d\'agost de 1793', pose: 'biberon_assenyala',
         paras: ['La República té enemics a totes les fronteres, i a dins hi ha revoltes, com la de la Vendée. Els soldats no arriben.',
-          'El 23 d\'agost la Convenció va decretar la llevada en massa: fins que els enemics siguin fora de la República, tots els francesos queden al servei dels exèrcits.',
+          'El 23 d\'agost la Convenció va decretar la lleva en massa: fins que els enemics siguin fora de la República, tots els francesos queden al servei dels exèrcits.',
           'Els joves solters van al front, i la resta treballa per a ells. Aviat tindrem més homes que mai, però caldrà ensenyar-los l\'ofici.'],
-        list: { title: 'El decret de la llevada en massa', mark: -1, items: ['Els joves: al combat', 'Els casats: forjar armes i portar queviures', 'Les dones: tendes, roba i hospitals', 'Els infants: fer benes de la roba vella', 'Els vells: a les places, encoratjar els soldats'] } },
+        list: { title: 'El decret de la lleva en massa', mark: -1, items: ['Els joves: al combat', 'Els casats: forjar armes i portar queviures', 'Les dones: tendes, roba i hospitals', 'Els infants: fer benes de la roba vella', 'Els vells: a les places, encoratjar els soldats'] } },
       dunkerque: { title: 'El setge de Dunkerque', when: 'setembre de 1793', pose: 'biberon_assenyala',
         paras: ['Al nord hi ha el mar i Dunkerque. El duc de York, fill del rei d\'Anglaterra, l\'assetja des de finals d\'agost amb els anglesos i els hannoverians.',
           'Si la pren, els anglesos tindran un port a aquest costat del mar. Per cobrir el setge, el mariscal Freytag guarda el sud amb els hannoverians, al voltant d\'Hondschoote.',
@@ -194,7 +194,7 @@
       houchard: { title: 'Houchard ve a Dunkerque', when: '6 i 7 de setembre de 1793', pose: 'biberon',
         paras: ['El general Houchard comanda ara l\'Exèrcit del Nord, i ha reunit tot el que ha pogut per salvar Dunkerque.',
           'El 6 de setembre vam lluitar a Poperinghe i vam passar l\'Yser per Oost-Cappel. Aquella nit, a Rexpoëde, el mariscal Freytag va caure ferit i pres, encara que els seus el van recuperar.',
-          'Ahir vam atacar Hondschoote i no la vam poder prendre. Demà hi tornem, però per on no ens esperen.'],
+          'Avui hem atacat Hondschoote i no l\'hem poguda prendre. Demà hi tornem, però per on no ens esperen.'],
         map: { towns: ['Cassel', 'Poperinghe', 'Oost-Cappel', 'Rexpoëde', 'Hondschoote', 'Bergues', 'Dunkerque'], here: 'Rexpoëde', ext: [2.25, 2.95, 50.75, 51.1],
           arrows: [['Cassel', 'Poperinghe', '#1f3a78', '6 de setembre'], ['Poperinghe', 'Oost-Cappel', '#1f3a78'], ['Oost-Cappel', 'Hondschoote', '#1f3a78']] } }
     }
@@ -229,9 +229,9 @@
       { id: 'hondschoote', name: 'Hondschoote', x: 372, y: 96, r: 34, k: 'town', lx: 360, ly: 80 }
     ],
     pois: [
-      { id: 'hannover', x: 130, y: 72, r: 10, lure: 40, at: 'moli', lure_t: 'Des del molí del canal es veuen les seves línies. Hi anem i t\'explico qui són?' },
-      { id: 'estacada', x: 189, y: 144, r: 8, lure: 30, at: 'killem', lure_t: 'L\'església de Killem. Al davant t\'explicaré què ens espera a la vila.' },
-      { id: 'mar', x: 296, y: 127, r: 8, lure: 34, at: 'creu', prop: ['calvary', -1.5, 3], lure_t: 'A la creu del camí t\'explico per què tot depèn d\'Hondschoote.' }
+      { id: 'hannover', x: 130, y: 72, r: 10, lure: 40, at: 'moli', lure_t: 'Des del molí del canal es veuen les línies dels hannoverians. Hi anem i t\'explico qui són?' },
+      { id: 'estacada', x: 189, y: 144, r: 8, lure: 30, at: 'killem', lure_t: 'Passem per l\'església de Killem i t\'explico què ens espera aquesta tarda a Hondschoote.' },
+      { id: 'mar', x: 296, y: 127, r: 8, lure: 34, at: 'creu', prop: ['calvary', -1.5, 3], lure_t: 'Hondschoote ho decideix tot. Si anem cap a la creu del camí, t\'explico per què.' }
     ],
     signs: [{ x: 162, y: 144, to: ['moli', 'hondschoote', 'killem'] }, { x: 94, y: 182, to: ['masos', 'killem', 'panta'] }],
     post: [338, 111.5], guard: [341, 120, -P / 2 - 0.15],
@@ -255,7 +255,7 @@
       mar: { title: 'Tallar el camí del mar', when: 'setembre de 1793', pose: 'biberon_assenyala',
         paras: ['York és davant de Dunkerque, amb el mar a l\'esquena. El camí que l\'uneix amb Bèlgica passa per Furnes, al nord d\'Hondschoote.',
           'Si Hondschoote cau, podem arribar a Furnes i tancar-lo entre el mar, els pantans i nosaltres. Hauria de deixar els canons del setge i fugir.',
-          'Per això Houchard ens ha fet venir aquí. Una victòria a Hondschoote salva Dunkerque.'],
+          'Per això Houchard ens ha portat aquí: si guanyem a Hondschoote, Dunkerque queda salvada.'],
         map: { towns: ['Dunkerque', 'Bergues', 'Hondschoote', 'Furnes', 'Nieuport'], here: 'Hondschoote', ext: [2.15, 2.95, 50.88, 51.2],
           arrows: [['Hondschoote', 'Furnes', '#1f3a78', 'tallar el pas', true]], notes: [[2.47, 51.06, 'York', 12, '#b3261e'], [2.35, 51.14, 'MAR DEL NORD', 11, '#4b6a70']] } }
     }
@@ -292,9 +292,9 @@
       { id: 'avant', name: 'L\'avantguarda', x: 300, y: 104, r: 30, k: 'place', lx: 328, ly: 124 }
     ],
     pois: [
-      { id: 'houchard', x: 173, y: 176, r: 8, lure: 30, at: 'linselles', lure_t: 'L\'església de Linselles. Al davant t\'explicaré per què a París no estan contents.' },
+      { id: 'houchard', x: 173, y: 176, r: 8, lure: 30, at: 'linselles', lure_t: 'A París no estan gens contents amb el general. Passem per l\'església de Linselles i t\'ho explico.' },
       { id: 'holandesos', x: 160, y: 104, r: 10, lure: 40, at: 'bousbecque', lure_t: 'A Bousbecque, pel camí del nord, t\'explico qui són els que tenim davant.' },
-      { id: 'lys', x: 218, y: 222, r: 10, lure: 36, at: 'moli', lure_t: 'Des del turó del molí es veu la vall del Lys. Hi pugem?' }
+      { id: 'lys', x: 218, y: 222, r: 10, lure: 36, at: 'moli', lure_t: 'Del turó del molí estant es veu tota la vall del Lys. Val la pena pujar-hi.' }
     ],
     signs: [{ x: 66, y: 199, to: ['bousbecque', 'linselles', 'hond'] }, { x: 200, y: 188, to: ['moli', 'linselles', 'wervicq'] }, { x: 292, y: 139, to: ['avant', 'bousbecque', 'linselles'] }],
     post: [298, 104], guard: [307, 99, P - 0.2],
@@ -308,7 +308,7 @@
       houchard: { title: 'El general que no va perseguir', when: 'setembre de 1793', pose: 'biberon',
         paras: ['Després de la victòria, el general Houchard no va perseguir els anglesos. Va pensar que l\'exèrcit estava massa cansat i desordenat.',
           'A París no ho entenen. El Comitè de Salvació Pública vol victòries completes, i té representants a cada exèrcit que vigilen els generals.',
-          'Aquest estiu ja han guillotinat el general Custine. Un general que dubta s\'hi juga el cap.'],
+          'Aquest estiu ja han guillotinat el general Custine, i ara Houchard té els representants a sobre.'],
         list: { title: 'Qui mana a l\'exèrcit (1793)', mark: -1, items: ['La Convenció: fa les lleis', 'El Comitè de Salvació Pública: dirigeix la guerra', 'Els representants en missió: vigilen els generals', 'El general en cap: Houchard', 'El general de divisió: Hédouville'] } },
       lys: { title: 'El Lys', when: '12 de setembre de 1793', pose: 'biberon_assenyala',
         paras: ['Des d\'aquí es veu la vall del Lys. Al llarg del riu hi ha Comines, Wervicq i Menin, i més avall Courtrai.',
@@ -351,21 +351,20 @@
       { id: 'camp', name: 'Camp de la divisió Balland', x: 312, y: 50, r: 38, k: 'place', lx: 316, ly: 70 }
     ],
     pois: [
-      { id: 'jourdan', x: 174, y: 127, r: 8, lure: 30, at: 'aubin', lure_t: 'L\'església de Saint-Aubin. Al davant t\'explicaré qui mana ara l\'exèrcit.' },
+      { id: 'jourdan', x: 174, y: 127, r: 8, lure: 30, at: 'aubin', lure_t: 'Tenim general nou. Si passem per l\'església de Saint-Aubin, t\'explico qui és.' },
       { id: 'carnot', x: 100, y: 112, r: 10, lure: 40, at: 'maroilles', lure_t: 'Pel camí de l\'oest hi ha Maroilles. Si hi passem, t\'explico qui ha vingut de París.' },
-      { id: 'maubeuge', x: 270, y: 110, r: 10, lure: 36, at: 'moli', lure_t: 'Des del turó del molí s\'endevina Maubeuge. Hi pugem?' }
+      { id: 'maubeuge', x: 270, y: 110, r: 10, lure: 36, at: 'moli', lure_t: 'Si fa clar, des del turó del molí s\'arriba a veure Maubeuge.' }
     ],
     signs: [{ x: 192, y: 174, to: ['maroilles', 'aubin', 'avesnes'] }, { x: 186, y: 130, to: ['moli', 'camp', 'aubin'] }, { x: 205, y: 64, to: ['camp', 'maroilles', 'aubin'] }],
     post: [270, 31], guard: [276, 39.5, -P / 2 - 0.1],
     chapters: {
       wervicq: { title: 'Després de Wervicq', when: 'setembre de 1793', pose: 'biberon',
-        paras: ['Wervicq va caure després d\'una lluita sagnant, carrer per carrer, i els holandesos van haver de deixar la línia del Lys.',
-          'Però dos dies més tard una brigada d\'Hédouville va ser derrotada prop de Courtrai, i el general va perdre el comandament.',
+        paras: ['Els holandesos van haver de deixar la línia del Lys, però pocs dies després els austríacs ens van fer recular a Menin.',
           'Després ens van fer baixar cap al sud, fins a l\'Avesnois. Ara la guerra es juga a Maubeuge.'],
         map: { towns: ['Wervicq', 'Menin', 'Courtrai', 'Lille', 'Valenciennes', 'Maubeuge', 'Avesnes'], here: 'Avesnes', ext: [2.7, 4.4, 50.0, 50.95],
           arrows: [['Lille', 'Avesnes', '#1f3a78', 'cap al sud']], crosses: ['Courtrai'] } },
       jourdan: { title: 'Jourdan, el nou general', when: 'setembre i octubre de 1793', pose: 'biberon_assenyala',
-        paras: ['El general Houchard ha caigut. Després d\'Hondschoote l\'acusaven de no perseguir els anglesos, i després de la derrota de Menin l\'han arrestat.',
+        paras: ['El general Houchard ja no mana. Després d\'Hondschoote l\'acusaven de no perseguir els anglesos, i després de la derrota de Menin l\'han arrestat.',
           'Ara l\'Exèrcit del Nord el comanda Jean-Baptiste Jourdan. Abans de la Revolució tenia una botiga de teles a Llemotges.',
           'Jourdan és prudent, però sap què li ha passat a Houchard. Per alliberar Maubeuge ha reunit 45.000 homes en cinc divisions.'],
         list: { title: 'Els generals de l\'Exèrcit del Nord', mark: 3, items: ['Dampierre: mort a Raismes (maig de 1793)', 'Custine: guillotinat (agost de 1793)', 'Houchard: arrestat (setembre de 1793)', 'Jourdan: ara'] } },
@@ -410,33 +409,33 @@
       { id: 'bouillon', name: 'Bouillon', x: 345, y: 80, r: 36, k: 'town', lx: 352, ly: 52 }
     ],
     pois: [
-      { id: 'barrois', x: 203, y: 118, r: 8, lure: 30, at: 'corbion', lure_t: 'L\'església de Corbion. Al davant t\'explicaré com es fa un oficial, ara.' },
-      { id: 'amalgama', x: 170, y: 42, r: 10, lure: 40, at: 'poupehan', lure_t: 'Pel camí del gual hi ha Poupehan. Si hi passem, t\'explico què ens passarà demà.' },
-      { id: 'bouillon', x: 316, y: 98, r: 9, lure: 40, at: 'bouillon', lure_t: 'Mira el castell dalt de la roca. Acosta\'t i t\'explico de qui era.' }
+      { id: 'barrois', x: 203, y: 118, r: 8, lure: 30, at: 'corbion', lure_t: 'A l\'església de Corbion t\'explico com es fa un oficial avui dia.' },
+      { id: 'amalgama', x: 170, y: 42, r: 10, lure: 40, at: 'poupehan', lure_t: 'Pel camí del gual hi ha Poupehan. Si hi passem, t\'explico què ens passarà avui a Bouillon.' },
+      { id: 'bouillon', x: 316, y: 98, r: 9, lure: 40, at: 'bouillon', lure_t: 'Mira el castell dalt de la roca. Acostem-nos-hi i t\'explico de qui era.' }
     ],
     signs: [{ x: 116, y: 156, to: ['poupehan', 'corbion', 'quarters'] }, { x: 324, y: 102, to: ['bouillon', 'poupehan', 'corbion'] }],
     post: [330, 95], guard: [336, 103.5, -P / 2 - 0.05],
     chapters: {
       dourlers: { title: 'Wattignies', when: '15 i 16 d\'octubre de 1793', pose: 'biberon',
-        paras: ['Deixa\'m explicar com va acabar Dourlers. La divisió Balland no va poder prendre el turó: els austríacs l\'aguantaven darrere les bardisses.',
-          'L\'endemà Jourdan i Carnot van canviar el pla. Van atacar Wattignies, per l\'altre flanc, i el van prendre. Coburg va aixecar el setge de Maubeuge.',
+        paras: ['A Dourlers ja ho vas veure: la divisió Balland no va poder prendre el turó, amb els austríacs darrere les bardisses.',
+          'Al final Maubeuge es va salvar per l\'altre flanc, a Wattignies, i nosaltres vam poder descansar.',
           'Després l\'exèrcit va anar als quarters d\'hivern. Hem passat l\'hivern aquí, a les Ardenes, entre boscos i neu.'],
         map: { towns: ['Maubeuge', 'Dourlers', 'Wattignies', 'Avesnes', 'Berlaimont'], here: 'Wattignies', ext: [3.7, 4.3, 50.05, 50.38],
           arrows: [['Avesnes', 'Dourlers', '#1f3a78', '15 d\'octubre'], ['Avesnes', 'Wattignies', '#1f3a78', '16 d\'octubre']], crosses: ['Dourlers'] } },
       barrois: { title: 'Els oficials que escollim', when: '1793', pose: 'biberon_somriu',
-        paras: ['A Wattignies un dels que va lluitar millor va ser Pierre Barrois. Té 19 anys, i els seus homes l\'havien escollit tinent.',
+        paras: ['Te\'n recordes, d\'en Pierre Barrois, el tinent de 19 anys? No el va nomenar ningú de dalt: el van escollir els seus homes.',
           'Als batallons de voluntaris els soldats voten els seus oficials. Abans, per ser oficial calia ser noble; ara n\'hi ha prou de ser valent i saber manar.',
           'Molts dels millors oficials d\'aquest exèrcit eren sergents fa quatre anys.'],
-        list: { title: 'Com s\'arriba a oficial', mark: -1, items: ['1789: cal ser noble', '1790: les graduacions s\'obren a tothom', '1791: els voluntaris voten els seus oficials', '1793: hi compten l\'antiguitat i el vot dels companys'] } },
+        list: { title: 'Com s\'arriba a oficial', mark: -1, items: ['1789: cal ser noble', '1790: els graus s\'obren a tothom', '1791: els voluntaris voten els seus oficials', '1793: hi compten l\'antiguitat i el vot dels companys'] } },
       amalgama: { title: 'L\'amalgama', when: 'hivern de 1794', pose: 'biberon_assenyala',
         paras: ['La República vol un sol exèrcit. Fins ara hi havia els batallons vells, del rei, i els de voluntaris, cadascun amb el seu uniforme i la seva paga.',
-          'Ara un batalló vell i dos de voluntaris es fonen en una mitja brigada. Els vells hi posen l\'ofici i els nous, l\'empenta.',
+          'Ara un batalló vell i dos de voluntaris es fonen en una mitja brigada. Els vells ensenyen l\'ofici als nous.',
           'Nosaltres som infanteria lleugera, així que serem una mitja brigada lleugera: la 9e demi-brigade légère. Prop de Bouillon ens trobarem amb els altres dos batallons.'],
         list: { title: 'Una mitja brigada', mark: 0, items: ['1 batalló de l\'antic exèrcit (el nostre)', '2 batallons de voluntaris', 'Uns 2.500 homes, sobre el paper', 'Una sola bandera'] } },
       bouillon: { title: 'El castell de Bouillon', when: 'les croades', pose: 'biberon_somriu',
         paras: ['Allà dalt, sobre la roca, hi ha el castell de Bouillon. Fa set-cents anys era de Godofreu de Bouillon.',
           'El 1096 Godofreu va empenyorar les seves terres per anar a la croada, i el 1099 va ser dels que van prendre Jerusalem.',
-          'Ara Bouillon és un ducat petit sota la protecció de França. Aquí, entre els seus boscos, el 9e deixarà de ser un batalló sol.'],
+          'Ara Bouillon és un ducat petit sota la protecció de França. Aquí a prop, el 9e s\'unirà amb dos batallons més.'],
         map: { towns: ['Bouillon', 'Sedan', 'Mézières', 'Givet', 'Dinant', 'Philippeville'], here: 'Bouillon', ext: [4.3, 5.5, 49.6, 50.3] } }
     }
   };
@@ -470,34 +469,34 @@
       { id: 'philippeville', name: 'Philippeville', x: 345, y: 80, r: 48, k: 'town', lx: 346, ly: 64 }
     ],
     pois: [
-      { id: 'marceau', x: 144, y: 147, r: 8, lure: 30, at: 'mariembourg', lure_t: 'L\'església de Mariembourg. Al davant t\'explicaré qui ens comanda.' },
-      { id: 'sambre', x: 78, y: 114, r: 10, lure: 40, at: 'moli', lure_t: 'Des del turó del molí es veu cap al Sambre. Hi pugem?' },
+      { id: 'marceau', x: 144, y: 147, r: 8, lure: 30, at: 'mariembourg', lure_t: 'Saps qui ens comanda ara? Passem per l\'església de Mariembourg i t\'ho explico.' },
+      { id: 'sambre', x: 78, y: 114, r: 10, lure: 40, at: 'moli', lure_t: 'Des del turó del molí es veu el Sambre. Pugem-hi i et mostro on anem.' },
       { id: 'saintjust', x: 248, y: 140, r: 10, lure: 40, at: 'villers', lure_t: 'Pel camí de Villers et puc explicar qui ha vingut de París a manar-nos.' }
     ],
     signs: [{ x: 146, y: 193, to: ['moli', 'mariembourg', 'cami'] }, { x: 166, y: 106, to: ['villers', 'philippeville', 'mariembourg'] }],
     post: [296, 80.5], guard: [301, 89, -P / 2 - 0.1],
     chapters: {
       jurament: { title: 'La 9e demi-brigade légère', when: 'març i abril de 1794', pose: 'biberon_somriu',
-        paras: ['Ja som una mitja brigada, chasseur. El representant Gillet ens va reunir, ens va fer deixar les armes a terra i abraçar els nous companys.',
-          'Després vam jurar tots plegats: llibertat, igualtat o la mort. Ara som tres batallons, i tres vegades més homes que abans.',
+        paras: ['Ja som una mitja brigada, chasseur. Ja ho vas veure a Bouillon: primer el jurament, després les armes a terra i les abraçades amb els nous.',
+          'Ara som tres batallons, tres vegades més homes que abans.',
           'Amb la primavera torna la guerra. Tornem cap al Sambre, cap a Philippeville, on va començar tot.'],
         map: { towns: ['Bouillon', 'Sedan', 'Givet', 'Dinant', 'Mariembourg', 'Philippeville', 'Namur', 'Charleroi'], here: 'Mariembourg', ext: [4.0, 5.4, 49.65, 50.5],
           arrows: [['Bouillon', 'Mariembourg', '#1f3a78', 'nosaltres']] } },
       marceau: { title: 'Marceau', when: '1794', pose: 'biberon_somriu',
         paras: ['A la nostra ala mana François Marceau. Té 25 anys, i va entrar a l\'exèrcit del rei als setze com a soldat ras.',
           'L\'any passat va lluitar contra els revoltats de la Vendée, i allà es va guanyar els galons de general.',
-          'No té por de res, i els soldats l\'estimen perquè és el primer que va al foc.'],
+          'Els soldats se l\'estimen: sempre és el primer d\'anar al foc.'],
         list: { title: 'L\'exèrcit de 1794', mark: 2, items: ['Exèrcit del Nord: Pichegru', 'Exèrcit de les Ardenes: Charbonnié', 'La nostra ala: Marceau', 'Els representants: Saint-Just i Le Bas'] } },
       sambre: { title: 'La línia del Sambre', when: 'maig de 1794', pose: 'biberon_assenyala',
         paras: ['Al nord hi ha el Sambre. Els austríacs en tenen la línia, de Charleroi fins a Thuin, i guarden tots els ponts.',
-          'Si l\'exèrcit el passa, pot arribar a Charleroi i, més enllà, a Brussel·les. Per això l\'exèrcit de les Ardenes i una ala de l\'exèrcit del Nord s\'hi han reunit.',
+          'Si l\'exèrcit el passa, pot arribar a Charleroi i, més enllà, a Bruxelles. Per això l\'exèrcit de les Ardenes i una ala de l\'exèrcit del Nord s\'hi han reunit.',
           'Aquesta nit, a les tres, la divisió de Marceau intentarà passar-lo a Thuin.'],
         map: { towns: ['Philippeville', 'Thuin', 'Charleroi', 'Namur', 'Maubeuge', 'Mons'], here: 'Philippeville', ext: [3.85, 4.95, 50.1, 50.6],
           arrows: [['Philippeville', 'Thuin', '#1f3a78', 'aquesta nit']], notes: [[4.6, 50.52, 'austríacs', 12, '#b3261e']] } },
       saintjust: { title: 'Saint-Just i Le Bas', when: 'maig de 1794', pose: 'biberon',
         paras: ['Amb l\'exèrcit hi ha dos representants del Comitè de Salvació Pública: Saint-Just, que té 26 anys, i Le Bas.',
           'Porten la llei de la República als exèrcits. Fan arrestar els generals que dubten i afusellar els soldats que roben o fugen.',
-          'Saint-Just vol el Sambre passat, costi el que costi. Amb ell no hi ha excuses.'],
+          'Saint-Just vol passar el Sambre costi el que costi, i no accepta excuses.'],
         list: { title: 'Els representants en missió', mark: -1, items: ['Són diputats de la Convenció', 'Poden destituir i arrestar generals', 'Signen ordres en nom de la República', 'Escriuen cada dia al Comitè'] } }
     }
   };
@@ -539,23 +538,22 @@
     chapters: {
       thuin: { title: 'Thuin', when: '10 de maig de 1794', pose: 'biberon_somriu',
         paras: ['Thuin és nostre, chasseur. La vila és dalt d\'un turó sobre el Sambre, i els austríacs l\'havien fortificada.',
-          'El cap de batalló Kuhmann, que acabava de tornar d\'una suspensió, va ser el primer d\'entrar a les defenses. Aquell dia l\'exèrcit va passar el Sambre.',
-          'Però a l\'altra banda els austríacs ens esperaven, i des d\'aleshores fem i desfem el camí.'],
+          'Però a l\'altra banda del riu els austríacs ens esperaven, i des d\'aleshores anem i tornem pel mateix camí.'],
         map: { towns: ['Thuin', 'Fontaine-l\'Évêque', 'Châtelet', 'Philippeville'], here: 'Thuin', ext: [4.05, 4.7, 50.15, 50.5],
           arrows: [['Philippeville', 'Thuin', '#1f3a78', '10 de maig'], ['Thuin', 'Fontaine-l\'Évêque', '#1f3a78']] } },
       pluja: { title: 'Pluja i fang', when: 'maig de 1794', pose: 'biberon',
-        paras: ['Fa dies que plou. Els camins s\'han tornat fang, i els carros dels queviures i els canons s\'hi encallen fins als boixos.',
+        paras: ['Fa dies que plou. Els camins s\'han tornat fang, i els carros dels queviures i els canons s\'hi encallen fins als eixos.',
           'Quan els carros no arriben, no hi ha pa. Molts dies només tenim el que porta cadascú al sarró.',
           'Mantingues l\'arma eixuta, chasseur: amb la pólvora mullada el fusell no dispara.'],
         list: { title: 'Contra la pluja', mark: -1, items: ['Un tap al canó del fusell', 'La cassoleta tapada', 'Els cartutxos a la cartutxera, ben tancada', 'Mirar sovint la pedra'] } },
       fontaine: { title: 'Les companyies perdudes', when: '12 de maig de 1794', pose: 'biberon',
         paras: ['A l\'altra banda del riu hi ha Fontaine-l\'Évêque. Dos dies després de Thuin, en la retirada, dues companyies del 9e s\'hi van perdre.',
           'Ningú no sabia on eren. Les donàvem per mortes o presoneres.',
-          'Al cap de tres dies van tornar pel seu compte, sense que ningú les hagués capturat. Per això cal conèixer el terreny i no perdre mai la calma.'] },
+          'Al cap de tres dies van tornar pel seu compte. Ningú no les havia capturat: s\'havien perdut pels boscos.'] },
       pont: { title: 'El pont de Châtelet', when: '22 de maig de 1794', pose: 'biberon_assenyala',
         paras: ['Saint-Just exigeix passar el Sambre a qualsevol preu, i l\'exèrcit ho torna a provar. Però si ha de tornar enrere, ho farà per un pont: el de Châtelet.',
           'Un pont és un coll d\'ampolla. Mentre l\'exèrcit hi passa, algú ha d\'aguantar a l\'altra banda perquè l\'enemic no hi arribi.',
-          'Aquesta tarda, sota la pluja, aquest algú serem nosaltres.'],
+          'Aquesta tarda, sota la pluja, ens tocarà a nosaltres.'],
         map: { towns: ['Thuin', 'Fontaine-l\'Évêque', 'Châtelet', 'Namur'], here: 'Châtelet', ext: [4.1, 4.95, 50.25, 50.55],
           arrows: [['Thuin', 'Châtelet', '#1f3a78', 'nosaltres']] } }
     }

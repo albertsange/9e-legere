@@ -36,6 +36,7 @@
     [3.9, 50.36], [4.0, 50.33], [4.2, 50.25], [4.35, 50.12], [4.42, 50.21], [4.6, 50.23], [4.62, 50.15], [4.55, 50.06], [4.7, 50.05], [4.78, 50.17],
     [4.88, 50.15], [4.85, 50.02], [4.95, 49.9], [5.1, 49.8], [5.2, 49.7], [5.5, 49.6], [5.9, 49.5]];
   const tr_ = s => (typeof tr === 'function' ? tr(s) : s);
+  const SHOW = { Lovaina: 'Louvain', Gant: 'Gand', 'Brussel·les': 'Bruxelles', Lieja: 'Liège' };                  // display only: the gazetteer keys above are ids (the period French form is shown)
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const at = p => (typeof p === 'string' ? T[p] : p);
 
@@ -67,7 +68,7 @@
       const p = T[n]; if (!p) continue; const x = X(p[0]), y = Y(p[1]), here = n === sp.here, right = p[0] < (lo0 + lo1) / 2 + (lo1 - lo0) * 0.3;
       out.push('<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (here ? 5.5 : 3.6) + '" fill="' + (here ? '#c9473a' : '#2e2a22') + '" stroke="#efe6cc" stroke-width="1.5"/>',
         '<text x="' + (x + (right ? 7 : -7)).toFixed(1) + '" y="' + (y + 4).toFixed(1) + '" font-size="' + (here ? 15 : 13) + '" font-weight="' + (here ? 700 : 500) + '" fill="' + (here ? '#8a2a20' : '#2e2a22') +
-        '" text-anchor="' + (right ? 'start' : 'end') + '" paint-order="stroke" stroke="#efe6cc" stroke-width="3">' + esc(tr_(n)) + '</text>');
+        '" text-anchor="' + (right ? 'start' : 'end') + '" paint-order="stroke" stroke="#efe6cc" stroke-width="3">' + esc(tr_(SHOW[n] || n)) + '</text>');
       if (here) out.push('<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="11" fill="none" stroke="#c9473a" stroke-width="2"/>');
     }
     out.push('</g><rect x=".5" y=".5" width="' + (VW - 1) + '" height="' + (VH - 1) + '" fill="none" stroke="#7b6a48"/>');

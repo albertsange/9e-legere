@@ -16,15 +16,16 @@
 (() => {
   'use strict';
   const tr = s => (typeof i18nTr === 'function' ? i18nTr(s) : s);
+  const lc1 = s => s.charAt(0).toLowerCase() + s.slice(1);   // a name inside a sentence
   const lerp = (a, b, k) => a + (b - a) * k, ease = k => k * k * (3 - 2 * k);
 
   // ======================================================================================================
   // 1. The closing scene of the tutorial
   // ======================================================================================================
   const STORY = [
-    ['serios', 'Capità Le Jay', 'Chasseurs! Fa setmanes que us ensenyo a marxar, a girar, a carregar i a fer foc.'],
-    ['saluda', 'Capità Le Jay', 'Ja no sou reclutes: sou chasseurs del 9e. La seva història comença ara. Vive le 9e!'],
-    ['biberon_somriu', 'Biberon', 'I jo sóc en Biberon. Si véns a peu fins a Philippeville, pel camí t\'ho explico tot. Si no, anem directament al mapa.']
+    ['serios', 'Capità Le Jay', 'Chasseurs! Fa mesos que us ensenyo a marxar, a girar, a carregar i a fer foc.'],
+    ['saluda', 'Capità Le Jay', 'Ja no sou reclutes. Ara sou chasseurs del 9e. Vive le 9e!'],
+    ['biberon_somriu', 'Biberon', 'Jo sóc en Biberon. Fins a Philippeville hi ha un bon tros a peu. Si vols, pel camí t\'explico d\'on venim.']
   ];
   const LINE_T = 7.5;
   const S = { on: false, cam: null, t: 0, i: -1, last: 0, raf: 0, a0: 0, c: null, choice: false };
@@ -63,7 +64,7 @@
   el.innerHTML = '<div class="bar t"></div><div class="bar b"></div><div class="head"><small>Abril de 1792</small><b>El 9e bataillon de chasseurs</b></div>' +
     '<div class="line"><img alt=""><div><b></b><p></p></div></div><button class="skip" type="button">Saltar ▸</button>' +
     '<div class="pick"><h4>Cap a Philippeville</h4><button class="btn-main" type="button" data-go="walk">Caminar fins a Philippeville</button>' +
-    '<small>Uns quants minuts, amb en Biberon</small><button class="btn-sec" type="button" data-go="map">Anar al mapa de la campanya</button></div><div class="fade"></div>';
+    '<small>Uns minuts de camí, amb en Biberon</small><button class="btn-sec" type="button" data-go="map">Anar al mapa de la campanya</button></div><div class="fade"></div>';
   document.body.appendChild(el);
   const lineEl = el.querySelector('.line'), fadeEl = el.querySelector('.fade');
 
@@ -161,11 +162,11 @@
   // Shared by every walk: the questions the player may ask Biberon. (The chatter on the march is gone: owner, 2 December
   // 2026, Biberon speaks of the history, of what the player must do, and when asked.)
   const QS = [
-    ['Què és un chasseur?', 'Infanteria lleugera: anem per davant de l\'exèrcit, en guerrilla, i tirem a cobert. Però també sabem lluitar en línia, com la infanteria de línia.'],
-    ['Per què portem casc?', 'És el casc de cuir dels chasseurs, amb la cresta de pèl. Para els cops de sabre, i de lluny ens distingeix de la línia, que porta barret.'],
-    ['Què és el pas de route?', 'El pas del camí: les files s\'obren a uns tres passos, cadascú camina com vol i porta el fusell com li va bé. Però ningú no surt de la seva fila ni passa el guia.'],
-    ['Què portes a la motxilla?', 'Dues camises, unes sabates de recanvi, mitjons, els estris per netejar el fusell i, si tinc sort, un tros de pa. Al damunt, la manta enrotllada.'],
-    ['D\'on ve el 9e?', 'El batalló es va crear el 1788, quan el rei va fer dotze batallons de chasseurs a peu. Ens dèiem els Chasseurs des Cévennes. El 1791 ens van posar número: el 9e.']
+    ['Què és un chasseur?', 'Infanteria lleugera. Anem per davant de l\'exèrcit, escampats, i disparem des de darrere d\'un arbre o d\'una tanca. Però també sabem formar en línia, com els altres.'],
+    ['Per què portem casc?', 'És el casc de cuir dels chasseurs, amb la cresta de pèl. Para els cops de sabre, i de lluny ens distingeix de la infanteria de línia, que porta barret.'],
+    ['Què és el pas de route?', 'És el pas per a la carretera. Les files s\'obren uns tres passos, cadascú camina al seu aire i porta el fusell com vol. Això sí: ningú no surt de la fila ni passa el guia.'],
+    ['Què portes a la motxilla?', 'Dues camises, unes sabates de recanvi, mitjons, els estris per netejar el fusell i, si tinc sort, un tros de pa. I a sobre, la manta enrotllada.'],
+    ['D\'on ve el 9e?', 'El batalló es va crear el 1788, quan el rei va formar dotze batallons de chasseurs a peu. Ens dèiem Chasseurs des Cévennes. El 1791 ens van donar un número: el 9e.']
   ];
 
   function genRoute(R) {
@@ -345,11 +346,11 @@
       rain: !!R.rain, riders: [ST.rider = { on: false, uni: 'of', x: 0, y: 0, h: 0 }],
       wagon: () => wagonAt(),
       tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 0 },
-      goalText: tr('Arribar a') + ' ' + tr(R.dest.name),
+      goalText: tr('Destinació:') + ' ' + tr(R.dest.name),
       endText: R.arrive[1],
       objectives: [
         { t: tr('Passar per') + ' ' + R.village + ' ' + tr('amb les files serrades'), ok: () => ST.village },
-        { t: tr('Fer alto davant de') + ' ' + tr(R.guard).toLowerCase(), ok: () => ST.done }
+        { t: tr('Fer alto davant de:') + ' ' + lc1(tr(R.guard)), ok: () => ST.done }
       ],
       win: () => false,
       over(ctx, M, mini) {
@@ -403,9 +404,9 @@
     const t = ((c[0] - a[0]) * q[1] - (c[1] - a[1]) * q[0]) / den, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den; return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? [a[0] + r[0] * t, a[1] + r[1] * t] : null; };
   const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
   // what stops the column (the grid's codes), and what Biberon says of it
-  const BLOCK = { 1: 'Per aquí ja no hi ha camí per a nosaltres. Gira la columna (A o D), o fes alto i demi-tour (Espai, X).', 2: 'Aigua! La columna no la passa: busca el pont o el gual.',
-    3: 'Hi ha cases (o la muralla) al davant: gira la columna.', 4: 'El bosc és massa espès per a una columna: gira i busca el camí.',
-    5: 'Una tanca o una bardissa: gira i busca el pas.', 6: 'Hi ha gent al davant: gira la columna.', 7: 'Hi ha bèsties al davant: gira la columna.', 8: 'La columna no pot passar per sobre de les seves pròpies files: gira cap a l\'altra banda.' };
+  const BLOCK = { 1: 'Per aquí no hi ha pas. Haurem de girar, o aturar-nos i fer mitja volta.', 2: 'Aigua! Per aquí no passem. Busquem el pont o el gual.',
+    3: 'Hi ha cases, o la muralla, al davant. Per aquí no passem.', 4: 'El bosc és massa espès per a una columna. Girem i busquem el camí.',
+    5: 'Hi ha una tanca o una bardissa. Girem i busquem un pas.', 6: 'Hi ha gent al davant. Per aquí no passem.', 7: 'Hi ha bestiar al davant. Per aquí no passem.', 8: 'Així ens trobaríem amb la cua de la columna. Girem cap a l\'altra banda.' };
 
   // Builds the open country from its data (campaign/cap01-int1.js, campaign/cap01-open.js). Everything is optional but
   // the size, the start, the roads, the places, the stops and the post: waters (rivers and canals as lines, with their
@@ -724,12 +725,12 @@
         return out;
       },
       tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 0 },
-      goalText: D.world ? tr(D.goal || 'Seguir l\'ordre del dia: l\'estrella vermella (★) de la brúixola i del mapa (M).') : tr('Arribar a') + ' ' + tr(R.dest.name),
+      goalText: D.world ? tr(D.goal || 'Seguir l\'ordre del dia: l\'estrella vermella (★) de la brúixola i del mapa (M).') : tr('Destinació:') + ' ' + tr(R.dest.name),
       endText: R.arrive[1],
       objectives: D.world ? null : [                          // the world has no checklist: the order of the day leads (world.js)
         { t: tr('Passar per') + ' ' + R.village + ' ' + tr('amb les files serrades'), ok: () => ST.village },
         { t: tr(poiN === 3 ? 'Escoltar les tres històries d\'en Biberon (◆ al mapa)' : 'Escoltar les quatre històries d\'en Biberon (◆ al mapa)'), ok: () => ST.found && D.pois.every(p => ST.found[p.id]) },
-        { t: tr('Fer alto davant de') + ' ' + tr(R.guard).toLowerCase(), ok: () => ST.done }
+        { t: tr('Fer alto davant de:') + ' ' + lc1(tr(R.guard)), ok: () => ST.done }
       ],
       win: () => false,
       over(ctx, M, mini) {
@@ -854,7 +855,7 @@
     if (vz && c.mode === 'closed' && tight) ST.inVillage = true;
     if (ST.inVillage && !ST.village && !vz && co.members.every(m => !inStreet(m.x, m.y))) { ST.village = true;
       if (D.world) { ST.village = false; ST.inVillage = false; if (WH()) WH().village && WH().village(); }
-      else if (ST.open) say('biberon_somriu', 'Fora del poble: les files tornen a obrir-se al pas de route.', 6000); }
+      else if (ST.open) say('biberon_somriu', 'Ja som fora del poble. Les files tornen a obrir-se, al pas de route.', 6000); }
     ST.code = code;
     c.hold = !!code || ST.blocked || ST.closing;
     const s0 = c.s[0];
@@ -894,7 +895,7 @@
       if (ST.found[p.id]) continue;
       const d = Math.hypot(head[0] - p.x, head[1] - p.y);
       if (d < p.r) { ST.found[p.id] = true; if (D.world && window.NOTE) noteFound(p.id); else chapOpen(p.id, true); panelSync(); return; }
-      if (!ST.lured[p.id] && d < p.lure && ST.t >= ST.busy) { ST.lured[p.id] = true; if (D.world && window.NOTE) NOTE('◆ ' + tr(p.lure_t), { ms: 6000 }); else sayNow('biberon_assenyala', p.lure_t, 8000); }
+      if (!ST.lured[p.id] && d < p.lure && ST.t >= ST.busy) { ST.lured[p.id] = true; if (D.world && window.NOTE) NOTE('◆ <b>' + tr('Biberon') + ':</b> ' + tr(p.lure_t), { ms: 6000 }); else sayNow('biberon_assenyala', p.lure_t, 8000); }
     }
     speechTick(dt);
     // the camera turns slowly behind the column, unless the player turns it (← →)
@@ -953,7 +954,7 @@
     // the compass: 200° of the horizon about the way the view looks, with the stops and Philippeville
     const D = O.D, fwd = Math.atan2(-Math.cos(rot), -Math.sin(rot)), c0 = { x: (cam.x + canvas.width / 2) / M, y: (cam.y + canvas.height / 2) / M }, span = Math.PI * 1.1;
     const t = ST.trail ? ST.trail.pts[ST.trail.pts.length - 1] : [c0.x, c0.y];
-    const marks = [['N', -Math.PI / 2], ['E', 0], ['S', Math.PI / 2], ['O', Math.PI], ['NE', -Math.PI / 4], ['SE', Math.PI / 4], ['SO', Math.PI * 3 / 4], ['NO', -Math.PI * 3 / 4]].map(([l, a]) => ['d', l, a]);
+    const marks = [['N', -Math.PI / 2], ['E', 0], ['S', Math.PI / 2], ['O', Math.PI], ['NE', -Math.PI / 4], ['SE', Math.PI / 4], ['SO', Math.PI * 3 / 4], ['NO', -Math.PI * 3 / 4]].map(([l, a]) => ['d', (typeof I18N !== 'undefined' && I18N.lang === 'en') ? l.replace('O', 'W') : l, a]);
     if (D.world && WH()) for (const q of WH().compass(t)) marks.push(q);
     else {
       for (const p of D.pois) if (!(ST.found && ST.found[p.id])) marks.push(['p', '◆', Math.atan2(p.y - t[1], p.x - t[0]), Math.hypot(p.x - t[0], p.y - t[1])]);
@@ -1006,7 +1007,7 @@
     chap.classList.remove('show');
     if (!silent && O && ST.col) { const c = ST.col; if (c.mode === 'halt' && !ST.done && ST.t < 3) hintSay(); }
   }
-  function hintSay() { sayNow('biberon_somriu', 'Marxa amb W, gira amb A i D, i S per fer alto. L\'estrella vermella de la brúixola és on anem; els rombes daurats, les meves històries.', 11000); }
+  function hintSay() { if (window.NOTE) NOTE(tr('Segueix l\'estrella vermella de la brúixola. Els rombes daurats ◆ són les històries d\'en Biberon.'), { ms: 9000 }); sayNow('biberon_somriu', 'Som-hi, chasseur!', 4000); }
   chap.querySelector('button').onclick = () => chapClose();
   function jourOpen() {
     if (!O) return;
@@ -1120,7 +1121,7 @@
     if (G.open) {
       const D = G.D, t = ST.trail.pts[ST.trail.pts.length - 1], nf = D.pois.filter(p => ST.found[p.id]).length;
       if (D.world && WH() && !ST.blocked && !ST.closing && !ST.code) return WH().hint();
-      if (ST.done) return tr('Hem arribat a') + ' ' + tr(R.dest.name) + '.';
+      if (ST.done) return tr('Destinació assolida:') + ' ' + tr(R.dest.name) + '.';
       if (ST.blocked || ST.closing) return tr('La columna marca el pas mentre les files de darrere serren.');
       if (Math.hypot(t[0] - D.post[0], t[1] - D.post[1]) < 16) return tr('Ordena <b>Halte</b> (Espai) davant de la guàrdia.');
       if (ST.rest) return tr('Halte – Repos. Per continuar, marxa amb <b>W</b>.');
@@ -1128,7 +1129,7 @@
       if (ST.code) return tr('La columna no pot passar: gira amb <b>A</b> o <b>D</b>, o fes <b>Halte</b> (Espai) i <b>Demi-tour</b> (X).');
       return tr(R.dest.name) + ': <b>' + Math.round(Math.hypot(t[0] - D.post[0], t[1] - D.post[1])) + ' m</b> · ' + tr('històries') + ' ' + nf + ' / ' + D.pois.length + (ST.fast ? ' · ' + tr('marxa ràpida ×3') : '');
     }
-    if (ST.done) return tr('Hem arribat a') + ' ' + tr(R.dest.name) + '.';
+    if (ST.done) return tr('Destinació assolida:') + ' ' + tr(R.dest.name) + '.';
     if (ST.blocked || ST.closing) return tr('La columna marca el pas mentre les files de darrere serren.');
     if (ST.atEnd || c.s[0] > G.sPost - 9) return tr('Ordena <b>Halte</b> davant de la guàrdia.');
     if (ST.rest) return tr('Halte – Repos. Per continuar, marxa amb <b>W</b>.');
@@ -1145,9 +1146,9 @@
     // Marquez le pas (never an order): at the village the head marks time while the files are open
     paceFiles(c, head >= g.sV0 - 12 && tail <= g.sV1);   // the files close before the village (and open again after it at the pas de route)
     ST.blocked = c.mode === 'route' && head >= g.sV0 - 4 && head < g.sV1;
-    if (head >= g.sV0 - 12 && head < g.sV1 && !ST.warned) { ST.warned = true; SFX.chime(); sayNow('biberon_assenyala', 'Ve un poble i el carrer és estret: Serrez vos rangs – Marche!', 6000); }
+    if (head >= g.sV0 - 12 && head < g.sV1 && !ST.warned) { ST.warned = true; SFX.chime(); sayNow('biberon_assenyala', 'Ve un poble i el carrer és estret. Haurem de serrar les files.', 6000); }
     if (head >= g.sV0 - 4 && tail <= g.sV1 && c.mode === 'closed') ST.inVillage = true;
-    if (ST.inVillage && tail > g.sV1 && !ST.village) { ST.village = true; if (ST.open) say('biberon_somriu', 'Fora del poble: les files tornen a obrir-se al pas de route.', 6000); }
+    if (ST.inVillage && tail > g.sV1 && !ST.village) { ST.village = true; if (ST.open) say('biberon_somriu', 'Ja som fora del poble. Les files tornen a obrir-se, al pas de route.', 6000); }
     let tight = true; for (let i = 1; i < c.s.length; i++) if (c.s[i - 1] - c.s[i] > DRILL.RULES.road.closedGap + 0.15) { tight = false; break; }
     ST.closing = c.mode === 'closed' && !tight && head >= g.sV0 - 4 && head < g.sV0 + 1;
     c.hold = ST.blocked || ST.closing;
@@ -1355,8 +1356,8 @@
     if (k === 'fast') { ST.fast = !ST.fast; SFX.click && SFX.click(); panelSync(); return; }
     if (k === 'journal') { if (!G.open) return; if (jour.classList.contains('show')) jourClose(); else jourOpen(); return; }
     if (k === 'about') {                                  // Demi-tour: every man faces about where he stands; the last file leads
-      if (!G.open) return no('Pel camí no cal: la columna el segueix.');
-      if (moving || c.v > 0) return no('Primer, Halte. El demi-tour es fa amb la columna aturada.');
+      if (!G.open) return no('Aquí no cal: només hem de seguir la carretera.');
+      if (moving || c.v > 0) return no('Primer ens hem d\'aturar. No podem fer mitja volta caminant.');
       openAbout(); SFX.click && SFX.click(); panelSync(); return;
     }
     if (PACE_KEYS_.includes(k)) {             // En avant (Pas ordinaire), Pas accéléré, Pas de charge – Marche
@@ -1366,16 +1367,16 @@
       paceFiles(c, !!ST.nearN);
     } else if (k === 'halt') { c.mode = 'halt'; songStop(); if (co.arm === 'volonte') co.arm = 'portez'; }
     else if (k === 'rest') {
-      if (moving || c.v > 0) return no('Primer, Halte. La parada es fa amb la columna aturada.');
+      if (moving || c.v > 0) return no('Primer ens hem d\'aturar. No podem descansar caminant.');
       if (ST.rest) return;
       ST.rest = true; co.arm = 'repose';
     } else if (k === 'portez' || k === 'bras' || k === 'epaule') { co.arm = k; ST.rest = false; }
     else if (k === 'volonte') {
-      if (c.mode !== 'route') return no(ST.narrow ? 'Al carrer estret les files van serrades: l\'arme à volonté, quan en sortim.' : 'L\'arme à volonté només es dona amb les files obertes, a pas de route: obre-les amb Q.');
+      if (c.mode !== 'route') return no(ST.narrow ? 'Al carrer estret anem amb les files serrades. Quan en sortim, ja portarem l\'arma com vulguem.' : 'Per portar l\'arma com vulguem, primer hem d\'obrir les files.');
       co.arm = 'volonte'; ST.rest = false;
     } else if (k === 'sing') {
       if (ST.sing) { songStop(); SFX.click && SFX.click(); return; }
-      if (!moving) return no('Cantem quan marxem, chasseur. Aturats, millor descansar.');
+      if (!moving) return no('Cantem quan marxem. Aturats, val més descansar.');
       songStart();
     } else if (k === 'ask') { askToggle(); }
     else if (k === 'skip') { arrive(); return; }
@@ -1395,7 +1396,7 @@
     // the state of the march: moving, the pace and its cadence (the files closed for a street at the pas de route);
     // halted, the pace W will march off at
     const PN = { ordinari: 'ordinaire', accelerat: 'accéléré', carrega: 'charge' };
-    const fl = ST.narrow ? tr('serrades: carrer estret') : tr(ST.open ? 'route' : 'serrades');
+    const fl = ST.narrow ? tr('serrades: carrer estret') : tr(ST.open ? 'obertes' : 'serrades');
     const mx = moving ? (c.hold ? tr('marquez le pas') : fl + ' · ' + tr(PN[pace]) + ' · ' + Math.round(DRILL.roadCad(c)) + '/min')
       : (ST.rest ? tr('repos') : tr('alto')) + ' · W: ' + fl + ', ' + tr(PN[pace]);
     const AR = { portez: 'portez armes', bras: 'au bras', epaule: 'épaule droite', volonte: 'à volonté', repose: 'reposez' };
@@ -1469,11 +1470,11 @@
   function voiceAvail(k) {
     const c = ST.col; if (!c || !G) return tr('no hi ha columna');
     const still = c.mode === 'halt' && c.v <= 0;
-    if (k === 'about') return !G.open ? tr('pel camí no cal') : still ? true : tr('primer, Halte');
+    if (k === 'about') return !G.open ? tr('aquí no cal') : still ? true : tr('primer, Halte');
     if (k === 'rest') return still ? true : tr('primer, Halte');
     if (k === 'volonte') return c.mode === 'route' ? true : tr('només a pas de route');
     if (PACE_KEYS_.includes(k) && c.mode !== 'halt' && (ST.pace || 'ordinari') === k) return tr('és el pas actual');
-    if ((k === 'route' && ST.open) || (k === 'closed' && !ST.open)) return tr('les files ja hi són');
+    if ((k === 'route' && ST.open) || (k === 'closed' && !ST.open)) return tr('les files ja estan així');
     return true;
   }
   const VOICE_O = {}, VOICE_C = VOICE_WALK.map(([k, full], n) => {
@@ -1513,7 +1514,7 @@
       if (on) nextBtn.style.display = 'none';
       const nx = typeof curLevel === 'string' && typeof campNextId === 'function' ? campNextId() : null, w = nx && CAMP_WALK[nx];
       walkBtn.style.display = w ? '' : 'none';
-      if (w) { walkBtn.dataset.w = w; walkBtn.textContent = tr('Caminar fins a') + ' ' + tr(ROUTES[w].dest.name); nextBtn.className = 'btn-sec'; }
+      if (w) { walkBtn.dataset.w = w; walkBtn.textContent = tr('Següent marxa:') + ' ' + tr(ROUTES[w].dest.name); nextBtn.className = 'btn-sec'; }
       else nextBtn.className = 'btn-main';
     }
     return r;

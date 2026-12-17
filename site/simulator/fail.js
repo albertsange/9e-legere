@@ -13,17 +13,17 @@
   const ca = (() => { try { return /[?&]lang=ca\b/.test(location.search) || /ca/.test(localStorage.getItem('9eLang') || ''); } catch (e) { return false; } })();
   const T = ca ? {
     no3d: 'El teu navegador no pot mostrar el joc en 3D',
-    no3dTxt: 'El joc necessita WebGPU o WebGL 2. Prova-ho amb la versió més recent de Chrome, Edge, Firefox o Safari en un ordinador, comprova que l’acceleració per maquinari estigui activada a la configuració del navegador i actualitza els controladors de la targeta gràfica.',
-    load: 'No s’ha pogut carregar el joc',
-    loadTxt: 'No s’ha pogut baixar la biblioteca gràfica. Comprova la connexió a Internet i torna-ho a provar; si fas servir un bloquejador de contingut, deixa passar cdn.jsdelivr.net.',
-    crash: 'Alguna cosa ha fallat. Si el joc no respon, torna’l a carregar: el progrés desat es manté.',
+    no3dTxt: 'El joc necessita WebGPU o WebGL 2. Prova-ho amb la versió més recent de Chrome, Edge, Firefox o Safari en un ordinador, comprova que l\'acceleració per maquinari estigui activada a la configuració del navegador i actualitza els controladors de la targeta gràfica.',
+    load: 'No s\'ha pogut carregar el joc',
+    loadTxt: 'No s\'ha pogut baixar la biblioteca gràfica. Comprova la connexió a Internet i torna-ho a provar; si fas servir un bloquejador de contingut, deixa passar cdn.jsdelivr.net.',
+    crash: 'Alguna cosa ha fallat. Si el joc no respon, torna\'l a carregar. No perdràs el progrés desat.',
     reload: 'Recarregar', copy: 'Copiar detalls', copied: 'Copiat', close: 'Tancar'
   } : {
-    no3d: 'Your browser cannot show the game in 3D',
-    no3dTxt: 'The game needs WebGPU or WebGL 2. Try the latest Chrome, Edge, Firefox or Safari on a computer, check that hardware acceleration is turned on in the browser’s settings, and update your graphics card’s drivers.',
-    load: 'The game could not load',
-    loadTxt: 'The graphics library could not be downloaded. Check your Internet connection and try again; if you use a content blocker, allow cdn.jsdelivr.net.',
-    crash: 'Something went wrong. If the game stops responding, reload it: your saved progress is kept.',
+    no3d: 'Your browser can\'t show the game in 3D',
+    no3dTxt: 'The game needs WebGPU or WebGL 2. Try the latest Chrome, Edge, Firefox or Safari on a computer, check that hardware acceleration is turned on in the browser\'s settings, and update your graphics card\'s drivers.',
+    load: 'The game couldn\'t load',
+    loadTxt: 'The graphics library couldn\'t be downloaded. Check your Internet connection and try again; if you use a content blocker, allow cdn.jsdelivr.net.',
+    crash: 'Something went wrong. If the game stops responding, reload the page. Your saved progress won\'t be lost.',
     reload: 'Reload', copy: 'Copy details', copied: 'Copied', close: 'Close'
   };
   // in the glass of the order bar, as every other window (owner, 16 December 2026); the glass's tokens come from ui.js, which

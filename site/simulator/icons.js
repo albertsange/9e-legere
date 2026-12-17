@@ -62,11 +62,11 @@
     qrescue: '#2b6f8c', qgather: '#4f7a22', qerrand: '#c4620f', qwork: '#7a5426', qexplore: '#5a4a96', qmil: '#24407a'
   };
   const NAME = {
-    order: 'L\'ordre del dia', mission: 'Una missió per venir', won: 'Una missió guanyada', errand: 'Un encàrrec', talk: 'Algú amb qui parlar', story: 'Una història d\'en Biberon',
+    order: 'L\'ordre del dia', mission: 'Propera missió', won: 'Missió acabada', errand: 'Un encàrrec', talk: 'Algú amb qui parlar', story: 'Una història d\'en Biberon',
     letter: 'Una carta', assignat: 'Un assignat', trophy: 'Un trofeu', mill: 'Un mirador (molí)', tower: 'Un mirador (campanar)', cantiniere: 'La cantinera', camp: 'Un camp',
     cobbler: 'El sabater', baker: 'El forner', tailor: 'El sastre', armourer: 'L\'armer', tavern: 'La taverna', surgeon: 'El cirurgià', hunt: 'Caça', pickup: 'Una cosa per recollir',
     town: 'Una vila', waypoint: 'La fita', company: 'La companyia', shop: 'Una botiga', cow: 'Una bèstia', item: 'Un objecte',
-    qrescue: 'Rescat', qgather: 'Recol·lecta', qerrand: 'Encàrrec', qwork: 'Feina', qexplore: 'Exploració', qmil: 'Militar'
+    qrescue: 'Rescat', qgather: 'Recollida', qerrand: 'Encàrrec', qwork: 'Feina', qexplore: 'Exploració', qmil: 'Militar'
   };
   const LIGHT = '#fbf4e2', DARK = 'rgba(25,18,8,.55)';
   function body(kind, o = {}) {

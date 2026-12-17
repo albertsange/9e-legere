@@ -321,7 +321,7 @@
     ['Q W E', 'la fila de dalt de la rosa (oblics, Par peloton, En avant / Recte)'], ['A D', 'els costats de la rosa (Flanc, Conversion, Par file)'],
     ['S X', 'la part de baix de la rosa (En arrière, Demi-tour, Tournez)'], ['Espai', 'Halte'], ['G · R', 'Garde à vous · Repos'],
     ['1 2 3', 'pas ordinaire · accéléré · de charge'], ['F', 'la cadena de foc: Apprêtez, Joue, Feu! (o Avancez! / Reculez!)'],
-    ['V', 'Centrar la càmera a la unitat'], ['M', 'minimapa'], ['H', 'amagar la interfície'], ['← →', 'girar el mapa'],
+    ['V', 'centrar la càmera a la unitat'], ['M', 'minimapa'], ['H', 'amagar la interfície'], ['← →', 'girar el mapa'],
     ['↑ ↓ · botó dret', 'inclinar la càmera'], ['Roda', 'zoom'], ['?', 'aquesta llista'], ['Esc', 'menú']
   ].map(([k, t]) => '<dt>' + k + '</dt><dd>' + t + '</dd>').join('') + '</dl></div>';
   keys.onclick = () => { keys.style.display = 'none'; };
@@ -332,11 +332,11 @@
     const tr = t => (typeof i18nTr === 'function' ? i18nTr(t) : t);
     const world = !!(level && level.world), rows = [
       ['W', 'En avant, amb les files i al pas que has triat'], ['Q', 'files obertes (pas de route) o serrades'], ['1 · 2 · 3', 'pas ordinaire · accéléré · de charge'],
-      ['A D', 'mantingudes: gira el cap de la columna'], ['Espai', 'Halte'], ['X · R', 'Demi-tour · Repos (amb la columna aturada)'],
+      ['A D', 'mantenir-les premudes: gira el cap de la columna'], ['Espai', 'Halte'], ['X · R', 'Demi-tour · Repos (amb la columna aturada)'],
       ['4 5 6 7', 'Portez armes · Au bras · Épaule droite · À volonté'], ['T', 'marxa ràpida ×3'], ['C · B', 'cantar · preguntar a Biberon']
     ].concat(world ? [
-      ['E', 'parlar, comprar o pujar al que tens a prop'], ['M', 'el mapa: clica un lloc per anar-hi'], ['Clic', 'al terra: la columna hi marxa · en una cosa o una marca: anar-hi i fer-ho'], ['Clic dret', 'treure la fita'],
-      ['J · L', 'històries d\'en Biberon · diari'], ['P · I · O', 'companyia · magatzem · troballes'], ['K', 'acampar'], ['N', 'saltar un paràgraf d\'en Biberon']
+      ['E', 'parlar, comprar o pujar a un mirador, si en tens a prop'], ['M', 'el mapa: clica un lloc per anar-hi'], ['Clic', 'al terra: la columna hi marxa · en una cosa o una marca: anar-hi i fer-ho'], ['Clic dret', 'treure la fita'],
+      ['J · L', 'històries d\'en Biberon · diari'], ['P · I · O', 'companyia · magatzem · troballes'], ['K', 'acampar'], ['N', 'saltar al tros següent de la història d\'en Biberon']
     ] : [['M', 'històries d\'en Biberon'], ['N', 'saltar el camí']]).concat([
       ['V · H', 'centrar la càmera · amagar la interfície'], ['← → · ↑ ↓', 'girar el mapa · inclinar la càmera'], ['Roda', 'zoom'], ['?', 'aquesta llista'], ['Esc', 'menú']]);
     keysW.innerHTML = '<div class="g3p"><h4>' + tr('Tecles de la marxa') + '</h4><dl>' + rows.map(([k, t]) => '<dt>' + k + '</dt><dd>' + tr(t) + '</dd>').join('') + '</dl></div>';

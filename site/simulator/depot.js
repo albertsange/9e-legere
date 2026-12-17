@@ -30,7 +30,10 @@
   const IL = () => window.INTERLUDE;
   const ST = () => IL().state;
   const inDepot = () => !!(typeof level !== 'undefined' && level && level.walk === ID && screen === 'game');
+  const lc1 = s => s.charAt(0).toLowerCase() + s.slice(1);   // a place name inside a sentence: «els prats de l'est», “the eastern meadows”
   const pic = k => (window.PICTO && PICTO.svg ? PICTO.svg(k, 18) + ' ' : '');
+  // an interface hint with no speaker (the keys the player must press are never put in Captain Le Jay's mouth)
+  const hintNote = (html, ms) => { if (window.NOTE) NOTE(html, { ms }); else if (IL() && IL().sayNow) IL().sayNow('assenyala', html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), ms); };
 
   // ---------- the state ----------
   const def = () => ({ hour: 9, pos: null, spawn: null, arrived: false, seenOrder: null, closing: false, closingDue: false, from: null, wp: null, calm: false });
@@ -45,25 +48,25 @@
   const done = () => due() === null || !!S.closing;
   const postOf = i => { const d = D(); return d ? d.posts.find(p => p.i === i) : null; };
   // the places of the ten lessons (also when the depot's data is not loaded yet: the title screen's card asks)
-  const PLACES = ['La plaça d\'armes', 'El clos de l\'altiplà', 'Els prats de l\'est', 'La clariana', 'El molí de la Chiers', 'El camp de tir', 'Els horts', 'Els closos', 'El gual de la Chiers', 'El camp de maniobres'];
+  const PLACES = ['La plaça d\'armes', 'El clos de l\'altiplà', 'Els prats de l\'est', 'La clariana', 'El molí de la Chiers', 'El camp de tir', 'Els horts del sud', 'Els closos de l\'oest', 'El gual de la Chiers', 'El camp de maniobres'];
   const placeName = p => (p ? PLACES[p.i] || '' : '');
   // the date of the depot follows the lessons: October 1791 to April 1792
   const DATES = ['Octubre de 1791', 'Octubre de 1791', 'Novembre de 1791', 'Novembre de 1791', 'Desembre de 1791', 'Gener de 1792', 'Febrer de 1792', 'Febrer de 1792', 'Març de 1792', 'Abril de 1792'];
   const dateNow = () => { const d = due(); return d === null ? 'Abril de 1792' : DATES[d] || DATES[0]; };
   // Captain Le Jay's orders, one for each lesson (the lesson itself is the web's level, unchanged)
   const ORDERS = [
-    'Primera lliçó, a la plaça d\'armes: sortireu de la plaça tancada, passareu el corredor de tendes i tornareu a formar.',
-    'Segona lliçó, al clos de l\'altiplà, a llevant de la fortalesa: els oblics, el Tournez i el Par peloton. Una porta en diagonal i una cantonada sense trencar la línia.',
-    'Tercera lliçó, als prats de l\'est: tot el que heu après, i ara sense ajuda. Porta en oblic, camí estret en fila i la formació final ben alineada.',
-    'Baixeu pel camí del bosc fins a la clariana. Hi fareu el Par peloton en ligne i la contremarche: camí estret en fila, la línia en marxa i tota la unitat girada.',
-    'A la vall, a la carretera del molí, us espera el sergent-major Louis amb el chasseur Lefon: tres bases, parant a descansar i a alinear la unitat.',
-    'Al camp de tir, sota la plaça: carregareu el mosquet de veritat i fareu foc contra un regiment austríac de fusta i palla, que avui serà de debò.',
-    'Als horts del sud: foc recte i foc oblic. Dos regiments es giraran cap a vosaltres; dispareu primer i cobriu-vos amb els arbres.',
+    'Primera lliçó, a la plaça d\'armes. Sortireu del pati tancat, passareu entre les tendes i tornareu a formar.',
+    'Segona lliçó, al clos de l\'altiplà, a llevant de la fortalesa: els oblics, el Tournez i el Par peloton. Passareu una porta en diagonal i girareu una cantonada sense trencar la línia.',
+    'Tercera lliçó, als prats de l\'est: tot el que heu après, i aquest cop sense ajuda. Una porta en oblic, un camí estret en filera, i al final la línia ben alineada.',
+    'Baixeu pel camí del bosc fins a la clariana. Allà fareu el Par peloton en ligne i la contremarche: el camí estret en filera, la línia en marxa i la companyia girada del tot.',
+    'A la vall, a la carretera del molí, us esperen el sergent-major Louis i el chasseur Lefon. Hi ha tres bases. A cada una fareu alto i alineareu la companyia, i a la segona i la tercera, descansareu.',
+    'Al camp de tir, sota la plaça. Carregareu el fusell de veritat i fareu foc contra un regiment austríac de fusta i palla. Feu com si fos de debò.',
+    'Als horts del sud: foc recte i foc oblic. Dos regiments es giraran cap a vosaltres. Dispareu primer.',
     'Als closos de l\'oest: els tiradors. Obriu les files i avanceu disparant per cobrir la columna.',
-    'Al gual de la Chiers: les ordres amb veu. Quatre ordres senzilles, i foc quan tornin els austríacs.',
-    'Al camp de maniobres, a la plana de l\'oest: marxareu al costat d\'una altra companyia del 9e contra dos regiments. Jo us faré recarregar més de pressa.'
+    'Al gual de la Chiers, avui les ordres les doneu de viva veu. Quatre ordres senzilles, i foc quan tornin els austríacs.',
+    'Al camp de maniobres, a la plana de l\'oest. Marxareu al costat d\'una altra companyia del 9e contra dos regiments, i us faré recarregar més de pressa.'
   ];
-  const SIG = 'Le Jay, capità';
+  const SIG = 'Capità Le Jay';
 
   // ---------- the interface: the order card, the HUD, the marks over the view ----------
   const css = document.createElement('style');
@@ -125,27 +128,27 @@
     if (!again) { S.seenOrder = i; save(); }
     const body = '<p>' + tr(ORDERS[i] || '') + '</p><p class="sig">' + tr(SIG) + '</p>' +
       '<div class="eff">' + pic('order') + '<span>' + tr('Lliçó') + ' ' + L.n + ' · <b>' + tr(L.title) + '</b>' + (placeName(p) !== L.title ? ' · ' + tr(placeName(p)) : '') + '. ' +
-      (here ? tr('Sou al lloc: quan vulguis, comença.') : tr('«Anar-hi» us hi porta ara mateix; a peu, l\'estrella vermella de la brúixola i del minimapa hi porta.')) + '</span></div>';
-    const btns = here ? [[tr('Encara no'), 'close', false], [tr(again ? 'Tornar a fer la lliçó' : 'Començar') + ' ▸', 'go', true]] : [[tr('Hi vaig a peu'), 'close', false], [tr('Anar-hi') + ' ▸', 'travel', true]];
+      (here ? tr('Ja ets al lloc. Comença quan vulguis.') : tr('«Anar-hi» t\'hi porta ara mateix. Per anar-hi a peu, segueix l\'estrella vermella de la brúixola i del minimapa.')) + '</span></div>';
+    const btns = here ? [[tr('Encara no'), 'close', false], [tr(again ? 'Tornar a fer la lliçó' : 'Començar') + ' ▸', 'go', true]] : [[tr('Hi anem a peu'), 'close', false], [tr('Anar-hi') + ' ▸', 'travel', true]];
     ACT.go = () => { closeCard(false); begin(i); };
     ACT.travel = () => { closeCard(false); if (!(!won(i) && i === due() && S.wx !== i && STORY_ON() && interval(i))) travel(i); };
     openCard(again ? 'aprova' : 'serios', tr('Ordre del dia') + ' · ' + tr(dateNow()), tr(L.title), body, btns, then);
   }
   function welcomeCard(then) {
     openCard('saluda', tr('Longwy') + ' · ' + tr('Octubre de 1791'), tr('Benvinguts al dipòsit del 9e'),
-      '<p>' + tr('Chasseurs, benvinguts a Longwy. Això és la plaça forta de Longwy-Haut: a dalt, la plaça d\'armes, l\'església i les casernes; a sota, Longwy-Bas, la Chiers i el camí de Luxemburg.') + '</p>' +
-      '<p>' + tr(won(0) ? 'La primera lliçó ja l\'heu feta a la plaça d\'armes. Aquí fareu les altres nou, cadascuna al seu lloc. Jo us donaré l\'ordre del dia, i quan sapigueu marxar, girar, carregar i fer foc, anirem a la frontera.' : 'Aquí aprendreu l\'ofici: deu lliçons, cadascuna al seu lloc. Jo us donaré l\'ordre del dia, i quan sapigueu marxar, girar, carregar i fer foc, anirem a la frontera.') + '</p><p class="sig">' + tr(SIG) + '</p>',
-      [[tr('A les ordres') + ' ▸', 'close', true]], then);
+      '<p>' + tr('Chasseurs, som a la plaça forta de Longwy-Haut. Aquí dalt hi ha la plaça d\'armes, l\'església i les casernes, i a baix, Longwy-Bas, la Chiers i el camí de Luxemburg.') + '</p>' +
+      '<p>' + tr(won(0) ? 'La primera lliçó ja l\'heu feta a la plaça d\'armes. Les altres nou les fareu pel dipòsit, cadascuna al seu lloc. Cada dia us donaré l\'ordre del dia, i quan sapigueu marxar, girar, carregar i fer foc, anirem a la frontera.' : 'Aquí aprendreu l\'ofici en deu lliçons, cadascuna al seu lloc. Cada dia us donaré l\'ordre del dia, i quan sapigueu marxar, girar, carregar i fer foc, anirem a la frontera.') + '</p><p class="sig">' + tr(SIG) + '</p>',
+      [[tr('A les vostres ordres, capità') + ' ▸', 'close', true]], then);
   }
   function calmCard(then) {
     openCard('saluda', tr('Longwy') + ' · ' + tr('Abril de 1792'), tr('Benvinguts de nou a Longwy'),
-      '<p>' + tr('Aquest és el dipòsit del 9e, on vau aprendre l\'ofici. La instrucció ja la teniu acabada: les deu lliçons es poden tornar a fer quan vulgueu, cada lloc té la seva marca.') + '</p><p class="sig">' + tr(SIG) + '</p>',
-      [[tr('A les ordres'), 'close', true]], then);
+      '<p>' + tr('Aquest és el dipòsit del 9e, on vau aprendre l\'ofici. La instrucció ja l\'heu acabada, però podeu tornar a fer qualsevol de les deu lliçons quan vulgueu.') + '</p><p class="sig">' + tr(SIG) + '</p>',
+      [[tr('A les vostres ordres, capità'), 'close', true]], then);
   }
   function doneCard(then) {
     openCard('saluda', tr('Longwy') + ' · ' + tr('Abril de 1792'), tr('La instrucció s\'ha acabat'),
-      '<p>' + tr('Ja sabeu tot el que us podia ensenyar. Les deu lliçons es poden tornar a fer quan vulgueu: cada lloc té la seva marca.') + '</p>' +
-      '<p>' + tr('Quan estigueu a punt, el camí de Luxemburg porta a la frontera.') + '</p><p class="sig">' + tr(SIG) + '</p>', [[tr('A les ordres'), 'close', true]], then);
+      '<p>' + tr('Ja sabeu tot el que us podia ensenyar. Podeu tornar a fer qualsevol de les deu lliçons quan vulgueu.') + '</p>' +
+      '<p>' + tr('Quan estigueu a punt, agafarem el camí de Luxemburg cap a la frontera.') + '</p><p class="sig">' + tr(SIG) + '</p>', [[tr('A les vostres ordres, capità'), 'close', true]], then);
   }
 
   // ---------- the column: where it stands, and the walk to a mark ----------
@@ -192,7 +195,7 @@
   const WP = { on: false, x: 0, y: 0, name: '', R: null, i: 0, walk: false, then: null, stuck: 0, mine: false, t0: 0 };
   function setWaypoint(x, y, name, then) {
     Object.assign(WP, { on: true, x, y, name: name || '', R: route(head(), [x, y]), i: 0, walk: true, then: then || null, stuck: 0, tries: 0, abouts: 0, about: false, aboutAt: null, mine: false, t0: performance.now() });
-    if (WP.R.blind) { WP.walk = false; IL().sayNow('assenyala', 'Per aquí no hi ha camí: hi ha aigua, muralles o cases pel mig. Tria una altra marca.', 6000); return; }
+    if (WP.R.blind) { WP.walk = false; hintNote(tr('No hi ha camí fins allà: hi ha aigua, muralles o cases pel mig. Tria una altra marca.'), 6000); return; }
     setTimeout(() => { const c = ST().col; if (c && c.mode === 'halt' && WP.walk) { WP.t0 = performance.now(); IL().order('march'); } }, 60);
   }
   function clearWaypoint() { WP.on = false; WP.walk = false; WP.then = null; WP.R = null; }
@@ -201,7 +204,7 @@
     const c = ST().col; if (!c) return null;
     return PATHF.follow(WP, hd, h, { col: c, code: ST().code, noWay: ST().noWay, order: k => IL().order(k), openAbout: () => IL().openAbout(), head,
       route: from => route(from, [WP.x, WP.y]), arriveR: 7, arrive,
-      stuckSay: () => IL().sayNow('assenyala', 'Per aquí no hi passem. Gireu amb A o D, o tria una altra marca.', 6000) });
+      stuckSay: () => hintNote(tr('La companyia no pot passar per aquí. Gira amb <b>A</b> o <b>D</b>, o tria una altra marca.'), 6000) });
   }
   function arrive() {
     const then = WP.then; WP.walk = false; WP.mine = true; IL().order('halt');
@@ -396,12 +399,12 @@
   }
   function act() {                                     // E, a click on a mark, or Halte at a post
     const t = head(), p = near || nearest(t);
-    if (!p || p.d > 22) { IL().sayNow('assenyala', 'Aquí no hi ha cap lliçó. L\'estrella vermella de la brúixola porta a la de l\'ordre del dia.', 5000); return; }
+    if (!p || p.d > 22) { hintNote(tr('Aquí no hi ha cap lliçó. L\'estrella vermella de la brúixola porta a la de l\'ordre del dia.'), 5000); return; }
     if (p.exit) return marchOutCard();
     const i = p.i, d = due();
     if (won(i) || i === d) return orderCard(i, null, true);
     const L = LEVELS[i];
-    IL().sayNow('assenyala', tr('Aquí farem la lliçó') + ' ' + L.n + ', ' + tr(L.title).toLowerCase() + '… ' + tr('però encara no.') + (d !== null ? ' ' + tr('Les ordres d\'avui són a') + ' ' + tr(placeName(postOf(d))) + '.' : ''), 6500);
+    IL().sayNow('assenyala', tr('Aquí farem la lliçó') + ' ' + L.n + tr(', però encara no toca.') + (d !== null ? ' ' + tr('Avui l\'ordre és en un altre lloc:') + ' ' + lc1(tr(placeName(postOf(d)))) + '.' : ''), 6500);
   }
   function tick(dt, h) {
     const c = ST().col, moving = c && c.mode !== 'halt' && c.v > 0, n = ST().fast && moving ? 3 : 1;
@@ -413,7 +416,7 @@
       const i = near.i, d = due();
       if (i !== d && !won(i) && !saidLock[i] && near.d < 16) {
         saidLock[i] = true; const L = LEVELS[i];
-        IL().sayNow('assenyala', tr('Aquí farem la lliçó') + ' ' + L.n + ', ' + tr(L.title).toLowerCase() + '… ' + tr('però encara no.') + (d !== null ? ' ' + tr('Les ordres d\'avui són a') + ' ' + tr(placeName(postOf(d))) + '.' : ''), 6500);
+        IL().sayNow('assenyala', tr('Aquí farem la lliçó') + ' ' + L.n + tr(', però encara no toca.') + (d !== null ? ' ' + tr('Avui l\'ordre és en un altre lloc:') + ' ' + lc1(tr(placeName(postOf(d)))) + '.' : ''), 6500);
       }
       if ((i === d || won(i)) && halted && near.d < 12 && !asked && !WP.on && !cardOn()) { asked = true; orderCard(i, null, true); }
     } else if (near && near.exit && halted && near.d < 14 && !asked && !WP.on && !cardOn()) { asked = true; marchOutCard(); }
@@ -428,7 +431,7 @@
     const ord = p ? '<div class="ord">★ <b>' + tr('Lliçó') + ' ' + LEVELS[d].n + '</b> · ' + esc(tr(LEVELS[d].title)) + (placeName(p) !== LEVELS[d].title ? ' · ' + esc(tr(placeName(p))) : '') + ' · ' + Math.round(Math.hypot(p.x - t[0], p.y - t[1]) / 10) * 10 + ' m</div>'
       : '<div class="ord ok">✓ <b>' + tr('Instrucció acabada') + '</b> · ' + tr(STORY_ON() && !S.closing ? 'el camí de Luxemburg porta a la frontera' : 'les deu lliçons es poden tornar a fer') + '</div>';
     const html = '<div class="dt">' + tr(dateNow()) + '</div><div class="hr">' + hh + ' · ' + esc(tr(pl ? pl.name : 'Longwy')) + '</div>' + ord +
-      '<div class="kk"><kbd>W</kbd> ' + tr('marxa') + ' · <kbd>A</kbd><kbd>D</kbd> ' + tr('gira') + ' · <kbd>S</kbd> ' + tr('alto') + ' · <kbd>M</kbd> ' + tr('ordres') + ' · ' + tr('clic a una marca: anar-hi') + '</div>';
+      '<div class="kk"><kbd>W</kbd> ' + tr('marxar') + ' · <kbd>A</kbd><kbd>D</kbd> ' + tr('girar') + ' · <kbd>' + tr('Espai') + '</kbd> ' + tr('fer alto') + ' · <kbd>M</kbd> ' + tr('ordres') + ' · ' + tr('clic a una marca: anar-hi') + '</div>';
     if (hud._h !== html) { hud._h = html; hud.innerHTML = html; }
     const u = document.getElementById('ucard'), ur = u && getComputedStyle(u).display !== 'none' ? u.getBoundingClientRect() : null;
     if (ur && ur.height) { const tp = Math.round(ur.bottom + 10) + 'px'; if (hud.style.top !== tp) { hud.style.top = tp; hud.style.left = Math.round(ur.left) + 'px'; hud.style.width = Math.round(ur.width) + 'px'; } }
@@ -466,14 +469,14 @@
     const p = o[6];
     if (Math.hypot(x - t[0], y - t[1]) < 16) { near = Object.assign({ d: Math.hypot(x - t[0], y - t[1]) }, p); haltThen(act); return; }
     setWaypoint(x, y, p.exit ? 'El camí de Luxemburg' : placeName(p), () => { near = nearest(head()); act(); });
-    IL().sayNow('aprova', tr('De marxa cap a') + ' ' + tr(p.exit ? 'El camí de Luxemburg' : placeName(p)) + '. ' + tr('A, D o Espai us tornen el comandament.'), 4200);
+    hintNote(tr('De camí cap a:') + ' <b>' + esc(tr(p.exit ? 'El camí de Luxemburg' : placeName(p))) + '</b><small>' + tr('A, D o Espai: tornes a portar tu la companyia') + '</small>', 4200);
   });
 
   // ---------- the closing, and the march out to the frontier ----------
   const CLOSING = [
-    ['serios', 'Capità Le Jay', 'Chasseurs! Fa mesos que us ensenyo a marxar, a girar, a carregar i a fer foc, aquí, a Longwy.'],
-    ['saluda', 'Capità Le Jay', 'Ja no sou reclutes: sou chasseurs del 9e. La guerra ens espera a la frontera, i la vostra història comença ara. Vive le 9e!'],
-    ['biberon_somriu', 'Biberon', 'I jo sóc en Biberon. Pel camí de Luxemburg t\'ho explico tot, chasseur: som-hi!']
+    ['serios', 'Capità Le Jay', 'Chasseurs! Fa mesos que us ensenyo a marxar, a girar, a carregar i a fer foc, aquí a Longwy.'],
+    ['saluda', 'Capità Le Jay', 'Ja no sou reclutes. Ara sou chasseurs del 9e, i a la frontera ens espera la guerra. Vive le 9e!'],
+    ['biberon_somriu', 'Biberon', 'Som-hi, chasseur! Pel camí de Luxemburg t\'explico el que se sap de la frontera.']
   ];
   function closingPlay() {
     if (typeof storyPlay !== 'function') return marchOut();
@@ -481,7 +484,8 @@
     storyPlay({ lines: CLOSING, head: 'Longwy · abril de 1792', title: 'Cap a la frontera', btn: 'Marxar cap a la frontera ▸', onGo: marchOut });
   }
   function marchOutCard() {
-    openCard('serios', tr('Longwy') + ' · ' + tr(dateNow()), tr('Cap a la frontera'), '<p>' + tr('El camí de Luxemburg porta a la frontera, on ens espera la campanya. El dipòsit queda enrere; hi podreu tornar a fer les lliçons quan vulgueu, des del menú Nivells.') + '</p><p class="sig">' + tr(SIG) + '</p>',
+    openCard('serios', tr('Longwy') + ' · ' + tr(dateNow()), tr('Cap a la frontera'), '<p>' + tr('Agafarem el camí de Luxemburg cap a la frontera. Allà comença la campanya.') + '</p><p class="sig">' + tr(SIG) + '</p>' +
+      '<div class="eff">' + pic('order') + '<span>' + tr('Les lliçons es poden tornar a fer des del menú Nivells.') + '</span></div>',
       [[tr('Encara no'), 'close', false], [tr('Marxar cap a la frontera') + ' ▸', 'out', true]]);
     ACT.out = () => { closeCard(false); marchOut(); };
   }
@@ -603,7 +607,7 @@
         if (!inDepot()) return;
         if (S.closingDue) return closingPlay();
         const nx = due(), go = () => { if (nx !== null && S.seenOrder !== nx) orderCard(nx, hint1, false); };
-        const hint1 = () => { if (first) IL().sayNow('assenyala', 'Marxeu amb W, gireu amb A i D, i feu alto amb S. També podeu clicar l\'estrella vermella: la companyia hi anirà tota sola.', 11000); };
+        const hint1 = () => { if (first) hintNote(tr('Marxa amb <b>W</b>, gira amb <b>A</b> i <b>D</b> i fes alto amb <b>Espai</b>. També pots clicar l\'estrella vermella, i la companyia hi anirà tota sola.'), 11000); };
         if (first && S.calm) { S.arrived = true; S.seenDone = true; save(); return calmCard(); }
         if (first) {
           S.arrived = true; save();
@@ -614,7 +618,7 @@
         }
         if (S.after != null) {                         // just back from a victory: the next order, at once if its post is near
           const a = S.after, free = S.go === 'free'; S.after = null; S.go = null; save();
-          if (free) return IL().sayNow('assenyala', 'El dipòsit és vostre. Quan vulgueu, l\'ordre del dia (M) us porta a la lliçó següent.', 8000);
+          if (free) return IL().sayNow('assenyala', 'Teniu el dipòsit per a vosaltres. Quan vulgueu, passeu a buscar l\'ordre del dia.', 8000);
           if (STORY_ON() && interval(a)) return;
           const p = postOf(a), t = head();
           if (p && Math.hypot(p.x - t[0], p.y - t[1]) < 40) return orderCard(a, null, true);
@@ -630,9 +634,9 @@
     hint() {
       const c = ST().col, t = head(), d = due(), p = d !== null ? postOf(d) : null;
       if (marching) return tr('El 9e marxa cap a la frontera.');
-      if (near && !near.exit && (near.i === d || won(near.i)) && near.d < 14) return tr('Fes <b>Halte</b> (Espai) aquí per començar la lliçó') + ' ' + LEVELS[near.i].n + '.';
-      if (near && near.exit && near.d < 16) return tr('Fes <b>Halte</b> (Espai) per marxar cap a la frontera.');
-      if (WP.on && WP.walk) return tr('De marxa cap a') + ' <b>' + esc(tr(WP.name)) + '</b>: ' + Math.round(Math.hypot(WP.x - t[0], WP.y - t[1]) / 10) * 10 + ' m · ' + tr('A, D o Espai per prendre el comandament');
+      if (near && !near.exit && (near.i === d || won(near.i)) && near.d < 14) return tr('Ordena <b>Halte</b> (Espai) aquí per començar la lliçó') + ' ' + LEVELS[near.i].n + '.';
+      if (near && near.exit && near.d < 16) return tr('Ordena <b>Halte</b> (Espai) per marxar cap a la frontera.');
+      if (WP.on && WP.walk) return tr('De camí cap a:') + ' <b>' + esc(tr(WP.name)) + '</b> · ' + Math.round(Math.hypot(WP.x - t[0], WP.y - t[1]) / 10) * 10 + ' m · ' + tr('A, D o Espai: tornes a portar tu la companyia');
       if (c && c.mode === 'halt') return tr('Marxa amb <b>W</b> · gira amb <b>A</b> i <b>D</b> · alto amb <b>Espai</b> · ordres <b>M</b> · clica l\'estrella per anar-hi.');
       if (p) return '★ ' + esc(tr(placeName(p))) + ': <b>' + Math.round(Math.hypot(p.x - t[0], p.y - t[1])) + ' m</b>' + (ST().fast ? ' · ' + tr('marxa ràpida ×3') : '');
       return tr('La instrucció s\'ha acabat: cada lliçó es pot tornar a fer.');
@@ -661,7 +665,7 @@
     // A, D or Space (interlude.js asks on every press) take the column back from a walk to a mark at once (the same in
     // the open world: world.js)
     over(ctx, M) { if (WP.on && window.MARK3D) MARK3D.ring(ctx, M, WP.x, WP.y, 3, 'go', { on: WP.walk }); },   // the mark walked to, on the ground
-    takeBack() { if (!WP.walk) return; WP.walk = false; WP.about = false; WP.mine = false; IL().sayNow('aprova', 'La columna és vostra.', 2200); }
+    takeBack() { if (!WP.walk) return; WP.walk = false; WP.about = false; WP.mine = false; hintNote(tr('Tornes a portar tu la companyia.'), 2200); }
   };
 
   // a click on the ground in the view: the column marches there (pathfind.js); a right click stops the walk to it
@@ -669,7 +673,7 @@
     () => inDepot() && !paused && !cardOn() && !(IL().chapOn && IL().chapOn()),
     () => false,
     (x, y) => { const g = IL().g, t = head(); if (!g || x < 2 || y < 2 || x > g.W - 2 || y > g.H - 2 || Math.hypot(x - t[0], y - t[1]) < 6) return; setWaypoint(x, y, '', null); },
-    () => { if (WP.on) { clearWaypoint(); IL().sayNow('aprova', 'La columna és vostra.', 2000); } });
+    () => { if (WP.on) { clearWaypoint(); hintNote(tr('Tornes a portar tu la companyia.'), 2000); } });
 
   // the keys of the depot's cards (the game is paused while one is open)
   addEventListener('keydown', e => {

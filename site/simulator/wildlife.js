@@ -126,14 +126,14 @@
   };
   const KINDS = Object.keys(SP), MAXN = 44;
   // what Biberon says when the hunters go out (%1, %2: their names) and when they miss
-  const GO = { roe: 'En %1 i en %2 surten de la fila darrere el cabirol, a poc a poc i contra el vent. Silenci a les files!',
-    red: 'En %1 i en %2 surten de la fila darrere el cérvol, a poc a poc i contra el vent. Silenci a les files!',
-    boar: 'En %1 i en %2 van cap al senglar. Compte, que si el fereixes et carrega.',
-    hare: 'En %1 i en %2 van a buscar la llebre. Corre més que un hússar: a veure si l\'enganxen.',
-    duck: 'En %1 i en %2 s\'arrosseguen pels joncs cap als ànecs. Silenci a les files!' };
-  const MISS = { roe: 'Fallat! El cabirol ha saltat la bardissa i ja és lluny. Els homes tornen.', red: 'Fallat! El cérvol ja és dins del bosc. Els homes tornen.',
-    boar: 'Fallat! El senglar ha arrencat a córrer entre les mates. Millor així: els homes tornen sencers.', hare: 'Fallat! La llebre ja és a l\'altra punta del camp. Els homes tornen.',
-    duck: 'Fallat! Els ànecs han alçat el vol tots alhora. Els homes tornen.' };
+  const GO = { roe: 'En %1 i en %2 surten de la fila i s\'acosten al cabirol amb el vent de cara. Ara, tothom callat.',
+    red: 'En %1 i en %2 surten de la fila i s\'acosten al cérvol amb el vent de cara. Ara, tothom callat.',
+    boar: 'En %1 i en %2 van cap al senglar. Que vagin amb compte: un senglar ferit et carrega.',
+    hare: 'En %1 i en %2 van a buscar la llebre. Corre molt, a veure si l\'encerten.',
+    duck: 'En %1 i en %2 s\'arrosseguen pels joncs cap als ànecs. Ara, tothom callat.' };
+  const MISS = { roe: 'Fallat! El cabirol ha saltat la bardissa i ja és lluny.', red: 'Ni rastre. El cérvol ja és dins del bosc.',
+    boar: 'Fallat! El senglar ha fugit entre les mates. Almenys els homes tornen sencers.', hare: 'La llebre ja és a l\'altra punta del camp. Tornen amb les mans buides.',
+    duck: 'Res. Els ànecs han alçat el vol tots alhora.' };
 
   function bodies(T3, piece, merge, box, cyl) {
     const ico = (r, sx = 1, sy = 1, sz = 1) => { const g = new T3.IcosahedronGeometry(r, 0); g.scale(sx, sy, sz); return g; };
@@ -573,7 +573,7 @@
     return [pick(), pick()];
   }
   function hunt(o) {
-    if (HUNT) { say(tr('Els caçadors encara són fora. Esperem que tornin.'), 4000); return false; }
+    if (HUNT) { say(tr('Els caçadors encara són fora. Cal esperar que tornin.'), 4000); return false; }
     let a = o && (o.a || (SP[o.k] && o));
     if (!a && o && o.kind) { const g = nearGame(o.x, o.y, (o.r || 60) + 30); a = g && g.a; }
     if (!a || !isGame(a)) return false;
@@ -639,7 +639,7 @@
         // a shot near a village: the people do not like it (a lord's game, before; now the nation's, but still theirs)
         const nt = nearTown(a.x, a.y, 160);
         if (nt) { S.mor = clamp(S.mor - 2, 0, 100); setTimeout(() => WD().toast(tr('Trets a prop de') + ' <b>' + tr(nt.p.name) + '</b>: ' + tr('la gent del poble no ho veu bé. Moral −2.'), 5000), 1800); }
-        if (H.ok) { a.st = 'dead'; a.fl = 0; say(tr(a.k === 'duck' ? 'Bon tret! Un ànec cau a l\'aigua; els altres han fugit.' : 'Tret net! Avui hi haurà carn a l\'olla de la companyia.'), 5000);
+        if (H.ok) { a.st = 'dead'; a.fl = 0; say(tr(a.k === 'duck' ? 'Bon tret! Un ànec cau a l\'aigua; els altres han fugit.' : 'Tret net! Avui hi haurà carn a l\'olla.'), 5000);
           if (a.k === 'duck') for (const b of AN) if (b !== a && b.k === 'duck' && Math.hypot(b.x - a.x, b.y - a.y) < 30) { b.st = 'fly'; b.h = RND() * TAU; b.fly = 0; } }
         else { a.hunted = false; a.st = 'idle'; a.wait = 0;
           if (Sp.bird) { a.st = 'fly'; a.h = ang + (RND() - 0.5); a.fly = 0; } else { a.st = 'flee'; const fa = ang + (RND() - 0.5) * 0.8; a.tx = a.x + Math.cos(fa) * 70; a.ty = a.y + Math.sin(fa) * 70; a.ft = 10; a.zig = 0; }
@@ -671,7 +671,7 @@
     wake(t) { if (!WD().feat('items')) return null; const g = nearGame(t[0], t[1], 45); return g ? { names: ['hunting'], beast: SP[g.a.k].name } : null; },
     near(t) { if (HUNT) return null; const g = nearGame(t[0], t[1], 45); return g ? { x: g.a.x, y: g.a.y, d: g.d + 6, k: 'hunt', a: g.a } : null; },
     act(o) { hunt(o); },
-    hint(o) { return '<b>' + kName(o.a) + '</b>, ' + Math.round(o.d - 6) + ' m: ' + tr('fes <b>Halte</b> i prem <b>E</b>: «Enviar caçadors».'); },
+    hint(o) { return '<b>' + kName(o.a) + '</b>, ' + Math.round(o.d - 6) + ' m: ' + tr('fes <b>Halte</b> i prem <b>E</b> per enviar-hi dos caçadors.'); },
     icons(t) {
       const out = [], seen = [];                                                    // one mark per group (a flock of ducks, a sow and her young)
       for (const a of AN) if ((isGame(a) || HUNT && HUNT.a === a && a.st !== 'gone') && Math.abs(a.x - t[0]) < 70 && Math.abs(a.y - t[1]) < 70) {

@@ -91,7 +91,7 @@
   const at = cbOn ? cbOn.nextSibling : pop.firstChild;
   for (const n of [sec('Música', 'audio'), cbMusic, volMusic, sec('Efectes', 'audio'), volSfx]) pop.insertBefore(n, at);
   if (cbDrum) pop.insertBefore(cbDrum, at); if (cbMove) pop.insertBefore(cbMove, at);
-  if (cbOn) cbOn.querySelector('span').textContent = 'So (tots els sons)';
+  if (cbOn) cbOn.querySelector('span').textContent = 'So';
 
   // Gràfics: the theme
   const gfx = mk('<div class="row3" id="gfx3"><span>Tema</span><span class="seg"><button type="button" data-theme="dark">Fosc</button><button type="button" data-theme="light">Clar</button></span></div>', 'gfx');
@@ -117,7 +117,7 @@
     }
   };
   window.FS3 = FS;
-  const fsRow = mk('<div class="row3" id="fs3"><span>Pantalla completa</span><span class="seg"><button type="button" data-fs="1">Sí</button><button type="button" data-fs="0">No</button></span></div>', 'gfx');
+  const fsRow = mk('<div class="row3" id="fs3"><span>Pantalla completa</span><span class="seg"><button type="button" data-fs="1">Activat</button><button type="button" data-fs="0">Desactivat</button></span></div>', 'gfx');
   pop.insertBefore(fsRow, gfx.nextSibling);
   const fsSync = () => { for (const b of fsRow.querySelectorAll('button')) b.classList.toggle('on', (b.dataset.fs === '1') === FS.on()); };
   for (const b of fsRow.querySelectorAll('button')) b.onclick = () => FS.set(b.dataset.fs === '1');
@@ -127,31 +127,31 @@
   // Gràfics: the 3D view's own options (web3d.js, V3D_GFX). A quality preset at the top sets them all at once (the
   // light is a matter of taste, not of speed, so the presets leave it); below, each one on its own, in three groups.
   const G = window.V3D_GFX;
-  const YN = [[true, 'Sí'], [false, 'No']];
+  const YN = [[true, 'Activat'], [false, 'Desactivat']];
   const PRESETS = G ? G.PRESETS : [];                                       // web3d.js keeps them (the automatic quality uses them too)
   const GROUPS = [
-    ['Imatge', [['res', 'Resolució', 'Alta dibuixa el doble de punts en una pantalla Retina; Normal és molt més lleugera', [['high', 'Alta'], ['normal', 'Normal']]],
+    ['Pantalla', [['res', 'Resolució', 'Alta: el doble de detall en pantalles Retina. Normal: molt més lleugera', [['high', 'Alta'], ['normal', 'Normal']]],
       ['dynres', 'Resolució dinàmica', 'Si el joc va lent, dibuixa menys punts fins que torna a anar fluid', YN],
-      ['autoq', 'Ajust automàtic', 'El joc mesura com va i, si va lent, baixa la qualitat un graó (i la puja si va molt sobrat)', YN],
-      ['shadows', 'Ombres', 'Nítides: definides a prop i presents fins lluny (dos mapes en cascada); suaus, simples (més lleugeres) o cap', [['csm', 'Nítides'], ['soft', 'Suaus'], ['simple', 'Simples'], ['off', 'No']]],
-      ['men', 'Soldats', 'Models: els soldats modelats i animats (caçadors, austríacs i jägers); Simples: les figures d\'abans, més lleugeres', [['model', 'Models'], ['simple', 'Simples']]],
-      ['outline', 'Contorn', 'Una línia al voltant dels homes, els arbres i les cases: fina (només a prop), marcada (la d\'abans) o cap', [['soft', 'Fi'], [true, 'Marcat'], [false, 'No']]],
-      ['light', 'Llum', 'Llum de tarda daurada o la llum d\'abans', [['gold', 'Daurada'], ['neutral', 'Neutra']]],
-      ['palette', 'Colors', 'Naturals: colors suaus de sàlvia, ocre i maó, com als dibuixos del joc; Vius: els colors forts d\'abans', [['soft', 'Naturals'], ['vivid', 'Vius']]],
-      ['air', 'Llunyania', 'Boirina de distància: el que és lluny es torna més pàl·lid i blavós, com a l\'aire lliure', YN]]],
-    ['Cinema', [['ao', 'Ombra als racons', 'Enfosqueix suaument els racons, els peus de les parets i els espais entre les cases (oclusió ambiental): alta o simple (més lleugera)', [[true, 'Alta'], ['low', 'Simple'], [false, 'No']]],
+      ['autoq', 'Ajust automàtic', 'Si el joc va lent, baixa la qualitat un graó; si va sobrat, la torna a pujar', YN],
+      ['shadows', 'Ombres', 'Nítides: ben definides i fins lluny. Suaus i Simples: més lleugeres', [['csm', 'Nítides'], ['soft', 'Suaus'], ['simple', 'Simples'], ['off', 'Desactivat']]],
+      ['men', 'Soldats', 'Detallats: soldats amb més detall i animats. Simples: figures senzilles, més lleugeres', [['model', 'Detallats'], ['simple', 'Simples']]],
+      ['outline', 'Contorn', 'Una línia al voltant dels homes, els arbres i les cases. Prim: només a prop. Marcat: més gruixuda', [['soft', 'Prim'], [true, 'Marcat'], [false, 'Desactivat']]],
+      ['light', 'Llum', 'Daurada: llum càlida de tarda. Neutra: llum blanca', [['gold', 'Daurada'], ['neutral', 'Neutra']]],
+      ['palette', 'Colors', 'Naturals: colors suaus de sàlvia, ocre i maó. Vius: colors més forts', [['soft', 'Naturals'], ['vivid', 'Vius']]],
+      ['air', 'Llunyania', 'Una boirina fa que el que és lluny es vegi més pàl·lid i blavós', YN]]],
+    ['Cinema', [['ao', 'Ombra als racons', 'Enfosqueix una mica els racons, els peus de les parets i els espais entre les cases. Simple: més lleugera', [[true, 'Alta'], ['low', 'Simple'], [false, 'Desactivat']]],
       ['bloom', 'Resplendor', 'Un halo suau al voltant de la llum més forta', YN],
-      ['grade', 'Color de cinema', 'Una corba de color càlida i suau, amb les ombres lleugeres, i les vores de la imatge una mica més fosques', YN],
-      ['dof', 'Desenfocament', 'A les cinemàtiques, el fons i el primer pla es desenfoquen com amb una càmera de cinema', YN]]],
-    ['Escenari', [['terrain', 'Terra', 'Textura d\'herba, terra, fang i camins sobre el terra, amb relleu o sense (a resolució Alta, més fina)', [['relief', 'Relleu'], ['flat', 'Simple'], ['off', 'No']]],
-       ['grass', 'Herba i flors', 'Mates d\'herba i flors pel camp', YN], ['stones', 'Pedres', 'Pedres pel camp', YN], ['birds', 'Ocells', 'Estols d\'ocells que volen per sobre del mapa', YN],
-      ['sky', 'Cel', 'Un cel pintat amb núvols que passen a poc a poc, segons l\'hora i el temps', YN], ['reflect', 'Reflexos', 'L\'aigua reflecteix el cel i les ribes, amb una vora suau', YN],
-      ['trees', 'Arbres', 'Detallats: els arbres del kit low-poly (roures, pins i pins pinyers) i boscos grans pels voltants; Simples: una sola capçada', [['rich', 'Detallats'], ['simple', 'Simples']]],
-      ['far', 'Distància', 'Fins on es dibuixen els arbres i les cases al món obert: Lluny (430 m) o A prop (260 m, més lleuger)', [['far', 'Lluny'], ['near', 'A prop']]],
-      ['treeLod', 'Arbres llunyans', 'On els arbres passen a la forma senzilla de lluny: Lluny (95 m) o A prop (55 m, més lleuger)', [['far', 'Lluny'], ['near', 'A prop']]],
-      ['river', 'Rius', 'Detallats: els rius enfonsats entre ribes, platges de grava, illots, ponts d\'arcs, molins i barques; Simples: la cinta d\'aigua d\'abans', [['rich', 'Detallats'], ['simple', 'Simples']]],
-      ['flora', 'Plantes', 'Rica: falgueres, bolets, herba alta, julivert bord i didaleres segons el terreny; Simple: les mates i flors d\'abans', [['rich', 'Rica'], ['plain', 'Simple']]],
-      ['ground', 'Terreny', 'Ric: el terra a prop en facetes petites, turons llunyans a l\'horitzó, roques, vinyes, horts i garbes; Fi: les facetes, les roques i els turons, sense els detalls dels camps; Simple: el terra d\'abans (el relleu de les Ardenes hi és sempre)', [['rich', 'Ric'], ['fine', 'Fi'], ['plain', 'Simple']]]]],   // v4 ground (terrain.js)
+      ['grade', 'Color de cinema', 'Colors una mica més càlids i les vores de la imatge més fosques, com en una pel·lícula', YN],
+      ['dof', 'Desenfocament', 'A les escenes de cinema, el fons i el primer pla es veuen desenfocats', YN]]],
+    ['Escenari', [['terrain', 'Textura del terra', 'Herba, fang i camins pintats sobre el terreny, amb relleu o sense', [['relief', 'Relleu'], ['flat', 'Simple'], ['off', 'Desactivat']]],
+       ['grass', 'Herba i flors', 'Mates d\'herba i flors pel camp', YN], ['stones', 'Pedres i roques', 'Pedres i roques escampades pel camp', YN], ['birds', 'Ocells', 'Estols d\'ocells que volen per sobre del mapa', YN],
+      ['sky', 'Cel', 'Núvols que passen a poc a poc, segons l\'hora i el temps que faci', YN], ['reflect', 'Reflexos', 'L\'aigua reflecteix el cel i les ribes, amb una vora suau', YN],
+      ['trees', 'Arbres', 'Detallats: roures, pins i pins pinyers, amb boscos grans al voltant. Simples: arbres d\'una sola capçada', [['rich', 'Detallats'], ['simple', 'Simples']]],
+      ['far', 'Distància de visió', 'Fins on es dibuixen els arbres i les cases al món obert: Lluny (430 m) o A prop (260 m, més lleuger)', [['far', 'Lluny'], ['near', 'A prop']]],
+      ['treeLod', 'Detall dels arbres', 'A quina distància els arbres es dibuixen més senzills: Lluny (95 m) o A prop (55 m, més lleuger)', [['far', 'Lluny'], ['near', 'A prop']]],
+      ['river', 'Rius', 'Detallats: rius entre ribes, amb platges de grava, illots, ponts de pedra, molins i barques. Simples: només una cinta d\'aigua', [['rich', 'Detallats'], ['simple', 'Simples']]],
+      ['flora', 'Plantes', 'Rica: falgueres, bolets, herba alta i flors del bosc segons el terreny. Simple: només mates d\'herba i flors', [['rich', 'Rica'], ['plain', 'Simple']]],
+      ['ground', 'Detall del terreny', 'Ric: terra en facetes petites, turons a l\'horitzó, roques, vinyes, horts i garbes. Mitjà: el mateix sense els detalls dels camps. Simple: terra llis. Els turons de les Ardenes hi són sempre', [['rich', 'Ric'], ['fine', 'Mitjà'], ['plain', 'Simple']]]]],   // v4 ground (terrain.js)
     ['Animació', [['wind', 'Vent', 'Els arbres, els matolls, l\'herba i les flors es mouen amb el vent', YN], ['water', 'Aigua', 'Reflexos que es mouen pel riu i els estanys', YN]]]];
   if (G) {
     let at3 = gfx.nextSibling;
@@ -223,10 +223,10 @@
   const CREDITS = [
     ['El joc', "Disseny i desenvolupament: Albert Sangenís, amb el 9e Régiment d'Infanterie Légère. Programat amb l'ajuda de Claude (Anthropic)."],
     ['La música', "La cançó del 9e Régiment d'Infanterie Légère, arranjada per a quartet de corda, sona als menús i al campament. Les altres peces (nivells, món obert, marxa, combat, cinemàtiques, victòria i derrota), a la manera dels quartets de finals del segle XVIII, s'han generat amb IA (Suno) sota la direcció de l'autor."],
-    ['La història', "La campanya segueix Incomparable. Napoleon's 9th Light Infantry Regiment, de T. E. Crowdy (Osprey, 2012). La instrucció segueix l'École du peloton del Reglament de 1791, a partir dels fulls de l'Asociación de Recreación Histórica «Batalla de Vitoria 1813». El fanion segueix el full de Kennedy i Chantelat. Els ciutadans s'inspiren en la fira de Lille de François Watteau (1785)."],
+    ['Fonts', "La campanya es basa en «Incomparable: Napoleon's 9th Light Infantry Regiment», de T. E. Crowdy (Osprey, 2012). La instrucció és la de l'École du peloton del Reglament de 1791, segons les làmines de l'Asociación de Recreación Histórica «Batalla de Vitoria 1813». El fanion, segons la làmina de Kennedy i Chantelat. Els ciutadans s'inspiren en la fira de Lille de François Watteau (1785)."],
     ['La veu d\'en Biberon', "És la veu de Terry Crowdy, recreada amb el seu consentiment amb ElevenLabs."],
     ['Imatges, figures i sons', "Retrats, imatges de càrrega i objectes generats amb IA (Nano Banana i Gemini) sota la direcció de l'autor. Soldats i ciutadans modelats amb Tripo, sobre un esquelet de Mixamo. Cos base de les figures: Universal Base Characters de Quaternius (CC0). Textures del terra: Poly Haven (CC0). Sons d'ambient generats amb ElevenLabs; els efectes del joc es creen dins del navegador."],
-    ['Programari', "three.js (llicència MIT). vosk-browser i Vosk (Apache 2.0). Model de reconeixement de veu en francès vosk-model-small-fr-pguyot-0.3, de Paul Guyot (CC BY-NC-SA 4.0). Lletres IM Fell French Canon SC, Pinyon Script, Alegreya i Alegreya Sans SC (SIL Open Font License), servides per Google Fonts."]
+    ['Programari', "three.js (llicència MIT). vosk-browser i Vosk (Apache 2.0). Model de reconeixement de veu en francès vosk-model-small-fr-pguyot-0.3, de Paul Guyot (CC BY-NC-SA 4.0). Tipus de lletra IM Fell French Canon SC, Pinyon Script, Alegreya i Alegreya Sans SC (SIL Open Font License), servides per Google Fonts."]
   ];
   {
     const box = document.createElement('div'); box.className = 'priv3'; box.dataset.tab = 'credits';

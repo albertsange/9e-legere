@@ -55,8 +55,8 @@ function buildCampaign1Map() {
     A.building({ x: 84, y: 26, w: 7, h: 4.5, rot: 0.1 }),
     A.fence([[26, 44], [34, 44]]), A.hedge([[60, 52], [72, 53], [80, 50]], { seed: 9 }),
     A.tree(24, 26, { r: 1.2, seed: 41 }), A.tree(38, 33, { kind: 'con', r: 1.1, seed: 42 }), A.tree(66, 12, { r: 1.2, seed: 43 }),
-    A.label('Le Viroin', 54, 56, { kind: 'place', scale: 0.5 }),
-    A.label('Bosc de Philippeville', 22, 12, { kind: 'place', scale: 0.5 })
+    A.label('El Viroin', 54, 56, { kind: 'place', scale: 0.5 }),
+    A.label('El bosc de Philippeville', 22, 12, { kind: 'place', scale: 0.5 })
   );
   return { w: W, h: H, start: { x: 10, y: 30, h: 0 }, enemy: { x: 58, y: 30, h: Math.PI, n: 15 }, scene: MapKit.scene(sc) };
 }

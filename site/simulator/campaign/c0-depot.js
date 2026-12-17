@@ -177,7 +177,7 @@
   const RANGE = P([[222, 440], [238, 440], [232, 500], [214, 500]]);
   window.WALK_OPEN = window.WALK_OPEN || {};
   window.WALK_OPEN.dep0 = {
-    w: W, h: H, world: true, hooks: 'DEPOT_HOOKS', hours: [9, 9], date: 'Octubre de 1791', region: 'Lorena',
+    w: W, h: H, world: true, hooks: 'DEPOT_HOOKS', hours: [9, 9], date: 'octubre de 1791', region: 'Lorena',
     start: [[300, 352], [318, 351]],
     relief: { c: C, nx, ny, g },
     // Longwy-Haut is built by fortify3d.js as the open world's fortress towns are (owner, 15 December 2026: the old
@@ -190,9 +190,9 @@
     waters: [{ pts: CHIERS, width: 10 }],
     dest: 'haut',
     narrows: [
-      { pts: [[VB.gates[0].p[0] - 22, VB.gates[0].p[1]], [VB.gates[0].p[0] + 17, VB.gates[0].p[1]]], hw: 3.2, say: 'La porta és estreta: Serrez vos rangs – Marche!' },
-      { pts: [[VB.gates[1].p[0] - 17, VB.gates[1].p[1]], [VB.gates[1].p[0] + 22, VB.gates[1].p[1]]], hw: 3.2, say: 'La porta és estreta: Serrez vos rangs – Marche!' },
-      { pts: [[180, 136], [262, 125]], hw: 5.5, say: 'El carrer de Longwy-Bas és estret: Serrez vos rangs – Marche!' }
+      { pts: [[VB.gates[0].p[0] - 22, VB.gates[0].p[1]], [VB.gates[0].p[0] + 17, VB.gates[0].p[1]]], hw: 3.2, say: 'La porta és estreta: hi passarem amb les files serrades. Serrez vos rangs – Marche!' },
+      { pts: [[VB.gates[1].p[0] - 17, VB.gates[1].p[1]], [VB.gates[1].p[0] + 22, VB.gates[1].p[1]]], hw: 3.2, say: 'La porta és estreta: hi passarem amb les files serrades. Serrez vos rangs – Marche!' },
+      { pts: [[180, 136], [262, 125]], hw: 5.5, say: 'El carrer de Longwy-Bas és estret: hi passarem amb les files serrades. Serrez vos rangs – Marche!' }
     ],
     streets: [{ pts: [[180, 136.5], [264, 125.5]] }, { pts: [[272, 124.5], [300, 121.5]] }],
     squares: [{ x: 240, y: 129, r: 9 }, { x: 253, y: 121, r: 6.5 }],
@@ -239,8 +239,8 @@
       { id: 'clar', name: 'La clariana', x: 86, y: 262, r: 20, k: 'place' },
       { id: 'moulin', name: 'El molí de la Chiers', x: 400, y: 108, r: 26, k: 'place', lx: 372, ly: 99 },
       { id: 'tir', name: 'El camp de tir', x: 228, y: 470, r: 26, k: 'place' },
-      { id: 'verger', name: 'Els horts', x: 560, y: 490, r: 28, k: 'place' },
-      { id: 'closos', name: 'Els closos', x: 150, y: 430, r: 30, k: 'place' },
+      { id: 'verger', name: 'Els horts del sud', x: 560, y: 490, r: 28, k: 'place' },
+      { id: 'closos', name: 'Els closos de l\'oest', x: 150, y: 430, r: 30, k: 'place' },
       { id: 'gue', name: 'El gual de la Chiers', x: 92, y: 90, r: 26, k: 'place' },
       { id: 'manoeuvre', name: 'El camp de maniobres', x: ex.x, y: ex.y, r: 40, k: 'place' },
       { id: 'clos', name: 'El clos de l\'altiplà', x: 614, y: 175, r: 28, k: 'place' },
@@ -263,7 +263,7 @@
     // the company of the depot that drills on the place (depot.js): its centre goes round these corners, wheeling at each
     // (on the meadow north of the glacis since 16 December 2026: lesson 1's square and tents stand on the place)
     drill: { pts: [[398, 182], [424, 182], [424, 204], [398, 204]], h: 0, nFiles: 8 },
-    goal: 'Seguir les ordres del capità Le Jay: l\'estrella vermella (★) de la brúixola i del minimapa porta a la lliçó.',
+    goal: 'Segueix les ordres del capità Le Jay. L\'estrella vermella (★) de la brúixola i del minimapa marca on és la lliçó.',
     chapters: {},
     // the ten lessons' places, built into this world (lessons3d.js)
     after: api => { if (window.DEPOT_DRESS) window.DEPOT_DRESS(api); },

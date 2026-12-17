@@ -40,11 +40,11 @@
   }
 
   function back(n, side) {                            // «n files de droite (side +1) / gauche (−1) en arrière – Marche»
-    if (!co || co.open || co.sq) return 'no en tiradors ni reagrupats';
+    if (!co || co.open || co.sq) return 'No es pot fer en tiradors ni en ralliement.';
     const fe = co.fea || { side, list: [] };
-    if (fe.side !== side) return 'les files ja són enrere de l\'altre costat';
+    if (fe.side !== side) return 'Ja hi ha fileres enrere per l\'altre costat.';
     const inLine = co.members.filter(m => !m.fea), files = [...new Set(inLine.map(m => m.file))].sort((a, b) => a - b);
-    if (files.length - n < 2) return 'han de quedar almenys dues files al front';
+    if (files.length - n < 2) return 'Han de quedar almenys dues fileres en línia.';
     const pick = side < 0 ? files.slice(-n) : files.slice(0, n).reverse();       // nearest file to the line first (the first place in the column)
     const k0 = fe.list.filter(m => m.fea.rank0).length;
     pick.forEach((f, i) => {
@@ -59,7 +59,7 @@
     return true;
   }
   function line() {                                   // «Files de droite (gauche) en ligne – Marche»: all of them
-    const fe = F(); if (!fe || !fe.list.length) return 'no hi ha files enrere';
+    const fe = F(); if (!fe || !fe.list.length) return 'No hi ha cap filera enrere.';
     for (const m of fe.list) { m.fea.ph = 'ret'; m.fea.wait = m.fea.rank0 ? 0 : 0.9; }
     say('Files de ' + (fe.side < 0 ? 'gauche' : 'droite') + ' en ligne – Marche!');
     return true;
@@ -135,7 +135,7 @@
     #feaP .hl{outline:3px solid var(--or,#d4a72c);outline-offset:1px;}`;
   document.head.appendChild(css);
   const P = document.createElement('div'); P.id = 'feaP';
-  P.innerHTML = '<small>Escola de peloton · 6a lliçó</small>' +
+  P.innerHTML = '<small>École du peloton · 6a lliçó</small>' +
     '<button type="button" data-o="b2">2 files de gauche en arrière – Marche</button>' +
     '<button type="button" data-o="b4">4 files de gauche en arrière – Marche</button>' +
     '<button type="button" data-o="l">Files de gauche en ligne – Marche</button>';

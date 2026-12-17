@@ -27,41 +27,41 @@
   // use: what the button does (see USE); eat: [rations, morale]; v: base price in sous
   const CATS = [['food', 'Menjar'], ['kit', 'Roba i armes'], ['mat', 'Materials'], ['cur', 'Curiositats'], ['quest', 'Encàrrecs']];
   const I = {
-    bread: { n: 'Pa de munició', cat: 'food', v: 1, d: 'Pa de sègol i segó, cuit per als exèrcits. Una ració per home i per dia.', h: 'El pa de munició es coïa per a quatre dies; el quart dia es partia amb la baioneta.', use: 'ration' },
-    cheese: { n: 'Formatge', cat: 'food', v: 3, eat: [2, 3], d: 'Un formatge del país, de pasta tova i escorça rentada.', h: 'El de Maroilles fa pudor de quadra i el porten els monjos des de l\'any mil.', use: 'eat' },
-    eggs: { n: 'Ous', cat: 'food', v: 1, eat: [1, 2], d: 'Una dotzena d\'ous de masia, embolicats amb palla.', h: 'Els pagesos els amagaven als pallers quan passava la tropa: d\'un exèrcit o de l\'altre.', use: 'eat' },
-    mushrooms: { n: 'Bolets', cat: 'food', v: 1, eat: [1, 2], d: 'Ceps del bosc, collits a la vora del camí.', h: 'En Lefon diu que els coneix tots. En Lefon també deia que el riu era poc fondo.', use: 'eat' },
-    berries: { n: 'Mores', cat: 'food', v: 1, eat: [0, 3], d: 'Mores de les bardisses dels marges. No omplen, però alegren.', h: 'Els soldats tornaven de la farratjada amb les mans i la boca morades.', use: 'eat' },
-    honey: { n: 'Mel', cat: 'food', v: 3, eat: [1, 4], d: 'Una olla de mel de bruc, espessa i fosca.', h: 'La mel cura les ferides, diu el cirurgià, i les tristeses, diu en Biberon.', use: 'eat' },
+    bread: { n: 'Pa de munició', cat: 'food', v: 1, d: 'Pa de sègol i segó, cuit per als exèrcits. Una ració dona pa a tota la companyia per un dia.', h: 'El pa de munició es coïa per a quatre dies; el quart dia es partia amb la baioneta.', use: 'ration' },
+    cheese: { n: 'Formatge', cat: 'food', v: 3, eat: [2, 3], d: 'Un formatge del país, de pasta tova i escorça rentada.', h: 'El de Maroilles el fan els monjos des de fa segles. Fa molta pudor.', use: 'eat' },
+    eggs: { n: 'Ous', cat: 'food', v: 1, eat: [1, 2], d: 'Una dotzena d\'ous de masia, embolicats amb palla.', h: 'Els pagesos els amagaven a la palla quan passava la tropa, fos de l\'exèrcit que fos.', use: 'eat' },
+    mushrooms: { n: 'Bolets', cat: 'food', v: 1, eat: [1, 2], d: 'Ceps del bosc, collits a la vora del camí.', h: 'En Lefon diu que els coneix tots. Els bons tenen el barret bru i el peu gruixut.', use: 'eat' },
+    berries: { n: 'Mores', cat: 'food', v: 1, eat: [0, 3], d: 'Mores de les bardisses dels marges. No treuen la gana, però agraden.', h: 'Els soldats tornaven de la farratjada amb les mans i la boca morades.', use: 'eat' },
+    honey: { n: 'Mel', cat: 'food', v: 3, eat: [1, 4], d: 'Una olla de mel de bruc, espessa i fosca.', h: 'El cirurgià en posa a les ferides perquè no s\'infectin.', use: 'eat' },
     venison: { n: 'Carn de caça', cat: 'food', v: 4, eat: [3, 5], d: 'Una cuixa de cabirol o de cérvol, per a l\'olla de la companyia.', h: 'Caçar als boscos d\'un senyor era un delicte. Ara els boscos són de la nació.', use: 'eat' },
-    hare: { n: 'Llebre', cat: 'food', v: 2, eat: [2, 3], d: 'Una llebre dels camps, per fer un civet.', h: 'Amb una llebre, un grapat de ceba i vi, el civet dona per a deu homes. Amb aigua, per a vint.', use: 'eat' },
-    ham: { n: 'Pernil fumat', cat: 'food', v: 6, eat: [4, 5], d: 'Un pernil de les Ardenes, fumat amb ginebró.', h: 'Les Ardenes fumen els pernils a la xemeneia tot l\'hivern; per això fan olor de bosc.', use: 'eat' },
+    hare: { n: 'Llebre', cat: 'food', v: 2, eat: [2, 3], d: 'Una llebre dels camps, per fer un civet.', h: 'Amb una llebre, ceba i una mica de vi, el civet dona per a deu homes.', use: 'eat' },
+    ham: { n: 'Pernil fumat', cat: 'food', v: 6, eat: [4, 5], d: 'Un pernil de les Ardenes, fumat amb ginebró.', h: 'A les Ardenes, els pernils es fumen a la xemeneia tot l\'hivern. Per això fan olor de bosc.', use: 'eat' },
     brandy: { n: 'Aiguardent', cat: 'food', v: 4, d: 'Una cantimplora d\'aiguardent de gra. Un glop per home abans de l\'acció.', h: 'La ració d\'aiguardent es repartia abans de l\'atac i després de les marxes amb pluja.', use: 'brandy' },
     tobacco: { n: 'Tabac', cat: 'food', v: 2, d: 'Una bossa de tabac de pipa i unes fulles seques.', h: 'El tabac de Flandes es cultiva a la vall del Lys. Els soldats el fumen, el masteguen i l\'esnifen.', use: 'tobacco' },
-    herbs: { n: 'Herbes remeieres', cat: 'food', v: 2, d: 'Un pom de sàlvia, farigola i milfulles. En tisana, per als malalts.', h: 'Les monges dels hospitals les cultivaven al claustre. Ara els claustres són magatzems de farratge.', use: 'herbs' },
+    herbs: { n: 'Herbes remeieres', cat: 'food', v: 2, d: 'Un pom de sàlvia, farigola i milfulles. En tisana, per als malalts.', h: 'Les monges dels hospitals les cultivaven al claustre, i els soldats en coneixien les més comunes.', use: 'herbs' },
     shoes: { n: 'Sabates de recanvi', cat: 'kit', v: 6, d: 'Un parell de sabates de soldat, de vaqueta, amb sivella. Iguals per a tots dos peus.', h: 'Les sabates no tenien dreta ni esquerra: es canviaven de peu cada dia perquè es gastessin igual.', use: 'shoes' },
-    socks: { n: 'Mitjons de llana', cat: 'kit', v: 2, d: 'Mitjons gruixuts de llana crua, teixits a mà.', h: 'Els peus mullats fan més baixes que les bales, deia el cirurgià Percy.', use: 'socks' },
-    gaiters: { n: 'Polaines', cat: 'kit', v: 3, d: 'Polaines negres de drap, botonades al costat, fins al genoll.', h: 'Protegeixen les calces del fang. Botonar-les cada matí costa un quart d\'hora i molts renecs.', use: 'gaiters' },
+    socks: { n: 'Mitjons de llana', cat: 'kit', v: 2, d: 'Mitjons gruixuts de llana crua, teixits a mà.', h: 'Amb els peus mullats surten nafres, i un home amb nafres no pot marxar.', use: 'socks' },
+    gaiters: { n: 'Polaines', cat: 'kit', v: 3, d: 'Polaines negres de drap, botonades al costat, fins al genoll.', h: 'Protegeixen les calces i les sabates del fang. Botonar-les cada matí costa un quart d\'hora.', use: 'gaiters' },
     greatcoat: { n: 'Capot', cat: 'kit', v: 10, d: 'Un capot de llana grisa, llarg fins als genolls. Abriga de nit i a la pluja.', h: 'L\'exèrcit del 1793 no en tenia per a tothom: els homes es tapaven amb mantes requisades.', use: 'coat' },
     shirt: { n: 'Camisa de lli', cat: 'kit', v: 3, d: 'Una camisa blanca de lli, neta. Un luxe.', h: 'Cada soldat n\'havia de tenir dues. La majoria en tenia una, i bruta.', use: 'shirt' },
     flints: { n: 'Pedres de foguer', cat: 'kit', v: 1, d: 'Pedres rosses de Meusnes, tallades per al pany del fusell. Una dura una cinquantena de trets.', h: 'Els talladors de pedra de Meusnes, al Berry, en feien milions l\'any per als exèrcits.', use: 'flints' },
     cartridges: { n: 'Cartutxos', cat: 'kit', v: 2, d: 'Un paquet de cartutxos de paper: pólvora i bala, lligats amb fil.', h: 'Es mossega el paper, una mica de pólvora a la cassoleta, la resta al canó, i la bala a dins.', use: 'cartridges' },
-    bayonet: { n: 'Baioneta', cat: 'kit', v: 3, d: 'Una baioneta de dolla, model 1777, perduda per algú.', h: 'Es fan servir més per torrar pa que per lluitar, diu en Biberon. Però quan cal, cal.', use: 'sell' },
-    oilkit: { n: 'Estris de neteja', cat: 'kit', v: 3, d: 'Un flascó d\'oli i un tornavís per desmuntar i greixar els panys dels fusells.', h: 'Un pany ben greixat no falla a la pluja. Un de rovellat falla al sol.', use: 'oil' },
+    bayonet: { n: 'Baioneta', cat: 'kit', v: 3, d: 'Una baioneta de dolla, model 1777, perduda per algú.', h: 'En Biberon diu que la baioneta serveix més per torrar pa que per lluitar.', use: 'sell' },
+    oilkit: { n: 'Estris de neteja', cat: 'kit', v: 3, d: 'Un flascó d\'oli i un tornavís per desmuntar i greixar els panys dels fusells.', h: 'Un pany ben greixat falla menys a la pluja.', use: 'oil' },
     bluecloth: { n: 'Drap blau', cat: 'mat', v: 5, d: 'Una peça de drap de llana blau, del de les casaques.', h: 'El blau dels uniformes ve de l\'anyil, que ja no arriba: ara es tenyeix amb pastell i surt més clar.', use: 'tailor' },
-    leather: { n: 'Cuir', cat: 'mat', v: 4, d: 'Un tros de cuir adobat, enrotllat. El sabater en fa sabates i soles.', h: 'Les adoberies de Namur i de Lieja cobrien mig exèrcit, quan no eren cremades.', use: 'cobbler' },
+    leather: { n: 'Cuir', cat: 'mat', v: 4, d: 'Un tros de cuir adobat, enrotllat. El sabater en fa sabates i soles.', h: 'Les adoberies de Namur i de Liège cobrien mig exèrcit, quan no eren cremades.', use: 'cobbler' },
     deerhide: { n: 'Pell de cérvol', cat: 'mat', v: 5, d: 'Una pell de cérvol sencera, crua. L\'adober la converteix en cuir.', h: 'Una pell de cérvol fa dos parells de sabates o un sarró, diu el sabater.', use: 'cobbler' },
     pelts: { n: 'Pells de conill', cat: 'mat', v: 2, d: 'Unes quantes pells de conill i de llebre, assecades.', h: 'Folrades dins de les sabates o del shako, escalfen tot l\'hivern.', use: 'tailor' },
-    feathers: { n: 'Plomes', cat: 'mat', v: 1, d: 'Plomes d\'oca i de garsa, recollides vora l\'aigua.', h: 'Una ploma d\'oca ben tallada escriu cent cartes. Els homes del 9e en necessiten moltes.', use: 'sell' },
-    firewood: { n: 'Llenya', cat: 'mat', v: 1, d: 'Un feix de llenya seca. Al bivac, un bon foc fa descansar més.', h: 'Les ordres prohibien tallar els arbres fruiters. Les ordres no deien res de les tanques.', use: 'wood' },
-    rope: { n: 'Corda', cat: 'mat', v: 1, d: 'Una corda de cànem, enrotllada. Serveix per a tot: lligar, estirar, penjar la caça.', h: 'Una companyia sense corda és com una cuina sense olla, diu en Biberon.', use: 'keep' },
+    feathers: { n: 'Plomes', cat: 'mat', v: 1, d: 'Plomes d\'oca i de garsa, recollides vora l\'aigua.', h: 'Amb una ploma d\'oca ben tallada es poden escriure moltes cartes.', use: 'sell' },
+    firewood: { n: 'Llenya', cat: 'mat', v: 1, d: 'Un feix de llenya seca. Al bivac, un bon foc fa descansar més.', h: 'Les ordres prohibien tallar arbres fruiters, així que els soldats cremaven les tanques.', use: 'wood' },
+    rope: { n: 'Corda', cat: 'mat', v: 1, d: 'Una corda de cànem, enrotllada. Serveix per a tot: lligar, estirar, penjar la caça.', h: 'Al bivac sempre cal corda: per a les tendes, per lligar la llenya, per estendre la roba.', use: 'keep' },
     compass: { n: 'Brúixola', cat: 'cur', v: 8, d: 'Una brúixola de butxaca, de llautó. Mentre la portes, el mapa marca les coses per recollir que hi ha a prop.', h: 'Els oficials del gènie en portaven per fer els mapes. Aquesta en té el nom gravat, esborrat.', use: 'passive' },
-    spyglass: { n: 'Ullera de llarga vista', cat: 'cur', v: 12, d: 'Una ullera de llautó i cuir. Des dels miradors, es veu el doble de lluny.', h: 'Les ulleres angleses de Dollond eren les millors. Aquesta és francesa i entelada.', use: 'passive' },
+    spyglass: { n: 'Ullera de llarga vista', cat: 'cur', v: 12, d: 'Una ullera de llautó i cuir. Des dels miradors, es veu el doble de lluny.', h: 'Les ulleres de Dollond, de Londres, eren les millors.', use: 'passive' },
     pipe: { n: 'Pipa de terrissa', cat: 'cur', v: 1, d: 'Una pipa llarga de terra blanca, de les de Gouda.', h: 'Es trenquen tant que a les tavernes es venien per dotzenes, com les espelmes.', use: 'gift' },
-    rosary: { n: 'Rosari', cat: 'cur', v: 2, d: 'Un rosari de fusta d\'olivera amb una creu.', h: 'La República havia tancat les esglésies. Els soldats portaven rosaris dins de la casaca igualment.', use: 'gift' },
-    cards: { n: 'Baralla de cartes', cat: 'cur', v: 1, d: 'Una baralla gastada. Els reis i les reines ja no es poden dir així: són «genis» i «llibertats».', h: 'La Revolució va canviar les figures de la baralla: fora reis, que no eren republicans.', use: 'gift' },
+    rosary: { n: 'Rosari', cat: 'cur', v: 2, d: 'Un rosari de fusta d\'olivera amb una creu.', h: 'Molts soldats en duien un dins de la casaca, ben amagat.', use: 'gift' },
+    cards: { n: 'Baralla de cartes', cat: 'cur', v: 1, d: 'Una baralla gastada. Els reis i les reines ja no es poden dir així: són «genis» i «llibertats».', h: 'Els valets també van canviar de nom: ara són «igualtats».', use: 'gift' },
     buttons: { n: 'Botons de l\'enemic', cat: 'cur', v: 2, d: 'Botons de llautó d\'uniformes austríacs, anglesos i holandesos. La cantinera els compra.', h: 'Recollits als camps de batalla guanyats. Fondre\'ls dona llautó per a les sivelles.', use: 'sell' },
-    medal: { n: 'Medalla', cat: 'cur', v: 10, d: 'Una medalla de bronze amb una cinta vermella, d\'algun regiment del rei.', h: 'Les condecoracions del rei es van abolir el 1791. Aquesta algú la va guardar igualment.', use: 'gift' },
+    medal: { n: 'Medalla', cat: 'cur', v: 10, d: 'Una medalla de bronze amb una cinta vermella, d\'algun regiment del rei.', h: 'Les condecoracions del rei es van abolir el 1791.', use: 'gift' },
     tusk: { n: 'Ullal de senglar', cat: 'cur', v: 3, d: 'Un ullal llarg i corbat d\'un senglar de les Ardenes.', h: 'Els caçadors de les Ardenes els penjaven a la porta per guardar la casa.', use: 'sell' },
     assignat: { n: 'Assignat', cat: 'cur', v: 2, d: 'Un bitllet de la República, garantit pels béns nacionals. Val el que se\'n vulgui donar.', h: 'El 1793 un assignat de cent lliures en valia trenta en plata. El 1795, tres.', use: 'cash' },
     letter: { n: 'Carta', cat: 'quest', v: 0, d: 'Una carta tancada amb lacre, per lliurar.', h: '', use: 'keep' },
@@ -101,31 +101,31 @@
     ration: { b: null },
     brandy: { b: 'Repartir un glop', go() { S().mor = clamp(S().mor + 7, 0, 100); S().fat = clamp(S().fat - 4, 0, 100); return '+7 ' + tr('de moral') + ', −4 ' + tr('de fatiga'); } },
     tobacco: { b: 'Repartir el tabac', go() { S().mor = clamp(S().mor + 5, 0, 100); return '+5 ' + tr('de moral'); } },
-    herbs: { b: 'Fer tisanes per als malalts', go() { const L = men().filter(m => m.hp < 70); for (const m of L) m.hp = Math.min(100, m.hp + 25); return L.length ? L.length + ' ' + tr('homes es troben millor') : tr('Ningú no estava malalt: la tisana ha anat bé igualment'); } },
+    herbs: { b: 'Fer tisanes per als malalts', go() { const L = men().filter(m => m.hp < 70); for (const m of L) m.hp = Math.min(100, m.hp + 25); return L.length ? L.length + ' ' + tr('homes es troben millor') : tr('Ningú no està malalt'); } },
     shoes: { b: 'Donar-les a qui les porta rebentades', ok: () => men().some(m => m.sh < 35), go() { const m = men().sort((a, b) => a.sh - b.sh)[0]; if (!m) return ''; m.sh = 100; m.mo = clamp(m.mo + 4, 0, 100); add('shoes', 0); return m.n.split(' (')[0] + ' ' + tr('estrena sabates'); }, keepCount: true },
     socks: { b: 'Repartir els mitjons', go() { for (const m of men()) { m.sh = Math.min(100, m.sh + 6); m.fa = Math.max(0, m.fa - 4); } return tr('Peus calents: menys fatiga'); } },
     gaiters: { b: 'Donar-les a qui les necessita', ok: () => men().some(m => (m.po == null ? 100 : m.po) < 70), go() { const m = men().sort((a, b) => a.po - b.po)[0]; if (m) { m.po = 100; m.mo = clamp(m.mo + 3, 0, 100); } return m ? m.n.split(' (')[0] + ' ' + tr('té polaines noves') : ''; } },
     coat: { b: 'Donar-lo al que el té més gastat', ok: () => men().some(m => m.ct < 70), go() { const m = men().sort((a, b) => a.ct - b.ct)[0]; if (!m) return ''; m.ct = 100; m.mo = clamp(m.mo + 3, 0, 100); return m.n.split(' (')[0] + ' ' + tr('té capot nou'); } },
     shirt: { b: 'Donar-la a qui la necessita', go() { const m = men().sort((a, b) => a.mo - b.mo)[0]; if (m) { m.mo = clamp(m.mo + 6, 0, 100); m.hp = Math.min(100, m.hp + 5); } return m ? m.n.split(' (')[0] + ' ' + tr('es posa una camisa neta') : ''; } },
     flints: { b: 'Una pedra a qui no en té', ok: () => men().some(m => m.fl < 1), go() { CO().act.allFlints(); return tr('Tothom té pedra'); }, keepCount: true },
-    cartridges: { b: 'Repartir-los', go() { S().mor = clamp(S().mor + 2, 0, 100); return tr('Les cartutxeres plenes donen confiança'); } },
-    oil: { b: 'Netejar els fusells', go() { for (const m of men()) m.mu = Math.min(100, m.mu + 18); return tr('Els panys dels fusells greixats: fallaran menys'); } },
+    cartridges: { b: 'Repartir-los', go() { S().mor = clamp(S().mor + 2, 0, 100); return tr('Cartutxeres plenes: els homes van més tranquils'); } },
+    oil: { b: 'Netejar els fusells', go() { for (const m of men()) m.mu = Math.min(100, m.mu + 18); return tr('Panys greixats: els fusells fallaran menys'); } },
     gift: { b: 'Donar-ho a un home', go(it) { const m = men().sort((a, b) => a.mo - b.mo)[0]; if (m) m.mo = clamp(m.mo + 8, 0, 100); S().mor = clamp(S().mor + 1, 0, 100); return m ? m.n.split(' (')[0] + ' ' + tr('ho guarda com un tresor') : ''; } },
-    cash: { b: 'Gastar-lo (3 sous)', go() { S().sous += 3; return '+3 sous'; } },
+    cash: { b: 'Canviar-lo (3 sous)', go() { S().sous += 3; return '+3 sous'; } },
     wood: { b: null }, tailor: { b: null }, cobbler: { b: null }, sell: { b: null }, keep: { b: null }, passive: { b: null }
   };
   const HOWTO = {
     ration: 'La companyia en menja una ració cada dia. El forner i la cantinera en venen.',
-    wood: 'Es fa servir sola: quan acampes (K), un bon foc fa descansar més els homes.',
+    wood: 'No cal fer res: quan acampis (K), es cremarà i els homes descansaran millor.',
     tailor: 'Porta-ho al sastre d\'una vila: en fa capots, camises i polaines.',
     cobbler: 'Porta-ho al sabater d\'una vila: en fa sabates.',
     sell: 'Es pot vendre a les botigues i a la cantinera (pestanya Vendre).',
     keep: 'Es guarda per a un encàrrec.',
-    passive: 'Fa el seu servei mentre la portes.'
+    passive: 'N\'hi ha prou de portar-la.'
   };
   function useIt(id) {
     const it = I[id], U = it && USE[it.use]; if (!U || !U.go || count(id) < 1) return '';
-    if (U.ok && !U.ok()) return tr('Ara no cal: ningú no ho necessita.');
+    if (U.ok && !U.ok()) return tr('Ara mateix ningú no ho necessita.');
     const r = U.go(it); if (!U.keepCount) add(id, -1); else if (id === 'shoes') CO().stock.take('shoes');
     if (CO()) CO().sync(); WD().save(); window.SFX && SFX.click && SFX.click();
     return r;
@@ -184,7 +184,7 @@
       W().picked = W().picked || {}; W().picked[p.k] = W().day; add(p.id, p.n);
       window.SFX && SFX.ding && SFX.ding();
       toastItem(p.id, p.n);
-      if (!W().pickTold) { W().pickTold = 1; setTimeout(() => say('Els homes recullen el que troben pel camí. Ho tens tot al Magatzem (I): cada cosa diu per a què serveix.', 7500), 2500); }
+      if (!W().pickTold) { W().pickTold = 1; setTimeout(() => say('Mira, ja han recollit alguna cosa.', 7500), 2500); }
     }
   }
   function toastItem(id, n, head) {
@@ -241,11 +241,11 @@
         return '<button type="button" class="sl' + (it.id === sel ? ' on' : '') + (n ? '' : ' zero') + (w.newIt && w.newIt[it.id] ? ' new' : '') + '" data-it="' + it.id + '" title="' + esc(tr(it.n)) + '"><img src="' + thumb(it.id) + '" alt=""><b>' + (n > 1 ? n : '') + '</b></button>';
       }).join('') + '</div>';
     }
-    if (!have.length) L += '<div class="empty">' + tr('Les motxilles són buides. Pel camí, els homes recullen el que troben.') + '</div>';
+    if (!have.length) L += '<div class="empty">' + tr('Les motxilles són buides. Els homes aniran recollint coses pel camí.') + '</div>';
     const it = I[sel], n = count(sel), U = USE[it.use];
     let R = '<img class="big" src="' + thumb(sel) + '" alt=""><div class="cn">' + tr(CATS.find(c => c[0] === it.cat)[1]) + ' · ' + tr('en tens') + ' ' + n + (it.v ? ' · ' + tr('val uns') + ' ' + it.v + ' sous' : '') + '</div><h3>' + esc(tr(it.n)) + '</h3>' +
       '<p class="ds">' + esc(tr(it.d)) + '</p>' + (it.h ? '<p class="hs">' + esc(tr(it.h)) + '</p>' : '');
-    if (U && U.b) R += '<button type="button" class="btn-main" data-use="' + sel + '"' + (n < 1 || (U.ok && !U.ok()) ? ' disabled' : '') + '>' + tr(U.b) + '</button>' + (U.ok && !U.ok() ? '<div class="us">' + tr('Ara no cal: ningú no ho necessita.') + '</div>' : '');
+    if (U && U.b) R += '<button type="button" class="btn-main" data-use="' + sel + '"' + (n < 1 || (U.ok && !U.ok()) ? ' disabled' : '') + '>' + tr(U.b) + '</button>' + (U.ok && !U.ok() ? '<div class="us">' + tr('Ara mateix ningú no ho necessita.') + '</div>' : '');
     else if (HOWTO[it.use]) R += '<div class="us">' + tr(HOWTO[it.use]) + '</div>';
     if (it.use !== 'ration' && it.use !== 'keep' && it.cat !== 'quest' && it.use !== 'sell') R += '<div class="us" style="opacity:.8">' + tr('També es pot vendre a les botigues.') + '</div>';
     if (res) R += '<div class="res">✓ ' + esc(res) + '</div>';

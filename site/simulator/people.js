@@ -29,28 +29,28 @@
 
   // ---------- who they are ----------
   const NAMES = {
-    m: ['Jean-Baptiste', 'Pieter', 'Joseph', 'Lambert', 'Hubert', 'Jan', 'Gilles', 'Nicolas', 'Servais', 'Toussaint', 'Remacle', 'Wouter'],
-    f: ['Marie-Josèphe', 'Catherine', 'Anneke', 'Thérèse', 'Marguerite', 'Lisbeth', 'Barbe', 'Jeanne', 'Gertrude', 'Agnès'],
-    sn: ['Dubois', 'Lambert', 'Wauters', 'Mertens', 'Lejeune', 'Peeters', 'Collignon', 'Hennebert', 'Martin', 'Gilson', 'Vandamme', 'Renard']
+    m: ['Baudouin', 'Hilaire', 'Ferdinand', 'Norbert', 'Sébastien', 'Florent', 'Gaspard', 'Médard', 'Constant', 'Félix', 'Godefroid', 'Corneille'],
+    f: ['Gudule', 'Scholastique', 'Pétronille', 'Reine', 'Victoire', 'Isabelle', 'Rosalie', 'Adèle', 'Brigitte', 'Philippine'],
+    sn: ['Bastin', 'Closset', 'Defosse', 'Dessart', 'Fraikin', 'Hardy', 'Jacob', 'Lecocq', 'Mottard', 'Nizet', 'Pirotte', 'Rasquin']
   };
   const ROLE = {
     washer: 'la bugadera', priest: 'el rector', walker: 'un veí', walkerF: 'una veïna', child: 'una criatura',
     farmer: 'el pagès', farmerF: 'la pagesa', refugee: 'un refugiat', refugeeF: 'una refugiada'
   };
   const HI = {
-    washer: ['«Vigileu, soldats, que acabem d\'esbandir els llençols!»', '«Teniu camises per rentar? Dos sous la dotzena, i us les cosim i tot.»', '«Uf, l\'aigua és gelada. Però la bugada no espera ni guerres ni processons.»'],
-    priest: ['«Déu us guardi, fills. Encara que a París ja no el vulguin, aquí sí.»', '«He jurat la constitució i m\'han dit traïdor; si no l\'hagués jurada, també. Què hi vols fer.»'],
-    walker: ['«Bon dia, ciutadà. Vosaltres sou dels que passen o dels que es queden?»', '«Una altra companyia! Ahir en van passar dues de blancs, i abans-d\'ahir vosaltres els blaus.»', '«Ai, que la meva dona no em deixa parlar amb soldats. Però ella és al mercat.»'],
-    child: ['«És veritat que dormiu a terra? I que mengeu pa negre? Jo vull ser tambor!»', '«Ensenya\'m el fusell! Ja en sé contar fins a deu, de trets.»', '«Diu la mare que els francesos es mengen els nens. Tu no en tens cara.»'],
-    farmer: ['«Aquest any el blat és bo, si els comissaris i els hússars ens en deixen.»', '«Cuideu-me els sembrats, soldats: per on passa una companyia no hi neix ni un rave.»', '«Ja m\'han pres dos cavalls, un per a cada exèrcit. Només em queda l\'ase, i és d\'idees pròpies.»'],
+    washer: ['«Vigileu, soldats, que acabem d\'esbandir els llençols!»', '«Teniu camises per rentar? Dos sous la dotzena, i us les cosim i tot.»', '«Uf, l\'aigua és gelada. Però la roba bruta no s\'espera.»'],
+    priest: ['«Déu us guardi, fills. Encara que a París ja no el vulguin, aquí sí.»', '«Vaig jurar la constitució, i ara la meitat del poble no ve a missa.»'],
+    walker: ['«Bon dia, ciutadans. Només passeu, o us quedeu al poble?»', '«Una altra companyia! Ahir en van passar dues de casaques blanques, i abans-d\'ahir una de blaves.»', '«Ai, que la meva dona no em deixa parlar amb soldats. Però ella és al mercat.»'],
+    child: ['«És veritat que dormiu a terra? I que mengeu pa negre? Jo vull ser tambor!»', '«Em deixes tocar el fusell? Només una mica!»', '«Diu la mare que els francesos es mengen els nens. Tu no en tens cara.»'],
+    farmer: ['«Aquest any el blat és bo, si els comissaris i els hússars ens en deixen.»', '«Compte amb els sembrats, soldats! Per on passa una companyia no hi queda res dret.»', '«Ja m\'han pres dos cavalls, un per a cada exèrcit. Només em queda l\'ase, i aquest no el vol ningú.»'],
     refugee: ['«Fugim de la vora del Sambre: allà no hi queda una casa sencera.»', '«Portem el que hem pogut carregar. La resta, que s\'ho quedi qui guanyi.»', '«No us aturem, soldats. Només digueu-nos si el camí d\'aquí endavant és tranquil.»']
   };
   const RUM = {
-    fl: ['Diuen que els anglesos del duc de York són prop de Tournai i que es barallen amb els hannoverians per les mantes.', 'A Ypres els holandesos han tancat les portes: els pagesos no hi poden dur el mercat.', 'Un contrabandista de tabac diu que a Menen hi ha emigrats amb casaques verdes que paguen en lluïsos d\'or.', 'Els pescadors de Dunkerque diuen que la flota anglesa ja no s\'atreveix a acostar-se des de l\'estiu passat.'],
-    ha: ['És la tercera vegada que els nostres passen el Sambre. Diuen que aquesta és la bona.', 'Els kaiserlicks del príncep de Coburg encara tenen gent a Charleroi; de nit se\'ls sent cantar.', 'A Maubeuge el pa val tres vegades el que valia abans del bloqueig.', 'A les carboneres de Mons els miners han amagat els cavalls a sota terra perquè no se\'ls emportin.'],
-    ar: ['Pels boscos de l\'Ardenna hi ha desertors dels dos exèrcits que roben els carreters.', 'A Givet els barquers diuen que la Meuse baixa plena de troncs de Namur, i que a sota hi van coses que no són troncs.', 'A Bouillon el duc ha marxat i ara hi mana un comitè que s\'escriu amb París.', 'Diuen que a les pissarreres de Fumay amaguen un capellà refractari.'],
-    br: ['A Brussel·les tanquen les portes a les vuit, i els austríacs fan lleves als pobles.', 'Els pagesos de Tirlemont amaguen el blat als pallers: els comissaris de tots dos bàndols el volen.', 'Diuen que l\'arxiduc Carles ha tornat a Viena, i que l\'emperador mateix ha vist les tropes a Tournai.'],
-    all: ['El maximum ha fet fugir la mantega del mercat: qui en té, la ven d\'amagat.', 'Els assignats ja no valen ni la tinta. La plata, sota el matalàs.', 'Un mariscal de llogaret diu que aquest estiu es decidirà tot, a la vora d\'un poble que ningú no sap dir.']
+    fl: ['Diuen que els anglesos del duc de York són prop de Tournai i que es barallen amb els hannoverians per les mantes.', 'A Ypres els austríacs han tancat les portes: els pagesos no hi poden dur el mercat.', 'Un contrabandista de tabac diu que a Menin hi ha emigrats amb casaques verdes que paguen en lluïsos d\'or.', 'Els pescadors de Dunkerque diuen que la flota anglesa ja no s\'atreveix a acostar-se des de l\'estiu passat.'],
+    ha: ['És la tercera vegada que els francesos passen el Sambre. Diuen que aquesta és la bona.', 'Els kaiserlicks del príncep de Coburg encara tenen gent a Charleroi. De nit se\'ls sent cantar.', 'A Maubeuge el pa val tres vegades el que valia abans del bloqueig.', 'A les carboneres de Mons els miners han amagat els cavalls a sota terra perquè no se\'ls emportin.'],
+    ar: ['Pels boscos de les Ardenes hi ha desertors dels dos exèrcits que roben els carreters.', 'A Givet els barquers diuen que el Mosa baixa ple de troncs de Namur, i que a sota hi amaguen altres coses.', 'A Bouillon el duc ha marxat, i ara hi mana un comitè que rep ordres de París.', 'Diuen que a les pissarreres de Fumay hi amaguen un capellà que no ha volgut jurar.'],
+    br: ['A Bruxelles tanquen les portes a les vuit, i els austríacs fan lleves als pobles.', 'Els pagesos de Tirlemont amaguen el blat als pallers: els comissaris de tots dos bàndols el volen.', 'Diuen que l\'arxiduc Carles ha tornat a Viena, i que l\'emperador mateix ha vist les tropes a Tournai.'],
+    all: ['Amb el maximum, al mercat ja no hi ha mantega. Qui en té, la ven d\'amagat.', 'Els assignats ja no valen res. La plata, tothom la guarda sota el matalàs.', 'El manescal diu que aquest estiu es decidirà tot, prop de Charleroi.']
   };
   const REGION = { fl: ['dunkerque', 'ypres', 'lille', 'tournai', 'w4:', 'w5:', 'w6:'], ar: ['givet', 'namur', 'w8:'], br: ['bruxelles', 'w2:', 'w3:'] };
   const regionOf = id => { for (const r in REGION) if (REGION[r].some(k => id === k || id.startsWith(k))) return r; return 'ha'; };
@@ -312,22 +312,22 @@
   // QUESTS.townTalk, which gives the answers and the words that go with them.
   let cur = null;
   const roleName = P => tr(ROLE[P.role + (P.f && ROLE[P.role + 'F'] ? 'F' : '')] || ROLE[P.role] || '');
-  const unq = s => tr(s).replace(/^«|»$/g, '');
+  const unq = s => tr(s).replace(/^[«“]|[»”]$/g, '');
   const QS = () => window.QUESTS;
   const townWants = P => !!(QS() && QS().townWants && QS().townWants(P));
   function talkCard(P) {
     cur = P; const W = WD().state(), i = hashS(P.name || 'x') + W.day, d = WD().dest();
     const who = { p: { name: P.name, role: roleName(P) + (P.tname ? ' · ' + tr(P.tname) : ''), svg: JOURNAL.portrait(P.role, P.f, hashS(P.name || 'x')) }, b: DLG.BIBERON };
     const QT = (QS() && QS().townTalk) ? QS().townTalk(P, 'got') : { ch: [], nodes: {} };
-    const menu = () => QT.ch.concat([{ t: '«Què es diu per aquí?»', go: 'rum' }, d ? { t: () => tr('«Com s\'arriba a {D}?»').replace('{D}', tr(d.name)), go: 'way' } : null, { t: '«On es pot comprar pa, sabates o pedres?»', go: 'shop' }, { t: '«Adéu.»', go: 'bye', cls: 'dim' }].filter(Boolean));
+    const menu = () => QT.ch.concat([{ t: '«Què es diu per aquí?»', go: 'rum' }, d ? { t: () => tr('«Com s\'arriba a {D}?»').replace('{D}', tr(d.name)), go: 'way' } : null, { t: '«On hi ha botigues per aquí?»', go: 'shop' }, { t: '«Adéu.»', go: 'bye', cls: 'dim' }].filter(Boolean));
     const nodes = Object.assign({
       hi: { who: 'p', t: unq(pick(HI[P.role] || HI.walker, i)), get ch() { return menu(); } },
       menu: { who: 'p', t: 'Alguna cosa més, soldats?', get ch() { return menu(); } },
       got: { who: 'p', t: () => 'Que Déu us guardi.', get ch() { return menu(); } },
       rum: { who: 'p', t: () => tr(pick(rumours(P.x, P.y), hashS(P.name || 'x') + W.day * 3 + Math.floor(W.hour))), go: 'menu' },
-      way: { who: 'p', t: () => d ? tr('Cap a {D}? És {W}. No té pèrdua, si no plou.').replace('{D}', tr(d.name)).replace('{W}', SH().way([P.x, P.y], d.x, d.y)) : 'Aquí tothom va i ningú no arriba.', go: 'menu' },
-      shop: { who: 'p', t: () => { const L = []; for (const k of ['baker', 'cobbler', 'armourer', 'surgeon']) { const S = SH().nearestShop(k, [P.x, P.y]); if (S) L.push(tr('{K} de {S}, {W}').replace('{K}', tr(SH().kindName(k)).toLowerCase()).replace('{S}', tr(S.name)).replace('{W}', SH().way([P.x, P.y], S.x, S.y))); } return L.length ? tr('Teniu {L}.').replace('{L}', L.join('; ')) : 'Aquí no hi ha res a comprar, soldats.'; }, go: 'menu' },
-      bye: { who: 'p', t: pick(['Anéu amb Déu.', 'Bon camí, soldats.', 'Que no plogui pel camí.'], i), go: 'end' }
+      way: { who: 'p', t: () => d ? tr('Cap a {D}? És {W}. No té pèrdua.').replace('{D}', tr(d.name)).replace('{W}', SH().way([P.x, P.y], d.x, d.y)) : 'No sé on aneu, soldats. Pregunteu-ho als vostres oficials.', go: 'menu' },
+      shop: { who: 'p', t: () => { const L = []; for (const k of ['baker', 'cobbler', 'armourer', 'surgeon']) { const S = SH().nearestShop(k, [P.x, P.y]); if (S) L.push(tr(/^[aeiouàèéíòóúh]/i.test(tr(S.name)) ? '{K} d\'{S}, {W}' : '{K} de {S}, {W}').replace('{K}', tr(SH().kindName(k)).toLowerCase()).replace('{S}', tr(S.name)).replace('{W}', SH().way([P.x, P.y], S.x, S.y))); } return L.length ? tr('Teniu {L}.').replace('{L}', L.join('; ')) : 'Per aquí no hi ha botigues, soldats.'; }, go: 'menu' },
+      bye: { who: 'p', t: pick(['Aneu amb Déu.', 'Bon camí, soldats.', 'Que no plogui pel camí.'], i), go: 'end' }
     }, QT.nodes);
     DLG.run({ who, start: 'hi', nodes });
   }

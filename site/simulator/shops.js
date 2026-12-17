@@ -69,46 +69,46 @@
   // the next day. wood: the counter and the shelves; board: the sign (as the prop's); ic: the old symbol, which the
   // world's marks and compass still take (PICTO.EMO maps it to the drawing).
   const KINDS = {
-    cobbler: { n: 'El sabater', ic: '👞', wood: '#4a3526', board: '#2e4a6b', who: ['Mestre Delvaux', 'Mestre Wauters', 'Mestre Lambotte', 'Mestre Desmet', 'Mestre Gilson'],
-      hi: ['«Sabates de vaqueta cosides a dues mans, ciutadà. Aguanten cent llegües si no les eixugueu al foc.»', '«Ensenyeu-me aquestes soles… Mare de Déu. Han caminat des de París, aquestes?»', '«Per a soldats, claus a la sola. Fan soroll al carrer però duren el doble.»'],
+    cobbler: { n: 'El sabater', ic: '👞', wood: '#4a3526', board: '#2e4a6b', who: ['Mestre Deprez', 'Mestre Wathelet', 'Mestre Lambrecht', 'Mestre Desmet', 'Mestre Gillard'],
+      hi: ['«Sabates de vaqueta cosides a dues mans, ciutadans. Aguanten cent llegües si no les eixugueu al foc.»', '«Ensenyeu-me aquestes soles… Mare de Déu. Han caminat des de París, aquestes?»', '«Per a soldats, claus a la sola. Fan soroll al carrer però duren el doble.»'],
       wares: [{ it: 'shoes', n: 1, p: 6 }, { it: 'leather', n: 1, p: 4 }, { k: 'greix', s: 'Greix per a les sabates', p: 1, fx: { sab: 8 }, img: 'oilkit' },
         { k: 'adob', s: 'Adobar les sabates de la companyia', p: 5, fx: { sab: 35 }, img: 'leather' }, { k: 'nova', s: 'Sabates noves per a tothom', p: 12, fx: { sab: 100 }, img: 'shoes' }],
       buys: ['leather', 'deerhide', 'shoes', 'gaiters'],
       craft: [{ k: 'sab1', s: 'Un parell de sabates', need: [['leather', 1]], p: 3, out: 'shoes', on: 1 },
         { k: 'sab2', s: 'Un parell de sabates', need: [['deerhide', 1]], p: 3, out: 'shoes', on: 1 },
         { k: 'tan', s: 'Adobar la pell', need: [['deerhide', 1]], p: 1, out: 'leather', on: 2, later: 1 }] },
-    baker: { n: 'El forner', ic: '🍞', wood: '#9b7044', board: '#9a6a2a', who: ['Mestressa Hennebert', 'Mestre Dubois', 'Mestressa Claes', 'Mestre Collard'],
-      hi: ['«Pa de sègol, que el blat se l\'emporten els comissaris. Però és de la fornada d\'avui.»', '«Si veniu de matinada, el pa encara crema. Ara, el que queda.»', '«Els assignats, al doble. La plata, al preu. Així va el món.»'],
+    baker: { n: 'El forner', ic: '🍞', wood: '#9b7044', board: '#9a6a2a', who: ['Mestressa Collin', 'Mestre Dupont', 'Mestressa Claes', 'Mestre Collard'],
+      hi: ['«Pa de sègol, que el blat se l\'emporten els comissaris. Però és de la fornada d\'avui.»', '«Si veniu a primera hora, el pa encara és calent. Ara només queda el que veieu.»', '«En assignats, el doble. En plata, el preu de sempre.»'],
       wares: [{ it: 'bread', n: 2, p: 2 }, { it: 'bread', n: 6, p: 5 }, { it: 'cheese', n: 1, p: 3 }, { it: 'honey', n: 1, p: 3 }, { k: 'coca', s: 'Coques per als homes', p: 3, fx: { pa: 1, mor: 3 }, img: 'bread' }],
       buys: ['eggs', 'honey', 'berries', 'mushrooms', 'firewood'] },
-    tailor: { n: 'El sastre', ic: '🧵', wood: '#6e3328', board: '#6b2e3a', who: ['Mestre Vandenberghe', 'Mestre Piérard', 'Mestre Leroy'],
-      hi: ['«Drap blau de Lille, fil fort i paciència. Una casaca de chasseur no és una bata.»', '«Aquests colzes foradats… ho farem en una tarda, si els homes s\'esperen en camisa.»'],
+    tailor: { n: 'El sastre', ic: '🧵', wood: '#6e3328', board: '#6b2e3a', who: ['Mestre Vandenberghe', 'Mestre Pirard', 'Mestre Leroy'],
+      hi: ['«Drap blau de Lille i fil fort. Una casaca de chasseur s\'ha de cosir bé.»', '«Aquests colzes foradats… ho farem en una tarda, si els homes s\'esperen en camisa.»'],
       wares: [{ it: 'socks', n: 1, p: 2 }, { it: 'shirt', n: 1, p: 3 }, { it: 'gaiters', n: 1, p: 3 }, { it: 'greatcoat', n: 1, p: 10 }, { it: 'bluecloth', n: 1, p: 5 },
         { k: 'peda', s: 'Pedaços per a les casaques', p: 4, fx: { mor: 4 }, img: 'bluecloth' }, { k: 'bot', s: 'Cosir els botons i els galons', p: 2, fx: { mor: 2 }, img: 'buttons' }],
       buys: ['bluecloth', 'pelts', 'feathers', 'shirt', 'greatcoat', 'gaiters', 'socks'],
       craft: [{ k: 'cap', s: 'Un capot', need: [['bluecloth', 1]], p: 6, out: 'greatcoat', on: 1 },
         { k: 'pol', s: 'Dos parells de polaines', need: [['bluecloth', 1]], p: 2, out: 'gaiters', on: 2 },
         { k: 'cam', s: 'Dues camises', need: [['bluecloth', 1]], p: 1, out: 'shirt', on: 2, why: 'El sastre canvia el drap per lli i cus les camises.' },
-        { k: 'fol', s: 'Folrar els capots amb pells', need: [['pelts', 2]], p: 2, fx: { mor: 6, fat: -3 }, img: 'pelts', why: 'Pells dins dels capots: els homes passen menys fred a la nit.' }] },
+        { k: 'fol', s: 'Folrar els capots amb pells', need: [['pelts', 2]], p: 2, fx: { mor: 6, fat: -3 }, img: 'pelts', why: 'Amb pells dins dels capots, els homes passen menys fred a la nit.' }] },
     armourer: { n: 'L\'armer', ic: '⚒', wood: '#3c3833', board: '#3b3b40', who: ['Mestre Fraipont', 'Mestre Dethier', 'Mestre Masuy'],
-      hi: ['«Pedres rosses de Meusnes, les millors. Les grises de la frontera fallen un tret de cada tres.»', '«Un fusell de Charleville ben cuidat dura més que el soldat que el porta. Perdoneu.»'],
+      hi: ['«Pedres rosses de Meusnes, les millors. Les grises de la frontera fallen un tret de cada tres.»', '«Un Charleville ben cuidat no us fallarà mai. Oli cada setmana, i la pedra ben collada.»'],
       wares: [{ it: 'flints', n: 10, p: 2 }, { it: 'flints', n: 30, p: 5 }, { it: 'cartridges', n: 1, p: 2 }, { it: 'oilkit', n: 1, p: 3 }, { it: 'bayonet', n: 1, p: 3 },
         { k: 'pany', s: 'Revisar els panys dels fusells', p: 5, fx: { ped: 3, mor: 3 }, img: 'oilkit' }],
       buys: ['bayonet', 'cartridges', 'oilkit', 'flints', 'compass', 'spyglass', 'medal'] },
-    tavern: { n: 'La taverna', ic: '🍺', wood: '#4d3520', board: '#2f5a2e', who: ['La vídua Gérard', 'Mestre Verhaegen', 'La Grosse Marie', 'Mestre Bodart'],
-      hi: ['«Entreu, entreu, que fora plou! Cervesa del país i un racó prop del foc.»', '«Aquí s\'hi asseuen els d\'un exèrcit i els de l\'altre. Paguen igual i parlen massa.»', '«Sopa de cols i cansalada. No és la cuina del rei, però el rei ja no menja.»'],
-      wares: [{ k: 'cerv', s: 'Una gerra de cervesa per a la companyia', p: 3, fx: { mor: 5, fat: -4 }, img: 'brandy' }, { k: 'vi', s: 'Vi per a tothom', p: 6, fx: { mor: 9 }, img: 'brandy' },
+    tavern: { n: 'La taverna', ic: '🍺', wood: '#4d3520', board: '#2f5a2e', who: ['La vídua Stassart', 'Mestre Verhaegen', 'La Grosse Marie', 'Mestre Bodson'],
+      hi: ['«Entreu, entreu! Hi ha cervesa del país i un racó prop del foc.»', '«Aquí hi beuen soldats de tots dos exèrcits. Mentre paguin, a mi tant me fa.»', '«Sopa de cols i cansalada, i ben calenta.»'],
+      wares: [{ k: 'cerv', s: 'Cervesa per a tota la companyia', p: 3, fx: { mor: 5, fat: -4 }, img: 'brandy' }, { k: 'vi', s: 'Vi per a tothom', p: 6, fx: { mor: 9 }, img: 'brandy' },
         { k: 'sopa', s: 'Sopa calenta', p: 3, fx: { pa: 1, fat: -6 }, img: 'ham' }, { it: 'brandy', n: 1, p: 4 }, { it: 'tobacco', n: 1, p: 2 }, { it: 'ham', n: 1, p: 6 },
         { it: 'pipe', n: 1, p: 1 }, { it: 'cards', n: 1, p: 1 }],
       buys: ['venison', 'hare', 'ham', 'eggs', 'mushrooms', 'tobacco', 'honey', 'cheese', 'tusk'] },
-    surgeon: { n: 'El cirurgià', ic: '⚕', wood: '#a8977a', board: '#e9e4d4', who: ['El cirurgià major Percy', 'El cirurgià Gilles', 'La germana Agnès'],
-      hi: ['«Peus, chasseur: la meitat dels meus malalts són peus. Rentar-los, embenar-los i no tornar a marxar mullats.»', '«Aquí curem qui arriba, porti la cocarda que porti.»'],
+    surgeon: { n: 'El cirurgià', ic: '⚕', wood: '#a8977a', board: '#e9e4d4', who: ['El cirurgià Lemaire', 'El cirurgià Dumont', 'La ciutadana Hélène'],
+      hi: ['«La meitat dels que entren per aquesta porta tenen mal de peus, chasseurs. Renteu-los, emboliqueu-los i no marxeu mai amb els mitjons molls.»', '«Aquí curem qui arriba, porti la cocarda que porti.»'],
       wares: [{ k: 'peus', s: 'Embenar els peus de la companyia', p: 3, fx: { fat: -10 }, img: 'socks' }, { k: 'fer', s: 'Curar els ferits', p: 2, fx: {}, img: 'herbs' }, { k: 'mal', s: 'Tractar els refredats i les febres', p: 2, fx: {}, img: 'quinine' },
         { it: 'herbs', n: 1, p: 2 }, { it: 'quinine', n: 1, p: 3 }],
       buys: ['herbs', 'honey', 'quinine'] },
     // the cantinière of the camps (world.js opens her through SHOPS.cantiniere); prices as before, f = 1
     cantiniere: { n: 'La cantinera', ic: '⛺', wood: '#6b5a44', board: '#556b2f', who: ['La Mère Rigaud'],
-      hi: ['«Pa tou, aiguardent de Lille i sabates de Namur, chasseurs! Es paga en sous, no en assignats… bé, en assignats també, al doble.»'],
+      hi: ['«Pa tou, aiguardent de Lille, sabates de Namur! Pagueu en sous, chasseurs. Assignats també, però al doble.»'],
       wares: [{ it: 'bread', n: 2, p: 3 }, { it: 'brandy', n: 1, p: 4 }, { it: 'tobacco', n: 1, p: 2 }, { it: 'shoes', n: 1, p: 6 }, { it: 'flints', n: 10, p: 2 },
         { k: 'sa', s: 'Sabates noves per a tothom', p: 12, fx: { sab: 100 }, img: 'shoes' }],
       buys: ['pelts', 'buttons', 'feathers', 'tusk'], cats: ['cur'] }
@@ -275,15 +275,15 @@
   }
   function craftPane(S) {
     const K = KINDS[S.kind], St = W_().stats, W = W_(), tan = (W.tan || {})[S.id];
-    let h = '<div class="why">' + tr(S.kind === 'tailor' ? 'Porteu el drap o les pells i pagueu la feina: el sastre us ho cus aquí mateix.' : 'Porteu el cuir o les pells i pagueu la feina. Una pell de cérvol també es pot deixar a adobar: demà és cuir.') + '</div>';
+    let h = '<div class="why">' + tr(S.kind === 'tailor' ? 'Porta el drap o les pells i paga la feina: el sastre t\'ho cus aquí mateix.' : 'Porta el cuir o les pells i paga la feina. Una pell de cérvol també es pot deixar a adobar: l\'endemà és cuir.') + '</div>';
     if (tan) h += '<div class="rm" style="margin-bottom:14px"><img src="' + thumb('leather') + '" alt="" style="width:48px;height:48px;object-fit:contain"><div class="mk">' +
-      (W.day >= tan.ready ? tr('El cuir de la pell que vau deixar ja és adobat.') + ' <button class="sb" type="button" style="width:auto;padding:5px 14px;margin-left:8px" data-a="v_tanget">' + tr('Recollir') + ' (' + tan.n + ')</button>'
+      (W.day >= tan.ready ? tr('El cuir de la pell que vas deixar ja és adobat.') + ' <button class="sb" type="button" style="width:auto;padding:5px 14px;margin-left:8px" data-a="v_tanget">' + tr('Recollir') + ' (' + tan.n + ')</button>'
         : tr('A l\'adoberia') + ': <b>' + (tan.h || 1) + ' ' + tr(tan.h > 1 ? 'pells de cérvol' : 'pell de cérvol') + '</b>. ' + tr('Demà serà cuir') + ' (×' + tan.n + ').') + '</div></div>';
     h += '<div class="rgrid">' + K.craft.map((r, n) => {
       const miss = r.need.some(([id, q]) => have(id) < q), poor = St.sous < Math.round(r.p * fOf(S)), busy = r.later && tan && W.day < tan.ready;
       const ins = r.need.map(([id, q]) => '<div class="th' + (have(id) < q ? ' miss' : '') + '" title="' + esc(itName(id)) + '"><em>' + tr('en tens') + ' ' + have(id) + '</em><img src="' + thumb(id) + '" alt=""><b>' + (q > 1 ? '×' + q : '') + '</b></div>').join('');
       const outPic = r.out ? thumb(r.out) : thumb(r.img), outName = r.out ? itName(r.out) + (r.on > 1 ? ' ×' + r.on : '') : fxText(r.fx);
-      const txt = (r.why ? tr(r.why) + ' ' : '') + (r.later ? tr('Llest demà, en aquesta botiga.') + ' ' : '') + (miss ? tr('Us falta') + ': ' + r.need.filter(([id, q]) => have(id) < q).map(([id, q]) => itName(id) + (q > 1 ? ' ×' + q : '')).join(', ') + '.' : '');
+      const txt = (r.why ? tr(r.why) + ' ' : '') + (r.later ? tr('Llest demà, en aquesta botiga.') + ' ' : '') + (miss ? tr('Et falta') + ': ' + r.need.filter(([id, q]) => have(id) < q).map(([id, q]) => itName(id) + (q > 1 ? ' ×' + q : '')).join(', ') + '.' : '');
       return '<div class="rc"><h4>' + esc(tr(r.s)) + '</h4><div class="in">' + ins + '<span class="coin">+ ' + Math.round(r.p * fOf(S)) + ' sous</span></div><div class="ar">→</div>' +
         '<div class="out"><div class="th"><img src="' + outPic + '" alt=""><b>' + (r.on > 1 ? '×' + r.on : '') + '</b></div><div class="nm">' + esc(outName) + '</div></div>' + (txt ? '<p>' + esc(txt) + '</p>' : '') +
         '<button class="sb" type="button" data-a="v_craft" data-v="' + n + '"' + (miss || poor || busy ? ' disabled' : '') + '>' + tr(r.later ? 'Deixar-la a adobar' : 'Encarregar-ho') + '</button></div>';
@@ -295,8 +295,8 @@
   const mendPrice = (S, o) => Math.max(1, Math.round(o.price * fOf(S)));
   function mendPane(S) {
     const L = COMPANY.needs(S.kind), St = W_().stats, tot = L.reduce((t, o) => t + mendPrice(S, o), 0);
-    let h = '<div class="why">' + tr(S.kind === 'armourer' ? 'L\'armer revisa i adoba els fusells, home per home. Un fusell gastat falla trets.' : S.kind === 'cobbler' ? 'El sabater posa soles i talons i cus les motxilles, home per home.' : 'El sastre apedaça i cus l\'uniforme dels homes, peça per peça.') + ' ' + tr('Una peça adobada queda bona, no nova.') + '</div>';
-    if (!L.length) return h + '<div class="empty">' + tr('Ningú no té res a adobar en aquest ofici.') + '</div>';
+    let h = '<div class="why">' + tr(S.kind === 'armourer' ? 'L\'armer revisa i adoba els fusells, home per home. Un fusell gastat falla trets.' : S.kind === 'cobbler' ? 'El sabater posa soles i talons i cus les motxilles, home per home.' : 'El sastre apedaça i cus l\'uniforme dels homes, peça per peça.') + '</div>';
+    if (!L.length) return h + '<div class="empty">' + tr('Aquí ningú no té res per adobar.') + '</div>';
     h += '<div style="margin:0 0 12px"><button class="sb" type="button" style="width:auto;padding:6px 16px" data-a="v_mendall"' + (St.sous < tot ? ' disabled' : '') + '>' + tr('Adobar-ho tot') + ' · ' + tot + ' sous</button></div>';
     return h + '<div class="mlist">' + L.map(o => '<div class="mi"><div class="mph"><img src="' + COMPANY.photo(o.m, o.i) + '" alt="" onerror="this.style.visibility=\'hidden\'"></div>' +
       '<div><b>' + esc(COMPANY.short(o.m)) + '</b><br><span>' + tr(o.n) + ' · ' + Math.round(o.v) + '</span><i class="mb"><i style="width:' + Math.round(o.v) + '%;background:' + (o.v >= 30 ? '#c9a227' : '#b3261e') + '"></i></i></div>' +
@@ -316,10 +316,10 @@
   }
   function rumPane(S) {
     const log = (W_().rumLog || []).slice(-5).reverse(), St = W_().stats;
-    let h = '<div class="rumh">' + ico('tavern', 64) + '<div><p>' + tr('Per un sou, el taverner us explica el que se sent a la sala. Cada vegada és una cosa útil, i queda marcada al mapa (M):') + '</p>' +
+    let h = '<div class="rumh">' + ico('tavern', 64) + '<div><p>' + tr('Per un sou, a la taverna t\'expliquen alguna cosa útil que s\'ha sentit a la sala, i la marques al mapa (M):') + '</p>' +
       '<div class="kinds"><span>' + ico('hunt', 22) + tr('on hi ha caça') + '</span><span>' + ico('errand', 22) + tr('on algú necessita ajuda') + '</span><span>' + ico('story', 22) + tr('on hi ha una cosa per trobar') + '</span></div>' +
       '<button class="sb" type="button" data-a="v_rum"' + (St.sous < 1 ? ' disabled' : '') + '>' + tr('Escoltar els rumors') + ' · 1 sou</button></div></div>';
-    if (!log.length) return h + '<div class="empty">' + tr('Encara no heu escoltat res en aquesta campanya.') + '</div>';
+    if (!log.length) return h + '<div class="empty">' + tr('Encara no has escoltat cap rumor.') + '</div>';
     return h + '<div class="rl">' + log.map((r, i) => '<div class="rm' + (i ? ' old' : '') + '">' + ico(r.k, 40) + '<div>' + (r.q ? '<q>' + esc(r.q) + '</q>' : '') + '<div class="mk">' + r.t + '</div>' +
       '<small>' + tr('Dia') + ' ' + (r.day + 1) + ' · ' + esc(tr(r.at || '')) + '</small></div></div>').join('') + '</div>';
   }
@@ -330,13 +330,13 @@
     const notes = L.map(q => '<div class="pn' + (q.done ? ' dn' : '') + '"><h5>' + esc(tr(q.t || q.title || '')) + '</h5><div>' + esc(tr(q.d || q.text || '')) + '</div>' +
       (q.where || q.at ? '<div class="rw">' + esc(tr(q.where || q.at)) + '</div>' : '') + (q.reward ? '<div class="rw">' + tr('Recompensa') + ': ' + esc(tr(String(q.reward))) + '</div>' : '') +
       (window.QUESTS && QUESTS.accept && q.id && !q.taken && !q.done ? '<button class="sb" type="button" data-a="v_take" data-v="' + esc(q.id) + '">' + tr('Prendre l\'encàrrec') + '</button>' : q.taken ? '<div class="rw">' + tr('Encàrrec pres') + '</div>' : '') + '</div>');
-    return '<div class="board">' + (notes.length ? notes.join('') : '<div class="pn"><h5>' + tr('Res de nou') + '</h5><div>' + tr('Avui no hi ha cap avís penjat. Torneu un altre dia.') + '</div></div>') + '</div>';
+    return '<div class="board">' + (notes.length ? notes.join('') : '<div class="pn"><h5>' + tr('Res de nou') + '</h5><div>' + tr('Avui no hi ha cap avís penjat. Torna un altre dia.') + '</div></div>') + '</div>';
   }
   function shopCard(S) {
     if (S !== cur) tab = 'buy';
     cur = S; const Kd = KINDS[S.kind], W = W_(), St = W.stats, i = hashS(S.id);
     const who = Kd.who[i % Kd.who.length], hi = Kd.hi[(i + W.day) % Kd.hi.length], fem = /^(Mestressa|La )/.test(who);
-    if (W.tan && W.tan[S.id] && W.day >= W.tan[S.id].ready && !note) note = tr('El cuir de la pell que vau deixar ja és adobat: el teniu al Taller.');
+    if (W.tan && W.tan[S.id] && W.day >= W.tan[S.id].ready && !note) note = tr('El cuir de la pell que vas deixar ja és adobat: el tens al Taller.');
     const f = fOf(S) < 0.88 ? tr('Aquí és barat.') : fOf(S) > 1.25 ? tr('Aquí tot és car.') : '';
     const por = window.JOURNAL && JOURNAL.portrait ? JOURNAL.portrait('shop:' + S.kind, fem, i) : '';
     const tabs = tabsOf(S); if (!tabs.includes(tab)) tab = 'buy';
@@ -396,7 +396,7 @@
     window.SFX && SFX.click && SFX.click();
     if (r.later) {
       W.tan = W.tan || {}; const t = W.tan[S.id] || { n: 0, h: 0, ready: 0 }; t.n += r.on; t.h = (t.h || 0) + 1; t.ready = W.day + 1; W.tan[S.id] = t; WD().save();
-      say(tr('La pell queda a l\'adoberia. Demà serà cuir') + ' (×' + r.on + '): ' + tr('torneu a aquesta botiga.'));
+      say(tr('La pell queda a l\'adoberia. Demà serà cuir') + ' (×' + r.on + '): ' + tr('torna a aquesta botiga.'));
     } else if (r.out) { IT().add(r.out, r.on); say('✓ ' + tr(r.s) + ': ' + itName(r.out) + (r.on > 1 ? ' ×' + r.on : '') + ' · ' + tr('al Magatzem (I)')); }
     else say('✓ ' + tr(r.s) + ': ' + fxText(r.fx));
     if (window.COMPANY && COMPANY.sync) COMPANY.sync();
@@ -431,7 +431,7 @@
     try { if (WL.reveal) WL.reveal(g); } catch (e) { /* wildlife.js may not take this form */ }
     WD().reveal(g.x, g.y, g.r || 80);
     const an = tr(g.name || ANIM[g.kind || g.animal] || 'caça');
-    return { id: best.id, k: 'hunt', x: g.x, y: g.y, t: tr('Marcat al mapa: una zona de caça') + ' (' + an + '), ' + where(t, g.x, g.y) + '. ' + tr('Hi heu d\'anar amb Halte i E: «Enviar caçadors».') };
+    return { id: best.id, k: 'hunt', x: g.x, y: g.y, t: tr('Marcat al mapa: una zona de caça') + ' (' + an + '), ' + where(t, g.x, g.y) + '. ' + tr('Allà, fes Halte i prem E per enviar-hi dos caçadors.') };
   }
   function rumErrand(t, S) {
     if (!feat('errands')) return null;
@@ -442,7 +442,7 @@
     if (r.x != null && r.y != null) WD().reveal(r.x, r.y, 70);
     const txt = r.t || r.text || '', who = r.who ? tr(r.who) : '', at = r.town || r.place || '';
     return { id: r.id ? 'Q' + r.id : null, k: 'errand', x: r.x, y: r.y, q: r.q ? tr(r.q) : '',
-      t: tr('Marcat al mapa: un encàrrec') + (who ? ' (' + who + ')' : '') + (at ? ' ' + tr('a') + ' <b>' + tr(at) + '</b>' : '') + (r.x != null ? ', ' + way(t, r.x, r.y) : '') + '. ' + (txt ? tr(txt) : '') };
+      t: tr('Marcat al mapa: un encàrrec') + (who ? ' (' + who + ')' : '') + (at ? ' · <b>' + tr(at) + '</b>' : '') + (r.x != null ? ', ' + way(t, r.x, r.y) : '') + '. ' + (txt ? tr(txt) : '') };
   }
   function rumFind(t) {
     const d = D(), W = W_(), told = W.rumTold || {}, Th = WD().things ? WD().things() : { letters: [], views: [] };
@@ -465,16 +465,16 @@
     W.rumN = (W.rumN || 0) + 1;
     const RUM = (window.PEOPLE && PEOPLE.rumours) ? PEOPLE.rumours(S.x, S.y) : [];
     const q = RUM.length ? tr(RUM[(hashS(S.id) + W.day + Math.floor(W.hour) + W.rumN) % RUM.length]).replace(/^«|»$/g, '') : '';
-    if (!r) { W.stats.sous += 1; say(tr('Avui la taverna és quieta: ningú no sap res de nou. El taverner no us cobra.')); WD().save(); shopCard(S); return; }
+    if (!r) { W.stats.sous += 1; say(tr('Avui la taverna està tranquil·la: ningú no sap res de nou. No et cobren res.')); WD().save(); shopCard(S); return; }
     W.rumTold = W.rumTold || {}; if (r.id) W.rumTold[r.id] = W.day + 1;
     if (r.x != null) { W.rumMarks = (W.rumMarks || []).filter(m => m.id !== r.id).concat([{ id: r.id, x: r.x, y: r.y, k: r.k, mark: r.mark || '' }]).slice(-12); }
     W.rumLog = (W.rumLog || []).concat([{ k: r.k, t: r.t, q: r.q || q, day: W.day, at: S.name }]).slice(-12);
     WD().save(); window.SFX && SFX.chime && SFX.chime();
-    say(tr('Rumor escoltat: el teniu marcat al mapa (M).'));
+    say(tr('Rumor escoltat: el tens marcat al mapa (M).'));
     shopCard(S);
   }
   const rumDone = m => { const W = W_(); if (m.id[0] === 'P') return !!W.found[m.id.slice(1)]; if (m.id[0] === 'T') { const id = m.id.slice(1); return !!(W.items[id] || W.views[id]); } return false; };
-  function takeQuest(id) { try { if (window.QUESTS && QUESTS.accept) QUESTS.accept(id); } catch (e) { /* quests.js owns its errands */ } say(tr('Encàrrec pres: el teniu al diari (J).')); shopCard(cur); }
+  function takeQuest(id) { try { if (window.QUESTS && QUESTS.accept) QUESTS.accept(id); } catch (e) { /* quests.js owns its errands */ } say(tr('Encàrrec pres: el tens al diari (L).')); shopCard(cur); }
   WD() && Object.assign(WD().act, { v_buy: buyAt, v_sell: id => sellIt(id, false), v_sellall: id => sellIt(id, true), v_craft: craftIt, v_mend: mendIt, v_mendall: mendAllIt, v_tanget: tanGet, v_rum: rumour, v_take: takeQuest,
     v_tab: t => { tab = t; if (cur) shopCard(cur); } });
 
@@ -488,7 +488,7 @@
       for (const S of D().shops || []) { const d = Math.hypot(S.x - t[0], S.y - t[1]); if (d < 32 && (!best || d < best.d)) best = { S, d }; }
       if (!best) return null;
       const S = best.S, Kd = KINDS[S.kind], i = hashS(S.id), who = Kd.who[i % Kd.who.length], p = D().places.find(q => q.id === S.town);
-      return { names: ['shops', 'stores'], town: p ? p.name : '', hi: tr(Kd.hi[(i + WD().state().day) % Kd.hi.length]).replace(/^«|»$/g, ''), keeper: { name: who, role: tr(kindName(S.kind)) + (p ? ' · ' + tr(p.name) : ''), svg: window.JOURNAL ? JOURNAL.portrait('shop:' + S.kind, /^(Mestressa|La )/.test(who), i) : '' } };
+      return { names: ['shops', 'stores'], town: p ? p.name : '', hi: tr(Kd.hi[(i + WD().state().day) % Kd.hi.length]).replace(/^[«“]|[»”]$/g, ''), keeper: { name: who, role: tr(kindName(S.kind)) + (p ? ' · ' + tr(p.name) : ''), svg: window.JOURNAL ? JOURNAL.portrait('shop:' + S.kind, /^(Mestressa|La )/.test(who), i) : '' } };
     },
     near(t) {
       let best = null;
@@ -497,10 +497,10 @@
     },
     act(o) {
       const S = o.shop;
-      if (!openNow(S)) { IL().sayNow('biberon', tr(kindName(S.kind)) + ' ' + tr('ja ha tancat. Tornarà a obrir a l\'alba: podem acampar (K) a la vila.'), 6000); return; }
+      if (!openNow(S)) { IL().sayNow('biberon', tr(kindName(S.kind)) + ' ' + tr('ja és tancat. Demà al matí tornarà a obrir: podem acampar a la vila.'), 6000); return; }
       note = ''; shopCard(S);                                             // the keeper greets in the window itself
     },
-    hint: o => tr(kindName(o.shop.kind)) + ' ' + tr('de') + ' ' + tr(o.shop.name) + ': ' + tr('fes <b>Halte</b> i prem <b>E</b>.'),
+    hint: o => tr(/^[aeiouàèéíòóúh]/i.test(tr(o.shop.name)) ? '{K} d\'{S}: fes <b>Halte</b> i prem <b>E</b>.' : '{K} de {S}: fes <b>Halte</b> i prem <b>E</b>.').replace('{K}', tr(kindName(o.shop.kind))).replace('{S}', tr(o.shop.name)),
     icons(t) {
       const out = [];
       for (const S of D().shops || []) if (Math.hypot(S.x - t[0], S.y - t[1]) < 55) out.push([S.x, S.y, 3.3, KINDS[S.kind].ic, tr(kindName(S.kind))]);
@@ -532,11 +532,11 @@
     const warn = (key, cond, reset, kind, text) => {
       if (cond && !said[key]) {
         const S = nearestShop(kind, h); if (!S) return;
-        said[key] = true; IL().say('biberon_assenyala', tr(text) + ' ' + tr(kindName(S.kind)) + ' ' + tr('més a prop és a') + ' ' + tr(S.name) + ', ' + way(h, S.x, S.y) + '.', 9000);
+        said[key] = true; IL().say('biberon_assenyala', tr(text) + ' ' + tr('{K} més a prop és a {S}, {W}.').replace('{K}', tr(kindName(S.kind))).replace('{k}', tr(kindName(S.kind)).replace(/^(the|el|la|l')\s*/i, '')).replace('{S}', tr(S.name)).replace('{W}', way(h, S.x, S.y)), 9000);
       }
       if (reset) said[key] = false;
     };
-    warn('sab', St.sab < 35, St.sab > 55, 'cobbler', 'Chasseur, les sabates dels homes estan per llençar: soles foradades i talons fora.');
+    warn('sab', St.sab < 35, St.sab > 55, 'cobbler', 'Les sabates dels homes ja no aguanten més: tenen les soles foradades.');
     warn('sab2', St.sab < 12, St.sab > 30, 'cobbler', 'Els homes marxen gairebé descalços. Això ens cansarà el doble.');
     warn('pa', St.pa <= 1, St.pa >= 4, 'baker', 'Ens queda poc pa.');
     warn('ped', St.ped < 5, St.ped >= 10, 'armourer', 'Gairebé no queden pedres de foguer.');

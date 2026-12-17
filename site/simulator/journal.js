@@ -208,9 +208,9 @@
     if (o) {
       const t = WD().head(), dst = WD().dest(), dd = dst ? Math.round(Math.hypot(dst.x - t[0], dst.y - t[1]) / 10) * 10 : 0;
       out.push({ id: 'order', kind: 'order', title: o.t, place: o.p, who: o.sig, quote: o.txt,
-        text: tr('Una ordre de l\'exèrcit: és la història de la campanya. Les missions van una darrere l\'altra; quan guanyes aquesta, arriba la següent.'),
+        text: tr('Ordres de l\'exèrcit. Són les missions de la campanya, una darrere l\'altra: quan guanyes aquesta, arriba la següent.'),
         steps: [tr('Llegir l\'ordre del dia (la porta el correu).'), tr('Marxar fins a') + ' ' + tr(o.p) + ' (★ ' + tr('a la brúixola') + (dst ? ', ' + dd + ' m' : '') + ').', tr('Fer Halte (Espai) davant de la guàrdia i començar la missió') + ' ' + o.n + '.'],
-        cur: dst && dd < 60 ? 2 : 1, target: () => { const d = WD().dest(); return d ? [d.x, d.y] : null; }, reward: tr('La campanya avança, la companyia guanya una campanya més, sous i un honor per al fanió.') });
+        cur: dst && dd < 60 ? 2 : 1, target: () => { const d = WD().dest(); return d ? [d.x, d.y] : null; }, reward: tr('La campanya avança. Els homes sumen una campanya més, la companyia cobra sous i el fanió guanya un honor.') });
     }
     for (const q of QUESTS) { const s = q.step(); if (s < 0) continue; out.push(Object.assign({ kind: 'errand', cur: s }, q, { who: q.giver ? q.giver() : '', place: typeof q.place === 'function' ? q.place() : q.place })); }
     return out;
@@ -228,15 +228,15 @@
 
   // ---------- the menu ----------
   const ITEMS = [
-    ['map', 'Mapa', 'M', 'El mapa del país i la boira on encara no has estat'],
+    ['map', 'Mapa', 'M', 'El mapa del país, amb la boira on encara no hem estat'],
     ['diary', 'Diari', 'L', 'Ordres i encàrrecs, amb els passos'],
-    ['company', 'Companyia', 'P', 'Els vint homes: sabates, salut, fatiga, guàrdies'],
+    ['company', 'Companyia', 'P', 'Els vint homes: salut, fatiga, roba i sabates'],
     ['stores', 'Magatzem', 'I', 'Pa, sabates, pedres, sous i l\'estat de la companyia'],
     ['finds', 'Troballes', 'O', 'Històries, cartes, miradors i trofeus'],
-    ['stories', 'Històries', 'J', 'Els capítols d\'en Biberon trobats pel camí'],
+    ['stories', 'Històries', 'J', 'Les històries d\'en Biberon que has sentit pel camí'],
     null,
-    ['camp', 'Acampar', 'K', 'Plantar el bivac per passar la nit'],
-    ['act', 'Acció', 'E', 'Parlar, comprar o pujar al que tens a prop']
+    ['camp', 'Acampar', 'K', 'Plantar les tendes i passar la nit'],
+    ['act', 'Acció', 'E', 'Parlar, comprar o pujar a un mirador, si n\'hi ha un a prop']
   ];
   menu.innerHTML = ITEMS.map(it => it ? '<button type="button" data-m="' + it[0] + '">' + icon(it[0]) + '<kbd>' + it[2] + '</kbd><span class="tip">' + tr(it[1]) + ' (' + it[2] + ')<small>' + tr(it[3]) + '</small></span></button>' : '<hr>').join('');
   menu.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { b.classList.remove('nw'); run(b.dataset.m); } });
@@ -324,7 +324,7 @@
       (done.length ? '<div class="sec">' + tr('Fets') + '</div>' + done.map(row).join('') : '');
     const q = L.find(x => x.id === sel);
     let right = '<div class="legend"><span>★</span><span><b>' + tr('Ordres') + '</b> — ' + tr('les missions de la campanya. Són obligatòries i van una darrere l\'altra: marxa fins a l\'estrella vermella i fes Halte davant de la guàrdia.') + '</span>' +
-      (fE ? '<span>❗</span><span><b>' + tr('Encàrrecs') + '</b> — ' + tr('favors que et demana la gent dels pobles. Són opcionals: els acceptes parlant-hi (E) i et donen pa, moral o sous.') + '</span>' : '') +
+      (fE ? '<span>❗</span><span><b>' + tr('Encàrrecs') + '</b> — ' + tr('favors que demana la gent dels pobles. No són obligatoris: parla-hi (E) per acceptar-los. Es paguen amb pa, moral o sous.') + '</span>' : '') +
       (fF ? '<span>◆</span><span><b>' + tr('Troballes') + '</b> — ' + tr('coses per descobrir pel camí: històries d\'en Biberon, cartes dels homes, miradors i trofeus. Són a la pestanya Troballes (O).') + '</span>' : '') + '</div>';
     if (q) {
       right += '<span class="kind ' + q.kind + '">' + (q.kind === 'order' ? '★ ' + tr('Ordre') : '❗ ' + tr('Encàrrec · opcional')) + '</span>' +
@@ -343,7 +343,7 @@
     const M = window.COMPANY ? COMPANY.men().filter(COMPANY.present) : [], worn = M.filter(m => m.sh < 30).length, noFl = M.filter(m => m.fl < 1).length;
     const tile = (h, n, mx, c, p, extra = '') => '<div class="tile"><div class="h">' + tr(h) + '</div><div class="n">' + n + (mx ? ' <small>/ ' + mx + '</small>' : '') + '</div>' + (mx ? barH(parseFloat(n), mx, c) : '') + '<p>' + p + '</p>' + extra + '</div>';
     return '<div style="overflow:auto;flex:1"><div class="sec">' + tr('L\'estat de la companyia') + '</div><div class="grid">' +
-      tile('Fatiga', Math.round(A.fat), 100, '#d0743c', tr('Puja quan es marxa, sobretot a pas ràpid. Baixa en fer alto i, del tot, en acampar (K). Una companyia cansada té menys energia a les missions.')) +
+      tile('Fatiga', Math.round(A.fat), 100, '#d0743c', tr('Puja quan es marxa, sobretot al pas accéléré i al de charge. Baixa quan fas Halte, i sobretot quan acampes (K). Uns homes cansats marxen i carreguen més a poc a poc a les missions.')) +
       tile('Moral', Math.round(A.mor), 100, '#5c9a4b', tr('Puja amb les victòries, els encàrrecs, el tabac i l\'aiguardent. Amb la moral alta les files aguanten millor.')) +
       tile('Pa', S.pa, 12, '#c9a227', tr('Racions de la companyia. Se\'n menja una cada dia. Sense pa, la moral i la salut cauen.') + '<br>' + tr('El forner més a prop') + ': ' + near('baker')) +
       tile('Sabates', Math.round(A.sab), 100, '#8a6a48', tr('Es gasten marxant. Amb les sabates rebentades els homes es cansen abans.') + '<br>' + tr('El sabater més a prop') + ': ' + near('cobbler')) +
@@ -361,11 +361,11 @@
     const nl = Object.keys(W_.items).filter(k => k[0] === 'L').length, LT = T.letters.length, nv = Object.keys(W_.views).length, na = Object.keys(W_.items).filter(k => k[0] !== 'L').length;
     const tile = (h, ch, n, mx, p, ex = '') => '<div class="tile"><div class="h"><span style="font-size:18px">' + ch + '</span>' + tr(h) + '</div><div class="n">' + n + (mx ? ' <small>/ ' + mx + '</small>' : '') + '</div>' + (mx ? barH(n, mx, 'var(--ga)') : '') + '<p>' + p + '</p>' + ex + '</div>';
     return '<div style="overflow:auto;flex:1"><div class="grid">' +
-      tile('Històries d\'en Biberon', '◆', nh, tot, tr('Als llocs marcats amb ◆, en Biberon explica què hi va passar. Passa-hi a prop i es desa aquí.'), '<button type="button" data-jour="1">' + tr('Llegir-les') + ' (J)</button>') +
-      tile('Cartes dels homes', '✉', nl, LT, tr('Cartes que els homes de la companyia han perdut pels camins. Passa a prop d\'un ✉ i la recullen.')) +
-      tile('Miradors', '?', nv, T.views.length, tr('Molins i campanars. Fes Halte al peu d\'un i prem E per pujar-hi: es dibuixa el mapa del voltant i després hi pots viatjar des del mapa.')) +
+      tile('Històries d\'en Biberon', '◆', nh, tot, tr('Als llocs marcats amb ◆, en Biberon explica què hi va passar. Passa-hi a prop i la història queda aquí.'), '<button type="button" data-jour="1">' + tr('Llegir-les') + ' (J)</button>') +
+      tile('Cartes dels homes', '✉', nl, LT, tr('Cartes que els homes de la companyia han perdut pels camins. Passa a prop d\'un ✉ i la recolliran.')) +
+      tile('Miradors', '?', nv, T.views.length, tr('Molins i campanars. Fes Halte al peu i prem E per pujar-hi. El voltant queda dibuixat al mapa (M), i des d\'allà hi pots anar directament.')) +
       tile('Trofeus', '✪', Object.keys(W_.trophies).length, 10, tr('Després de cada victòria, al camp de batalla queda alguna cosa de l\'enemic per recollir.')) +
-      tile('Assignats', '✦', na, T.money.length, tr('Bitllets que algú ha perdut pel camí. Valen sous a la cantinera.')) +
+      tile('Assignats', '✦', na, T.money.length, tr('Bitllets perduts pel camí. Compten com a sous.')) +
       '<div class="tile"><div class="h">' + tr('Honors del fanió') + '</div><div class="hon">' + (W_.honours.length ? W_.honours.map(h => '<span>' + esc(tr(h)) + '</span>').join('') : '<em style="font:italic 600 16px var(--ghead);color:var(--gtm)">' + tr('Cap encara. Cada victòria s\'hi brodarà.') + '</em>') + '</div></div>' +
       '</div></div>';
   }
@@ -452,7 +452,7 @@
   function wakeNote(L) {
     if (!L || !L.length) return;
     const ic = k => ICON[k] ? icon(k) : window.PICTO && PICTO.KINDS.includes(k) ? PICTO.svg(k, 30) : icon('finds');
-    wnote.innerHTML = '<b>' + tr('Nou al teu abast') + '</b><div class="r">' + L.map(([k, l, w]) => '<div class="f"><div class="ic">' + ic(k) + '</div><div><span>' + esc(tr(l)) + '</span><small>' + esc(tr(w)) + '</small></div></div>').join('') + '</div>';
+    wnote.innerHTML = '<b>' + tr('Novetats') + '</b><div class="r">' + L.map(([k, l, w]) => '<div class="f"><div class="ic">' + ic(k) + '</div><div><span>' + esc(tr(l)) + '</span><small>' + esc(tr(w)) + '</small></div></div>').join('') + '</div>';
     wnote.classList.add('on'); clearTimeout(wnT); wnT = setTimeout(() => wnote.classList.remove('on'), 7500);
     if (window.SFX && SFX.chime) SFX.chime();
     menuSync(true);

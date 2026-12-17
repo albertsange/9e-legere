@@ -34,20 +34,20 @@
   // town was a fortress); the high roads join the blocks' roads at their ends (found below, see `link`).
   const TOWNS = [
     { id: 'dunkerque', name: 'Dunkerque', x: 300, y: 165, len: 46, h: 0.15, fort: 34, port: true, works: { style: 'vauban', ditch: 'wet', stone: 'brick' } },
-    { id: 'ypres', name: 'Ieper', x: 640, y: 560, len: 40, h: -0.2 },
+    { id: 'ypres', name: 'Ypres', x: 640, y: 560, len: 40, h: -0.2 },
     { id: 'lille', name: 'Lille', x: 760, y: 760, len: 52, h: 0.1, fort: 38, works: { style: 'vauban', ditch: 'wet', stone: 'brick' } },
     { id: 'tournai', name: 'Tournai', x: 1120, y: 600, len: 38, h: 0.3 },
     { id: 'mons', name: 'Mons', x: 1320, y: 620, len: 42, h: -0.1, fort: 30, works: { style: 'vauban', ditch: 'wet', stone: 'stone' } },
     { id: 'maubeuge', name: 'Maubeuge', x: 1080, y: 1010, len: 40, h: 0.4, fort: 32, works: { style: 'vauban', ditch: 'wet', stone: 'brick', sides: 5 } },
     { id: 'charleroi', name: 'Charleroi', x: 1640, y: 840, len: 40, h: 0.0, fort: 28, works: { style: 'vauban', ditch: 'dry', stone: 'stone', sides: 5 } },
     { id: 'namur', name: 'Namur', x: 2050, y: 960, len: 44, h: -0.4, fort: 34, works: { style: 'mixed', ditch: 'dry', stone: 'stone' } },
-    { id: 'bruxelles', name: 'Brussel·les', x: 1480, y: 330, len: 56, h: 0.2 },
+    { id: 'bruxelles', name: 'Bruxelles', x: 1480, y: 330, len: 56, h: 0.2 },
     { id: 'givet', name: 'Givet', x: 1960, y: 1240, len: 30, h: 2.25 }   // along the high road through it (visual audit, 3 December 2026)
   ];
   const SEA = [[-80, -80], [1000, -80], [930, 10], [780, 60], [600, 92], [420, 112], [300, 128], [200, 160], [100, 230], [-80, 320]];
   const RIVERS = [
-    { name: 'El Meuse', pts: [[2150, 1830], [2130, 1560], [2160, 1380], [2120, 1180], [2135, 1000], [2100, 880], [2180, 760], [2280, 700]], width: 9 },   // (forts v4) east of Namur, not through it
-    { name: 'L\'Escaut', pts: [[1000, 1830], [1010, 1400], [1025, 1200], [1035, 950], [1045, 800], [1070, 700], [1180, 660], [1270, 590], [1300, 420], [1320, 200], [1330, -60]], width: 7 }
+    { name: 'El Mosa', pts: [[2150, 1830], [2130, 1560], [2160, 1380], [2120, 1180], [2135, 1000], [2100, 880], [2180, 760], [2280, 700]], width: 9 },   // (forts v4) east of Namur, not through it
+    { name: 'L\'Escalda', pts: [[1000, 1830], [1010, 1400], [1025, 1200], [1035, 950], [1045, 800], [1070, 700], [1180, 660], [1270, 590], [1300, 420], [1320, 200], [1330, -60]], width: 7 }
   ];
   const WOODS = [   // [cx, cy, rx, ry, 'con' for conifers]
     [540, 870, 80, 44], [470, 940, 50, 30],                                  // the forest of Mormal
@@ -240,7 +240,7 @@
       // a town (visual audit, 3 December 2026): the high street, longer than before, two back streets of houses behind
       // its rows, the church on one side and the market square on the other, with its stalls, carts and barrels
       const c = Math.cos(t.h), s = Math.sin(t.h), L0 = t.len * 1.5, a = [t.x - c * L0 / 2, t.y - s * L0 / 2], b = [t.x + c * L0 / 2, t.y + s * L0 / 2];
-      out.streets.push({ pts: [a, b] }); out.narrows.push({ pts: [a, b], hw: 6.5, say: 'El carrer de ' + t.name + ' és estret. Per una vila es passa amb les files serrades: Serrez vos rangs – Marche!' });
+      out.streets.push({ pts: [a, b] }); out.narrows.push({ pts: [a, b], hw: 6.5, say: (/^[aeiouhyàèéíòóú]/i.test(t.name) ? 'El carrer d\'' : 'El carrer de ') + t.name + ' és estret. El capità manarà «Serrez vos rangs», i hi passarem amb les files serrades.' });
       // in a fortress the high street stops short of the rampart (fortify3d.js puts the gates where the high roads cross it)
       if (t.fort) { const e = Math.min(L0 / 2, t.fort - 5); out.roads.push({ kind: 'main', look: 'high', town: t.id, pts: [[t.x - c * e, t.y - s * e], [t.x + c * e, t.y + s * e]] }); }
       else out.roads.push({ kind: 'main', look: 'high', town: t.id, pts: [[a[0] - c * 20, a[1] - s * 20], a, b, [b[0] + c * 20, b[1] + s * 20]] });

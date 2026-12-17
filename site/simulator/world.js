@@ -29,9 +29,11 @@
   let QIL = null;
   const IL = () => {
     const I = window.INTERLUDE; if (!I || !window.NOTE) return I;
-    if (!QIL || QIL.__i !== I) { QIL = Object.create(I); QIL.__i = I; QIL.sayNow = (pose, text, ms) => NOTE('<span class="who">Biberon</span>' + tr(text), { ms: Math.min(ms || 4000, 6000) }); }
+    if (!QIL || QIL.__i !== I) { QIL = Object.create(I); QIL.__i = I; QIL.sayNow = (pose, text, ms, hint) => NOTE('<span class="who">Biberon</span>' + tr(text) + (hint ? '<small>' + tr(hint) + '</small>' : ''), { ms: Math.min(ms || 4000, 6000) }); }
     return QIL;
   };
+  // Biberon's line, with what the player can press as an interface hint under it (never in his mouth)
+  const bsay = (pose, text, ms, hint) => { const I = IL(); if (!I) return; if (I === QIL) I.sayNow(pose, text, ms, hint); else I.sayNow(pose, text, ms); };
   const ST = () => IL().state;
   const inWorld = () => !!(level && level.walk === ID && screen === 'game');
   const FOG_C = 50;                                                         // the fog's cells (m)
@@ -47,13 +49,13 @@
   const ORDERS = {
     c1n1: ['Saint-Sauveur, lieutenant-colonel', 'La companyia del capità Le Jay es presentarà a la guàrdia de Philippeville. Demà a trenc d\'alba el general Gouvion surt a buscar farratge cap a Florennes, i el 9e cobrirà la columna.'],
     c1n2: ['Per ordre del general Dumouriez', 'El 9e es presentarà al camp de la divisió Le Veneur, a l\'altra banda de Wommersom. Demà l\'exèrcit passa la Petite Gette: el batalló ha de prendre Overwinden.'],
-    c1n3: ['Le Veneur, general de divisió', 'Neerwinden s\'ha perdut. L\'exèrcit es retira cap a Lovaina; el 9e en farà la rereguarda. Presenteu-vos als piquets, a la creu del camí.'],
+    c1n3: ['Le Veneur, general de divisió', 'Neerwinden s\'ha perdut. L\'exèrcit es retira cap a Louvain, i el 9e en farà la rereguarda. Presenteu-vos als piquets, a la creu del camí.'],
     c1n4: ['Houchard, general en cap de l\'exèrcit del Nord', 'El 9e deixarà Cassel i s\'unirà al camp de l\'exèrcit davant de Rexpoëde. Abans de l\'alba travessareu el pantà per caure sobre el flanc dels hannoverians.'],
-    c1n5: ['Jourdan, general de divisió', 'Davant d\'Hondschoote. Presenteu-vos a la reserva de la divisió: a la tarda les columnes ataquen l\'estacada.'],
+    c1n5: ['Jourdan, general de divisió', 'El 9e es presentarà a la reserva de la divisió, davant d\'Hondschoote. A la tarda les columnes ataquen l\'estacada.'],
     c1n6: ['Hédouville, general de brigada', 'Marxeu cap al Lys. Els piquets de l\'avantguarda us esperen davant de Wervicq: els holandesos tenen la vila.'],
     c1n7: ['Balland, general de divisió', 'Maubeuge és assetjada. El 9e es presentarà al camp de la divisió, davant de Mont Dourlers.'],
-    c1n8: ['Gillet, representant del poble', 'El batalló es reunirà prop de Bouillon amb els voluntaris de Bas-Rhin i de l\'Ain. Presenteu-vos a la guàrdia del camp per a l\'amalgama.'],
-    c1n9: ['Marceau, general de brigada', 'La 9e demi-brigade marxa al Sambre. Presenteu-vos a la guàrdia de Philippeville: d\'allà, de nit, cap a les redoutes de Thuin.'],
+    c1n8: ['Gillet, representant del poble', 'El batalló es reunirà prop de Bouillon amb els voluntaris del Bas-Rhin i de l\'Ain. Presenteu-vos a la guàrdia del camp per a l\'amalgama.'],
+    c1n9: ['Marceau, general de brigada', 'La 9e demi-brigade marxa al Sambre. Presenteu-vos a la guàrdia de Philippeville: d\'allà, de nit, cap als reductes de Thuin.'],
     c1n10: ['Per ordre del representant Saint-Just', 'L\'exèrcit torna a passar el Sambre. El 9e guardarà el pont de Châtelet fins que hagi passat tothom.']
   };
   // the portraits of those who sign the orders (img/people, owner 14 December 2026)
@@ -86,18 +88,18 @@
 
   // ---------- the things to find ----------
   // the letters home: the men of the company (their names: see MEN), each on a road of the world
-  const MEN = ['Louis Barrière (sergent)', 'Terry, dit Biberon', 'Lefon', 'Pierre Mathieu', 'Jacques Fournier', 'Antoine Girard', 'Étienne Roux', 'François Lambert', 'Nicolas Bonnet',
+  const MEN = ['Louis Barrière (sergent-major)', 'Terry, dit Biberon', 'Lefon', 'Pierre Mathieu', 'Jacques Fournier', 'Antoine Girard', 'Étienne Roux', 'François Lambert', 'Nicolas Bonnet',
     'Joseph Mercier', 'Claude Fontaine', 'Michel Chevalier', 'Jean-Baptiste Gauthier', 'Denis Perrin', 'Hubert Masson', 'Gilles Marchand', 'Augustin Dufour', 'Simon Blanc', 'Théodore Garnier', 'Benoît Faure'];
   const LETTERS = [
-    [3, 'A la meva mare, a Sedan', 'Mare: no plori. Aquí mengem cada dia, que és més que a casa aquest hivern. El capità és un home just i el sergent Louis no ens deixa mai sols. Quan torni li portaré un mocador de Brussel·les.'],
+    [3, 'A la meva mare, a Sedan', 'Mare: no plori. Aquí mengem cada dia, que és més que a casa aquest hivern. El capità és un home just i el sergent-major Louis no ens deixa mai sols. Quan torni li portaré un mocador de Bruxelles.'],
     [4, 'Al meu germà Jean, a Mézières', 'Germà: ja he vist el foc. No és com ens deien a la taverna. Es fa molt de soroll i després molt de silenci. Cuida el pare i no t\'apuntis encara.'],
-    [5, 'A la Marianne, a Givet', 'Marianne: guardo el teu ribet dins del shako, a sota de la cocarda. Els companys se\'n riuen, però quan plou és l\'únic que tinc sec. Espera\'m fins a la verema.'],
+    [5, 'A la Marianne, a Givet', 'Marianne: guardo la teva cinta dins del shako, a sota de la cocarda. Els companys se\'n riuen, però quan plou és l\'únic que tinc sec. Espera\'m fins a la verema.'],
     [6, 'Al senyor rector de Couvin', 'Senyor rector: em demanava si encara reso. Reso quan carreguem, que és quan més ho necessito. Digui a la meva tia que el seu nebot és viu i té sabates.'],
     [7, 'A la meva dona, a Charleville', 'Estimada: t\'envio tres sous en assignats, que aquí no valen gaire i allà potser una mica més. El nen ja deu caminar. Explica-li que el seu pare és chasseur.'],
-    [8, 'Al meu pare, a Rocroi', 'Pare: m\'han fet caporal. No és gran cosa, però porto la paga a casa quan puc. Els austríacs tiren bé; nosaltres correm més.'],
-    [9, 'A la Jeanne, a Avesnes', 'Jeanne: hem passat per davant de casa teva sense poder aturar-nos. He vist la teva finestra i el geranio. Si llegeixes això, és que algú l\'ha trobada pel camí.'],
+    [8, 'Al meu pare, a Rocroi', 'Pare: m\'han fet caporal. No és gran cosa, però envio la paga a casa quan puc. Els austríacs tiren bé, però de moment no m\'han tocat.'],
+    [9, 'A la Jeanne, a Avesnes', 'Jeanne: hem passat per davant de casa teva sense poder aturar-nos. He vist la teva finestra i el gerani. Quan pugui, tornaré a peu des d\'on sigui.'],
     [10, 'Al meu cosí, a Dinant', 'Cosí: fes-me un favor, ven el meu vedell abans que se\'l mengin els requisadors. Aquí diuen que la guerra acabarà per Nadal. Ja ho deien l\'any passat.'],
-    [11, 'A la mare, a Namur', 'Mare: sóc belga i lluito amb els francesos, que diuen que ens portaran la llibertat. De moment ens porten la pluja. Resi per mi a Sant Aubin.'],
+    [11, 'A la mare, a Namur', 'Mare: aquí em diuen el Belga. Els francesos diuen que ens porten la llibertat. De moment, aquí només plou. Resi per mi a Saint-Aubain.'],
     [12, 'Al mestre d\'escola de Bouillon', 'Mestre: vostè em va ensenyar a escriure i ara escric les cartes de mitja companyia. Ja no faig faltes, o gairebé. Gràcies.'],
     [13, 'A la meva germana petita', 'Petita: el teu germà ha vist el mar a Dunkerque. És gris i no s\'acaba. Quan tornis a l\'escola, digues a la mestra que existeix.'],
     [14, 'A la vídua Perrin, a Philippeville', 'Senyora: el seu fill Denis és viu i sa. Li escric jo perquè ell té la mà embenada; no és res, una esgarrapada de baioneta. Diu que vol coca de pomes.']
@@ -118,7 +120,7 @@
     for (let i = 0; i < 26; i++) { let p; for (let k = 0; k < 30; k++) { p = along(0, 3); if (ok(...p) && out.money.concat(out.letters).every(q => Math.hypot(q.x - p[0], q.y - p[1]) > 70)) break; } out.money.push({ id: 'A' + i, x: p[0], y: p[1], k: 'money', v: 2 + Math.floor(R() * 4) }); }
     d.mills.forEach((m, i) => { if (m.k === 'wind') out.views.push({ id: 'V' + i, x: m.x, y: m.y, k: 'view', name: 'El molí', what: 'mill' }); });
     d.houses.forEach((h, i) => { if (h[4] === 'church') { const pl = d.places.filter(p => p.k === 'town').sort((a, b) => Math.hypot(a.x - h[0], a.y - h[1]) - Math.hypot(b.x - h[0], b.y - h[1]))[0];
-      if (pl && Math.hypot(pl.x - h[0], pl.y - h[1]) < 70) out.views.push({ id: 'C' + i, x: h[0], y: h[1], k: 'view', name: 'El campanar de ' + tr(pl.name), what: 'church' }); } });
+      if (pl && Math.hypot(pl.x - h[0], pl.y - h[1]) < 70) out.views.push({ id: 'C' + i, x: h[0], y: h[1], k: 'view', name: tr(/^[aeiouàèéíòóúh]/i.test(tr(pl.name)) ? 'El campanar d\'{town}' : 'El campanar de {town}').replace('{town}', tr(pl.name)), what: 'church' }); } });
     d.camps.forEach((c, i) => out.shops.push({ id: 'S' + i, x: c.x, y: c.y, k: 'shop' }));
     return THINGS = out;
   }
@@ -238,12 +240,12 @@
   // ---------- the order of the day ----------
   function orderCard(then) {
     const id = active();
-    if (!id) { openCard('<small class="k">' + tr('Fi del capítol I') + '</small><h3>' + tr('La campanya del 1794 continua') + '</h3><p>' + tr('El 9e ha passat el Sambre. El capítol II encara s\'està escrivint: mentrestant, el país és teu.') + '</p><div class="row"><button class="btn-main" data-a="close">' + tr('Continuar') + '</button></div>', false, then); return; }
+    if (!id) { openCard('<small class="k">' + tr('Fi del capítol I') + '</small><h3>' + tr('La campanya del 1794 continua') + '</h3><p>' + tr('El 9e ha passat el Sambre. El capítol II encara no és a punt. Mentrestant, pots recórrer el país com vulguis.') + '</p><div class="row"><button class="btn-main" data-a="close">' + tr('Continuar') + '</button></div>', false, then); return; }
     const m = meta(id), [sig, txt] = ORDERS[id] || ['', ''];
     W.seenOrder = id; save();
     const sp = SIGPIC[id] ? '<img src="img/people/' + SIGPIC[id] + '.webp" alt="" style="float:right;width:110px;height:110px;border-radius:50%;object-fit:cover;object-position:50% 25%;margin:0 0 8px 14px;border:2px solid var(--ge,#c9a45a)">' : '';
     openCard('<small class="k">' + tr('Ordre del dia') + ' · ' + tr(m.d) + '</small><h3>' + tr(m.t) + '</h3>' + sp + '<p>' + tr(txt) + '</p><p class="sig">' + tr(sig) + '</p>' +
-      '<div class="eff">★ ' + tr('Destinació') + ': <b>' + tr(m.p) + '</b> · ' + tr('missió') + ' ' + m.n + ' ' + tr('del capítol I') + '. ' + tr('L\'estrella vermella de la brúixola i del mapa (M) hi porta.') + '</div>' +
+      '<div class="eff">★ ' + tr('Destinació') + ': <b>' + tr(m.p) + '</b> · ' + tr('missió') + ' ' + m.n + ' ' + tr('del capítol I') + '. ' + tr('Segueix l\'estrella vermella de la brúixola o del mapa (M).') + '</div>' +
       '<div class="row"><button class="btn-main" data-a="close">' + tr('A les ordres') + '</button></div>', true, then);
     SFX.chime && SFX.chime();
   }
@@ -254,7 +256,7 @@
     const m = meta(id), S = W.stats, again = done(id);
     const eff = [];
     if (!feat('stats')) { /* the company's state is still asleep: it does not tell in the mission yet */ }
-    else if (S.fat > 60) eff.push(tr('La companyia arriba cansada: menys energia per marxar i carregar.'));
+    else if (S.fat > 60) eff.push(tr('La companyia arriba cansada: marxarà i carregarà més a poc a poc.'));
     else if (S.fat < 20) eff.push(tr('Els homes arriben descansats.'));
     if (feat('stats') && S.sab < 25) eff.push(tr('Les sabates estan rebentades: els homes es cansen abans.'));
     if (feat('stats') && S.mor >= 75) eff.push(tr('La moral és alta: les files aguanten millor.'));
@@ -280,7 +282,7 @@
   ];
   function shopCard() {
     const S = W.stats;
-    openCard('<small class="k">' + tr('La cantinera') + '</small><h3>' + tr('La Mère Rigaud') + '</h3><p>' + tr('«Pa tou, aiguardent de Lille i sabates de Namur, chasseurs! Es paga en sous, no en assignats… bé, en assignats també, al doble.»') + '</p>' +
+    openCard('<small class="k">' + tr('La cantinera') + '</small><h3>' + tr('La Mère Rigaud') + '</h3><p>' + tr('«Pa tou, aiguardent de Lille, sabates de Namur! Pagueu en sous, chasseurs. Assignats també, però al doble.»') + '</p>' +
       '<div class="shop">' + WARES.map(([k, n, p]) => '<span>' + tr(n) + '</span><em>' + p + ' sous</em><button class="btn-sec" data-a="buy" data-v="' + k + '"' + (S.sous < p ? ' disabled' : '') + '>' + tr('Comprar') + '</button>').join('') +
       (W.buttons ? '<span>' + tr('Vendre els botons de l\'enemic') + ' (' + W.buttons + ')</span><em>+' + W.buttons * 2 + ' sous</em><button class="btn-sec" data-a="sell">' + tr('Vendre') + '</button>' : '') + '</div>' +
       '<div class="eff">' + tr('A la bossa') + ': <b>' + S.sous + ' sous</b> · ' + tr('pa') + ' ' + S.pa + ' · ' + tr('pedres') + ' ' + S.ped + '</div><div class="row"><button class="btn-main" data-a="close">' + tr('Adéu, Mère Rigaud') + '</button></div>');
@@ -316,52 +318,52 @@
   // marked awake when the talk opens; the notice names the new keys and buttons when it closes.
   const WHO = {
     b: () => window.DLG ? DLG.BIBERON : { name: 'Biberon', role: 'chasseur del 9e', img: 'img/av/lp/biberon.webp' },
-    l: () => ({ name: 'Lefon', role: 'chasseur de corvea', img: 'img/av/lp/lefon.webp' }),
+    l: () => ({ name: 'Lefon', role: 'chasseur del 9e', img: 'img/av/lp/lefon.webp' }),
     s: () => ({ name: 'Louis Barrière', role: 'sergent-major', img: 'img/av/lp/louis.webp' }),
     c: () => ({ name: 'La Mère Rigaud', role: 'cantinera del batalló', svg: window.JOURNAL ? JOURNAL.portrait('keeper', true, 2) : '' })
   };
   // the notice: [drawn kind (icons.js) or journal.js icon, label, where]
   const FEAT_UI = {
-    road: [['map', 'Mapa', 'M'], ['diary', 'Diari d\'ordres', 'L']],
-    camp: [['camp', 'Acampar', 'K']], cantiniere: [['cantiniere', 'La cantinera', 'als camps']],
-    shops: [['cobbler', 'Botigues', 'a les viles']], stores: [['stores', 'Magatzem', 'I']],
-    errands: [['errand', 'Encàrrecs', 'al diari (L)']], items: [['pickup', 'Coses pel camí', 'al magatzem (I)']],
+    road: [['map', 'Mapa', 'M'], ['diary', 'Diari', 'L']],
+    camp: [['camp', 'Acampar', 'K']], cantiniere: [['cantiniere', 'La cantinera', 'als camps: Halte i E']],
+    shops: [['cobbler', 'Botigues', 'a les viles: Halte i E']], stores: [['stores', 'Magatzem', 'I']],
+    errands: [['errand', 'Encàrrecs', 'qui porta ❗: Halte i E · al diari (L)']], items: [['pickup', 'Coses pel camí', 'al magatzem (I)']],
     views: [['mill', 'Miradors', 'Halte i E']], travel: [['waypoint', 'Anar-hi directament', 'al mapa (M)']],
-    hunting: [['hunt', 'Caça', 'Halte i E']], company: [['company', 'Companyia', 'P']], stats: [['order', 'Estat de la companyia', 'a dalt']],
+    hunting: [['hunt', 'Caça', 'Halte i E']], company: [['company', 'Companyia', 'P']], stats: [['order', 'Estat de la companyia', 'a dalt, a l\'esquerra']],
     letters: [['finds', 'Troballes', 'O'], ['letter', 'Cartes dels homes', 'pel camí']]
   };
   // the words: a list of [speaker, text]; ctx gives what was met (a town, a shop, a giver, a beast)
   const INTRO = {
-    road: () => [['bs', 'Ja hi som, capità. De Longwy hem baixat per la Meuse fins a Givet, i de Givet fins aquí, al camp del batalló. Philippeville és a tocar, cap a l\'oest.'],
-      ['b', 'Això ja no és el dipòsit: és el país de debò. El camí el tries tu. La brúixola, el minimapa i el mapa (M) et diuen on és cada cosa.'],
-      ['ba', 'Les ordres arriben amb el correu, i les apuntem al diari (L) amb els seus passos. Mira: ja el tenim aquí.']],
+    road: () => [['bs', 'Ja hi som, chasseur. De Longwy hem baixat pel Mosa fins a Givet, i d\'allà fins al camp del batalló. Philippeville és aquí a prop, cap a l\'oest.'],
+      ['b', 'Això ja no és el dipòsit. Ara som de campanya, i el camí l\'escollim nosaltres. Per orientar-nos tenim la brúixola i el mapa.'],
+      ['ba', 'Les ordres ens les porta el correu, i les apuntem al diari. Mira, ja arriba.']],
     camp: (x, names) => {
       const h = ((W.hour % 24) + 24) % 24, late = h >= 17 || h < 5, L = [];
-      L.push(['b', late ? 'Es fa tard, capità, i els homes porten moltes hores de marxa. Quan vulguis, fem Halte i acampem: prem K, o el botó de la tenda.' : 'Els homes estan cansats, capità. Quan vulguis, fem Halte i acampem: prem K, o el botó de la tenda.']);
-      L.push(['bs', 'Plantaran les tendes, encendran els focs i dormiran fins a l\'alba. Dins d\'una vila, ens allotgem sota teulada.']);
-      if (names.includes('cantiniere')) L.push(['c', 'I jo vaig on va el batalló, chasseurs! A cada camp de l\'exèrcit hi tinc la parada: pa, aiguardent, tabac, sabates i pedres de foguer. I us compro els botons de l\'enemic.']);
+      L.push(['b', late ? 'Es fa tard, i els homes porten moltes hores caminant. Podríem aturar-nos aquí i acampar.' : 'Els homes estan cansats. Podríem aturar-nos aquí i acampar.']);
+      L.push(['bs', 'Plantarem les tendes, farem foc i dormirem fins a l\'alba. Si som dins d\'una vila, dormim sota teulada.']);
+      if (names.includes('cantiniere')) L.push(['c', 'On va el batalló, hi vaig jo, chasseurs! Tinc parada a cada camp de l\'exèrcit: pa, aiguardent, tabac, sabates i pedres de foguer. I si recolliu botons de l\'enemic, us els compro.']);
       return L;
     },
-    cantiniere: () => [['c', 'Chasseurs del 9e! Sóc la Mère Rigaud, la cantinera. A cada camp de l\'exèrcit hi trobareu la meva parada: pa, aiguardent, tabac, sabates i pedres de foguer.'],
-      ['b', 'Fes Halte davant de la parada i prem E per comprar. Paga en sous, capità: els assignats, ella els compta a la meitat.']],
-    shops: x => [['ba', () => (x.town ? tr(x.town) + '! ' : '') + tr('A les viles de mercat hi ha botigues: el sabater, el forner, el sastre, l\'armer, la taverna, el cirurgià. Cadascuna penja el seu rètol al carrer.')],
-      ...(x.keeper ? [['k', x.hi || 'Endavant, soldats! Aquí trobareu el que us cal, i a bon preu… per ser temps de guerra.']] : []),
-      ['b', 'Fes Halte davant d\'una botiga i prem E, o clica-la. El que compris va al magatzem de la companyia (I): pa, sabates, pedres i tot el que portem a les motxilles.']],
-    errands: x => [['p', x.mil ? 'Chasseurs, un moment! El servei us necessita.' : 'Soldats! Soldats, un moment, per l\'amor de Déu…'],
-      ['b', 'Capità, aquesta gent ens vol demanar un favor. Als pobles tenen problemes, i nosaltres tenim cames i braços. Qui en té un porta el senyal de l\'encàrrec sobre el cap.'],
-      ['ba', 'Són encàrrecs, no ordres: si els acceptes, van al diari (L) amb els passos, i et paguen en pa, en moral o en sous. Fes Halte al seu costat i prem E per parlar-hi.']],
-    items: () => [['l', 'Capità, mireu allà, a la vora del camí! Algú hi ha perdut alguna cosa… o el bosc ens fa un regal.'],
-      ['b', 'Quan la columna hi passa a tocar, els homes ho recullen sense aturar-se: bolets, ous, llenya, i el que la gent perd pels camins.'],
-      ['bs', 'Tot va a les motxilles, i ho tens al magatzem (I): cada cosa diu què és i per a què serveix. El que no et calgui, ho pots vendre a les botigues.']],
-    views: x => [['ba', x.what === 'church' ? 'Veus aquell campanar? Des de dalt es veu tot el país. Fes Halte al peu i prem E: hi pujarem a mirar.' : 'Veus aquell molí? Des de dalt es veu tot el país. Fes Halte al peu i prem E: hi pujarem a mirar.'],
-      ['b', 'El que es veu des de dalt queda dibuixat al mapa (M). I a un lloc que el 9e ja ha vist, des del mapa hi podem anar directament: passen les hores, però no cal que hi marxis tu.']],
-    hunting: x => [['l', () => tr('Capità, caça!') + (x.beast ? ' ' + tr(x.beast) + '.' : '') + ' ' + tr('Deixeu-me anar amb un company: abans de vespres hi haurà carn a l\'olla.')],
-      ['b', 'En Lefon diu que ha caçat tota la vida. Fes Halte i prem E sobre la bèstia: «Enviar caçadors». Dos homes surten de la columna i tiren un sol tret.'],
-      ['b', 'Carn, pells i plomes van al magatzem, i el sastre i el sabater en fan roba i sabates. Però prop dels pobles, a la gent no li agraden els trets.']],
-    company: () => [['s', 'Capità, amb el vostre permís. Després del foc cal passar revista: vint homes, i cadascun amb les seves sabates, la seva pedra i les seves ferides.'],
-      ['s', 'A la Companyia (P) ho teniu tot: qui està cansat, qui va descalç, qui ha d\'anar al cirurgià, qui fa guàrdia. I a dalt, l\'estat de la companyia: fatiga, moral, pa, sabates i pedres.'],
-      ['bs', 'I els homes escriuen a casa, capità. Pels camins hi ha cartes perdudes, i als camps de batalla, trofeus: tot va a les Troballes (O), amb les històries i els miradors.'],
-      ['b', 'I recorda que l\'estat de la companyia compta a les missions: uns homes descansats i ben calçats aguanten més.']]
+    cantiniere: () => [['c', 'Chasseurs del 9e! Sóc la Mère Rigaud, la cantinera. Em trobareu a cada camp de l\'exèrcit, amb pa, aiguardent, tabac, sabates i pedres de foguer.'],
+      ['b', 'Li paguem en sous. Els assignats només ens els compta a la meitat.']],
+    shops: x => [['ba', () => (x.town ? tr(x.town) + '! ' : '') + tr('Les viles de mercat tenen botigues: sabater, forner, sastre, armer, taverna i cirurgià. Les coneixeràs pel rètol.')],
+      ...(x.keeper ? [['k', x.hi || 'Passeu, soldats, passeu! Aquí trobareu el que us cal, i a bon preu, amb la guerra com va.']] : []),
+      ['b', 'El que comprem a les botigues va al magatzem de la companyia.']],
+    errands: x => [['p', x.mil ? 'Chasseurs, un moment! Tinc una feina del servei per a vosaltres.' : 'Soldats! Soldats, un moment, per l\'amor de Déu…'],
+      ['b', 'Ens volen demanar un favor. Pel camí sempre hi ha algú que necessita un cop de mà.'],
+      ['ba', 'No són ordres: només els fem si volem. La gent ens ho paga amb pa o amb sous, i als homes els puja la moral.']],
+    items: () => [['l', 'Ei, mira allà, a la vora del camí! Algú hi ha perdut alguna cosa.'],
+      ['b', 'Si la columna hi passa a tocar, els homes ho recullen sense aturar-se: bolets, ous, llenya o el que algú hagi perdut.'],
+      ['bs', 'Tot va a les motxilles i al magatzem de la companyia. El que no ens calgui, ho podem vendre a les botigues.']],
+    views: x => [['ba', x.what === 'church' ? 'Veus aquell campanar? Des de dalt es veu tot el voltant. Hi pugem?' : 'Veus aquell molí? Des de dalt es veu tot el voltant. Hi pugem?'],
+      ['b', 'Tot el que veiem des de dalt queda al mapa. I als llocs que ja hem vist, hi podem anar directament: les hores passen igual, però no cal fer tot el camí a peu.']],
+    hunting: x => [['l', () => tr('Mira, caça!') + (x.beast ? ' ' + tr(x.beast) + '.' : '') + ' ' + tr('Hi vaig amb un company? Aquesta nit tindríem carn a l\'olla.')],
+      ['b', 'En Lefon ha caçat tota la vida. Si el deixem anar, s\'hi acosta amb un company i l\'abat d\'un sol tret.'],
+      ['b', 'La carn, les pells i les plomes van al magatzem, i amb les pells el sastre i el sabater fan roba i sabates. Però prop dels pobles, compte: a la gent no li agraden els trets.']],
+    company: () => [['s', 'Després d\'un combat, passo revista. Som vint homes, i de cadascun vull saber com té les sabates, la pedra i les ferides.'],
+      ['s', 'Qui està cansat, qui va mal calçat, qui ha d\'anar al cirurgià: tot ho apunto a la llista de la companyia.'],
+      ['bs', 'Els homes escriuen a casa, i de vegades perden les cartes pel camí. Als camps de batalla també hi queden coses de l\'enemic. Tot el que trobem, ho guardem.'],
+      ['b', 'I compte, que l\'estat de la companyia es nota a les missions. Uns homes descansats i ben calçats aguanten més.']]
   };
   const INTRO_OF = n => n.includes('road') ? 'road' : n.includes('company') ? 'company' : n.includes('camp') ? 'camp' : n[0];
   const WAKEQ = [], GAP = 25;
@@ -478,9 +480,9 @@
     S.fat = clamp(S.fat, 0, 100); S.sab = clamp(S.sab, 0, 100); S.mor = clamp(S.mor, 0, 100);
     if (window.COMPANY) COMPANY.tick(dt);                                      // phase 4: the men share out these changes (company.js)
     if (S.fat > 85 && ST().fast) { ST().fast = false; }
-    if (S.fat > 85 && !tiredSaid) { tiredSaid = true; IL().sayNow('biberon', 'Els homes no poden més, chasseur. Fes Halte – Repos (S i després R), o acampa (K).', 7000); }
+    if (S.fat > 85 && !tiredSaid) { tiredSaid = true; bsay('biberon', 'Els homes no poden més. Hem de descansar.', 7000, 'Fes <b>Halte</b> (Espai) i <b>Repos</b> (R), o acampa (K).'); }
     if (S.fat < 60) tiredSaid = false;
-    if (S.pa <= 0 && !hungrySaid) { hungrySaid = true; IL().sayNow('biberon', feat('cantiniere') || feat('shops') ? 'No ens queda pa. La cantinera dels camps en ven; si no, la moral caurà.' : 'No ens queda pa, capità. Els homes aguantaran, però la moral caurà.', 7000); }
+    if (S.pa <= 0 && !hungrySaid) { hungrySaid = true; IL().sayNow('biberon', feat('cantiniere') || feat('shops') ? 'S\'ha acabat el pa. La cantinera i els forners en venen. Si no en comprem, la moral baixarà.' : 'S\'ha acabat el pa. Els homes aguantaran, però la moral baixarà.', 7000); }
     if (S.pa > 0) hungrySaid = false;
     // the fog, the found histories
     reveal(h[0], h[1], 70);
@@ -496,7 +498,7 @@
       const id = near.id, act = id === active();
       if (!act && !done(id) && !lockSaid[id]) {
         lockSaid[id] = true; const m = meta(id), a = active(), am = a ? meta(a) : null;
-        IL().sayNow('biberon_assenyala', tr('Aquí no hi tenim res a fer… encara.') + ' ' + tr(m.p) + ', ' + tr('missió') + ' ' + m.n + '. ' + (am ? tr('Les ordres diuen') + ': ' + tr(am.p) + '.' : ''), 7000);
+        bsay('biberon_assenyala', tr('Aquí encara no hi tenim res a fer.') + (am ? ' ' + tr('Les ordres ens porten a') + ' ' + tr(am.p) + '.' : ''), 7000, tr(m.p) + ': ' + tr('missió') + ' ' + m.n + ' ' + tr('del capítol I') + '.');
       }
       if (act && halted && near.d < 14 && !W._asked) { W._asked = true; missionCard(id); }
     }
@@ -504,7 +506,7 @@
     // night
     const hr = W.hour % 24;
     // (phase 4: not while the bivouac stands, bivouac.js)
-    if (feat('camp') && (hr > 21.5 || hr < 5) && ST().t - sayT > 120 && !(window.BIVOUAC && BIVOUAC.active()) && !(window.PODCAST && PODCAST.speaking())) { sayT = ST().t; IL().sayNow('biberon', 'Ja és fosc. Quan vulguis, fem Halte i acampem (K): els homes descansen fins a l\'alba.', 7000); }
+    if (feat('camp') && (hr > 21.5 || hr < 5) && ST().t - sayT > 120 && !(window.BIVOUAC && BIVOUAC.active()) && !(window.PODCAST && PODCAST.speaking())) { sayT = ST().t; bsay('biberon', 'Ja és fosc. Si acampem, els homes descansaran fins a l\'alba.', 7000, 'Per acampar: <b>Halte</b> (Espai) i K.'); }
     triggers(dt, h); wakeTick(dt);
     saveT += dt; if (saveT > 5) { saveT = 0; savePos(); }
     hudSync();
@@ -513,7 +515,7 @@
     const [man, to, txt] = LETTERS[L.i];
     SFX.chime && SFX.chime();
     openCard('<small class="k">' + tr('Una carta trobada al camí') + ' · ' + (Object.keys(W.items).filter(k => k[0] === 'L').length) + ' / ' + LETTERS.length + '</small><h3>' + tr(to) + '</h3><p>' + tr(txt) + '</p><p class="sig">' + MEN[man] + '</p>' +
-      '<div class="eff">' + tr('La tornaràs al seu amo. La moral de la companyia puja.') + '</div><div class="row"><button class="btn-main" data-a="close">' + tr('Desar-la') + '</button></div>', true);
+      '<div class="eff">' + tr('La tornaràs a qui l\'ha escrita. La moral de la companyia puja.') + '</div><div class="row"><button class="btn-main" data-a="close">' + tr('Desar-la') + '</button></div>', true);
     W.stats.mor = Math.min(100, W.stats.mor + 4);
   }
 
@@ -525,7 +527,7 @@
   function act() {
     if (ACT_AT && performance.now() - ACT_AT.t < 12000) { const o = nearest([ACT_AT.x, ACT_AT.y]); if (o) near = o; } else ACT_AT = null;
     const c = ST().col, halted = c && c.mode === 'halt' && c.v === 0;
-    if (!near) { IL().sayNow('biberon', 'Aquí no hi ha res a fer. Busca una guàrdia, un mirador (molí o campanar), la cantinera d\'un camp, una botiga o algú amb qui parlar.', 5000); return; }
+    if (!near) { bsay('biberon', 'Aquí no hi ha res a fer.', 5000, 'Prem E davant d\'una guàrdia, un molí, un campanar, la cantinera, una botiga o algú amb qui parlar.'); return; }
     if (!halted) { haltThen(act); return; }                                   // the column halts by itself (owner, 4 December 2026)
     ACT_AT = null;
     if (near.k === 'post') { const id = near.id; if (id === active() || done(id)) missionCard(id); else IL().sayNow('biberon', 'Aquí encara no hi tenim res a fer.', 4000); }
@@ -598,19 +600,19 @@
     rf = requestAnimationFrame(step);
     vistaEnd = () => {
       if (!VISTA.on) return; VISTA.on = false; VISTA.cam = null; cancelAnimationFrame(rf); paused = false; vistaEl.classList.remove('on'); save();
-      say(PICTO.svg('mill', 18) + ' <b>' + tr(v.name) + '</b> · ' + (first ? tr('el mapa del voltant s\'ha dibuixat; ara hi pots viatjar des del mapa (M)') : tr('ja hi havíem pujat')) + (newN ? ' · ' + newN + ' ' + tr('llocs nous') : ''), 5500);
+      say(PICTO.svg('mill', 18) + ' <b>' + tr(v.name) + '</b> · ' + (first ? tr('el voltant ja és al mapa (M), i ara hi pots anar directament') : tr('ja hi havíem pujat')) + (newN ? ' · ' + newN + ' ' + tr('llocs nous') : ''), 5500);
     };
   }
   addEventListener('keydown', e => { if (VISTA.on) { e.preventDefault(); e.stopImmediatePropagation(); vistaEnd(); } }, true);
   addEventListener('pointerdown', e => { if (VISTA.on) { e.preventDefault(); e.stopImmediatePropagation(); vistaEnd(); } }, true);
   function camp() {
-    if (!feat('camp')) { IL().sayNow('biberon', 'Encara és d\'hora per acampar, capità: aprofitem la llum i marxem.', 4000); return; }
+    if (!feat('camp')) { IL().sayNow('biberon', 'Encara és d\'hora per acampar. Aprofitem la llum i caminem una mica més.', 4000); return; }
     if (window.BIVOUAC && BIVOUAC.active()) { IL().sayNow('biberon', 'Ja som acampats, chasseur.', 3000); return; }
-    const c = ST().col; if (!(c && c.mode === 'halt' && c.v === 0)) { IL().sayNow('biberon', 'Per acampar, primer Halte (Espai).', 3500); return; }
+    const c = ST().col; if (!(c && c.mode === 'halt' && c.v === 0)) { bsay('biberon', 'Per acampar, primer ens hem d\'aturar.', 3500, 'Fes <b>Halte</b> (Espai) i després K.'); return; }
     const t = head(), S = W.stats;
     const town = D().places.some(p => p.k === 'town' && Math.hypot(p.x - t[0], p.y - t[1]) < p.r + 40) || things().shops.some(s => Math.hypot(s.x - t[0], s.y - t[1]) < 60);
     // a bundle of firewood from the knapsacks (items.js): a good fire, the men rest better
-    if (!town && window.ITEMS && ITEMS.take('firewood', 1)) { S.mor = clamp(S.mor + 3, 0, 100); S.fat = clamp(S.fat - 8, 0, 100); setTimeout(() => IL().sayNow('biberon_somriu', 'Amb la llenya que hem recollit, un bon foc: els homes dormiran calents.', 5000), 2500); }
+    if (!town && window.ITEMS && ITEMS.take('firewood', 1)) { S.mor = clamp(S.mor + 3, 0, 100); S.fat = clamp(S.fat - 8, 0, 100); setTimeout(() => IL().sayNow('biberon_somriu', 'Amb la llenya que vam recollir farem un bon foc. Els homes dormiran calents.', 5000), 2500); }
     if (!town && window.BIVOUAC && BIVOUAC.start()) return;                   // phase 4: the bivouac built in front of the player (bivouac.js)
     fade.textContent = tr(town ? 'La companyia s\'allotja i dorm sota teulada…' : 'La companyia acampa al ras…'); fade.classList.add('on');
     setTimeout(() => {
@@ -618,7 +620,7 @@
       if (window.COMPANY) COMPANY.rest({ town }); else { S.fat = town ? 0 : 15; S.mor = clamp(S.mor + (town ? 6 : 2), 0, 100); }   // phase 4: each man rests (company.js)
       if (S.pa > 0) S.pa--; else S.mor = clamp(S.mor - 6, 0, 100);
       save(); fade.classList.remove('on');
-      IL().sayNow('biberon_somriu', town ? 'Bon dia, chasseur! Un llit de palla i un sostre: els homes estan com nous.' : 'Bon dia. Fred, però descansats.', 6000);
+      IL().sayNow('biberon_somriu', town ? 'Bon dia, chasseur! Amb un sostre i palla per dormir, els homes estan com nous.' : 'Bon dia. Hem passat fred, però hem descansat.', 6000);
     }, 1600);
   }
 
@@ -676,12 +678,12 @@
     for (const q of d.pois) if (seenAt(q.x, q.y)) ico(q.x, q.y, '◆', '', 14, '', { name: W.found[q.id] ? tr('Una història escoltada') : tr('Una història d\'en Biberon'), d: W.found[q.id] ? tr('Ja la vas escoltar. És a les Troballes (O).') : tr('Passa-hi a prop i en Biberon l\'explicarà.'), dim: !!W.found[q.id] });
     const T = things();
     if (feat('views')) for (const v of T.views) ico(v.x, v.y, W.views[v.id] ? '👁' : '?', '', W.views[v.id] ? 17 : 15, '', { name: tr(v.name), d: W.views[v.id] ? tr('Mirador: ja hi has pujat. Des de dalt es veu tot el voltant.') : tr('Mirador per descobrir: puja-hi (E) i el mapa del voltant es dibuixarà.') });
-    if (feat('cantiniere')) for (const s of T.shops) if (seenAt(s.x, s.y)) ico(s.x, s.y, '⛺', '', 15, '', { name: tr('La cantinera'), d: tr('Ven pa, aiguardent, tabac i sabates; compra els botons de l\'enemic.') });
+    if (feat('cantiniere')) for (const s of T.shops) if (seenAt(s.x, s.y)) ico(s.x, s.y, '⛺', '', 15, '', { name: tr('La cantinera'), d: tr('Ven pa, aiguardent, tabac, sabates i pedres. Compra els botons de l\'enemic.') });
     if (feat('letters')) for (const L of T.letters) if (W.items[L.id]) ico(L.x, L.y, '✉', '', 13, '', { name: tr('Una carta trobada'), d: tr('És a les Troballes (O).') });
     for (const P of live()) if (P.map) P.map(ico, seenAt);
     const a = active();
     for (const p of d.posts) { const m = meta(p.mission); ico(p.x, p.y, p.mission === a ? '★' : done(p.mission) ? '✓' : '⚔', '', p.mission === a ? 26 : 18, p.mission === a || done(p.mission) ? tr(m.p) : '',
-      { name: tr(m.p), d: (p.mission === a ? tr('Les ordres: hi has d\'anar ara.') : done(p.mission) ? tr('Missió guanyada.') : tr('Missió per venir: encara no.')) + ' ' + tr('Missió') + ' ' + m.n + ' · ' + tr(m.t) }); }
+      { name: tr(m.p), d: (p.mission === a ? tr('L\'ordre del dia: cal anar-hi ara.') : done(p.mission) ? tr('Missió guanyada.') : tr('Missió per venir: encara no.')) + ' ' + tr('Missió') + ' ' + m.n + ' · ' + tr(m.t) }); }
     // the waypoint and the route to it, a dotted line along the roads
     if (WP.on && WP.R) {
       g.save(); g.setLineDash([7 / MV.s, 6 / MV.s]); g.lineCap = 'round'; g.lineJoin = 'round';
@@ -804,13 +806,14 @@
     tod: () => ((W.hour % 24) + 24) % 24,
     hint() {
       const a = active(), p = a && postOf(a), t = head(), c = ST().col;
+      if (window.BIVOUAC && BIVOUAC.active()) return BIVOUAC.state && BIVOUAC.state.ph === 'night' ? tr('Els homes dormen fins a l\'alba.') : tr('Prem <b>W</b> per aixecar el camp i marxar.');
       if (near && near.k === 'post' && near.id === a) return tr('Fes <b>Halte</b> (Espai) davant de la guàrdia per començar la missió.');
       if (near && near.k === 'view') return tr('Un mirador: fes <b>Halte</b> i prem <b>E</b> per pujar-hi.');
       if (near && near.k === 'shop') return tr('La cantinera: fes <b>Halte</b> i prem <b>E</b>.');
       if (near && near.prov && near.prov.hint) return near.prov.hint(near);
-      if (WP.on && WP.walk) return tr('De marxa cap a') + ' <b>' + tr(WP.name) + '</b>: ' + Math.round(Math.hypot(WP.x - t[0], WP.y - t[1]) / 10) * 10 + ' m · ' + tr('A, D o Espai per prendre el comandament');
-      if (c && c.mode === 'halt') return tr('Marxa amb <b>W</b> · gira amb <b>A</b> i <b>D</b> · alto amb <b>Espai</b> · mapa <b>M</b> · clica on vulguis per anar-hi.');
-      return p ? '★ ' + tr(meta(a).p) + ': <b>' + Math.round(Math.hypot(p.x - t[0], p.y - t[1])) + ' m</b>' + (ST().fast ? ' · ' + tr('marxa ràpida ×3') : '') : tr('El país és teu.');
+      if (WP.on && WP.walk) return tr('De marxa cap a') + ' <b>' + tr(WP.name) + '</b>: ' + Math.round(Math.hypot(WP.x - t[0], WP.y - t[1]) / 10) * 10 + ' m · ' + tr('A, D o Espai per triar el camí');
+      if (c && c.mode === 'halt') return tr('Marxa amb <b>W</b> · gira amb <b>A</b> i <b>D</b> · Halte amb <b>Espai</b> · mapa <b>M</b> · clica on vulguis per anar-hi.');
+      return p ? '★ ' + tr(meta(a).p) + ': <b>' + Math.round(Math.hypot(p.x - t[0], p.y - t[1])) + ' m</b>' + (ST().fast ? ' · ' + tr('marxa ràpida ×3') : '') : tr('Cap ordre de moment: pots anar on vulguis.');
     },
     marks() {
       const out = [], d = D(), a = active(), T = things();
@@ -846,7 +849,7 @@
     // A, D or Space (interlude.js asks on every press) take the column back from a walk to the waypoint at once, as in
     // the depot; the waypoint stays on the map
     over(ctx, M) { if (WP.on && window.MARK3D) MARK3D.ring(ctx, M, WP.x, WP.y, 3, 'go', { on: WP.walk }); },   // the waypoint on the ground
-    takeBack() { if (!WP.walk) return; WP.walk = false; WP.about = false; WP.mine = false; IL().sayNow('biberon', 'La columna és teva, chasseur.', 2200); },
+    takeBack() { if (!WP.walk) return; WP.walk = false; WP.about = false; WP.mine = false; IL().sayNow('biberon', 'D\'acord, anem pel nostre compte.', 2200); },
     village() { W.stats.mor = Math.min(100, W.stats.mor + 1); }   // out of the village (the column takes the ordered pace again: interlude.js, paceFiles)
   };
 
@@ -955,7 +958,7 @@
   function setWaypoint(x, y, name, o = {}) {
     WP.on = true; WP.x = x; WP.y = y; WP.name = name || tr('La fita'); WP.kind = o.kind || 'waypoint'; WP.then = !!o.then;
     WP.R = route(head(), [x, y]); WP.i = 0; WP.stuck = 0; WP.tries = 0; WP.about = false; WP.abouts = 0; WP.aboutAt = null; WP.walk = o.walk !== false; WP.t0 = performance.now();
-    if (WP.R.blind && WP.walk) { WP.walk = false; IL().sayNow('biberon_assenyala', 'No veig cap camí fins allà, chasseur: hi ha aigua, tanques o cases pel mig. Tria un altre lloc, o porta-hi la columna tu (A, D).', 6000); }
+    if (WP.R.blind && WP.walk) { WP.walk = false; bsay('biberon_assenyala', 'No veig com arribar-hi: hi ha aigua, tanques o cases pel mig.', 6000, 'Tria un altre lloc al mapa (M), o gira amb A i D.'); }
     W.wp = { x, y, name: WP.name, kind: WP.kind }; save();
     if (WP.walk) setTimeout(() => { const c = ST().col; if (c && c.mode === 'halt' && WP.walk) { WP.t0 = performance.now(); IL().order('march'); } }, 60);   // after the map closes
     if (map.classList.contains('show')) mapDraw();
@@ -970,7 +973,7 @@
     // when the head is stuck (the files close before a narrow street and open after it by themselves: interlude.js)
     return PATHF.follow(WP, hd, h, { col: c, code: ST().code, noWay: ST().noWay, order: k => IL().order(k), openAbout: () => IL().openAbout(), head,
       route: from => route(from, [WP.x, WP.y]), arriveR: WP.then ? 12 : 7, arrive,
-      stuckSay: () => IL().sayNow('biberon_assenyala', 'Per aquí no podem passar, chasseur. Gira amb A o D, o tria un altre camí al mapa (M).', 6000) });
+      stuckSay: () => bsay('biberon_assenyala', 'Per aquí no podem passar, chasseur.', 6000, 'Gira amb A o D, o tria un altre camí al mapa (M).') });
   }
   const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
   function arrive() {

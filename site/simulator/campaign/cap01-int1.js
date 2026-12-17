@@ -30,7 +30,7 @@ window.WALK_OPEN.int1 = {
   ],
   waters: [{ sine: { x: 214, amp: 5, per: 23, ph: 1 }, width: 5, bridges: [[213.2, 118.2]], fords: [[212, 59]] }],   // the brook: x = x + amp·sin(y / per + ph)
   dest: 'philippeville',
-  street: { pts: [[147, 122], [191, 122]], hw: 6.5, say: 'El carrer de Sautour és estret. Per un poble es passa amb les files serrades: Serrez vos rangs – Marche!' },
+  street: { pts: [[147, 122], [191, 122]], hw: 6.5, say: 'El carrer de Sautour és estret. El capità manarà «Serrez vos rangs», i hi passarem amb les files serrades.' },
   houses: [
     // Sautour, along the street
     [152, 114.5, 7, 4.5, 'house'], [160, 115, 6, 4, 'house'], [178, 113.5, 7, 4.2, 'house'], [186.5, 113, 5.5, 4, 'house'],
@@ -60,13 +60,13 @@ window.WALK_OPEN.int1 = {
   ],
   pois: [
     { id: 'abril', x: 113.5, y: 130.5, r: 8, lure: 32, at: 'creu', prop: ['calvary', 1.5, 2.5],
-      lure_t: 'Aquella creu a la cruïlla… Porta-hi la columna i t\'explico com va començar malament aquesta guerra.' },
+      lure_t: 'Aquella creu a la cruïlla… Si hi passem, t\'explico com va començar malament aquesta guerra.' },
     { id: 'oficials', x: 168, y: 115.5, r: 8, lure: 30, at: 'sautour',
-      lure_t: 'L\'església de Sautour. Passant-hi per davant t\'explicaré què ha passat amb els nostres oficials.' },
+      lure_t: 'Passem per davant de l\'església de Sautour? Et vull explicar què ha passat amb els nostres oficials.' },
     { id: 'philippeville', x: 168, y: 82, r: 12, lure: 45, at: 'mill',
-      lure_t: 'Des del turó del molí es veu Philippeville. Si hi fem un tomb, t\'explico què és aquella vila.' },
+      lure_t: 'Des del turó del molí es veu Philippeville. Si hi pugem, t\'explico la història d\'aquella vila.' },
     { id: 'chasseurs', x: 236, y: 196, r: 9, lure: 45, at: 'capella',
-      lure_t: 'Pel camí del sud hi ha una capella. Si hi passem, t\'explico qui són els chasseurs.' }
+      lure_t: 'Pel camí del sud hi ha una capella. Si hi passem, t\'explico d\'on venim els chasseurs.' }
   ],
   signs: [
     { x: 105, y: 131, to: ['neuville', 'sautour', 'philippeville', 'camp'] },
@@ -87,8 +87,8 @@ window.WALK_OPEN.int1 = {
       title: 'La guerra', when: '20 d\'abril de 1792', pose: 'biberon_assenyala',
       paras: [
         'El 20 d\'abril de 1792 França declara la guerra al «rei de Bohèmia i d\'Hongria», Francesc II d\'Àustria. A París molts creuen que serà una guerra curta.',
-        'El pla és del general Dumouriez, el ministre d\'Afers Estrangers: entrar als Països Baixos austríacs, l\'actual Bèlgica, per tres llocs alhora. De Lille cap a Tournai, de Valenciennes cap a Mons i de Givet cap a Namur.',
-        'Esperen que els belgues, que fa poc es van revoltar contra Àustria, s\'aixequin amb nosaltres. La columna de Givet és de l\'exèrcit de Lafayette, i la seva avantguarda és a Philippeville, una punta de França ficada en terra austríaca. Cap allà anem.'
+        'El pla és del general Dumouriez, que és ministre d\'Afers Estrangers: entrar als Països Baixos austríacs, que la gent ja en diu Bèlgica, per tres llocs alhora. De Lille cap a Tournai, de Valenciennes cap a Mons i de Givet cap a Namur.',
+        'A París esperen que els belgues, que fa poc es van revoltar contra Àustria, s\'aixequin amb nosaltres. La columna de Givet és de l\'exèrcit de Lafayette, i la seva avantguarda és a Philippeville, una punta de França ficada en terra austríaca. Cap allà anem.'
       ],
       map: { towns: ['Lille', 'Tournai', 'Valenciennes', 'Mons', 'Givet', 'Namur', 'Brussel·les', 'Lieja', 'Philippeville', 'Maubeuge', 'Dunkerque'], here: 'Philippeville',
         arrows: [['Lille', 'Tournai', '#1f3a78', 'Dillon'], ['Valenciennes', 'Mons', '#1f3a78', 'Biron'], ['Givet', 'Namur', '#1f3a78', 'Lafayette']],
@@ -111,7 +111,7 @@ window.WALK_OPEN.int1 = {
       paras: [
         'Molts oficials de l\'exèrcit eren nobles. Des de 1789 n\'han emigrat milers: no volen servir la Revolució, i molts s\'apleguen a Coblença, a l\'altra banda del Rin, a l\'exèrcit dels prínceps.',
         'Fa tres setmanes, set oficials nobles del 9e se\'n van anar cap als austríacs. Ara manen els que s\'han quedat, i a tot l\'exèrcit hi ha sergents que passen a oficials.',
-        'Per això tothom s\'ho mira tot: qui mana i si s\'hi pot confiar. Un batalló que confia en els seus oficials no fuig com a Lille.'
+        'Per això ara tothom s\'ho mira: qui mana i si s\'hi pot refiar. A Lille els homes no es refiaven dels seus oficials, i van fugir.'
       ],
       map: { towns: ['Philippeville', 'Namur', 'Lieja', 'Brussel·les', 'Lille', 'Maastricht'], here: 'Philippeville',
         arrows: [['Philippeville', [6.0, 50.42], '#7b4a8a', 'cap a Coblença', true]],
@@ -121,7 +121,7 @@ window.WALK_OPEN.int1 = {
       title: 'Philippeville', when: 'des del turó del molí', pose: 'biberon_assenyala',
       paras: [
         'Allà, a l\'est, les muralles de Philippeville. L\'emperador Carles V la va fer construir el 1555, quan els francesos li van prendre Mariembourg, i li va posar el nom del seu fill, Felip.',
-        'El 1659, amb la Pau dels Pirineus, va passar a França, i Vauban en va refer les muralles. És una punta de França ficada entre terres austríaques.',
+        'El 1659, amb la Pau dels Pirineus, va passar a França, i Vauban en va refer les muralles.',
         'Ara hi acampa l\'avantguarda de Lafayette, al comandament del general Gouvion. Demà, 23 de maig, 4.000 homes sortiran a buscar farratge cap a Florennes i Hemptinne, i nosaltres hi anirem.'
       ],
       map: { towns: ['Philippeville', 'Mariembourg', 'Givet', 'Dinant', 'Namur', 'Charleroi', 'Florennes', 'Walcourt', 'Maubeuge'], here: 'Philippeville',
@@ -132,7 +132,7 @@ window.WALK_OPEN.int1 = {
       title: 'Qui som: els chasseurs', when: '1788–1792', pose: 'biberon_somriu',
       paras: [
         'El 1788 el rei va crear dotze batallons de chasseurs a peu, cadascun amb el nom d\'una província. Nosaltres érem els Chasseurs des Cévennes.',
-        'El 1791 els van posar número: ara som el 9e bataillon de chasseurs. Portem casaca verda i casc de cuir, i no la casaca blanca de la infanteria de línia.',
+        'El 1791 ens van posar número: ara som el 9e bataillon de chasseurs. Portem casaca verda i casc de cuir, i no la casaca blanca de la infanteria de línia.',
         'Som infanteria lleugera: anem per davant de l\'exèrcit, ens escampem en guerrilla i tirem a cobert. Però també sabem formar en línia, com la resta.'
       ],
       list: { title: 'Els dotze batallons de 1788', mark: 8, items: ['Chasseurs royaux de Provence', 'Chasseurs royaux du Dauphiné', 'Chasseurs royaux corses', 'Chasseurs corses',

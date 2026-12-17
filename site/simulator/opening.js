@@ -424,12 +424,12 @@
   // ---------- the depot's tools, one at a time ----------
   // The walk's panel (interlude.js) in the depot shows what the lessons have taught: the march and the orders of the
   // day after lesson 1; the fast march after lesson 2; singing and asking after lesson 3; the arms after lesson 5; the
-  // voice button for lesson 9 («Ordres amb veu»). Le Jay says a word when a tool first comes.
+  // voice button for lesson 9 («Ordres amb veu»). A hint with no speaker names each tool when it first comes.
   const STAGES = [
-    { n: 2, sel: ['#intl3 [data-o="fast"]'], say: 'Per a les distàncies llargues, ara teniu la marxa ràpida: tecla T.' },
-    { n: 3, sel: ['#intl3 [data-o="sing"]'], say: 'Quan la columna marxa, els homes poden cantar: tecla C.' },
-    { n: 5, sel: ['#intl3 .grp:has([data-o="portez"])'], say: 'Ja sabeu portar l\'arma: les ordres de l\'arma (4 a 7) també serveixen de camí.' },
-    { n: 8, sel: ['#micBtn3'], say: 'La lliçó següent es fa de viva veu: el botó Veu, a sobre del minimapa, us deixa cridar les ordres.' }
+    { n: 2, sel: ['#intl3 [data-o="fast"]'], say: 'Per als trams llargs ja tens la marxa ràpida: tecla <b>T</b>.' },
+    { n: 3, sel: ['#intl3 [data-o="sing"]'], say: 'Ara la companyia ja pot cantar en marxa: tecla <b>C</b>.' },
+    { n: 5, sel: ['#intl3 .grp:has([data-o="portez"])'], say: 'Ara també pots donar les ordres de l\'arma en marxa: tecles <b>4</b> a <b>7</b>.' },
+    { n: 8, sel: ['#micBtn3'], say: 'La lliçó següent es fa de viva veu: amb el botó Veu, a sobre del minimapa, cridaràs les ordres.' }
   ];
   const RKEY = '9e_reveal_v1';
   function depotReveal() {
@@ -441,7 +441,7 @@
       for (const q of st.sel) for (const e of document.querySelectorAll(q)) e.classList.toggle('opGone', !show);
       if (on && show && said < st.n && !C.on && window.INTERLUDE && INTERLUDE.sayNow && !document.querySelector('#dCard.show')) {
         try { localStorage.setItem(RKEY, String(st.n)); } catch (e) { /* private window */ }
-        said = st.n; if (won === st.n) INTERLUDE.sayNow('assenyala', tr(st.say), 9000);
+        said = st.n; if (won === st.n) { if (window.NOTE) NOTE(tr(st.say), { ms: 9000 }); else INTERLUDE.sayNow('assenyala', tr(st.say), 9000); }   // an interface hint, not Le Jay's words
       }
     }
   }

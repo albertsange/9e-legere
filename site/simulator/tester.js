@@ -84,7 +84,7 @@
     const cancel = h('button', 'btn-sec', 'Cancel·lar'); cancel.type = 'button'; cancel.onclick = close;
     const send = h('button', 'btn-main', 'Desar l\'informe'); send.type = 'button'; send.onclick = submit;
     const row = h('div', 'row'); row.append(cancel, send);
-    card.append(h('h3', '', 'Reportar un error'), h('p', '', 'Es desa al teu compte amb el context del joc (versió, nivell, lloc, navegador i errors recents).'), ta, ctxEl, okEl, row);
+    card.append(h('h3', '', 'Informar d\'un error'), h('p', '', 'Es desa al teu compte amb el context del joc (versió, nivell, lloc, navegador i errors recents).'), ta, ctxEl, okEl, row);
     const bk = h('div', 'bk'); bk.onclick = close;
     root.append(bk, card); document.body.appendChild(root);
     root.addEventListener('keydown', e => { if (e.key === 'Escape') close(); e.stopPropagation(); });
@@ -107,7 +107,7 @@
   function sideButton() {
     const pn = document.querySelector('#side .pn'); if (!pn || document.getElementById('sideBug')) return;
     const b = h('button', 'sb tst'); b.id = 'sideBug'; b.type = 'button';
-    b.append(h('span', '', '✎'), document.createTextNode(tr('Reportar un error')));
+    b.append(h('span', '', '✎'), document.createTextNode(tr('Informar d\'un error')));
     b.onclick = open;
     const lv = document.getElementById('sideLevels'); pn.insertBefore(b, lv ? lv.nextSibling : null);
   }
@@ -147,8 +147,8 @@
     const btn = (x, f, small) => { const b = h('button', '', x); b.type = 'button'; b.onclick = f; b.style.cssText = 'margin:2px 8px 6px 0;padding:' + (small ? '2px 9px' : '5px 12px') + ';border:1px solid var(--bleu);border-radius:3px;background:var(--sheet);color:var(--bleu);font:600 ' + (small ? 12 : 13) + 'px var(--label);cursor:pointer'; return b; };
     const row = (...b) => { const d = h('div'); d.append(...b); box.append(d); return d; };
     sec('Proves');
-    p('Eines del compte de prova: començar de zero, jugar o reiniciar qualsevol nivell i reportar errors. Els canvis es desen al compte de seguida.');
-    row(btn('Començar de zero', fromZero), btn('Reportar un error', open));
+    p('Eines del compte de prova: començar de zero, jugar o reiniciar qualsevol nivell i informar d\'errors. Els canvis es desen al compte de seguida.');
+    row(btn('Començar de zero', fromZero), btn('Informar d\'un error', open));
     const PROG = g('PROG') || { levels: {} }, LEVELS = g('LEVELS') || [], CAMP = g('CAMP') || [], CP = g('CAMP_PROG') || {};
     const list = (items) => {
       const tb = h('div'); tb.style.cssText = 'display:grid;grid-template-columns:1fr auto auto auto;gap:2px 8px;align-items:center;margin:0 0 8px;font-size:14px';
@@ -159,13 +159,13 @@
       }
       box.append(tb);
     };
-    sec('Instrucció');
+    sec('Tutorial');
     list(LEVELS.map((L, i) => ({ L, i })).filter(x => !x.L.locked).map(({ L, i }) => ({ t: L.n + '. ' + tr(L.title), won: !!PROG.levels[L.n], play: () => play(i), reset: () => resetLevel(i) })));
     const miss = CAMP.filter(L => /^c1n/.test(L.id));
     if (miss.length) { sec('Capítol I'); list(miss.map(L => ({ t: tr(L.title || L.id), won: !!CP[L.id], play: () => play(L.id), reset: () => resetMission(L.id) }))); }
-    sec('Errors reportats');
+    sec('Informes d\'error');
     const l = bugs();
-    if (!l.length) p('Encara no n\'has reportat cap.');
+    if (!l.length) p('Encara no n\'has enviat cap.');
     else {
       p(l.length + ' ' + tr(l.length === 1 ? 'informe desat.' : 'informes desats.'));
       const ul = h('ul'); ul.style.cssText = 'margin:0 0 6px 18px;padding:0;font-size:14px';

@@ -175,7 +175,7 @@
     if (window.V3D_KIT.clear) { const seen = new Set(), C = [];
       for (const m of B.meshes) { const k = Math.round(m.position.x * 2) + ',' + Math.round(m.position.z * 2); if (seen.has(k)) continue; seen.add(k); C.push([m.position.x, m.position.z, 2.4]); }
       V3D_KIT.clear.add('bivouac', C); }
-    say('biberon_assenyala', 'Halte! Formez les faisceaux! Acamparem aquí, al costat del camí.', 4500);
+    say('biberon_assenyala', 'El capità ha manat formar pavellons. Acampem aquí, al costat del camí.', 4500);
     return true;
   }
   // the tents as obstacles to the men walking (only those that stand); a man's own tent is not one when he goes into it
@@ -228,7 +228,7 @@
     }
   }
   function breakRanks() {
-    say('biberon', 'Rompez vos rangs! Cada esquadra a la seva tenda, la corvea a buscar llenya i aigua, la guàrdia als seus llocs.', 6500);
+    say('biberon', 'Rompem files. Cada esquadra planta la seva tenda, la corvea va per llenya i aigua, i la guàrdia als seus llocs.', 6500);
     B.guards.forEach((q, k) => { q.job = 'guard'; go(q, [B.posts[k % B.posts.length]]); });
     B.corvee.forEach((q, k) => { q.job = 'corvee'; q.fire = fireOf(q); q.fire.corvee.push(q); const w = B.wood[k % 2], j = k >> 1; go(q, [{ x: w.x + B.f[0] * j * 1.3, y: w.y + B.f[1] * j * 1.3 }], 0); q.leg = 0; });
     for (const q of B.men) if (!q.job) { q.job = 'tent'; go(q, [corner(q.tent, q)]); }
@@ -261,7 +261,7 @@
         if (T.kp < 1 && ready && (crew.every(there) || t > 25)) {
           T.kp = Math.min(1, T.kp + dt / PITCH_S);
           if (T.kp >= 1) { crew.forEach((q, k) => { q.job = 'idle'; const p = door(T, k % 2 ? -1 : 1, k >> 1); p.h = T.door + (k % 2 ? Math.PI / 2 : -Math.PI / 2); go(q, [p]); });
-            if (B.tents.filter(o => o.row === T.row).every(o => o.kp >= 1)) say('biberon_somriu', T.row ? 'I la segona filera, plantada.' : 'La primera filera de tendes, plantada.', 3000); }
+            if (B.tents.filter(o => o.row === T.row).every(o => o.kp >= 1)) say('biberon_somriu', T.row ? 'I la segona, també.' : 'La primera fila de tendes ja és dreta.', 3000); }
         }
       }
       // the officers' tent, raised by the cadre once the first row stands
@@ -272,14 +272,14 @@
       for (const F of B.fires) {
         if (!F.lit && (F.wood > 0 || (!F.corvee.length && tentsUp))) {
           F.lit = true; F.flame.visible = true; F.fire.visible = true; F.wood_.visible = true; B.cooked = true;
-          if (!B.said.fire) { B.said.fire = true; say('biberon_somriu', 'Els focs ja cremen. La sopa bull, chasseur.', 4000); }
+          if (!B.said.fire) { B.said.fire = true; say('biberon_somriu', 'Els focs ja cremen i la sopa és a l\'olla.', 4000); }
         }
         if (!F.cook) { const T = B.tents.find(o => o.row === F.r && o.kp >= 1); const q = T && T.men.find(m => m.job === 'idle'); if (q) { F.cook = q; q.job = 'cook'; go(q, [ringSpot(F, F.corvee.length + 1, F.corvee.length + 2)]); } }
         if (F.cook && there(F.cook) && F.lit) F.pot.visible = true;
       }
       if (tentsUp && B.off.kp >= 1 && B.fires.every(F => F.lit) && B.corvee.every(q => q.leg >= 3)) {
         phase('evening'); ringAll(); for (const q of B.men) if (!B.guards.includes(q)) go(q, [q.ring]);
-        say('biberon_somriu', 'El camp és fet. Sopem al voltant del foc, i a dormir: la guàrdia vetlla els pavellons.', 6500);
+        say('biberon_somriu', 'El camp és fet. Sopem vora el foc i a dormir. La guàrdia vigila les armes.', 6500);
       }
     } else if (ph === 'evening') {
       if (t >= EVENING_S && (B.men.filter(q => !B.guards.includes(q)).every(there) || t > 30)) {
@@ -287,7 +287,7 @@
         const hr = ((W.hour % 24) + 24) % 24; B.left = hr < 6 ? 6 - hr : 30 - hr; B.rate = B.left / NIGHT_S;
         for (const q of B.men) if (!B.guards.includes(q)) go(q, [door(q.tent, q.slot % 2 ? -1 : 1), inside(q.tent, q)]);
         for (const c of B.cadre) { if (c.role === 'gd') continue; const k = B.cadre.indexOf(c); go(c, [lp(B.off, 3.4, 0), lp(B.off, -1.4 + k * 0.9, 0, B.off.door)]); }
-        say('biberon', 'Bona nit, chasseur. Els homes a les tendes; la guàrdia vetlla.', 5000);
+        say('biberon', 'Bona nit, chasseur. Fins demà.', 5000);
       }
     } else if (ph === 'night') {
       if (!B.asleep) { if (B.men.every(there) && B.cadre.every(there) || t > 15) B.asleep = true; else { view(dt); return; } }   // the night passes once the men are in the tents
@@ -301,7 +301,7 @@
         const sp = [lp(B.off, 3.2, 1.2, B.off.door + Math.PI), lp(B.off, 3.2, -1.2, B.off.door + Math.PI), lp(B.off, 3.6, 2.4, B.off.door), lp(B.off, 3.6, -2.4, B.off.door)], order = { cp: 0, t: 1, gd: 2, gi: 3 };
         B.cadre.forEach((c, k) => { if (c.role !== 'gd') go(c, [lp(B.off, 3.4, 0), sp[(order[c.role] ?? k) % 4]]); });
         const S = W.stats;
-        say('biberon_somriu', S.pa > 0 ? 'Bon dia, chasseur. Els homes han descansat. Quan vulguis marxar (W), aixecarem el camp.' : 'Bon dia, chasseur. No hi ha pa per esmorzar… Quan vulguis marxar (W), aixecarem el camp.', 8000);
+        say('biberon_somriu', S.pa > 0 ? 'Bon dia, chasseur. Els homes han descansat. Quan vulguem, aixequem el camp i marxem.' : 'Bon dia, chasseur. No hi ha pa per esmorzar. Quan vulguem, aixequem el camp i marxem.', 8000);
       }
     } else if (ph === 'dawn') {
       if (B.men.every(there) || t > 30) phase('up');
@@ -319,7 +319,7 @@
       if (B.off.kp > 0 && (B.cadre.every(there) || t > 20)) B.off.kp = Math.max(0, B.off.kp - dt / STRIKE_S);
       if (B.off.kp <= 0) for (const c of B.cadre) if (!c.back) { c.back = true; go(c, [{ x: c.x0, y: c.y0, h: c.h0 }]); }
       if (B.tents.every(o => o.kp <= 0) && B.off.kp <= 0 && B.men.every(there) && B.cadre.every(there)) {
-        phase('fallin'); say('biberon_assenyala', 'Aux faisceaux! … Rompez les faisceaux! La companyia és formada.', 4000);
+        phase('fallin'); say('biberon_assenyala', 'Armes recollides. La companyia ja és formada.', 4000);
       }
     } else if (ph === 'fallin') {
       if (t >= 1.2 && level.musket === false) { level.musket = B.musket0; for (const p of B.stacks) p.mesh.visible = false; if (window.SFX && SFX.stomp) SFX.stomp(); }
@@ -339,7 +339,7 @@
     if (B.ph === 'strike' || B.ph === 'fallin') { B.after = k; return; }
     B.after = k;
     fallInPlaces();
-    say('biberon_assenyala', B.tents.some(o => o.kp > 0) ? 'Abattez les tentes! Aixequem el camp.' : 'A les files! Aixequem el camp.', 4000);
+    say('biberon_assenyala', B.tents.some(o => o.kp > 0) ? 'Toca desmuntar les tendes. Aixequem el camp.' : 'Toca formar. Aixequem el camp.', 4000);
     for (const F of B.fires) {                                               // the fires are put out: a last puff of smoke
       if (F.lit && typeof FX !== 'undefined') for (let j = 0; j < 6; j++) FX.push({ k: 'smoke', x: F.x + (Math.random() - 0.5) * 0.6, y: F.y + (Math.random() - 0.5) * 0.6, vx: 0, vy: 0, r0: 0.3, t: -j * 0.15, life: 3.5 });
       F.lit = false; F.flame.visible = false; F.pot.visible = false;
@@ -424,7 +424,8 @@
     if (!B) return false;
     if (MARCH[k]) { strike(k); return true; }
     if (FREE[k]) return false;
-    say('biberon', B.ph === 'night' ? 'Els homes dormen, chasseur. Marxarem a l\'alba.' : 'Som acampats, chasseur. Per marxar, prem W: aixecarem el camp.', 3500);
+    if (B.ph === 'night') say('biberon', 'Els homes dormen, chasseur. Marxarem a l\'alba.', 3500);
+    else { say('biberon', 'Som acampats, chasseur.', 3500); const h = 'Prem <b>W</b> per aixecar el camp i marxar.'; if (window.WORLD && WORLD.toast) WORLD.toast(typeof i18nTr === 'function' ? i18nTr(h) : h, 3500); }
     return true;
   }
 

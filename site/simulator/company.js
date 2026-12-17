@@ -39,7 +39,7 @@
   const KEYS = ['fat', 'mor', 'sab', 'ped'];
 
   // ---------- the record of each man (by his place in the roll of world.js MEN): age, home town, former trade ----------
-  const BIO = [[34, 'Charleville', 'armer'], [24, 'Laon', 'mosso de taverna'], [22, 'Reims', 'aprenent de fuster'], [24, 'Sedan', 'teixidor de llana'],
+  const BIO = [[34, 'Charleville', 'armer'], [24, 'Marsella', 'mosso de cuina'], [22, 'Reims', 'aprenent de fuster'], [24, 'Sedan', 'teixidor de llana'],
     [30, 'Mézières', 'ferrer'], [19, 'Givet', 'barquer del Mosa'], [35, 'Couvin', 'carboner'], [22, 'Charleville', 'clavetaire'], [28, 'Rocroi', 'pagès'],
     [25, 'Avesnes', 'pastor'], [40, 'Dinant', 'calderer'], [21, 'Namur', 'adober'], [27, 'Bouillon', 'forner'], [20, 'Philippeville', 'mosso de pagès'],
     [33, 'Maubeuge', 'picapedrer'], [24, 'Lille', 'teixidor'], [29, 'Rethel', 'sabater'], [18, 'Revin', 'aprenent de paleta'], [31, 'Bordeus', 'mariner'],
@@ -50,22 +50,22 @@
 
   // ---------- the kit: the pieces, who mends them and the price of a full mend (in sous, scaled by the wear) ----------
   const PIECES = [
-    { k: 'sk', n: 'Shako', t: 'tailor', p: 4, d: 'Esparracat, baixa la moral.' },
-    { k: 'hb', n: 'Habit', t: 'tailor', p: 6, d: 'Esparracat, baixa la moral.' },
-    { k: 'ar', n: 'Armilla', t: 'tailor', p: 3, d: 'Esparracada, baixa la moral.' },
-    { k: 'ca', n: 'Calces', t: 'tailor', p: 3, d: 'Esparracades, baixen la moral.' },
-    { k: 'po', n: 'Polaines', t: 'tailor', p: 2, d: 'Gastades, el fang entra a les sabates i les gasta més de pressa.', give: 'gaiters' },
-    { k: 'sh', n: 'Sabates', t: 'cobbler', p: 4, d: 'Rebentades, cansen més i fan nafres als peus.', give: 'shoes' },
-    { k: 'ct', n: 'Capot', t: 'tailor', p: 6, d: 'Gastat, deixa passar el fred i la pluja: refredats i febres.', give: 'coats' },
-    { k: 'mx', n: 'Motxilla', t: 'cobbler', p: 3, d: 'Gastada, pesa i cansa a la marxa.' },
-    { k: 'mu', n: 'Fusell', t: 'armourer', p: 6, d: 'Gastat, falla trets a les missions.' }
+    { k: 'sk', n: 'Shako', g: 'm', t: 'tailor', p: 4, d: 'Baixa la moral.' },
+    { k: 'hb', n: 'Habit', g: 'm', t: 'tailor', p: 6, d: 'Baixa la moral.' },
+    { k: 'ar', n: 'Armilla', g: 'f', t: 'tailor', p: 3, d: 'Baixa la moral.' },
+    { k: 'ca', n: 'Calces', g: 'fp', t: 'tailor', p: 3, d: 'Baixen la moral.' },
+    { k: 'po', n: 'Polaines', g: 'fp', t: 'tailor', p: 2, d: 'El fang entra a les sabates i les gasta més de pressa.', give: 'gaiters' },
+    { k: 'sh', n: 'Sabates', g: 'fp', t: 'cobbler', p: 4, d: 'Cansen més i fan nafres als peus.', give: 'shoes' },
+    { k: 'ct', n: 'Capot', g: 'm', t: 'tailor', p: 6, d: 'Deixa passar el fred i la pluja, i porta refredats i febres.', give: 'coats' },
+    { k: 'mx', n: 'Motxilla', g: 'f', t: 'cobbler', p: 3, d: 'Pesa i cansa a la marxa.' },
+    { k: 'mu', n: 'Fusell', g: 'm', t: 'armourer', p: 6, d: 'Falla més trets a les missions.' }
   ];
   const PK = Object.fromEntries(PIECES.map(q => [q.k, q]));
   const TRADE = { tailor: 'el sastre', cobbler: 'el sabater', armourer: 'l\'armer' };
   const mendCost = (m, k) => Math.max(1, Math.round((100 - m[k]) / 100 * PK[k].p));
   const MENDTO = 85;                                                         // a mend makes a piece good, not new
-  const COND = { '': ['Sa', ''], refredat: ['Refredat', 'Perd salut cada dia; amb un capot bo i sostre se li passa.'], febre: ['Febre', 'Perd molta salut cada dia: cal el cirurgià.'],
-    peus: ['Peus nafrats', 'Es cansa molt més marxant; amb sabates bones es curen.'], ferit: ['Ferit', 'A l\'hospital; el cirurgià d\'una vila el torna abans.'] };
+  const COND = { '': ['Sa', ''], refredat: ['Refredat', 'Perd salut cada dia. Amb un bon capot i un sostre, se li passa.'], febre: ['Febre', 'Perd molta salut cada dia. Necessita el cirurgià.'],
+    peus: ['Peus nafrats', 'Es cansa molt més marxant. Amb unes bones sabates es curen.'], ferit: ['Ferit', 'És a l\'hospital. El cirurgià d\'una vila el pot curar abans.'] };
 
   // ---------- the men and the magasin, migrated from older saves ----------
   const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0) / 4294967296; };
@@ -166,7 +166,8 @@
   const takeSpare = k => k === 'gaiters' ? !!(IT() && IT().take && IT().take('gaiters')) : stock.take(k);
 
   // ---------- the orders for one man ----------
-  function say(t, ms = 5000) { if (IL()) IL().sayNow('biberon', t, ms); }
+  // Biberon's line; what the player can press goes under it as an interface hint (world.js's quiet line), never in his mouth
+  function say(t, ms = 5000, hint) { if (IL()) IL().sayNow('biberon', t, ms); if (hint && window.WORLD && WORLD.toast) WORLD.toast(tr(hint), ms); }
   const ACT = {
     give(i, k) {                                                              // a new piece from the magasin (shoes, greatcoat, gaiters)
       const m = men()[i], q = PK[k]; if (!m || !q || !q.give || !present(m) || !takeSpare(q.give)) return;
@@ -181,7 +182,7 @@
     cpl(i) {
       const M = men(), m = M[i]; if (!m || i === 0) return;
       if (m.cp) { m.cp = false; m.mo = clamp(m.mo - 10, 0, 100); return; }
-      if (M.filter(q => q.cp).length >= MAX_CPL) { say('La companyia ja té els seus dos caporals. Per fer-ne un altre, cal desfer-ne un.', 5000); return; }
+      if (M.filter(q => q.cp).length >= MAX_CPL) { say('Ja tenim dos caporals. Per fer-ne un altre, primer cal treure els galons a un dels dos.', 5000); return; }
       if (!present(m)) return;
       m.cp = true; m.mo = clamp(m.mo + 12, 0, 100); for (const q of M) if (q !== m) q.mo = clamp(q.mo + 1, 0, 100);
     },
@@ -245,13 +246,15 @@
       warnT = 25;
       const P = M.filter(present), t = IL().state.t, ok = k => !said[k] || t - said[k] > 240;
       const shoe = P.filter(m => m.sh < 20).sort((a, b) => a.sh - b.sh)[0], sick = P.filter(m => m.hp < 40 || m.cd === 'febre')[0];
-      if (shoe && ok('sh')) { said.sh = t; say(tr('Les sabates d\'en') + ' ' + short(shoe) + ' ' + tr('estan rebentades.') + ' ' + (stock.get('shoes') ? tr('Al magatzem n\'hi ha') + ' ' + stock.get('shoes') + ': ' + tr('dona-li\'n un parell a la companyia (P).') : tr('El magatzem no en té: la cantinera o les botigues de les viles en venen.')), 8000); }
-      else if (sick && ok('hp')) { said.hp = t; say(tr('No es troba bé:') + ' ' + short(sick) + '. ' + tr('Envia\'l al cirurgià des de la companyia (P), o descansem.'), 8000); }
-      else if (P.some(m => m.fl < 1) && ok('fl')) { said.fl = t; say(mag().flints ? 'Hi ha homes sense pedra de recanvi. Al magatzem en tenim: companyia (P).' : 'Hi ha homes sense pedra de recanvi, i el magatzem és buit.', 7000); }
-      else if (P.some(m => rags(m) < 35) && ok('rg')) { said.rg = t; say('Alguns homes van esparracats i ho porten malament. El sastre d\'una vila els ho adoba.', 7000); }
+      if (shoe && ok('sh')) { said.sh = t; say(tr('Les sabates d\'en {man} estan rebentades.').replace('{man}', short(shoe)) + ' ' + (stock.get('shoes') ? tr('Al magatzem en tenim {n}: li\'n podem donar un parell.').replace('{n}', stock.get('shoes')) : tr('Al magatzem no en queden: la cantinera i les botigues de les viles en venen.')), 8000, stock.get('shoes') ? 'Dona-li sabates des de la Companyia (P).' : null); }
+      else if (sick && ok('hp')) { said.hp = t; say(tr('En {man} no es troba bé. L\'hauríem d\'enviar al cirurgià, o deixar-lo descansar.').replace('{man}', short(sick)), 8000, 'Envia\'l al cirurgià des de la Companyia (P).'); }
+      else if (P.some(m => m.fl < 1) && ok('fl')) { said.fl = t; say(mag().flints ? 'Hi ha homes sense pedra. Al magatzem en tenim.' : 'Hi ha homes sense pedra, i al magatzem no en queda cap.', 7000, mag().flints ? 'Dona\'ls pedres des de la Companyia (P).' : null); }
+      else if (P.some(m => rags(m) < 35) && ok('rg')) { said.rg = t; say('Alguns homes van esparracats i estan de mal humor. El sastre d\'una vila els pot adobar la roba.', 7000); }
     }
   }
-  const short = m => m.n.replace(/ \(.*\)$/, '').replace(/, dit /, ' «').replace(/(«[^»]+)$/, '$1»');
+  // «Terry, dit Biberon» → Terry «Biberon» (English: Terry “Biberon”)
+  const short = m => { const n = m.n.replace(/ \(.*\)$/, ''), k = n.indexOf(', dit '), en = typeof I18N !== 'undefined' && I18N.lang && I18N.lang !== 'ca';
+    return k < 0 ? n : n.slice(0, k) + (en ? ' “' : ' «') + n.slice(k + 6) + (en ? '”' : '»'); };
   // A night's rest (bivouac.js, or a billet in a town): the sentries (bivouac.js picks them) rest less; a worn
   // greatcoat in the open gives a cold.
   function rest(o) {
@@ -334,7 +337,9 @@
   function close() { if (!isOpen()) return; panel.classList.remove('show'); paused = false; window.WORLD.save(); }
   const col = v => v >= 60 ? '#5c9a4b' : v >= 30 ? '#c9a227' : '#b3261e';
   const bar = (v, inv) => '<span class="bar"><i style="width:' + clamp(v, 0, 100).toFixed(0) + '%;background:' + col(inv ? 100 - v : v) + '"></i></span>';
-  const word = (k, v) => v >= 80 ? tr('bo') : v >= 60 ? tr('usat') : v >= 30 ? tr('gastat') : k === 'sh' ? tr('rebentades') : k === 'mu' || k === 'mx' ? tr('fet malbé') : tr('esparracat');
+  // the state of a piece, in the piece's gender and number (good, used, worn, falling apart / in rags)
+  const WORDS = { m: ['bo', 'usat', 'gastat', 'fet malbé', 'esparracat'], f: ['bona', 'usada', 'gastada', 'feta malbé', 'esparracada'], fp: ['bones', 'usades', 'gastades', 'fetes malbé', 'esparracades'] };
+  const word = (k, v) => { const w = WORDS[(PK[k] && PK[k].g) || 'm']; return tr(v >= 80 ? w[0] : v >= 60 ? w[1] : v >= 30 ? w[2] : k === 'sh' ? 'rebentades' : k === 'mu' || k === 'mx' ? w[3] : w[4]); };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const fallback = (m, i) => window.JOURNAL && JOURNAL.portrait ? JOURNAL.portrait('soldier', 0, i) : '';
   const pic = (m, i) => '<img src="' + photo(m, i) + '" alt="" onerror="this.outerHTML=this.dataset.f" data-f="' + esc(fallback(m, i)) + '">';
@@ -357,32 +362,32 @@
     const W = WS(), M = men(), A = agg(), G = mag(), nCpl = M.filter(m => m.cp).length;
     sel = clamp(sel, 0, M.length - 1);
     const roll = M.map((m, i) => {
-      const here = present(m), rank = i === 0 ? tr('sergent') : m.cp ? tr('caporal') : '', w = worst(m), stripes = m.v >= 6 ? ' ❮❮' : m.v >= 3 ? ' ❮' : '';
+      const here = present(m), rank = i === 0 ? tr('sergent-major') : m.cp ? tr('caporal') : '', w = worst(m), stripes = m.v >= 6 ? ' ❮❮' : m.v >= 3 ? ' ❮' : '';
       const st = !here ? tr('a l\'hospital') + ' · ' + (m.w - W.day) + ' ' + tr('dies') : m.cd ? tr(COND[m.cd][0]) : m.fa > 80 ? tr('esgotat') : m[w.k] < 30 ? tr(w.n) + ' ' + word(w.k, m[w.k]) : tr('a punt');
       const bad = !here || m.cd || m.fa > 80 || m[w.k] < 30;
       return '<div class="mr' + (i === sel ? ' on' : '') + (here ? '' : ' away') + '" data-c="sel" data-i="' + i + '"><div class="ph">' + pic(m, i) + '</div>' +
         '<div><div class="nm">' + esc(short(m)) + '<span title="' + tr('galons d\'antiguitat') + '">' + stripes + '</span>' + (rank ? '<em>' + rank + '</em>' : '') + '</div><div class="sub' + (bad ? ' bad' : '') + '">' + st + '</div></div>' +
         '<div class="dots" title="' + tr('Salut · Fatiga · Moral') + '"><i style="background:' + col(m.hp) + '"></i><i style="background:' + col(100 - m.fa) + '"></i><i style="background:' + col(m.mo) + '"></i></div></div>';
     }).join('');
-    const m = M[sel], here = present(m), b = BIO[sel] || [25, '', ''], rank = sel === 0 ? tr('sergent') : m.cp ? tr('caporal') : '';
+    const m = M[sel], here = present(m), b = BIO[sel] || [25, '', ''], rank = sel === 0 ? tr('sergent-major') : m.cp ? tr('caporal') : '';
     const q = PK[selP] || { k: 'fl', n: 'Pedres' }, c = COND[m.cd || ''];
     const plist = PIECES.map(p => '<div class="pr' + (p.k === selP ? ' on' : '') + '" data-c="piece" data-p="' + p.k + '"><span>' + tr(p.n) + '</span>' + bar(m[p.k]) +
       '<span class="st' + (m[p.k] < 30 ? ' bad' : '') + '">' + word(p.k, m[p.k]) + ' · ' + Math.round(m[p.k]) + '</span></div>').join('') +
       '<div class="pr' + (selP === 'fl' ? ' on' : '') + '" data-c="piece" data-p="fl"><span>' + tr('Pedres') + '</span><span>' + m.fl + '</span><span class="st' + (m.fl < 1 ? ' bad' : '') + '">' + (m.fl < 1 ? tr('sense pedra: el fusell no dispara') : tr('a la cartutxera')) + '</span></div>';
     const sp = q.give ? spare(q.give) : 0;
     const detail = q.k === 'fl'
-      ? '<b>' + tr('Pedres') + '</b>: ' + m.fl + '. ' + tr('Cada home en porta una o dues; sense pedra el fusell no dispara. L\'armer en ven.') +
+      ? '<b>' + tr('Pedres') + '</b>: ' + m.fl + '. ' + tr('Cada home en porta una o dues. Sense pedra, el fusell no dispara. L\'armer en ven.') +
         '<br><button class="btn-sec" type="button" data-c="flint"' + (here && G.flints ? '' : ' disabled') + '>' + tr('Una pedra del magatzem') + ' (' + G.flints + ')</button>'
       : '<b>' + tr(q.n) + '</b>: ' + word(q.k, m[q.k]) + ' (' + Math.round(m[q.k]) + '). ' + (m[q.k] < 60 ? tr(q.d) + ' ' : '') +
         (m[q.k] < MENDTO ? tr('Ho adoba') + ' ' + tr(TRADE[q.t]) + ' ' + tr('d\'una vila') + ': ' + mendCost(m, q.k) + ' sous.' : tr('En bon estat.')) +
         (q.give ? '<br><button class="btn-sec" type="button" data-c="give" data-p="' + q.k + '"' + (here && sp && m[q.k] < 95 ? '' : ' disabled') + '>' + tr('Una peça nova del magatzem') + ' (' + sp + ')</button>' : '');
     const card = '<div class="card2"><div class="who"><div class="big">' + pic(m, sel) + '</div><div>' +
       '<h4>' + esc(short(m)) + (rank ? '<em>' + rank + '</em>' : '') + '</h4>' +
-      '<div class="bio">' + b[0] + ' ' + tr('anys') + ' · ' + tr('de') + ' ' + tr(b[1]) + ' · ' + tr('abans') + ' ' + tr(b[2]) + ' · ' + m.v + ' ' + tr(m.v === 1 ? 'campanya' : 'campanyes') + '</div>' +
+      '<div class="bio">' + b[0] + ' ' + tr('anys') + ' · ' + tr('nascut a') + ' ' + tr(b[1]) + ' · ' + tr('abans') + ' ' + tr(b[2]) + ' · ' + m.v + ' ' + tr(m.v === 1 ? 'campanya' : 'campanyes') + '</div>' +
       '<div class="cond' + (m.cd || !here ? ' bad' : '') + '">' + (!here ? tr('A l\'hospital') + ' · ' + tr('torna d\'aquí a') + ' ' + (m.w - W.day) + ' ' + tr('dies') : tr(c[0])) + (c[1] && here ? '<small>' + tr(c[1]) + '</small>' : '') + '</div>' +
       '<div class="stats3"><div>' + tr('Salut') + '<b>' + Math.round(m.hp) + '</b>' + bar(m.hp) + '</div><div>' + tr('Fatiga') + '<b>' + Math.round(m.fa) + '</b>' + bar(m.fa, true) + '</div><div>' + tr('Moral') + '<b>' + Math.round(m.mo) + '</b>' + bar(m.mo) + '</div></div>' +
       '<div class="orders"><button class="btn-sec" type="button" data-c="surgeon"' + (here ? '' : ' disabled') + '>' + tr('Al cirurgià de l\'exèrcit') + '</button>' +
-      (sel ? '<button class="btn-sec" type="button" data-c="cpl"' + (!m.cp && (!here || nCpl >= MAX_CPL) ? ' disabled' : '') + '>' + tr(m.cp ? 'Desfer caporal' : 'Fer-lo caporal') + '</button>' : '') + '</div></div></div>' +
+      (sel ? '<button class="btn-sec" type="button" data-c="cpl"' + (!m.cp && (!here || nCpl >= MAX_CPL) ? ' disabled' : '') + '>' + tr(m.cp ? 'Treure-li els galons' : 'Fer-lo caporal') + '</button>' : '') + '</div></div></div>' +
       '<div class="kit">' + figure(m) + '<div><div class="pl">' + plist + '</div><div class="pd">' + detail + '</div></div></div></div>';
     const worn = M.filter(q2 => present(q2) && q2.sh < 30).length;
     panel.querySelector('.cc').innerHTML =
@@ -394,7 +399,7 @@
         tr('Fatiga') + ' <b>' + Math.round(A.fat) + '</b> · ' + tr('Moral') + ' <b>' + Math.round(A.mor) + '</b> · ' + tr('Sabates') + ' <b>' + Math.round(A.sab) + '</b> · ' + tr('Trets fallits') + ' <b>' + Math.round(A.mis * 100) + ' %</b></div></div>' +
       (extra ? '<div class="ex">' + extra + '</div>' : '') +
       '<div class="body"><div class="roll">' + roll + '</div>' + card + '</div>' +
-      '<div class="row"><small>' + tr('Tria un home i una peça. Les peces noves surten del magatzem; les adoben, pagant, el sastre, el sabater i l\'armer de les viles (pestanya Adobar). El cirurgià de l\'exèrcit se l\'emporta uns dies i torna curat.') + '</small><button class="btn-main" type="button" data-c="close">' + tr('Tancar') + ' (P)</button></div>';
+      '<div class="row"><small>' + tr('Tria un home i una peça de l\'equip. Les peces noves surten del magatzem. Per adobar-les, cal pagar el sastre, el sabater o l\'armer d\'una vila (pestanya Adobar). Si envies un home al cirurgià de l\'exèrcit, torna curat al cap d\'uns dies.') + '</small><button class="btn-main" type="button" data-c="close">' + tr('Tancar') + ' (P)</button></div>';
   }
   panel.addEventListener('click', e => {
     const b = e.target.closest('[data-c],[data-p]'); if (!b) { if (e.target === panel) close(); return; }
