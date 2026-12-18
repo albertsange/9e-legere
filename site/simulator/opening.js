@@ -28,7 +28,7 @@
   // ---------- the look: letterbox bars, the titles, the subtitles ----------
   const css = document.createElement('style');
   css.textContent = `
-    body.opening > *:not(#c3d):not(#opening):not(script):not(style){visibility:hidden !important;}
+    body.opening > *:not(#c3d):not(#opening):not(#wLoad):not(script):not(style){visibility:hidden !important;}   /* the loading screen stays (owner, 18 December 2026: «se m'ha quedat negre veient el vídeo inicial»: Longwy was built behind a black screen) */
     #opening{position:fixed;inset:0;z-index:130;display:none;pointer-events:auto;cursor:default;font-family:var(--glab,inherit);}
     body.opening #opening{display:block;}
     #opening .bar{position:absolute;left:0;right:0;height:11vh;background:#07080b;transition:height 1.4s ease;}
@@ -132,12 +132,12 @@
   const lerp = (a, b, k) => a + (b - a) * k, ease = k => k * k * (3 - 2 * k), V = (x, y) => ({ x, y });
   const SHOTS = [
     { from: 0, to: 8.4, fogN: 90, fogF: 720, f: (k, S) => ({ pos: S.D(lerp(262, 290, k), lerp(394, 377, k)), h: lerp(22, 14.5, k), at: S.D(lerp(414, 408, k), 348), ah: lerp(9, 7, k), fov: 36 }) },          // the fortress from the west, low over the misty fields, the sun coming up behind it
-    { from: 8.4, to: 17.6, f: (k, S) => ({ pos: S.D(lerp(256, 304, k), lerp(366, 357, k)), h: lerp(6.5, 4.2, k), at: S.D(343.5, 350), ah: 5, fov: 40 }) },               // along the glacis to the Porte de France
+    { from: 8.4, to: 17.6, f: (k, S) => ({ pos: S.D(lerp(236, 268, k), lerp(430, 414, k)), h: lerp(5.5, 7, k), at: S.D(lerp(318, 338, k), lerp(372, 360, k)), ah: 4, fov: 38 }) },   // over the meadows south-west of the fortress, towards the Porte de France (the glacis shot went through the bigger works: owner, 18 December 2026)
     { from: 17.6, to: 29.4, f: (k, S) => ({ pos: S.D(lerp(304, 350, k), lerp(392, 378, k)), h: lerp(16, 34, ease(k)), at: S.D(lerp(372, 409, k), lerp(366, 341, k)), ah: 0, fov: 44 }) },   // a crane over the south-west bastion: the ditch, the town, the place d'armes
     { from: 29.4, to: 36.4, f: (k, S) => ({ pos: S.P(S.c, 3.7, lerp(-5.5, 1.5, k)), h: 1.7, at: S.P(S.c, 0, lerp(-3.2, 2.2, k)), ah: 1.45, fov: 36 }) },               // along the recruits' front rank
     { from: 36.4, to: 42.4, f: (k, S) => ({ pos: S.P(S.cp, lerp(3.4, 2.9, k), lerp(1.6, 1.1, k)), h: 1.62, at: S.cp, ah: 1.72, fov: 28 }) },                           // Captain Le Jay, the ranks behind him
     { from: 42.4, to: 49.0, f: (k, S) => ({ pos: S.P(S.c, lerp(-4.6, -4, k), lerp(-5.2, -4.2, k)), h: 1.6, at: S.P(S.c, 0, lerp(1.5, 3, k)), ah: 1.3, fov: 40 }) },         // behind the line, three-quarters from the left: the recruits' backs
-    { from: 49.0, to: END, f: (k, S) => ({ pos: S.P(S.c, lerp(-9, -15, k), lerp(3, 5, k)), h: lerp(2.2, 30, ease(k)), at: S.P(S.c, lerp(3, 7, k), 0), ah: 0.5, fov: 40 }) }          // the camera rises over the company
+    { from: 49.0, to: END, f: (k, S) => ({ pos: S.P(S.c, lerp(-4.2, -6, k), lerp(-3.6, 1, k)), h: lerp(2.2, 30, ease(k)), at: S.P(S.c, lerp(1.5, 6, k), 0), ah: 0.5, fov: 40 }) }          // the camera rises over the company, inside the yard (it started in the barracks' wing)
   ];
   function frame() {
     const P = (window.LESSONS3D && LESSONS3D.PLACES && LESSONS3D.PLACES[0]) || { ox: 398, oy: 326 };

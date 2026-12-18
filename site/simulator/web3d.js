@@ -374,7 +374,7 @@
   function todTick() {                                     // once a frame: the light of the hour, when it has moved enough
     const L = level, h = L && L.tod ? L.tod() : null;
     if (h == null) {                                       // no hour any more (the menu's cinematic left): the level's own light again
-      if (todH !== null) { todH = null; SUN_DIR.copy(SUN0); if (L) { ATM = L.night ? ATMOS.night : L.rain ? ATMOS.rain : L.fogR ? ATMOS.mist : null; L.nightK = 0; applyLight(); } }
+      if (todH !== null) { todH = null; sunAt.L = null; SUN_DIR.copy(SUN0); if (L) { ATM = L.night ? ATMOS.night : L.rain ? ATMOS.rain : L.fogR ? ATMOS.mist : null; L.nightK = 0; applyLight(); } }
       return;
     }
     const wk = (L.wx ? (L.wx.rain || 0) + ':' + (L.wx.mist || 0) + ':' + (L.wx.grey || 0) : '') + (L.look ? '|' + L.look.k.toFixed(3) : '');   // the depot's weather of the season (depot.js, view only); a cinematic's own light
@@ -391,10 +391,19 @@
       sun: mixC(T.sun, r.sun, 0.7), power: m(T.power, r.power), haze: mixC(T.haze, r.haze, 0.7), far: mixC(T.far, r.far, 0.7), shade: m(T.shade, r.shade), stops: T.stops.map((c, j) => mixC(c, r.stops[j], 0.7)), fog: r.fog,
       zen: mixC(T.zen, r.zen, 0.7), cover: 1, cloud: T.cloud.map((c, j) => mixC(c, r.cloud[j], 0.7)) }); }
     ATM = T; L.nightK = T.night; applyLight();
+    // The sun's direction is held still during play (owner, 18 December 2026: «les ombres es segueixen movent, les dels
+    // edificis també»): the depot's clock runs fast, and a sun that followed it moved every shadow across the ground every
+    // few seconds. It is placed when a scene starts, follows the hour only in a cinematic (the opening's sunrise), and
+    // moves again only after a jump of the clock of more than two hours (an interval, a march). The light's colours
+    // still follow the hour: they move no shadow.
+    const cine = !!(window.V3D_OPEN && V3D_OPEN.on) || CINE.focus > 0;
+    if (!cine && sunAt.L === L && sunAt.h !== null && Math.abs(h - sunAt.h) < 2) return;
+    sunAt.L = L; sunAt.h = h;
     const hh = Math.min(19.6, Math.max(5.6, ((h % 24) + 24) % 24)), az = (hh - 6) / 12 * Math.PI, el = Math.max(0.16, Math.sin(Math.PI * (hh - 5.4) / 14.4) * 0.95);
     _sv.set(Math.cos(az) * Math.cos(Math.asin(el)), el, Math.sin(az) * Math.cos(Math.asin(el))).lerp(MOON, T.night).normalize();
     SUN_DIR.copy(_sv);
   }
+  const sunAt = { L: null, h: null };
   let drawn = false;                                                        // a frame has been drawn (the materials are built)
   // Dynamic resolution: a running average of the frame time; above the budget (60 frames a second) for half a second
   // the pixel ratio drops by a step, below three quarters of it for two seconds it climbs back.
