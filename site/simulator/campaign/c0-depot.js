@@ -376,7 +376,10 @@
     ],
     posts,
     exit: { x: 262, y: 62, h: -0.7, spawn: [[244, 96], [252, 76]], guard: [272, 70, Math.PI] },
-    closingAt: [[388, 352], [408, 352]],                      // where the company stands on the place for the closing scene
+    // where the company stands on the place for the closing scene: on the sand between the recruits' wagons (depot y 346.6
+    // to 355.4) and the fountain (from y 360.8), with the wagons and the gateway behind it (owner, 18 December 2026: «al
+    // moment més èpic, que és el vídeo final, està entre 2 carros»: at y 352 the line stood among the wagons)
+    closingAt: [[388, 358], [408, 358]],
     marchOut: [[241, 116], [243, 96], [252, 76], [266, 61]],
     pois: [], signs: [{ x: 143, y: 147, to: ['haut', 'bas', 'clar'] }, { x: 244, y: 132, to: ['lux', 'haut', 'gue'] }, { x: 166, y: 421, to: ['manoeuvre', 'closos', 'haut'] }],
     // the townsfolk's walks (depot.js): round the place d'armes, along the street from gate to gate, down Longwy-Bas

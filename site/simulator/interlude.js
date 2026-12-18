@@ -871,7 +871,9 @@
   const D0w = () => !!(O && O.D.world);
   function openTick(dt) {
     DRILL.time(1);
-    const c = ST.col, g = O; if (!c || !g || G !== g || screen !== 'game' || paused || tutOpen() || chapOn()) return;
+    // (no trail yet: a column left by another kind of level, before this one's reset seats it; owner, 18 December 2026:
+    // «després de l'últim nivell se m'ha quedat la pantalla en negre … no puc apretar cap tecla»: the frame threw here)
+    const c = ST.col, g = O; if (!c || !g || !ST.trail || G !== g || screen !== 'game' || paused || tutOpen() || chapOn()) return;
     ST.t += dt;
     co.state = 'parat'; co.cansament = 100;
     if (!ST.chapter0 && ST.t > 1.2 && !D0w()) { ST.chapter0 = true; chapOpen(chOrder()[0], true); return; }
@@ -1118,6 +1120,7 @@
   function hint() {
     const c = ST.col; if (!c || !G) return '';
     const R = G.R;
+    if (G.open && !ST.trail) return '';                    // not seated yet (openTick)
     if (G.open) {
       const D = G.D, t = ST.trail.pts[ST.trail.pts.length - 1], nf = D.pois.filter(p => ST.found[p.id]).length;
       if (D.world && WH() && !ST.blocked && !ST.closing && !ST.code) return WH().hint();

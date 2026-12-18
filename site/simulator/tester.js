@@ -119,6 +119,9 @@
     const a = A(), keys = (a && a.save.keys) || [];
     const ks = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && (keys.includes(k) || k.startsWith('9eWalk_')) && !KEEP.includes(k)) ks.push(k); }
     for (const k of ks) localStorage.removeItem(k);                          // account.js marks the save as changed
+    // the first-time marks go too, so the opening film and its reveal play again (owner, 18 December 2026: «li he donat a
+    // començar des de 0 i no he vist el vídeo inicial»): they are not save keys, so the loop above left them
+    for (const k of ['9e_opening_v1', '9e_reveal_v1']) { try { localStorage.removeItem(k); } catch (e) { /* private window */ } }
     const done = () => location.reload();
     if (a && a.user) a.push().then(done, done); else done();
   }

@@ -230,10 +230,11 @@
   // becomes its trail in reset(); without it (a lesson left from the menu), the trail by the lesson's post.
   function settle() {
     const F = S.from; if (!F) return;
+    const P = postOf(F.i); if (!P) return;                                   // the depot's data not loaded yet: settled on the next entry
     S.from = null;
     const L = LEVELS[F.i], cur = L && PROG.levels[L.n], win = !!cur && (cur.at || 1) !== F.prev, E = S.end;
     S.end = null;
-    const here = E ? { end: E, or: postOf(F.i).spawn } : postOf(F.i).spawn;
+    const here = E ? { end: E, or: P.spawn } : P.spawn;
     if (win) {
       const nx = due();
       if (F.i === 9 && window.STORY && STORY.mode !== 'levels' && !S.closing) { S.closingDue = true; S.spawn = D().closingAt || postOf(0).spawn; }
