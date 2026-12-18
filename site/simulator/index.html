@@ -20,8 +20,8 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 })();
 </script>
 <script>try { document.documentElement.dataset.theme = localStorage.getItem('web3d.theme') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }</script>   <!-- the theme, before the boot check is drawn (ui.js sets it again) -->
-<script src="fail.js?v=1.11.48"></script>
-<script src="account.js?v=1.11.48"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
+<script src="fail.js?v=1.11.49"></script>
+<script src="account.js?v=1.11.49"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>9e Simulator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -626,7 +626,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.11.48';
+const GAME_VERSION = '1.11.49';
 // The checks' shortcuts in the address (#nivell10, #mon, ?campok, ?awake=…) and the open levels work only on a local
 // copy (owner, 2026-12-16, before the public beta); the published game ignores them.
 window.DEV_HOST = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
@@ -7632,7 +7632,9 @@ const MUSIC = (() => {
   //   menu    every screen outside a level, the start-up screen and the open world's loading screen (loading.js)
   //   cinema  a cinematic in a level (the campaign's flyover V3D_CTX, the tutorial's closing scene V3D_STORY, a viewpoint V3D_VISTA)
   //   camp    while the company bivouacs (bivouac.js) or stands at ease (Repos, interlude.js)
-  //   battle  in a level with enemies still fighting, from the first volley (ours or theirs) until 20 s after the last
+  //   battle  in a level with enemies, from the first volley (ours or theirs) until no enemy fights any more (owner,
+  //           18 December 2026: «Batalla tot el combat»; it no longer falls back to «level» between volleys). A defeat
+  //           or a retry ends it; the next volley starts it again
   //   march   on a walk or in the open world while the column marches (and 6 s after it halts)
   //   world   on a walk or in the open world otherwise: calm pieces with long silences between them
   //   level   in a tutorial or campaign level (not the free mode)
@@ -7655,8 +7657,9 @@ const MUSIC = (() => {
     level: { p: ['level1', 'level2'], gap: [3, 8] }, march: { p: ['march1', 'march2'], gap: [2, 5] },
     battle: { p: ['battle1', 'battle2'], gap: [0, 1], fadeIn: 1 }, cinema: { p: ['cinema1', 'cinema2'], gap: [1, 2] },
     world: { p: ['world1', 'world2'], gap: [30, 75], first: [3, 8] } };
-  const FADE_IN = 1.8, FADE_OUT = 3, BATTLE_HOLD = 20000, MARCH_HOLD = 6000;
+  const FADE_IN = 1.8, FADE_OUT = 3, BATTLE_START = 20000, MARCH_HOLD = 6000;
   let ac = null, out = null, duck = null, want = null, cur = null, last = {}, nextTm = 0, enFire = 0, marchT = 0;
+  let battleLv = null, lostT = 0;                                                   // the level whose combat has begun (the battle state holds until it ends)
   const ensure = () => {
     if (ac) return true;
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return false;
@@ -7685,8 +7688,10 @@ const MUSIC = (() => {
     if ((window.BIVOUAC && BIVOUAC.active()) || (window.INTERLUDE && INTERLUDE.state && INTERLUDE.state.rest)) return 'camp';
     const now = performance.now();
     if (!level.interlude) {
-      const fired = Math.max(enFire, (co && co.lastShot) || 0);
-      if (fired && now - fired < BATTLE_HOLD && enemiesFighting()) return 'battle';
+      const fired = Math.max(enFire, (co && co.lastShot) || 0), fighting = enemiesFighting();
+      if (!fighting) battleLv = null;
+      else if (fired > lostT && now - fired < BATTLE_START) battleLv = level;      // a volley before the last defeat does not count
+      if (battleLv === level) return 'battle';
       return level.free ? null : 'level';
     }
     const c = window.INTERLUDE && INTERLUDE.state && INTERLUDE.state.col;
@@ -7748,7 +7753,7 @@ const MUSIC = (() => {
   let wonSeen = false;
   const won = () => { const e = document.getElementById('endmsg'); return !!(e && e.classList.contains('show')) || document.body.classList.contains('intlE'); };
   function fire() { enFire = performance.now(); if (want !== 'battle' && pick() === 'battle') sync(); }
-  function lost() { sting('defeat'); }
+  function lost() { battleLv = null; lostT = performance.now(); sting('defeat'); }
   function setVol(v) { SFX.S.musicVol = v; SFX.save(); if (out) out.gain.setTargetAtTime(v, ac.currentTime, 0.05); }
   for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => { if (want || pick()) sync(); }, true);
   setInterval(() => {                                                    // several states send no event: look four times a second
@@ -8088,7 +8093,7 @@ requestAnimationFrame(t => { last = t; loop(t); });
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.11.48"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.11.49"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.
