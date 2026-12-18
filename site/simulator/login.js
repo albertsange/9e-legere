@@ -70,7 +70,45 @@
   @keyframes acStamp{0%{opacity:0;transform:scale(2.2) rotate(-18deg)}100%{opacity:1;transform:scale(1) rotate(-8deg)}}
   @media (max-width:760px){#acct .lejay{display:none}}
   @media (max-height:640px){#acct .in{padding:12px 16px}#acct .crest img{width:40px}#acct h2{font-size:1.6rem}}
-  @media (prefers-reduced-motion:reduce){#acct *{animation:none!important}}`;
+  @media (prefers-reduced-motion:reduce){#acct *{animation:none!important}}
+  /* Configuració → Compte */
+  #cfg3 .pop>.acc3{gap:0;font-size:15px}
+  #cfg3 .acc3>.sec3{margin:20px 0 10px}
+  #cfg3 .acc3>.sec3:first-child{margin-top:2px}
+  #cfg3 .acc3 p{margin:0 0 8px;color:var(--muted)}
+  #cfg3 .acc3 p.err{color:var(--ecarlate);margin:6px 0 0}
+  #cfg3 .acc3 p.err:empty{display:none}
+  #cfg3 .acc3 .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  :root #cfg3 .acc3 button.sec{padding:7px 14px;font-size:12.5px;line-height:1.2;cursor:pointer;margin:0}
+  :root #cfg3 .acc3 button.sec.pri{background:var(--bleu)!important;color:var(--on-bleu)!important;border-color:var(--bleu)!important}
+  :root #cfg3 .acc3 button.sec.dng{color:var(--ecarlate)!important;border-color:color-mix(in srgb,var(--ecarlate) 55%,transparent)!important;background:transparent!important}
+  :root #cfg3 .acc3 button.sec.dng:hover{background:color-mix(in srgb,var(--ecarlate) 14%,transparent)!important;border-color:var(--ecarlate)!important}
+  #cfg3 .acc3 .who{display:flex;align-items:center;gap:14px;padding:12px 14px;margin:0 0 10px;border:1px solid var(--line);border-radius:12px}
+  #cfg3 .acc3 .ini{flex:none;width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--bleu);color:var(--on-bleu);
+    font:italic 600 28px var(--display)}
+  #cfg3 .acc3 .tx{min-width:0;display:flex;flex-direction:column;gap:2px}
+  #cfg3 .acc3 .lb{font:700 11px var(--label);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  #cfg3 .acc3 .nm{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+  #cfg3 .acc3 .nm b{font:italic 600 24px/1.1 var(--display);color:var(--bleu)}
+  #cfg3 .acc3 .al{display:inline-flex;align-items:center;gap:5px;padding:2px 9px 2px 3px;border-radius:99px;background:linear-gradient(135deg,#e7c66b,#b48a2c);color:#2a1d05;
+    font:700 11px var(--label);letter-spacing:.06em;text-transform:uppercase}
+  #cfg3 .acc3 .al i{font-style:normal;width:17px;height:17px;border-radius:50%;background:rgba(42,29,5,.18);display:inline-flex;align-items:center;justify-content:center;font-size:12px;text-transform:none}
+  #cfg3 .acc3 .em{font-size:14px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #cfg3 .acc3 .sy{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:13px;color:var(--muted);margin-top:2px}
+  #cfg3 .acc3 .sy:before{content:'';width:8px;height:8px;border-radius:50%;background:#6aa84f;flex:none}
+  #cfg3 .acc3 .sy.dirty:before{background:#d9a33a} #cfg3 .acc3 .sy.off:before{background:#999}
+  #cfg3 .acc3 .sy time{opacity:.8;font-variant-numeric:tabular-nums}
+  #cfg3 .acc3 .nmf{flex-wrap:nowrap;max-width:440px}
+  #cfg3 .acc3 .nmf input{flex:1;min-width:0;height:34px;box-sizing:border-box;padding:0 12px;font:16px var(--body);border:1px solid var(--line);border-radius:8px;background:var(--sheet);color:var(--ink)}
+  #cfg3 .acc3 .nmf button{height:34px;flex:none}
+  #cfg3 .acc3 .danger{margin-top:22px;padding:12px 14px 14px;border:1px solid color-mix(in srgb,var(--ecarlate) 35%,transparent);border-radius:12px}
+  #cfg3 .acc3 .danger .sec3{margin:0 0 8px;color:var(--ecarlate);border-color:color-mix(in srgb,var(--ecarlate) 30%,transparent)}
+  #cfg3 .acc3 .danger p{margin-bottom:10px}
+  #cfg3 .acc3 .tst3{display:flex;flex-direction:column}
+  #cfg3 .acc3 .tst3>.sec3{margin:20px 0 10px}
+  #cfg3 .acc3 .tst3>div:not(.sec3):not(.row){row-gap:6px!important;margin-bottom:6px!important}
+  :root #cfg3 .acc3 button.sec.sm{padding:3px 10px;font-size:11px}
+  @media (max-width:520px){#cfg3 .acc3 .ini{display:none}}`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   const tr = x => (typeof i18nTr === 'function' ? i18nTr(x) : x);   // for confirm() and alert(), which the page's translator does not see
@@ -223,35 +261,47 @@
   }
 
   // ---- Configuració → Compte ----
+  // (owner, 17 December 2026: «aquest menú s'ha d'arreglar una mica, es veu fatal»): the player's card at the top (the nom
+  // de guerre, the alpha medal, the e-mail and the state of the save), then the sections, each with its buttons in one row
+  // of the glass's keys; the deletion of the account in red, apart at the bottom.
   function renderTab() {
     const pop = document.querySelector('#cfg3 .pop'); if (!pop) return;
     let t = pop.querySelector(':scope > [data-tab="compte"]');
-    if (!t) { t = h('div', 'priv3'); t.dataset.tab = 'compte'; pop.insertBefore(t, pop.firstChild); }
+    if (!t) { t = h('div', 'priv3 acc3'); t.dataset.tab = 'compte'; pop.insertBefore(t, pop.firstChild); }
     t.textContent = '';
     const sec = x => t.append(h('div', 'sec3', x)), p = x => { const e = h('p', '', x); t.append(e); return e; };
-    const btn = (x, f, cls) => { const b = h('button', cls || '', x); b.type = 'button'; b.onclick = f; b.style.cssText = 'margin:2px 8px 6px 0;padding:5px 12px;border:1px solid var(--bleu);border-radius:3px;background:var(--sheet);color:var(--bleu);font:600 13px var(--label);cursor:pointer'; return b; };
-    const row = (...b) => { const d = h('div'); d.append(...b); t.append(d); };
+    const btn = (x, f, cls) => { const b = h('button', 'sec' + (cls ? ' ' + cls : ''), x); b.type = 'button'; b.onclick = f; return b; };
+    const row = (...b) => { const d = h('div', 'row'); d.append(...b); t.append(d); return d; };
     sec('El teu compte');
     if (A.user) {
       const pr = A.profile || {};
-      { const e = h('p'); e.append(h('span', '', 'Has entrat com a'), document.createTextNode(' '), h('b', '', pr.nom_guerre || '—'));
-        if (pr.alpha) e.append(document.createTextNode(' · '), h('span', '', 'Veterà de l\'alfa ★'));
-        e.append(document.createTextNode(' · ' + (A.user.email || ''))); t.append(e); }
-      { const e = p(A.dirty ? 'Hi ha canvis per desar al compte.' : A.synced ? 'El progrés està desat al compte.' : 'Sense connexió: el progrés es desarà al compte quan torni la connexió.');
-        if (!A.dirty && A.synced && A.lastSync) e.append(document.createTextNode(' (' + new Date(A.lastSync).toLocaleString() + ')')); }
-      const nomF = h('div', 'fi'); nomF.style.cssText = 'display:flex;border:1px solid var(--line);border-radius:4px;max-width:340px;margin:2px 0 8px';
-      const ni = h('input'); ni.value = pr.nom_guerre || ''; ni.maxLength = 32; ni.setAttribute('aria-label', 'Nom de guerre'); ni.style.cssText = 'flex:1;border:0;background:transparent;color:var(--ink);font:15px var(--body);padding:6px 8px';
-      const nb = btn('Canviar el nom', async () => { const r = await A.setNom(ni.value); nb.textContent = r.error ? 'Error' : 'Desat ✓'; }); nb.style.margin = '0';
-      nomF.append(ni, nb); t.append(h('div', 'sec3', 'Nom de guerre')); t.append(nomF);
+      const who = h('div', 'who');
+      const ini = h('div', 'ini', ((pr.nom_guerre || '?').trim()[0] || '?').toUpperCase());
+      const tx = h('div', 'tx');
+      const l1 = h('div', 'l1'); l1.append(h('span', 'lb', 'Has entrat com a'));
+      const nm = h('div', 'nm'); nm.append(h('b', '', pr.nom_guerre || '—'));
+      if (pr.alpha) { const a = h('span', 'al'); a.append(h('i', '', 'α'), h('span', '', 'Veterà de l\'alfa')); nm.append(a); }
+      const em = h('div', 'em', A.user.email || '');
+      const sy = h('div', 'sy ' + (A.dirty ? 'dirty' : A.synced ? 'ok' : 'off'));
+      sy.append(h('span', '', A.dirty ? 'Hi ha canvis per desar al compte.' : A.synced ? 'El progrés està desat al compte.' : 'Sense connexió: el progrés es desarà al compte quan torni la connexió.'));
+      if (!A.dirty && A.synced && A.lastSync) sy.append(h('time', '', new Date(A.lastSync).toLocaleString()));
+      tx.append(l1, nm, em, sy); who.append(ini, tx); t.append(who);
       row(btn('Desar ara', async () => { await A.push(); renderTab(); }), btn('Tancar la sessió', () => A.signOut()));
+      sec('Nom de guerre');
+      const ni = h('input'); ni.value = pr.nom_guerre || ''; ni.maxLength = 32; ni.setAttribute('aria-label', 'Nom de guerre');
+      const nb = btn('Canviar el nom', async () => { const r = await A.setNom(ni.value); nb.textContent = r.error ? 'Error' : 'Desat ✓'; });
+      ni.oninput = () => { nb.disabled = !ni.value.trim() || ni.value.trim() === (pr.nom_guerre || ''); };
+      ni.onkeydown = e => { if (e.key === 'Enter' && !nb.disabled) nb.click(); };
+      ni.oninput();
+      const r = row(ni, nb); r.classList.add('nmf');
     } else {
       p('No has entrat a cap compte: el progrés només es desa en aquest navegador.');
-      row(btn('Entrar', () => { CFG3.close(); open('manual-in'); }), btn('Crear un compte', () => { CFG3.close(); open('manual-up'); }));
+      row(btn('Entrar', () => { CFG3.close(); open('manual-in'); }, 'pri'), btn('Crear un compte', () => { CFG3.close(); open('manual-up'); }));
     }
     sec('La partida');
     p('Pots desar una còpia de la partida en un fitxer i recuperar-la després, en aquest o en un altre navegador.');
     const file = h('input'); file.type = 'file'; file.accept = '.json,application/json'; file.style.display = 'none';
-    const imsg = h('p'); imsg.style.color = 'var(--ecarlate)';
+    const imsg = h('p', 'err');
     file.onchange = async () => {
       const f = file.files[0]; if (!f) return; const r = await A.save.readFile(f); file.value = '';
       if (!r.ok) { imsg.textContent = r.why === 'newer' ? 'Aquest fitxer és d\'una versió més nova del joc.' : 'Aquest fitxer no és una partida del 9e Simulator.'; return; }
@@ -259,12 +309,13 @@
       if (confirm(tr('Carregar aquesta partida (# nivells, # missions, dia #)? La partida actual es substituirà.').replace('#', s.levels).replace('#', s.missions).replace('#', s.day))) A.save.importKeys(r.keys);
     };
     row(btn('Exportar la partida', () => A.save.exportFile()), btn('Importar una partida', () => file.click()), file); t.append(imsg);
-    if (A.user) {
-      sec('Esborrar el compte');
-      p('Esborra el compte, la partida desada i les puntuacions del rànquing. No es pot desfer.');
-      row(btn('Esborrar el compte', async () => { if (confirm(tr('Segur que vols esborrar el compte? Es perdrà tot el progrés desat i no es pot desfer.'))) { const r = await A.deleteAccount(); if (r.error) alert(r.error.message); } }));
-    }
     if (window.TESTER) TESTER.tab(t);                                          // the testers' tools (tester.js)
+    if (A.user) {
+      const z = h('div', 'danger');
+      z.append(h('div', 'sec3', 'Esborrar el compte'), h('p', '', 'Esborra el compte, la partida desada i les puntuacions del rànquing. No es pot desfer.'));
+      const d = h('div', 'row'); d.append(btn('Esborrar el compte', async () => { if (confirm(tr('Segur que vols esborrar el compte? Es perdrà tot el progrés desat i no es pot desfer.'))) { const r = await A.deleteAccount(); if (r.error) alert(r.error.message); } }, 'dng'));
+      z.append(d); t.append(z);
+    }
   }
 
   // ---- when to open ----
@@ -277,5 +328,5 @@
       if ((!boot || boot.classList.contains('out')) && title && title.classList.contains('show')) setTimeout(() => { if (!A.user && !A.guest) open(); }, 700); else setTimeout(wait, 300); };
     wait();
   });
-  window.LOGIN = { open, close };
+  window.LOGIN = { open, close, renderTab };
 })();

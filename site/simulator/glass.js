@@ -139,7 +139,10 @@
   :root #cfg3 .bk,:root #side .bk{background:rgba(8,12,22,.30)!important}
 
   /* the settings' tabs and segmented choices */
-  :root #cfg3 .tabs{border-color:var(--grule)!important}
+  :root #cfg3 .tabs{border-color:var(--gce)!important}
+  /* the panel under the tabs is the bar's box joined to the chosen tab, not a second glass window inside the first */
+  :root #cfg3 .pop{background:var(--gc)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important;
+    border:1px solid var(--gce)!important;border-top:0!important;border-radius:0 0 12px 12px!important;padding:16px 20px 18px!important}
   :root #cfg3 .tabs button{color:var(--gtm)!important;background:transparent!important;border-color:transparent!important;font-family:var(--glab)!important;font-weight:700}
   :root #cfg3 .tabs button[aria-selected="true"]{color:var(--ga)!important;background:var(--gc)!important;border-color:var(--gce)!important;border-bottom-color:transparent!important}
   :root #cfg3 .seg button{background:var(--gc)!important;color:var(--gt)!important;border-color:var(--gce)!important}

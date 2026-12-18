@@ -142,10 +142,10 @@
   function tab(t) {
     lastTab = t; mark();
     if (!on()) return;
-    const box = h('div', 'tst3'); t.append(box);
+    const box = h('div', 'tst3'); t.insertBefore(box, t.querySelector(':scope > .danger'));   // the deletion of the account stays last
     const sec = x => box.append(h('div', 'sec3', x)), p = x => { const e = h('p', '', x); box.append(e); return e; };
-    const btn = (x, f, small) => { const b = h('button', '', x); b.type = 'button'; b.onclick = f; b.style.cssText = 'margin:2px 8px 6px 0;padding:' + (small ? '2px 9px' : '5px 12px') + ';border:1px solid var(--bleu);border-radius:3px;background:var(--sheet);color:var(--bleu);font:600 ' + (small ? 12 : 13) + 'px var(--label);cursor:pointer'; return b; };
-    const row = (...b) => { const d = h('div'); d.append(...b); box.append(d); return d; };
+    const btn = (x, f, small) => { const b = h('button', 'sec' + (small ? ' sm' : ''), x); b.type = 'button'; b.onclick = f; return b; };   // the glass's keys (login.js: #cfg3 .acc3)
+    const row = (...b) => { const d = h('div', 'row'); d.append(...b); box.append(d); return d; };
     sec('Proves');
     p('Eines del compte de prova: començar de zero, jugar o reiniciar qualsevol nivell i informar d\'errors. Els canvis es desen al compte de seguida.');
     row(btn('Començar de zero', fromZero), btn('Informar d\'un error', open));
