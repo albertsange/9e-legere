@@ -28,6 +28,21 @@
     g.setAttribute('position', new T3.Float32BufferAttribute([...t(a, d, c), ...t(a, c, b), ...t(e, f, c), ...t(e, c, d), ...t(a, e, d), ...t(b, c, f)], 3));
     g.computeVertexNormals(); return g;
   }
+  // The Charleville of musket3d.js (18 December 2026; the stacks and racks had muskets of three rods): its butt at
+  // point a, pointing at point b (its own length: the muzzle 1.52 m from the butt), the top of its barrel
+  // turned towards `up` (any direction off the musket's axis). opts: { bayonet, lod } as V3D_MUSKET.charleville.
+  const _mA = new T3.Vector3(), _mU = new T3.Vector3(), _mR = new T3.Vector3(), _mM = new T3.Matrix4(), MUSKET_MEMO = {};
+  function musket(a, b, up, opts = {}) {
+    const M = window.V3D_MUSKET, key = (opts.bayonet === false ? 'n' : 'b') + (opts.lod === undefined ? 1 : opts.lod);
+    if (!M) return [rod(0.03, '#5b3b22', a, [a[0] + (b[0] - a[0]) * 0.4, a[1] + (b[1] - a[1]) * 0.4, a[2] + (b[2] - a[2]) * 0.4], 4),
+      rod(0.014, '#8d9095', [a[0] + (b[0] - a[0]) * 0.4, a[1] + (b[1] - a[1]) * 0.4, a[2] + (b[2] - a[2]) * 0.4], b, 4)];
+    const g = (MUSKET_MEMO[key] || (MUSKET_MEMO[key] = M.charleville(T3, { lod: opts.lod === undefined ? 1 : opts.lod, bayonet: opts.bayonet, top: [0, 0, 1] }))).clone();
+    _mA.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+    _mU.set(up[0], up[1], up[2]); _mU.addScaledVector(_mA, -_mU.dot(_mA)).normalize();
+    _mR.crossVectors(_mA, _mU);
+    g.applyMatrix4(_mM.makeBasis(_mR, _mA, _mU).setPosition(a[0], a[1], a[2]));
+    return [g];
+  }
   function tri(p0, p1, p2) { const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute([...p0, ...p1, ...p2], 3)); g.computeVertexNormals(); return g; }
   // Places local parts (local +x = the prop's front/door) at web point (x, y), the front facing web angle `door`.
   function at(parts, out, x, y, door = 0, dy = 0) {
@@ -97,10 +112,10 @@
         rod(0.04, WOOD2, [0, 2.9, 0], [0, 3.6, 0]), piece(box(0.02, 0.32, 0.5), '#1f3a78', 0, 3.42, 0.27)];
     },
     bellTent() { return [piece(new T3.ConeGeometry(1.7, 2.7, 10), CANVAS, 0, 1.35, 0), piece(tri([1.55, 0, 0.45], [1.55, 0, -0.45], [1.2, 1.3, 0]), '#4a3c2c'), rod(0.035, WOOD2, [0, 2.5, 0], [0, 3.0, 0])]; },
-    armsStack() {                                                            // three muskets leaning together, bayonets up
+    armsStack() {                                                            // three muskets leaning together, bayonets up (the Charleville; the bayonets cross above the muzzles)
       const out = [];
       for (let k = 0; k < 3; k++) { const a = k * TAU / 3, bx = Math.cos(a) * 0.42, bz = Math.sin(a) * 0.42;
-        out.push(rod(0.028, WOOD2, [bx, 0, bz], [bx * 0.12, 1.45, bz * 0.12]), rod(0.012, '#c9ccd2', [bx * 0.12, 1.45, bz * 0.12], [-bx * 0.1, 1.85, -bz * 0.1])); }
+        out.push(...musket([bx, 0, bz], [-bx * 0.02, 1.48, -bz * 0.02], [-bx, 0, -bz])); }
       return out;
     },
     campfire() {
@@ -1213,8 +1228,7 @@
       const at = f => [0.4 - 0.47 * f, 0.06 + 1.54 * f];                     // a musket from its butt on the ground (f 0) to its muzzle (f 1)
       for (let k = 0; k < 8; k++) {
         const z = -0.88 + k * 0.25, p = f => [...at(f), z];
-        out.push(rod(0.04, '#4a2f1c', p(0), p(0.2), 4), rod(0.022, '#5b3b22', p(0.2), p(0.36), 4), rod(0.014, '#8d9095', p(0.36), p(1), 4));   // the walnut butt and stock, the barrel
-        if (k % 3 === 0) { const a = at(0.18), b = at(0.62); out.push(rod(0.008, '#e8e4d8', [a[0] + 0.05, a[1], z], [b[0] + 0.05, b[1], z], 3)); }   // a white sling
+        out.push(...musket(p(0), p(1), [-1.54, -0.47, 0], { bayonet: false }));   // the Charleville (18 December 2026), its barrel against the rail, the bayonet off
       }
       return out;
     },

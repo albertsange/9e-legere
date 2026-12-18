@@ -1077,7 +1077,11 @@
       piece(box(0.085, 0.1, 0.05), U.hand || U.skin, 0, -ARM_L + 0.01, 0)
     ]);
   }
-  const musketGeo = merge([                                                                     // along +Y, butt at the origin (90 % size, bayonet fixed)
+  // The Charleville of 1777 (musket3d.js, 18 December 2026; it was four boxes and a cylinder): along +Y, butt at the
+  // origin, the barrel's top towards -X (up when the musket is aimed along +X at Joue), the lock and bayonet on +Z
+  // (the right). The figures use the middle detail; the modelled men take all three, by distance (SKIN.guns).
+  const MUSKET3 = window.V3D_MUSKET;
+  const musketGeo = MUSKET3 ? MUSKET3.charleville(T3, { lod: 1, top: [-1, 0, 0] }) : merge([
     piece(box(0.065, 0.34, 0.045), '#6b4424', 0, 0.17, 0),
     piece(box(0.04, 0.74, 0.04), '#7a4e2a', 0, 0.71, 0),
     piece(cyl(0.015, 0.015, 0.56, 5), '#9aa2ab', 0, 1.24, 0),
@@ -1463,13 +1467,14 @@
       // shared skeleton the Austrians' and jägers' arms turned about joints outside them)
       SKIN.Cs.fr = C;
       for (const k of ['au', 'jg']) SKIN.Cs[k] = await CR.loadCrowd(T3, SKIN.keys[k] + ver);
-      // the game's musket (musketGeo: butt at the origin, along +Y) on the Musket bone, whose origin is the trigger
-      const mg = musketGeo.clone().translate(0, -0.37, 0);
+      // the game's musket (the Charleville of musket3d.js: butt at the origin, along +Y; the bone's +Z is the top of the
+      // barrel) on the Musket bone, whose origin is the trigger; three details, chosen by distance as the men's LODs
+      const mgs = (MUSKET3 ? [0, 1, 2].map(l => MUSKET3.charleville(T3, { lod: l, top: [0, 0, 1] })) : [musketGeo]).map(g => g.clone().translate(0, -0.37, 0));
       for (const k in SKIN.Cs) {
         const Ck = SKIN.Cs[k];
         SKIN.set[k] = Ck.lods.map(g => { const L = CR.crowdLayer(T3, Ck, g, Ck.material, SKIN_MAX); scene.add(L.mesh); return L; });
-        const G = CR.crowdLayer(T3, Ck, CR.onBone(T3, Ck, mg, 'Musket', 1 / SKIN_K), { color: new T3.Color('#ffffff') }, SKIN_MAX);
-        G.mesh.material.vertexColors = true; scene.add(G.mesh); SKIN.guns[k] = G;
+        SKIN.guns[k] = mgs.map(mg => { const G = CR.crowdLayer(T3, Ck, CR.onBone(T3, Ck, mg, 'Musket', 1 / SKIN_K), { color: new T3.Color('#ffffff') }, SKIN_MAX);
+          G.mesh.material.vertexColors = true; scene.add(G.mesh); return G; });
       }
       // sergent-major Louis (owner 2026-12-03): the chasseur in his own texture (models/louis.jpg: the silver band of the
       // shako, silver threads in the epaulettes); his laces and chevrons, like every man's, are pieces on the arm's bones
@@ -1716,7 +1721,7 @@
   const skOff = (k, extra) => extra && extra.sabre && SKIN.of && (k === 'of' || skKey(k) === 'fr');
   const skOn = (k, extra) => SKIN.ready && gfx.men !== 'simple' && (skOff(k, extra) || SKIN.set[skKey(k)] && !(extra && (extra.sabre || extra.colour || extra.pike)));
   const skInsL = () => SKIN.ins ? Object.values(SKIN.ins).flat() : [];
-  const skLayers = () => SKIN.of ? [...Object.values(SKIN.set).flat(), ...Object.values(SKIN.guns), ...skInsL(), ...SKIN.of.set, SKIN.of.sab] : [...Object.values(SKIN.set).flat(), ...Object.values(SKIN.guns), ...skInsL()];
+  const skLayers = () => SKIN.of ? [...Object.values(SKIN.set).flat(), ...Object.values(SKIN.guns).flat(), ...skInsL(), ...SKIN.of.set, SKIN.of.sab] : [...Object.values(SKIN.set).flat(), ...Object.values(SKIN.guns).flat(), ...skInsL()];
   const civLayers = () => CIV3.ready ? Object.values(CIV3.M).flatMap(M => M.set) : [];
   function skBegin() { for (const L of civLayers()) L.begin(); if (!SKIN.ready) return; for (const L of skLayers()) L.begin(); }
   function skEnd() {
@@ -1726,6 +1731,7 @@
     for (const L of skLayers()) { if (!on) L.begin(); L.end(); L.mesh.visible = on; }
   }
   function skLayer(k, x, y) { k = skKey(k); const d = Math.hypot(cam3.position.x - x, cam3.position.z - y); return SKIN.set[k][d < SKIN_LOD[0] ? 0 : d < SKIN_LOD[1] ? 1 : Math.min(2, SKIN.set[k].length - 1)]; }
+  function skGun(k, x, y) { const G = SKIN.guns[skKey(k)], d = Math.hypot(cam3.position.x - x, cam3.position.z - y); return G[Math.min(G.length - 1, d < SKIN_LOD[0] ? 0 : d < SKIN_LOD[1] ? 1 : 2)]; }   // the musket's detail by distance
   const skHead = (h) => Math.PI / 2 - h;                                       // web heading -> about Y (the model faces +Z)
   // a standing or walking man; a = his animation memory (anim), pose = POSE entry or null, ld = the web's loading 0..1
   const _skm1 = new T3.Matrix4(), _skm2 = new T3.Matrix4();
@@ -1759,7 +1765,7 @@
     if (clip !== 'apprete' && clip !== 'joue' && clip !== 'joue2' && clip !== 'croise' && clip !== 'croise2' && clip !== 'reposez') a.skc = null;
     const hh = skHead(h);
     skLayer(k, x, y).put(x, gy, y, hh, clip, t, SKIN_K, loop);
-    SKIN.guns[skKey(k)].put(x, gy, y, hh, clip, t, SKIN_K, loop);
+    skGun(k, x, y).put(x, gy, y, hh, clip, t, SKIN_K, loop);
     if (extra && extra.ins && SKIN.ins && C === SKIN.Cs.fr) for (const kind of extra.ins[0]) for (const L of SKIN.ins[kind] || []) L.put(x, gy, y, hh, clip, t, SKIN_K, loop);
     if (clip === 'sergent' || clip === 'march_sg') {                            // the musket's frame, for the fanion at its muzzle
       const B = SKIN.CR.boneMatrix(T3, C, 'Musket', clip, t, loop, _skm1), bi = C.boneInverses[C.boneIndex.Musket];
@@ -1774,7 +1780,7 @@
     if (!c.die) { c.die = DIE_KINDS[Math.floor(Math.random() * DIE_KINDS.length)]; c.dur = 2.2 + Math.random() * 0.8; }
     const CK = SKIN.Cs[skKey(k)], clip = 'die_' + c.die, D = CK.clips[clip] ? CK.clips[clip].dur : 2, u = Math.min(1, c.t / c.dur), h = c.a, gy = hgtFoot(c.x, c.y);
     skLayer(k, c.x, c.y).put(c.x, gy, c.y, skHead(h), clip, u * D, SKIN_K, false);
-    if (u < 0.08) SKIN.guns[skKey(k)].put(c.x, gy, c.y, skHead(h), clip, u * D, SKIN_K, false);
+    if (u < 0.08) skGun(k, c.x, c.y).put(c.x, gy, c.y, skHead(h), clip, u * D, SKIN_K, false);
     else {
       _q2.setFromAxisAngle(UPY, -h + 0.5).multiply(_mq.setFromEuler(_e.set(0, 0, -Math.PI / 2)));
       return _m5.compose(_v.set(c.x + Math.cos(h + 1.3) * 0.55 - Math.cos(h) * 0.2, gy + 0.04, c.y + Math.sin(h + 1.3) * 0.55 - Math.sin(h) * 0.2), _q2, _s.set(1, 1, 1));
