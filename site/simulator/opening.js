@@ -51,6 +51,13 @@
       text-transform:uppercase;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);}
     #opening .skip:hover{background:rgba(7,8,11,.78);}
     #opening .fade{position:absolute;inset:0;background:#07080b;opacity:1;pointer-events:none;}
+    #opening .film{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 1.2s;}
+    #opening .film.on{opacity:1;}
+    #opening .film i{position:absolute;inset:0;display:block;}
+    #opening .film .vig{background:radial-gradient(ellipse 78% 72% at 50% 48%,rgba(0,0,0,0) 55%,rgba(18,12,6,.38) 85%,rgba(12,8,4,.62) 100%);}
+    #opening .film .leak{background:linear-gradient(105deg,rgba(255,196,128,0) 35%,rgba(255,190,120,.06) 70%,rgba(255,206,150,.15) 100%);mix-blend-mode:screen;}
+    #opening .film .grain{inset:-64px;opacity:.07;mix-blend-mode:overlay;animation:opGrain .5s steps(5) infinite;}
+    @keyframes opGrain{0%{transform:translate(0,0)}20%{transform:translate(-31px,17px)}40%{transform:translate(23px,-41px)}60%{transform:translate(-47px,-9px)}80%{transform:translate(11px,37px)}100%{transform:translate(0,0)}}
     /* lesson 1, step by step: the parts not taught yet */
     .opGone,.opGone2{display:none !important;}
     .opHide{visibility:hidden !important;opacity:0 !important;pointer-events:none !important;}
@@ -124,7 +131,7 @@
   // captain. A shot: { from, to, f(k, S) → { pos, h, at, ah, fov } } with k its eased progress.
   const lerp = (a, b, k) => a + (b - a) * k, ease = k => k * k * (3 - 2 * k), V = (x, y) => ({ x, y });
   const SHOTS = [
-    { from: 0, to: 8.4, fogF: 250, f: (k, S) => ({ pos: S.D(lerp(300, 318, k), lerp(424, 410, k)), h: lerp(100, 84, k), at: S.D(lerp(408, 402, k), 352), ah: 0, fov: 38 }) },          // the fortress from the west, the sun coming up behind it
+    { from: 0, to: 8.4, fogN: 90, fogF: 720, f: (k, S) => ({ pos: S.D(lerp(262, 290, k), lerp(394, 377, k)), h: lerp(22, 14.5, k), at: S.D(lerp(414, 408, k), 348), ah: lerp(9, 7, k), fov: 36 }) },          // the fortress from the west, low over the misty fields, the sun coming up behind it
     { from: 8.4, to: 17.6, f: (k, S) => ({ pos: S.D(lerp(256, 304, k), lerp(366, 357, k)), h: lerp(6.5, 4.2, k), at: S.D(343.5, 350), ah: 5, fov: 40 }) },               // along the glacis to the Porte de France
     { from: 17.6, to: 29.4, f: (k, S) => ({ pos: S.D(lerp(304, 350, k), lerp(392, 378, k)), h: lerp(16, 34, ease(k)), at: S.D(lerp(372, 409, k), lerp(366, 341, k)), ah: 0, fov: 44 }) },   // a crane over the south-west bastion: the ditch, the town, the place d'armes
     { from: 29.4, to: 36.4, f: (k, S) => ({ pos: S.P(S.c, 3.7, lerp(-5.5, 1.5, k)), h: 1.7, at: S.P(S.c, 0, lerp(-3.2, 2.2, k)), ah: 1.45, fov: 36 }) },               // along the recruits' front rank
@@ -145,7 +152,7 @@
     let i = SHOTS.findIndex(s => C.t < s.to); if (i < 0) i = SHOTS.length - 1;
     const s = SHOTS[i], k = ease(Math.max(0, Math.min(1, (C.t - s.from) / (s.to - s.from))));
     const q = s.f(k, frame());
-    C.cam = { px: q.pos.x, pz: q.pos.y, ph: q.h, ax: q.at.x, az: q.at.y, ah: q.ah, fov: q.fov, fogN: 50, fogF: s.fogF || 380 };
+    C.cam = { px: q.pos.x, pz: q.pos.y, ph: q.h, ax: q.at.x, az: q.at.y, ah: q.ah, fov: q.fov, fogN: s.fogN || 50, fogF: s.fogF || 380 };
     C.shot = i;
   }
 
@@ -174,6 +181,173 @@
     for (const L of LINES) if (!C.said.has(L[0]) && t >= L[1]) { C.said.add(L[0]); say(L[0]); }
   }
 
+
+  // ---------- the cinematic's atmosphere (owner, 18 December 2026: «fes-lo més professional, amb llum més xula i més
+  // partícules i més coses al fons, perquè es veu molt generat per IA») ----------
+  // Drawn only while the opening plays, and removed after it (view only):
+  //   - the light of the dawn: a warm low sun and cool shade, mixed into the hour's light (web3d.js, level.look) and
+  //     let go towards the lesson's own light as the sun climbs;
+  //   - low mist over the ditch, the glacis and the fields round the fortress, thinning as the sun comes up;
+  //   - smoke from the town's chimneys (houses3d's chimneys, userData.chimL), drifting with a light wind;
+  //   - the sun's glare behind the fortress, dust in the sunlight near the camera and a few falling leaves in the
+  //     close shots;
+  //   - a film finish over the picture: a vignette, a faint grain and a warm light from the sun's side.
+  // Each layer is one instanced mesh (four draw calls in all) with its own opacity per instance (TSL).
+  // a clear dawn: a warm low sun against cool blue-grey shade and a blue sky (round 2 was sepia all over: warm haze, beige sky)
+  const DAWN = { sky: '#dfe3ea', ground: '#4f5544', hemi: 1.2, sun: '#ffc68a', power: 3.9, exp: 1.0, haze: '#d6d6d8', far: '#a3b0c6',
+    stops: ['#6f8bbd', '#b9c3d3', '#efd2b2'], zen: '#5f7fb3', cover: 0.3, cloud: ['#fff1e2', '#8e98ab'], shade: 0.8 };
+  const FXS = { on: false, layers: [], smoke: [], chim: [], mist: [], motes: [], leaves: [], emit: 0, t: 0 };
+  function softTex(stops, n = 64) {
+    const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), r = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+    for (const [k, v] of stops) r.addColorStop(k, v); g.fillStyle = r; g.fillRect(0, 0, n, n);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  function puffTex() {                                                       // a lumpy puff: a few soft blobs, so the smoke is not a disc
+    const n = 96, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d');
+    for (const [x, y, r, a] of [[0.5, 0.52, 0.36, 0.55], [0.36, 0.44, 0.22, 0.5], [0.64, 0.42, 0.24, 0.5], [0.45, 0.64, 0.22, 0.45], [0.62, 0.62, 0.2, 0.45]]) {
+      const q = g.createRadialGradient(x * n, y * n, 0, x * n, y * n, r * n); q.addColorStop(0, `rgba(255,255,255,${a})`); q.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = q; g.fillRect(0, 0, n, n);
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  function bankTex() {                                                       // a bank of mist: wide, soft all round, thickest low down
+    const w = 128, h = 64, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+    for (let i = 0; i < 7; i++) {
+      const x = w * (0.18 + 0.64 * i / 6), y = h * (0.56 + 0.06 * Math.sin(i * 2.1)), r = w * (0.22 + 0.06 * Math.cos(i * 1.7));
+      g.save(); g.translate(x, y); g.scale(1, 0.55); const q = g.createRadialGradient(0, 0, 0, 0, 0, r);
+      q.addColorStop(0, 'rgba(255,255,255,.42)'); q.addColorStop(0.5, 'rgba(255,255,255,.2)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(-r, -r, 2 * r, 2 * r); g.restore();
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  // one layer: n quads, a colour and an opacity of their own (instance attributes read by the node material)
+  function layer(name, n, tex, { add = false, fog = true, flat = false, order = 8 } = {}) {
+    const T = THREE, S = T.TSL, g = new T.PlaneGeometry(1, 1);
+    if (flat) g.rotateX(-Math.PI / 2);
+    const aA = new T.InstancedBufferAttribute(new Float32Array(n), 1), cA = new T.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3);
+    aA.setUsage(T.DynamicDrawUsage); cA.setUsage(T.DynamicDrawUsage);
+    const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog, side: T.DoubleSide, blending: add ? T.AdditiveBlending : T.NormalBlending });
+    const tx = S.texture(tex);
+    m.colorNode = S.instancedDynamicBufferAttribute(cA).mul(tx.rgb);
+    m.opacityNode = tx.a.mul(S.instancedDynamicBufferAttribute(aA));
+    const mesh = new T.InstancedMesh(g, m, n); mesh.name = 'cine-' + name; mesh.frustumCulled = false; mesh.renderOrder = order; mesh.castShadow = mesh.receiveShadow = false; mesh.count = 0;
+    const L = { mesh, aA, cA, n, i: 0, tex };
+    FXS.layers.push(L); return L;
+  }
+  const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
+  function put(L, x, y, z, sx, sy, a, col, q) {
+    if (L.i >= L.n) return;
+    _m.compose(_p.set(x, y, z), q || _q, _s.set(sx, sy, 1)); L.mesh.setMatrixAt(L.i, _m);
+    L.aA.array[L.i] = a; _c.set(col); L.cA.array[L.i * 3] = _c.r; L.cA.array[L.i * 3 + 1] = _c.g; L.cA.array[L.i * 3 + 2] = _c.b; L.i++;
+  }
+  function done(L) { L.mesh.count = L.i; L.mesh.instanceMatrix.needsUpdate = true; L.aA.needsUpdate = true; L.cA.needsUpdate = true; L.i = 0; }
+  let LY = null;
+  function fxBegin() {
+    const V = window.V3D_VIEW; if (!V || !V.scene || !THREE.TSL || !THREE.MeshBasicNodeMaterial) return;
+    try {
+      if (!LY) {
+        const soft = softTex([[0, 'rgba(255,255,255,1)'], [0.45, 'rgba(255,255,255,.55)'], [1, 'rgba(255,255,255,0)']]);
+        LY = { mist: layer('mist', 48, bankTex(), { order: 7 }), smoke: layer('smoke', 160, puffTex()), glare: layer('glare', 3, softTex([[0, 'rgba(255,255,255,1)'], [0.12, 'rgba(255,255,255,.55)'], [0.4, 'rgba(255,255,255,.12)'], [1, 'rgba(255,255,255,0)']], 128), { add: true, fog: false, order: 9 }),
+          motes: layer('motes', 140, softTex([[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,255,255,.6)'], [1, 'rgba(255,255,255,0)']], 32), { add: true, fog: false, order: 9 }),
+          leaves: layer('leaves', 40, softTex([[0, 'rgba(255,255,255,1)'], [0.7, 'rgba(255,255,255,1)'], [0.75, 'rgba(255,255,255,0)']], 16), { order: 8 }) };
+      }
+      for (const L of FXS.layers) if (!L.mesh.parent) V.scene.add(L.mesh);
+      const F = frame(), R = mulberry(4711), hg = (x, z) => V.hgt(x, z);
+      const cen = F.D(420, 350);
+      // the mist: round the fortress, out of the town, low on the ground
+      FXS.mist = [];
+      for (let k = 0; FXS.mist.length < 44 && k < 400; k++) {
+        const a = R() * Math.PI * 2, d = 58 + R() * 190, x = cen.x + Math.cos(a) * d, z = cen.y + Math.sin(a) * d;
+        const sz = 30 + R() * 34; FXS.mist.push({ x, z, y: hg(x, z) - 1.2, s: sz, hh: 8 + R() * 5, a0: 0.16 + R() * 0.12, ph: R() * 6.28 });   // tall and faint: a bank, never a streak
+      }
+      // the chimneys: every house3d with one, near the fortress
+      FXS.chim = [];
+      V.scene.traverse(o => { const c = o.userData && o.userData.chimL; if (!c) return; o.updateMatrixWorld(); const w = o.localToWorld(new THREE.Vector3(c[0], c[2], c[1]));
+        if (Math.hypot(w.x - cen.x, w.z - cen.y) < 260) FXS.chim.push({ x: w.x, y: w.y, z: w.z, next: R() * 2, rate: 0.55 + R() * 0.9 }); });
+      FXS.smoke = []; FXS.motes = []; FXS.leaves = []; FXS.R = R; FXS.on = true;
+      film(true);
+    } catch (e) { console.error(e); fxEnd(); }
+  }
+  function fxEnd() {
+    FXS.on = false; film(false);
+    for (const L of FXS.layers) { L.mesh.count = 0; if (L.mesh.parent) L.mesh.parent.remove(L.mesh); }
+    if (level && level.look) delete level.look;
+  }
+  function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const smooth = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+  function fxTick(dt) {
+    if (!FXS.on || !LY) return;
+    const V = window.V3D_VIEW, cam = V.cam3, t = C.t, R = FXS.R, sun = V.sunDir;
+    if (level) level.look = { key: DAWN, k: 1 - 0.7 * smooth(18, END, t) };
+    const wind = { x: 0.55, z: -0.18 };                                        // a light breeze from the west
+    const cq = cam.quaternion, cp = cam.position;
+    // mist: thins as the sun climbs, gone by the place d'armes
+    const mk = 1 - smooth(14, 30, t);
+    if (mk > 0) for (const m of FXS.mist) {
+      const dx = Math.sin(t * 0.07 + m.ph) * 3 + t * wind.x * 0.4;
+      const mx = m.x + dx; _q.setFromEuler(_e.set(0, Math.atan2(cp.x - mx, cp.z - m.z), 0));   // upright, turned to the camera
+      const near = smooth(8, 30, Math.hypot(cp.x - mx, cp.z - m.z));             // never in the camera's face
+      put(LY.mist, mx, m.y + m.hh * 0.5, m.z, m.s, m.hh, m.a0 * mk * near, '#eef0f2', _q);
+    }
+    done(LY.mist);
+    // chimney smoke
+    for (const c of FXS.chim) {
+      c.next -= dt; if (c.next > 0) continue; c.next = c.rate * (0.7 + R() * 0.6);
+      if (FXS.smoke.length < LY.smoke.n && Math.hypot(c.x - cp.x, c.z - cp.z) < 320) FXS.smoke.push({ x: c.x, y: c.y, z: c.z, t: 0, life: 6 + R() * 3, s0: 0.45 + R() * 0.2, rot: R() * 6.28 });
+    }
+    FXS.smoke = FXS.smoke.filter(p => (p.t += dt) < p.life);
+    for (const p of FXS.smoke) {
+      const k = p.t / p.life, up = 0.75 * p.t - 0.02 * p.t * p.t;
+      _q.copy(cq).multiply(new THREE.Quaternion().setFromAxisAngle(_p.set(0, 0, 1), p.rot + p.t * 0.15));
+      const sz = p.s0 + k * 3.2;
+      put(LY.smoke, p.x + wind.x * p.t * (0.4 + k), p.y + up, p.z + wind.z * p.t * (0.4 + k), sz, sz, 0.42 * smooth(0, 0.08, k) * (1 - smooth(0.35, 1, k)), k < 0.3 ? '#e2d8cc' : '#d7d3d0', _q);
+    }
+    done(LY.smoke);
+    // the sun's glare: far along the sun's direction, seen while the camera looks towards it
+    const gk = 1 - smooth(16, 22, t);
+    if (gk > 0) {
+      _p.set(sun.x, Math.max(0.08, sun.y), sun.z).normalize();
+      const gx = cp.x + _p.x * 300, gy = cp.y + _p.y * 300, gz = cp.z + _p.z * 300;
+      put(LY.glare, gx, gy, gz, 260, 260, 0.45 * gk, '#ffc98e', cq);
+      put(LY.glare, gx, gy, gz, 46, 46, 0.85 * gk, '#fff1d6', cq);
+    }
+    done(LY.glare);
+    // dust in the light and falling leaves, in the close shots
+    const ck = smooth(28.6, 30, t) * (1 - smooth(48.5, 50, t));
+    if (ck > 0) {
+      const fw = new THREE.Vector3(0, 0, -1).applyQuaternion(cq);
+      while (FXS.motes.length < 70) { const d = 2 + R() * 9, sx = (R() - 0.5) * d * 1.3, sy = (R() - 0.4) * d * 0.7;
+        const rt = new THREE.Vector3(1, 0, 0).applyQuaternion(cq), u = new THREE.Vector3(0, 1, 0).applyQuaternion(cq);
+        FXS.motes.push({ x: cp.x + fw.x * d + rt.x * sx + u.x * sy, y: cp.y + fw.y * d + rt.y * sx + u.y * sy, z: cp.z + fw.z * d + rt.z * sx + u.z * sy, s: 0.012 + R() * 0.018, ph: R() * 6.28, v: 0.05 + R() * 0.1 }); }
+      FXS.motes = FXS.motes.filter(m => { const dx = m.x - cp.x, dy = m.y - cp.y, dz = m.z - cp.z, d = Math.hypot(dx, dy, dz); return d < 12 && dx * fw.x + dy * fw.y + dz * fw.z > 0.8; });
+      for (const m of FXS.motes) {
+        m.x += (wind.x * 0.15 + Math.sin(t * 0.7 + m.ph) * 0.05) * dt; m.y += (Math.sin(t * 0.5 + m.ph * 2) * 0.06 + 0.01) * dt; m.z += (wind.z * 0.15 + Math.cos(t * 0.6 + m.ph) * 0.05) * dt;
+        put(LY.motes, m.x, m.y, m.z, m.s, m.s, ck * Math.max(0, 0.12 + 0.3 * Math.sin(t * 1.3 + m.ph * 3)), '#ffd49a', cq);
+      }
+      while (FXS.leaves.length < 22) { const d = 3 + R() * 14, sx = (R() - 0.5) * d * 1.4;
+        const rt = new THREE.Vector3(1, 0, 0).applyQuaternion(cq);
+        FXS.leaves.push({ x: cp.x + fw.x * d + rt.x * sx - wind.x * 3, y: cp.y + 3 + R() * 5, z: cp.z + fw.z * d + rt.z * sx - wind.z * 3, s: 0.07 + R() * 0.05, ph: R() * 6.28, col: ['#b8742f', '#c99a3c', '#8f5a2a', '#a8803a'][Math.floor(R() * 4)] }); }
+      FXS.leaves = FXS.leaves.filter(l => l.y > V.hgt(l.x, l.z) + 0.05 && Math.hypot(l.x - cp.x, l.z - cp.z) < 22);
+      for (const l of FXS.leaves) {
+        l.y -= (0.55 + 0.25 * Math.sin(t * 3 + l.ph)) * dt; l.x += (wind.x * 0.9 + Math.sin(t * 1.7 + l.ph) * 0.5) * dt; l.z += (wind.z * 0.9 + Math.cos(t * 1.3 + l.ph) * 0.4) * dt;
+        _q.setFromEuler(_e.set(t * 2.3 + l.ph, t * 1.1 + l.ph * 2, t * 1.7));
+        put(LY.leaves, l.x, l.y, l.z, l.s, l.s * 0.7, ck, l.col, _q);
+      }
+    } else { FXS.motes.length = 0; FXS.leaves.length = 0; }
+    done(LY.motes); done(LY.leaves);
+    filmTick();
+  }
+  // the film finish (CSS, over the canvas and under the bars and the subtitles)
+  const filmEl = document.createElement('div'); filmEl.className = 'film';
+  filmEl.innerHTML = '<i class="vig"></i><i class="leak"></i><i class="grain"></i>';
+  el.insertBefore(filmEl, el.firstChild);
+  (() => {                                                                    // the grain: a small tile of noise
+    const n = 128, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), d = g.createImageData(n, n);
+    for (let i = 0; i < n * n; i++) { const v = 96 + Math.random() * 64; d.data.set([v, v, v, 255], i * 4); }
+    g.putImageData(d, 0, 0); filmEl.querySelector('.grain').style.backgroundImage = 'url(' + c.toDataURL() + ')';
+  })();
+  function film(on) { filmEl.classList.toggle('on', on); }
+  function filmTick() { const k = 1 - smooth(18, 32, C.t); filmEl.querySelector('.leak').style.opacity = (0.55 * k + 0.15).toFixed(3); }
+
   // ---------- start, run, end ----------
   // armed by story.js before it starts lesson 1; it begins once the lesson's world stands and has been drawn
   function arm() {
@@ -186,11 +360,12 @@
     C.mode = 'open'; C.armed = false; C.on = true; C.t = 0; C.ending = 0; C.said = new Set(); C.last = performance.now();
     C.tod = level.tod || null; const h1 = C.tod ? C.tod() : HOUR1; level.tod = () => lerp(HOUR0, h1 > HOUR0 && h1 < 12 ? h1 : HOUR1, Math.min(1, C.t / END));   // the sun comes up to the lesson's own hour
     if (typeof MUSIC === 'object' && MUSIC.sync) MUSIC.sync();
-    aim();
+    aim(); fxBegin();
   }
   function finish() {
     if (!C.on && !C.armed) return;
     const wasOn = C.on;
+    if (C.mode === 'open') fxEnd();
     C.on = false; C.armed = false; C.cam = null; hush(); setSeen();
     if (wasOn && level && C.mode === 'open') { if (C.tod) level.tod = C.tod; else delete level.tod; }
     if (C.mode === 'int') {                                // the interval: the depot opens the order card (on black after a skip)
@@ -221,7 +396,7 @@
     if (C.mode === 'int') return intTick(dt);
     if (typeof screen === 'undefined' || screen !== 'game' || curLevel !== 0) { finish(); return; }
     C.t += dt;
-    aim(); texts();
+    aim(); texts(); try { fxTick(dt); } catch (e) { console.error(e); fxEnd(); }
     if (C.ending) {
       C.ending += dt; fadeEl.style.opacity = Math.min(1, C.ending / FADE);
       if (C.ending >= FADE) { finish(); return; }

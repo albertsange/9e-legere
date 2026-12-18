@@ -377,16 +377,16 @@
       if (todH !== null) { todH = null; SUN_DIR.copy(SUN0); if (L) { ATM = L.night ? ATMOS.night : L.rain ? ATMOS.rain : L.fogR ? ATMOS.mist : null; L.nightK = 0; applyLight(); } }
       return;
     }
-    const wk = L.wx ? (L.wx.rain || 0) + ':' + (L.wx.mist || 0) + ':' + (L.wx.grey || 0) : '';   // the depot's weather of the season (depot.js, view only)
+    const wk = (L.wx ? (L.wx.rain || 0) + ':' + (L.wx.mist || 0) + ':' + (L.wx.grey || 0) : '') + (L.look ? '|' + L.look.k.toFixed(3) : '');   // the depot's weather of the season (depot.js, view only); a cinematic's own light
     if (todH !== null && Math.abs(h - todH) < 0.03 && wk === todWx) return;
     todH = h; todWx = wk;
     let T = todLight(h);
-    if (L.wx) {                                            // mixed into the hour's light: grey (overcast), mist, rain, each 0…1
-      const mixA = (A, k) => { if (!(k > 0)) return; const m = (x, y) => x + (y - x) * k; T = Object.assign(T, { sky: mixC(T.sky, A.sky, k), ground: mixC(T.ground, A.ground, k), hemi: m(T.hemi, A.hemi),
-        sun: mixC(T.sun, A.sun, k), power: m(T.power, A.power), haze: mixC(T.haze, A.haze, k), far: mixC(T.far, A.far, k), shade: m(T.shade, A.shade), stops: T.stops.map((c, j) => mixC(c, A.stops[j], k)),
-        fog: [m(T.fog[0], A.fog[0]), m(T.fog[1], A.fog[1])], zen: mixC(T.zen, A.zen, k), cover: m(T.cover, A.cover), cloud: T.cloud.map((c, j) => mixC(c, cloudOf(A)[j], k)) }); };
-      mixA(ATMOS.rain, Math.max(L.wx.grey || 0, L.wx.rain ? 0.7 : 0)); mixA(ATMOS.mist, L.wx.mist || 0);
-    }
+    const mixA = (A, k) => { if (!(k > 0)) return; const m = (x, y) => x + (y - x) * k; T = Object.assign(T, { sky: mixC(T.sky, A.sky, k), ground: mixC(T.ground, A.ground, k), hemi: m(T.hemi, A.hemi),
+      sun: mixC(T.sun, A.sun, k), power: m(T.power, A.power), exp: m(T.exp, A.exp ?? T.exp), haze: mixC(T.haze, A.haze, k), far: mixC(T.far, A.far, k), shade: m(T.shade, A.shade), stops: T.stops.map((c, j) => mixC(c, A.stops[j], k)),
+      fog: [m(T.fog[0], (A.fog || T.fog)[0]), m(T.fog[1], (A.fog || T.fog)[1])], zen: mixC(T.zen, A.zen, k), cover: m(T.cover, A.cover), cloud: T.cloud.map((c, j) => mixC(c, cloudOf(A)[j], k)) }); };
+    if (L.wx) { mixA(ATMOS.rain, Math.max(L.wx.grey || 0, L.wx.rain ? 0.7 : 0)); mixA(ATMOS.mist, L.wx.mist || 0); }   // mixed into the hour's light: grey (overcast), mist, rain, each 0…1
+    // a cinematic's own light (opening.js: the dawn of the opening), a key like TOD_KEYS' mixed in by L.look.k (view only)
+    if (L.look && L.look.key) mixA(L.look.key, Math.max(0, Math.min(1, L.look.k)));
     if (L.rain) { const r = ATMOS.rain, m = (x, y) => x + (y - x) * 0.7; T = Object.assign(T, { sky: mixC(T.sky, r.sky, 0.7), ground: mixC(T.ground, r.ground, 0.7), hemi: m(T.hemi, r.hemi),
       sun: mixC(T.sun, r.sun, 0.7), power: m(T.power, r.power), haze: mixC(T.haze, r.haze, 0.7), far: mixC(T.far, r.far, 0.7), shade: m(T.shade, r.shade), stops: T.stops.map((c, j) => mixC(c, r.stops[j], 0.7)), fog: r.fog,
       zen: mixC(T.zen, r.zen, 0.7), cover: 1, cloud: T.cloud.map((c, j) => mixC(c, r.cloud[j], 0.7)) }); }
@@ -2712,7 +2712,9 @@
     const ov = document.createElement('canvas'); ov.width = Math.round((L.w + 2 * PAD) * OVPX); ov.height = Math.round((L.h + 2 * PAD) * OVPX);
     const ovTex = new T3.CanvasTexture(ov); ovTex.colorSpace = T3.SRGBColorSpace;
     const oGeo = new T3.BufferGeometry(); oGeo.setAttribute('position', new T3.Float32BufferAttribute(P.map((v, i) => i % 3 === 1 ? v + 0.04 : v), 3)); oGeo.setAttribute('uv', gGeo.attributes.uv);
-    const ovMat = new T3.MeshBasicMaterial({ map: ovTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
+    // the offset is small (owner, 17 December 2026: «els soldats tornen a tenir els peus enfonsats a la sorra»): a slope
+    // factor of -4 pulled the marks so far forward at a low camera that the lesson's tinted squares were drawn over the shoes
+    const ovMat = new T3.MeshBasicMaterial({ map: ovTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     // V3D_PERF (perf3d.js): on a large map the overlay is cut into the ground's tiles, so that only those in view are
     // drawn (it was one mesh of the whole map, about 450 000 triangles, drawn every frame)
     if (L.world && window.V3D_PERF) root.add(V3D_PERF.chunk.mesh(oGeo, ovMat, { name: 'overlay', cell: TILE_G, renderOrder: 3, shadow: false, receive: false, dispose: false }));
@@ -3202,8 +3204,7 @@
       cam3.near = 0.3; cam3.far = 900; cam3.updateProjectionMatrix(); cam3.updateMatrixWorld(); VIEW_T.x = q.ax; VIEW_T.z = q.az;
       scene.fog.near = q.fogN || 45; scene.fog.far = q.fogF || 280;
       if (CI !== window.V3D_BENCH || CI.dof) CINE.focus = Math.hypot(q.ax - q.px, hgt(q.ax, q.az) + q.ah - hgt(q.px, q.pz) - q.ph, q.az - q.pz);   // depth of field: on the point looked at
-      sun.position.set(q.ax + SUN_DIR.x * 120, SUN_DIR.y * 120, q.az + SUN_DIR.z * 120); sun.target.position.set(q.ax, 0, q.az);
-      Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 320 }); sun.shadow.camera.updateProjectionMatrix();
+      sunBox(q.ax, 0, q.az, 70);
       return;
     }
     cam3.fov = FOV0;
@@ -3218,9 +3219,21 @@
     VIEW_T.x = tx; VIEW_T.z = tz;
     const fk = ATM ? ATM.fog : [1, 1]; scene.fog.near = d * 1.0 * fk[0]; scene.fog.far = (d * 3.4 + 50) * fk[1];
     if (world && world.tiles) { scene.fog.far = Math.min(scene.fog.far, SEE_FAR - 30); scene.fog.near = Math.min(scene.fog.near, scene.fog.far * 0.45); }   // a large map: the haze closes before the trees and houses end
-    const S = Math.min(140, Math.max(40, d * 1.1));                     // the shadow box follows the view
-    sun.position.set(tx + SUN_DIR.x * 120, gy + SUN_DIR.y * 120, tz + SUN_DIR.z * 120); sun.target.position.set(tx, gy, tz);
-    Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 320 }); sun.shadow.camera.updateProjectionMatrix();
+    sunBox(tx, gy, tz, Math.min(140, Math.max(40, Math.ceil(d * 1.1 / 10) * 10)));   // the shadow box follows the view (its size in 10 m steps)
+  }
+  // The sun's shadow box, centred on (x, y, z) and snapped to the shadow map's texels (owner, 18 December 2026: «les ombres
+  // dels murs onegen com si fossin arbres»): a box that slid with the view sampled the map at a new fraction of a texel
+  // every frame, so a straight shadow (a wall, a house) crawled along its edges as the view followed the column. The
+  // centre is moved, across the light only, to the nearest texel, so the map's texels stay put on the ground; the size
+  // only changes in steps. (The cascades of Alta snap their own boxes: CSMShadowNode.)
+  const _sbR = new T3.Vector3(), _sbU = new T3.Vector3(), _sbC = new T3.Vector3();
+  function sunBox(x, y, z, S) {
+    const L = SUN_DIR, tex = 2 * S / (sun.shadow.mapSize.x || 2048);
+    _sbR.set(L.z, 0, -L.x); if (_sbR.lengthSq() < 1e-6) _sbR.set(1, 0, 0); _sbR.normalize(); _sbU.crossVectors(L, _sbR).normalize();
+    _sbC.set(x, y, z); const r = _sbC.dot(_sbR), u = _sbC.dot(_sbU);
+    _sbC.addScaledVector(_sbR, Math.round(r / tex) * tex - r).addScaledVector(_sbU, Math.round(u / tex) * tex - u);
+    sun.target.position.copy(_sbC); sun.position.set(_sbC.x + L.x * 120, _sbC.y + L.y * 120, _sbC.z + L.z * 120);
+    const c = sun.shadow.camera; if (c.left !== -S || c.far !== 320) { Object.assign(c, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 320 }); c.updateProjectionMatrix(); }
   }
   // Screen <-> map, used by the web for clicks, the alignment pick and the speech bubbles.
   toWorldPx = function (sx, sy) {
@@ -3637,7 +3650,7 @@
   }
   draw = frame;
 
-  window.V3D_VIEW = { tileMs: TILE_MS, get flocks() { return flocks; }, birds: birdBody, cam3, scene, R3, gfx, AIR, dyn: DYN, taps: TAPS, fig: { bodyGeo, legGeo, shinGeo, armGeo, KNEE, musketGeo, UNIFORM, MAT }, get ghosted() { return world ? world.ghosted.size : 0; }, get world() { return world; }, get tilt() { return tilt; }, set tilt(v) { tilt = Math.max(TILT_MIN, Math.min(TILT_MAX, v)); } };   // for checks from the console
+  window.V3D_VIEW = { hgt, sunDir: SUN_DIR, tileMs: TILE_MS, get flocks() { return flocks; }, birds: birdBody, cam3, scene, R3, gfx, AIR, dyn: DYN, taps: TAPS, fig: { bodyGeo, legGeo, shinGeo, armGeo, KNEE, musketGeo, UNIFORM, MAT }, get ghosted() { return world ? world.ghosted.size : 0; }, get world() { return world; }, get tilt() { return tilt; }, set tilt(v) { tilt = Math.max(TILT_MIN, Math.min(TILT_MAX, v)); } };   // for checks from the console
   // Prototype entry: «#nivell10» in the address opens level 10 straight away.
   if (window.DEV_HOST && /nivell10/.test(location.hash)) setTimeout(() => { try { startLevel(9); } catch (e) { console.error(e); } }, 1200);
 })();

@@ -595,11 +595,16 @@
     // Longwy; q: the long and short quoins
     ashlar: { ch: [0.25, 0.31], len: [0.48, 1.0], gap: 0.045, d: [0.025, 0.07], bev: 0.045, jit: 0.015, vary: 0.06, q: [0.95, 0.55], far: { len: [0.9, 1.9] } },   // far: two stones a quad (only seen beyond 150 m)
     rustic: { ch: [0.42, 0.42], len: [0.8, 1.3], gap: 0.1, d: [0.08, 0.13], bev: 0.1, jit: 0.0, vary: 0.04, q: [1.1, 0.65] },
+    // (18 December 2026) the buildings of the works (the powder magazines): a finer, flatter dressed stone, as the
+    // villages' houses, with quoins that stand out a little only (qd: a quoin's extra relief, 0.08 m elsewhere)
+    dressed: { ch: [0.24, 0.33], len: [0.42, 0.9], gap: 0.032, d: [0.014, 0.032], bev: 0.028, jit: 0.008, vary: 0.05, q: [0.72, 0.42], qd: 0.025 },
+    rubbleS: { ch: [0.2, 0.32], len: [0.32, 0.7], gap: 0.04, d: [0.018, 0.04], bev: 0.035, jit: 0.025, vary: 0.08, q: [0.6, 0.35], qd: 0.02 },   // (18 December 2026) a garden wall's small rubble
     rubble: { ch: [0.26, 0.42], len: [0.4, 0.85], gap: 0.06, d: [0.04, 0.1], bev: 0.09, jit: 0.05, vary: 0.09, q: [0.9, 0.5] },
     brick: { ch: [0.19, 0.19], len: [0.56, 0.56], gap: 0.035, d: [0.02, 0.035], bev: 0, jit: 0, vary: 0.07, q: [1.45, 0.8] }
   };
   const PAL = {
     stone: { s: ['#b9ad93', '#ad9f84', '#c4b79c', '#a59779', '#b3a487', '#bfb08f'], m: '#8e846f', q: '#ded4b9' },   // (third round) the quoins lighter, so the salients read from afar
+    bld: { s: ['#b9ad93', '#ad9f84', '#c4b79c', '#a59779', '#b3a487', '#bfb08f'], m: '#9d927c', q: '#d6cbb0' },   // (18 December 2026) the magazines: a paler mortar, the joints read as joints and not as gaps
     brick: { s: ['#9c6652', '#905d4a', '#a76f59', '#8a5a48', '#a06a55', '#ad7660'], m: '#b8a894',   // (round 6) a muted, rosier brick (v5 references)
       q: '#cdbf a2'.replace(' ', '') },
     med: { s: ['#aaa293', '#9d9586', '#b3ab9b', '#958d80', '#a29a88', '#8c857a'], m: '#7d776b', q: '#bdb5a3' }
@@ -620,7 +625,8 @@
     for (let i = 0; i < k; i++) {
       const t0 = i / k, t1 = (i + 1) / k;
       list.push({ kind, pal, T0: lerp(T0, T1, t0), T1: lerp(T0, T1, t1), F0: lerp(F0, F1, t0), F1: lerp(F0, F1, t1), yT, yF, out, e, L: L / k,
-        q0: i === 0 && o.q0, q1: i === k - 1 && o.q1, wl: o.wl, stain: o.stain, u0: (o.u0 || 0) + L * t0, seed: ((o.seed || 1) * 31 + i * 7 + Math.round(T0[0] * 3 + T0[1] * 5)) >>> 0 });
+        q0: i === 0 && o.q0, q1: i === k - 1 && o.q1, wl: o.wl, stain: o.stain, u0: (o.u0 || 0) + L * t0, seed: ((o.seed || 1) * 31 + i * 7 + Math.round(T0[0] * 3 + T0[1] * 5)) >>> 0,
+        holes: o.holes, uo: L * t0, cap: o.cap });
     }
   }
   // a point of a patch: u along the top line, s down the face from it, d out of it
@@ -664,9 +670,35 @@
       s = s1; row++;
     }
   }
+  // (18 December 2026) a stone left out of a patch: in one of its holes ([u0, u1, y0, y1]: u along the whole wall from
+  // its start, y the height; a door, a vent) or above its cap (cap(x, z) -> the highest y there: a gable under its
+  // raking coping, the stones stepped beneath it as a mason lays them)
+  function blocked(p, at, a, b, s0, s1) {
+    if (!p.holes) return false;
+    const A = at(a, s0, 0), Bt = at(b, s0, 0);
+    if (p.holes) { const ua = a + p.uo, ub = b + p.uo, y1 = Math.max(A[1], Bt[1]), y0 = Math.min(at(a, s1, 0)[1], at(b, s1, 0)[1]);
+      for (const h of p.holes) if (ua < h[1] && ub > h[0] && y1 > h[2] && y0 < h[3]) return true; }
+    return false;
+  }
+  // a stone [a, b] of a course whose top s0 is cut by a patch's cap: shortened to the part whose top stands under the
+  // cap (the cap is straight or a ridge along a course: the lowest point found among five, then halved towards each
+  // end); null when no part of it is under the cap or the rest is shorter than 0.12 m
+  function capClip(p, at, a, b, s0) {
+    const f = u => { const P3 = at(u, s0, 0); return P3[1] - p.cap(P3[0], P3[2]) - 0.02; };
+    if (f(a) <= 0 && f(b) <= 0) return [a, b];
+    let m = a, fm = 1e9; for (let k = 0; k <= 4; k++) { const u = a + (b - a) * k / 4, v = f(u); if (v < fm) { fm = v; m = u; } }
+    if (fm > 0) return null;
+    let a1 = a, b1 = b;
+    if (f(a) > 0) { let lo = a, hi = m; for (let k = 0; k < 9; k++) { const md = (lo + hi) / 2; if (f(md) > 0) lo = md; else hi = md; } a1 = hi; }
+    if (f(b) > 0) { let lo = m, hi = b; for (let k = 0; k < 9; k++) { const md = (lo + hi) / 2; if (f(md) > 0) hi = md; else lo = md; } b1 = lo; }
+    return b1 - a1 < 0.12 ? null : [a1, b1];
+  }
   // the far level of a list of patches into builder B: flat stones out of the mortar (the wall behind is the mortar)
+  // (18 December 2026) an item with draw (near-only detail of a building: roof slabs, ironwork) is drawn by the near
+  // chunk it falls in, never here
   function masonryFar(B, patches) {
     for (const p of patches) {
+      if (p.draw) continue;
       const M = MAS[p.kind], L = p.L, at = patchAt(p), ok = patchOk(p), N = pN(p);
       if (p.kind === 'brick') {                                                    // bricks far away: runs of colour two courses high
         let s = 0, row = 0;
@@ -678,7 +710,8 @@
         continue;
       }
       layPatch(p, (a, s0, b, s1, qc, ci, isQ) => {
-        if (!ok((a + b) / 2, s1)) return;
+        if (p.cap) { const c = capClip(p, at, a, b, s0); if (!c) return; a = c[0]; b = c[1]; }
+        if (!ok((a + b) / 2, s1) || blocked(p, at, a, b, s0, s1)) return;
         const col = weather(p, B.colOf(isQ ? qc : p.pal.s[ci]), a, b, s0, s1), k = isQ ? 1 : 0.92 + hash(a + p.seed % 97, s0) * 0.14;
         B.quad(at(a, s0, 0.03), at(b, s0, 0.03), at(b, s1, 0.03), at(a, s1, 0.03), col, N, stainK(p, at, a, b, s1, k));
       }, true);
@@ -704,13 +737,15 @@
   // the near level: stones in relief
   function masonryNear(B, patches) {
     for (const p of patches) {
+      if (p.draw) { p.draw(B); continue; }
       const M = MAS[p.kind], at = patchAt(p), ok = patchOk(p), N = pN(p);
       layPatch(p, (a, s0, b, s1, qc, ci, isQ, r) => {
-        if (!ok((a + b) / 2, s1)) return;
+        if (p.cap) { const c = capClip(p, at, a, b, s0); if (!c) return; a = c[0]; b = c[1]; }
+        if (!ok((a + b) / 2, s1) || blocked(p, at, a, b, s0, s1)) return;
         const w0 = weather(p, B.colOf(isQ ? qc : p.pal.s[ci]), a, b, s0, s1), base = w0 === WX ? { r: WX.r, g: WX.g, b: WX.b } : w0, k0 = stainK(p, at, a, b, s1, isQ ? 1 : 0.92 + hash(a + p.seed, s0) * 0.14);
         if (p.kind === 'brick') { const d = M.d[0] + hash(a, s0) * (M.d[1] - M.d[0]) + (isQ ? 0.03 : 0); B.quad(at(a, s0, d + 0.02), at(b, s0, d + 0.02), at(b, s1, d + 0.02), at(a, s1, d + 0.02), base, N, k0); return; }
         const rr = r || (() => hash(a * 3.1 + s0, b));
-        let d = M.d[0] + rr() * (M.d[1] - M.d[0]); if (isQ) d += 0.08; else if (rr() < 0.08) d += 0.07;          // now and then a stone stands out further
+        let d = M.d[0] + rr() * (M.d[1] - M.d[0]); if (isQ) d += M.qd != null ? M.qd : 0.08; else if (rr() < 0.08) d += M.qd != null ? 0.02 : 0.07;          // now and then a stone stands out further
         const j = M.jit, bv = Math.min(M.bev, (b - a) * 0.3, (s1 - s0) * 0.3);
         const c = [[a + rr() * j, s0 + rr() * j], [b - rr() * j, s0 + rr() * j], [b - rr() * j, s1 - rr() * j], [a + rr() * j, s1 - rr() * j]];
         const mu = (a + b) / 2, ms = (s0 + s1) / 2, tu = (rr() - 0.5) * d * 0.5, ts = (rr() - 0.5) * d * 0.5;
@@ -791,7 +826,7 @@
     let a = (seed * 2246822519) >>> 0; const rnd = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     const by = new Map();
     for (const p of patches) {
-      if (p.wl != null || p.kind === 'brick') continue;
+      if (p.draw || p.noTufts || p.wl != null || p.kind === 'brick') continue;
       { const M0 = lerp(p.T0, p.T1, 0.5), M1 = lerp(p.F0, p.F1, 0.5); if (p.yT(M0[0], M0[1]) - p.yF(M1[0], M1[1]) < 1.3) continue; }   // the parapet's revetment band stands on the cordon, not on the ground
       for (let u = rnd() * 0.8; u < p.L; u += 0.45 + rnd() * 1.1) {
         if (rnd() < 0.25) continue;
@@ -1044,12 +1079,24 @@
       if (hash(sd + i, t * 10) < 0.35) continue;
       (ctx.guns || (ctx.guns = [])).push({ q, on, i, t });                       // (round 6) drawn after the bastions' buildings, which they make way for
     }
-    const drawGuns = () => { for (const { q, on, i, t } of ctx.guns || []) {
-      if ((ctx.blocks || []).some(([p, e, w, d]) => { const v = sub(q, p); return Math.abs(dot(v, e)) < w / 2 + 3.2 && Math.abs(dot(v, perp(e))) < d / 2 + 3.2; })) continue;
-      platform(B, q, on, G(q[0], q[1]) + Ht, hash(i, t));                       // (v4) the gun's timber platform
-      cannon(B, T3, q, Math.atan2(on[1], on[0]), G(q[0], q[1]) + Ht + 0.12);
-      if (hash(t * 7, i) < 0.4) shotPile(B, T3, add(q, add(mul(on, -1.9), mul(perp(on), 1.3))), G(q[0], q[1]) + Ht + 0.02);
-    } };
+    // (18 December 2026) the guns as guns: a carriage with its trucks on a platform of sleepers and planks, the shot
+    // beside some, the rammer and sponge leant against the parapet, gabions or a water barrel at the platform's side
+    const Gt = (x, y) => G(x, y) + Ht, free = (pt, r) => !(ctx.props || []).some(o => len(sub(o, pt)) < r + 1.2) && !(ctx.blocks || []).some(([p, e, w, d]) => { const v = sub(pt, p); return Math.abs(dot(v, e)) < w / 2 + r && Math.abs(dot(v, perp(e))) < d / 2 + r; })
+      && !(plan.spec.keep || []).some(k => Math.hypot(pt[0] - k[0], pt[1] - k[1]) < k[2] + r + 1.5)
+      && !plan.gates.some(g => { const v = sub(pt, g.p); return Math.abs(dot(v, perp(g.d))) < P.passHW + r + 1.5 && dot(v, g.d) > -42 && dot(v, g.d) < 8; });
+    const drawGuns = () => { const shown = []; for (const { q, on, i, t } of ctx.guns || []) {
+      if ((ctx.blocks || []).some(([p, e, w, d, mg = 3.2]) => { const v = sub(q, p); return Math.abs(dot(v, e)) < w / 2 + mg && Math.abs(dot(v, perp(e))) < d / 2 + mg; })) continue;
+      if (shown.some(o => len(sub(o, q)) < 3.6)) continue; shown.push(q);
+      const r = hash(i, t), y0 = Gt(q[0], q[1]), at = (u, v) => add(add(q, mul(on, u)), mul(perp(on), v));
+      platform(B, q, on, y0, r);
+      cannon(B, T3, q, Math.atan2(on[1], on[0]), y0 + 0.12, hash(t * 3, i * 5));
+      const side = hash(i * 3, t) < 0.5 ? 1 : -1;
+      if (hash(t * 7, i) < 0.55) shotPile(B, T3, at(-1.75, side * 1.05), y0 + 0.13, Math.atan2(on[1], on[0]));
+      if (hash(i, t * 11) < 0.6) { const A = at(-0.35, -side * 1.32), Z = at(1.75, -side * 1.6); rammer(B, T3, [A[0], y0 + 0.16, A[1]], [Z[0], y0 + 1.05, Z[1]]); }
+      const pr = hash(i * 13, t * 3);
+      if (pr < 0.3) { for (let k = 0; k < 3; k++) { const g = at(0.35 - k * 0.74, side * 2.05); if (free(g, 0.4) && !shown.some(o => len(sub(o, g)) < 1.9)) gabion(B, T3, g, Gt(g[0], g[1]) - 0.05, hash(k, i)); } }
+      else if (pr < 0.55) { const g = at(-1.2, -side * 1.95); if (free(g, 0.3)) barrel(B, T3, g, Gt(g[0], g[1]) - 0.03, hash(i, t + 2)); }
+    } plan.gunPts = shown.map(q => q.map(v => +v.toFixed(1))); };
     // 4. the terreplein, front by front, cut at the gates
     const parBack = rowsP[rowsP.length - 1].P, nF = plan.F.length, TP = [];
     for (let j = 0; j < nF; j++) {
@@ -1069,10 +1116,16 @@
       // (v4) the terreplein in trodden earth, as in the concept art: the guns, platforms and magazines stand on it
       // (third round, the reviewer: «untextured tan slab») grass, with the trodden earth kept to the gun way behind the
       // parapet (4.5 m)
-      const terCol = (x, y) => { if (polyDist(x, y, parBack) < 4.5 + hash(Math.round(x), Math.round(y)) * 1.2) return COL.terre;
-        return COL.grassD; };
-      for (const pg of parts) { fan(B, T3, pg, (x, y) => G(x, y) + Hc + PAR[PAR.length - 1][1], terCol); TP.push(pg); }
+      for (const pg of parts) TP.push(pg);
     }
+    // (18 December 2026) the terreplein is drawn after the bastions' buildings: their paths of trodden earth (ctx.paths,
+    // polylines with a half width) are cut into its mesh, their edges laid as points of the triangulation
+    const onPath = (x, y) => (ctx.paths || []).some(([L, hw]) => { for (let k = 1; k < L.length; k++) if (segD(x, y, L[k - 1], L[k]) < hw) return true; return false; });
+    const terCol = (x, y) => { if (onPath(x, y)) return COL.terre; if (polyDist(x, y, parBack) < 4.5 + hash(Math.round(x), Math.round(y)) * 1.2) return COL.terre; return COL.grassD; };
+    const drawTer = () => { const extra = [];
+      for (const [L, hw] of ctx.paths || []) for (let k = 1; k < L.length; k++) { const a = L[k - 1], b = L[k], d = nrm(sub(b, a)), n2 = perp(d), Ls = len(sub(b, a));
+        for (let u = 0; u <= Ls; u += 1.1) { const m = add(a, mul(d, u)); for (const sg of [-1, 1]) extra.push(add(m, mul(n2, sg * (hw + (hash(m[0], m[1] + sg) - 0.5) * 0.25)))); } }
+      for (const pg of TP) fan(B, T3, pg, (x, y) => G(x, y) + Hc + PAR[PAR.length - 1][1], terCol, UP, extra, onPath); };
     // 5. the inner talus (grass), cut at the gates
     const passSkip = (x, y) => plan.gates.some(g => { const v = [x - g.p[0], y - g.p[1]]; return Math.abs(dot(v, perp(g.d))) < P.passHW && dot(v, g.d) > -30 && dot(v, g.d) < 2; });
     const passTs = (A, Bp) => { const ts = []; for (const g of plan.gates) { const q = perp(g.d), e = sub(Bp, A); for (const sgn of [-1, 1]) { const den = dot(q, e); if (Math.abs(den) < 1e-9) continue; const t = (sgn * P.passHW - dot(q, sub(A, g.p))) / den; if (t > 0 && t < 1) ts.push(t); } } return ts; };
@@ -1094,6 +1147,7 @@
     // (v4) the bastions' buildings on the terreplein: a powder magazine, barracks or a store in each bastion's gorge
     bastionBuildings(ctx, TP, parBack, brick);
     drawGuns();
+    drawTer();
     // 6. the gates: the passage's retaining walls, the gatehouse, the bridge
     for (const g of plan.gates) gateVauban(ctx, g);
     // 7. échauguettes on the salients
@@ -1193,7 +1247,7 @@
   // (round 5) the polygon filled with a mesh of points about 2.2 m apart (its edges sampled every 1.3 m, a jittered grid
   // inside, Delaunay), every vertex at h(x, y): a few earcut triangles 40 m long did not follow the ground between their
   // corners, so a terreplein stood half a metre off the talus and the ramps beside it; grass is bumped a little inside
-  function fan(B, T3, pg, h, col, hint = UP) {
+  function fan(B, T3, pg, h, col, hint = UP, extra = null, flat = null) {
     if (pg.length < 3) return;
     const pts = [], key = new Set(), addP = p => { const k = Math.round(p[0] * 50) + ',' + Math.round(p[1] * 50); if (!key.has(k)) { key.add(k); pts.push(p); } };
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
@@ -1201,34 +1255,117 @@
       x0 = Math.min(x0, a[0]); y0 = Math.min(y0, a[1]); x1 = Math.max(x1, a[0]); y1 = Math.max(y1, a[1]); }
     // (third round) col may be a function (x, y) -> colour: the terreplein is grass with a trodden band behind the parapet
     const cf = typeof col === 'function' ? col : () => col, isG = c => c === COL.grass || c === COL.grassD || c === COL.grassL, nb = pts.length;
-    for (let y = y0 + 1.1; y < y1; y += 2.0) for (let x = x0 + 1.1; x < x1; x += 2.3) { const p = [x + (hash(x, y) - 0.5) * 1.1, y + (hash(y, x) - 0.5) * 1.0]; if (inPoly(p[0], p[1], pg) && polyDist(p[0], p[1], pg) > 1.05) addP(p); }
-    const H = pts.map((p, i) => h(p[0], p[1]) + (i >= nb && isG(cf(p[0], p[1])) ? (hash(p[0] * 2.1, p[1] * 1.3) - 0.3) * 0.2 : 0));
+    // (18 December 2026) extra points (a path's edges) are laid first; the grid keeps 0.6 m from them
+    const ex = (extra || []).filter(p => p[0] > x0 && p[0] < x1 && p[1] > y0 && p[1] < y1 && inPoly(p[0], p[1], pg) && polyDist(p[0], p[1], pg) > 0.7);
+    for (const p of ex) addP(p);
+    for (let y = y0 + 1.1; y < y1; y += 2.0) for (let x = x0 + 1.1; x < x1; x += 2.3) { const p = [x + (hash(x, y) - 0.5) * 1.1, y + (hash(y, x) - 0.5) * 1.0]; if (inPoly(p[0], p[1], pg) && polyDist(p[0], p[1], pg) > 1.05 && !ex.some(e => Math.abs(e[0] - p[0]) < 0.6 && Math.abs(e[1] - p[1]) < 0.6)) addP(p); }
+    const H = pts.map((p, i) => h(p[0], p[1]) + (i >= nb && isG(cf(p[0], p[1])) && !(flat && flat(p[0], p[1])) ? (hash(p[0] * 2.1, p[1] * 1.3) - 0.3) * 0.12 : 0));
     for (const [i, j, k] of delaunay(pts)) {
       const a = pts[i], b = pts[j], c = pts[k], m = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3]; if (!inPoly(m[0], m[1], pg)) continue;
       const cl = cf(m[0], m[1]), A = h3(a, H[i]), Bb = h3(b, H[j]), C = h3(c, H[k]); B.tri(A, Bb, C, cl, hint, 0.96 + hash(a[0], b[1]) * 0.08); B.grassTri(A, Bb, C, cl);
     }
   }
-  function cannon(B, T3, p, ang, y) {
-    const c = Math.cos(ang), s = Math.sin(ang), at = (u, v) => [p[0] + c * u - s * v, p[1] + s * u + c * v];
-    for (const v of [-0.38, 0.38]) { const w = at(-0.2, v); B.geo(new T3.CylinderGeometry(0.42, 0.42, 0.12, 8), w[0], y + 0.42, w[1], 0, COL.woodD); }   // (the wheels, seen from above)
-    const wheel = (u, v) => { const w = at(u, v); const g = new T3.CylinderGeometry(0.4, 0.4, 0.1, 8); g.rotateX(Math.PI / 2); B.geo(g, w[0], y + 0.4, w[1], -ang, COL.woodD); };
-    wheel(-0.2, -0.42); wheel(-0.2, 0.42);
-    const car = at(-0.55, 0); B.geo(new T3.BoxGeometry(1.5, 0.32, 0.55), car[0], y + 0.5, car[1], -ang, COL.wood);
-    const bar = new T3.CylinderGeometry(0.12, 0.17, 2.2, 7); bar.rotateZ(Math.PI / 2); const bp = at(0.15, 0); B.geo(bar, bp[0], y + 0.78, bp[1], -ang, COL.iron);
-  }
   // ---------- (v4) the life of the ramparts: platforms, shot, ramps, magazines, barracks and stores ----------
-  // a gun's platform: planks across the line of fire, 3.4 m deep and 3 m wide, a sleeper at the back
-  function platform(B, p, on, y, r) {
-    const q = perp(on), at = (u, v) => add(add(p, mul(on, u)), mul(q, v));
-    for (let k = 0; k < 6; k++) { const u0 = -2.3 + k * 0.56, u1 = u0 + 0.53, kk = 0.86 + hash(r * 9 + k, 3) * 0.22;
-      B.quad(h3(at(u0, -1.5), y + 0.1), h3(at(u0, 1.5), y + 0.1), h3(at(u1, 1.5), y + 0.12), h3(at(u1, -1.5), y + 0.12), COL.plank, UP, kk); }
-    for (const sg of [-1, 1]) B.quad(h3(at(-2.3, sg * 1.5), y - 0.1), h3(at(1.1, sg * 1.5), y - 0.1), h3(at(1.1, sg * 1.5), y + 0.12), h3(at(-2.3, sg * 1.5), y + 0.12), COL.woodD, [sg * q[0], 0, sg * q[1]]);
-    B.quad(h3(at(-2.3, -1.5), y - 0.1), h3(at(-2.3, 1.5), y - 0.1), h3(at(-2.3, 1.5), y + 0.12), h3(at(-2.3, -1.5), y + 0.12), COL.woodD, [-on[0], 0, -on[1]]);
+  // (18 December 2026, owner: «com pot ser que hi hagin aquestes cases tan horribles?») the guns, their platforms and the
+  // stores of the gun line, at the detail of the villages' houses
+  // a rod between two 3D points (a staff, a lightning rod): an n-sided cylinder of radius r0 at A and r1 at Z
+  const Y1 = [0, 1, 0];
+  function rod(B, T3, A, Z, r0, r1, col, n = 5, k = 1) {
+    const d = V3.sub(Z, A), L = V3.len(d); if (L < 1e-4) return;
+    const g = new T3.CylinderGeometry(r1, r0, L, n, 1, false); g.translate(0, L / 2, 0);
+    const qn = new T3.Quaternion().setFromUnitVectors(new T3.Vector3(...Y1), new T3.Vector3(d[0] / L, d[1] / L, d[2] / L)); g.applyQuaternion(qn);
+    B.geo(g, A[0], A[1], A[2], 0, col, k);
   }
-  // a pyramid of round shot (ten balls, as four low facets each)
-  function shotPile(B, T3, p, y) {
-    for (const [u, v, z] of [[-0.24, -0.24, 0], [0, -0.24, 0], [0.24, -0.24, 0], [-0.12, 0, 0], [0.12, 0, 0], [0, 0.24, 0], [-0.12, -0.12, 0.2], [0.12, -0.12, 0.2], [0, 0.1, 0.2], [0, -0.04, 0.38]])
-      B.geo(new T3.OctahedronGeometry(0.13, 0), p[0] + u, y + 0.12 + z, p[1] + v, 0, COL.shot);
+  // the barrel of a gun (a lathe along +X, the trunnions' axis at the origin): cascabel and its neck, the base ring, the
+  // first and second reinforces with their rings, the chase, the astragal and the muzzle swell (a French 12-pounder's
+  // lines, 2.8 m); 8 sides
+  const BARREL = [[0, -1.47], [0.068, -1.41], [0.04, -1.33], [0.17, -1.24], [0.215, -1.14], [0.2, -1.08], [0.196, -0.46],
+    [0.212, -0.42], [0.18, -0.38], [0.178, 0.17], [0.194, 0.2], [0.16, 0.23], [0.13, 1.06], [0.15, 1.12], [0.128, 1.16], [0.174, 1.34], [0.086, 1.37], [0.08, 1.15]];
+  const barrelGeo = (T3, el) => { const g = new T3.LatheGeometry(BARREL.map(([r, y]) => new T3.Vector2(r, y + 0.33)), 8); g.rotateZ(-Math.PI / 2 + el); return g; };
+  function cannon(B, T3, p, ang, y, r = 0.5) {
+    const c = Math.cos(ang), s = Math.sin(ang), at = (u, v) => [p[0] + c * u - s * v, p[1] + s * u + c * v], ry = -ang;
+    const bronze = r < 0.72, metal = bronze ? '#8d6c3f' : '#45464b', wood = r < 0.4 ? '#6e5136' : '#7a5a3a', woodD = '#4f3926', iron = '#34353a';
+    // the cheeks: stepped brackets (garrison carriage), the trunnion beds at the front
+    const sh = new T3.Shape(); [[0.48, 0.16], [0.48, 0.6], [0.3, 0.72], [0.0, 0.72], [-0.07, 0.6], [-0.42, 0.6], [-0.48, 0.48], [-1.02, 0.48], [-1.02, 0.16]].forEach(([u, h], i) => i ? sh.lineTo(u, h) : sh.moveTo(u, h));
+    for (const v of [-0.24, 0.24]) { const g = new T3.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: false }); g.translate(0, 0, v - 0.05); B.geo(g, p[0], y, p[1], ry, wood); }
+    for (const [u, h0, h1] of [[0.38, 0.2, 0.52], [-0.92, 0.2, 0.44]]) { const g = new T3.BoxGeometry(0.16, h1 - h0, 0.4); g.translate(u, (h0 + h1) / 2, 0); B.geo(g, p[0], y, p[1], ry, woodD); }   // the transoms
+    for (const u of [0.3, -0.82]) { const g = new T3.BoxGeometry(0.15, 0.13, 0.98); g.translate(u, 0.21, 0); B.geo(g, p[0], y, p[1], ry, woodD);                         // the axletrees and their trucks
+      for (const v of [-0.43, 0.43]) { const t = new T3.CylinderGeometry(0.21, 0.21, 0.09, 8); t.rotateX(Math.PI / 2); t.translate(u, 0.21, v); B.geo(t, p[0], y, p[1], ry, woodD);
+        const hub = new T3.BoxGeometry(0.1, 0.1, 0.13); hub.translate(u, 0.21, v + Math.sign(v) * 0.05); B.geo(hub, p[0], y, p[1], ry, iron); } }
+    for (const v of [-0.24, 0.24]) { const g = new T3.BoxGeometry(0.2, 0.04, 0.12); g.translate(0.15, 0.735, v); B.geo(g, p[0], y, p[1], ry, iron);                       // the capsquares and the cheeks' iron bands
+      for (const u of [-0.3, -0.75]) { const b = new T3.BoxGeometry(0.05, 0.36, 0.12); b.translate(u, u > -0.5 ? 0.42 : 0.33, v); B.geo(b, p[0], y, p[1], ry, iron); } }
+    { const g = new T3.BoxGeometry(0.42, 0.08, 0.3); g.rotateZ(0.12); g.translate(-0.72, 0.52, 0); B.geo(g, p[0], y, p[1], ry, woodD); }                                // the quoin under the breech
+    { const g = barrelGeo(T3, 0.035); g.translate(0.15, 0.73, 0); B.geo(g, p[0], y, p[1], ry, metal); }
+    { const g = new T3.CylinderGeometry(0.072, 0.072, 0.62, 6); g.rotateX(Math.PI / 2); g.translate(0.15, 0.73, 0); B.geo(g, p[0], y, p[1], ry, metal); }               // the trunnions
+    if (bronze) for (const v of [-0.075, 0.075]) { const g = new T3.BoxGeometry(0.16, 0.06, 0.035); g.translate(-0.08, 0.95, v); B.geo(g, p[0], y, p[1], ry, metal); }     // the dolphins (handles)
+  }
+  // a gun's platform (Vauban's plate-forme): three sleepers along the line of fire, planks across them with their joints
+  // showing, the sleepers' ends standing out front and back, a hurter beam at the front that stops the trucks
+  function platform(B, p, on, y, r) {
+    const q = perp(on), at = (u, v) => add(add(p, mul(on, u)), mul(q, v)), y0 = y + 0.12;
+    for (let k = 0; k < 8; k++) { const u0 = -2.3 + k * 0.425, u1 = u0 + 0.395, kk = 0.84 + hash(r * 9 + k, 3) * 0.24, dy = hash(k, r * 5) * 0.025, sv = (hash(k, r) - 0.5) * 0.12;
+      const P0 = h3(at(u0, -1.5 + sv), y0 + dy), P1 = h3(at(u0, 1.5 + sv), y0 + dy), P2 = h3(at(u1, 1.5 + sv), y0 + dy), P3 = h3(at(u1, -1.5 + sv), y0 + dy);
+      B.quad(P0, P1, P2, P3, COL.plank, UP, kk);
+      for (const sg of [-1, 1]) { const A = at(u0, sg * 1.5 + sv), Z = at(u1, sg * 1.5 + sv); B.quad(h3(A, y - 0.06), h3(Z, y - 0.06), h3(Z, y0 + dy), h3(A, y0 + dy), COL.woodD, [sg * q[0], 0, sg * q[1]], kk * 0.85); }
+      if (k === 0) { const A = at(u0, -1.5 + sv), Z = at(u0, 1.5 + sv); B.quad(h3(A, y - 0.06), h3(Z, y - 0.06), h3(Z, y0 + dy), h3(A, y0 + dy), COL.woodD, [-on[0], 0, -on[1]], kk * 0.85); } }
+    for (const v of [-1.05, 0, 1.05]) for (const [u0, u1, sg] of [[-2.55, -2.3, -1], [1.1, 1.3, 1]]) {                                              // the sleepers' ends
+      const a = at(u0, v - 0.11), b = at(u1, v - 0.11), c = at(u1, v + 0.11), d = at(u0, v + 0.11), e = sg > 0 ? [b, c] : [a, d];
+      B.quad(h3(a, y + 0.09), h3(b, y + 0.09), h3(c, y + 0.09), h3(d, y + 0.09), COL.woodD, UP, 0.9);
+      B.quad(h3(e[0], y - 0.1), h3(e[1], y - 0.1), h3(e[1], y + 0.09), h3(e[0], y + 0.09), COL.woodD, [sg * on[0], 0, sg * on[1]], 0.75);
+      for (const s2 of [-1, 1]) { const A = at(u0, v + s2 * 0.11), Z = at(u1, v + s2 * 0.11); B.quad(h3(A, y - 0.1), h3(Z, y - 0.1), h3(Z, y + 0.09), h3(A, y + 0.09), COL.woodD, [s2 * q[0], 0, s2 * q[1]], 0.8); } }
+    { const a = at(0.82, -1.25), b = at(1.02, -1.25), c = at(1.02, 1.25), d = at(0.82, 1.25), yt = y0 + 0.2;                                         // the hurter
+      B.quad(h3(a, yt), h3(b, yt), h3(c, yt), h3(d, yt), COL.wood, UP, 0.95);
+      B.quad(h3(a, y0), h3(d, y0), h3(d, yt), h3(a, yt), COL.woodD, [-on[0], 0, -on[1]]); B.quad(h3(b, y0), h3(c, y0), h3(c, yt), h3(b, yt), COL.woodD, [on[0], 0, on[1]], 0.8);
+      for (const [A, Z, sg] of [[a, b, -1], [d, c, 1]]) B.quad(h3(A, y0), h3(Z, y0), h3(Z, yt), h3(A, yt), COL.woodD, [sg * q[0], 0, sg * q[1]], 0.85); }
+  }
+  // a pyramid of round shot in its frame (nine, four and one balls)
+  function shotPile(B, T3, p, y, ang = 0) {
+    const c = Math.cos(ang), s = Math.sin(ang), at = (u, v) => [p[0] + c * u - s * v, p[1] + s * u + c * v];
+    for (const [u0, v0, u1, v1] of [[-0.36, -0.36, 0.36, -0.3], [-0.36, 0.3, 0.36, 0.36], [-0.36, -0.3, -0.3, 0.3], [0.3, -0.3, 0.36, 0.3]]) {
+      const g = new T3.BoxGeometry(u1 - u0, 0.08, v1 - v0); g.translate((u0 + u1) / 2, 0.04, (v0 + v1) / 2); B.geo(g, p[0], y, p[1], -ang, COL.woodD); }
+    const ball = (u, v, h) => { const q = at(u, v); B.geo(new T3.OctahedronGeometry(0.105, 0), q[0], y + 0.1 + h, q[1], hash(u * 7, v * 3) * 3, COL.shot, 0.9 + hash(u, v) * 0.2); };
+    for (const u of [-0.2, 0, 0.2]) for (const v of [-0.2, 0, 0.2]) ball(u, v, 0);
+    for (const u of [-0.1, 0.1]) for (const v of [-0.1, 0.1]) ball(u, v, 0.15);
+    ball(0, 0, 0.3);
+  }
+  // the rammer and sponge (one staff, the rammer's head at one end, the sponge at the other) leant against the parapet
+  function rammer(B, T3, A, Z) {
+    const d = V3.nrm(V3.sub(Z, A));
+    rod(B, T3, A, Z, 0.025, 0.025, '#8a6c48', 4);
+    rod(B, T3, V3.sub(A, V3.mul(d, 0.02)), V3.add(A, V3.mul(d, 0.17)), 0.075, 0.075, COL.woodD, 6);
+    rod(B, T3, V3.sub(Z, V3.mul(d, 0.3)), V3.add(Z, V3.mul(d, 0.02)), 0.085, 0.08, '#3f372e', 6);
+  }
+  // a gabion: a wicker basket filled with earth (a lathe in wicker with two darker withies, the earth on top)
+  function gabion(B, T3, p, y, k) {
+    const ry = k * 3, g = new T3.CylinderGeometry(0.4, 0.38, 0.86, 10, 1, true); g.translate(0, 0.42, 0); B.geo(g, p[0], y, p[1], ry, '#a08a5e', 0.92 + k * 0.14);
+    for (const h of [0.14, 0.42, 0.7]) { const r = new T3.CylinderGeometry(0.41, 0.405, 0.05, 10, 1, true); r.translate(0, h, 0); B.geo(r, p[0], y, p[1], ry, '#7d6a48'); }
+    for (let a = 0; a < 5; a++) { const t = a / 5 * TAU + k, x = p[0] + Math.cos(t) * 0.405, z = p[1] + Math.sin(t) * 0.405; B.geo(new T3.BoxGeometry(0.04, 0.98, 0.04), x, y + 0.46, z, -t, '#6b5a3c'); }   // the stakes
+    const t = new T3.ConeGeometry(0.4, 0.16, 10); t.translate(0, 0.9, 0); B.geo(t, p[0], y, p[1], ry, COL.terreD, 0.92);
+  }
+  // a barrel (powder or water): a bellied lathe and two pairs of iron hoops
+  function barrel(B, T3, p, y, k) {
+    const g = new T3.LatheGeometry([[0, 0], [0.2, 0], [0.23, 0.15], [0.245, 0.33], [0.23, 0.51], [0.2, 0.66], [0, 0.66]].map(([r, h]) => new T3.Vector2(r, h)), 7);
+    B.geo(g, p[0], y, p[1], k * 2, '#7d5a37', 0.9 + k * 0.15);
+    for (const h of [0.08, 0.17, 0.49, 0.58]) { const r = new T3.CylinderGeometry(h > 0.3 && h < 0.5 ? 0.247 : 0.235, 0.24, 0.035, 7, 1, true); r.translate(0, h, 0); B.geo(r, p[0], y, p[1], k * 2, '#3b3936'); }
+  }
+  // a wooden sentry box (guérite) on a stone step: boarded sides with corner posts, an open front turned to fr (2D)
+  // with its dark inside, a gabled slate roof with eaves and a little finial
+  function sentryBox(B, T3, p, fr, y) {
+    const ang = Math.atan2(fr[1], fr[0]), ry = -ang, put = (g, col, k = 1) => B.geo(g, p[0], y, p[1], ry, col, k), wd = '#9a7b55', wdD = '#6e5438';
+    { const g = new T3.BoxGeometry(1.3, 0.16, 1.3); g.translate(0, 0.08, 0); put(g, PAL.stone.s[3]); }
+    for (const [u, v] of [[-0.48, -0.48], [-0.48, 0.48], [0.48, -0.48], [0.48, 0.48]]) { const g = new T3.BoxGeometry(0.13, 2.05, 0.13); g.translate(u, 1.18, v); put(g, wdD); }
+    { const g = new T3.BoxGeometry(0.07, 2.0, 0.86); g.translate(-0.48, 1.16, 0); put(g, wd, 0.9); }
+    for (const sg of [-1, 1]) { const g = new T3.BoxGeometry(0.86, 2.0, 0.07); g.translate(0, 1.16, sg * 0.48); put(g, wd, sg > 0 ? 0.88 : 1);
+      for (const u of [-0.22, 0.0, 0.22]) { const b = new T3.BoxGeometry(0.02, 1.9, 0.08); b.translate(u, 1.16, sg * 0.48); put(b, wdD); }
+      const w2 = new T3.BoxGeometry(0.22, 0.12, 0.09); w2.translate(0.05, 1.7, sg * 0.48); put(w2, '#2a2420'); }                                    // a peep slit each side
+    for (const sg of [-1, 1]) { const g = new T3.BoxGeometry(0.1, 2.0, 0.16); g.translate(0.48, 1.16, sg * 0.4); put(g, wd, 0.95); }
+    { const g = new T3.BoxGeometry(0.1, 0.32, 0.86); g.translate(0.48, 2.04, 0); put(g, wd, 0.95); }
+    { const g = new T3.BoxGeometry(0.04, 1.72, 0.66); g.translate(-0.42, 1.02, 0); put(g, '#2b241e'); }
+    { const g = new T3.BoxGeometry(0.06, 0.08, 1.0); g.translate(0.5, 2.22, 0); put(g, wdD); }
+    for (const sg of [-1, 1]) { const g = new T3.BoxGeometry(1.35, 0.07, 0.86); g.rotateX(sg * 0.62); g.translate(0, 2.48, sg * 0.33); put(g, COL.slate, sg > 0 ? 0.86 : 1.02); }
+    { const g = new T3.CylinderGeometry(0.5, 0.5, 0.98, 3, 1, false, Math.PI / 2); g.rotateZ(Math.PI / 2); g.scale(1, 0.36, 1); g.translate(0, 2.5, 0); put(g, wd, 0.9); }   // the gables, boarded
+    { const g = new T3.BoxGeometry(1.4, 0.08, 0.1); g.translate(0, 2.73, 0); put(g, '#47505c'); }
+    { const g = new T3.SphereGeometry(0.07, 5, 3); g.translate(0.6, 2.82, 0); put(g, wdD); }
   }
   // a ramp in the inner talus of edge (a, b) (the terreplein's edge) / (ta, tb) (the talus' foot), from t0 to t1,
   // climbing towards t1 (up 1) or t0 (up -1): a band of trodden earth from the foot to the terreplein, a coping wall on
@@ -1309,6 +1446,192 @@
     lod.position.set(p[0], y, p[1]); lod.rotation.y = -Math.atan2(e[1], e[0]); lod.name = 'fort-guardhouse';
     ctx.extra.push(lod); return true;
   }
+  // (18 December 2026, owner: «com pot ser que hi hagin aquestes cases tan horribles?») a Vauban powder magazine, at
+  // the detail of the villages' houses: ashlar walls with quoins and a chamfered plinth, three stepped buttresses a side
+  // with sloped stone caps, chicane vents between them, a moulded cornice, a steep roof of stone slabs (lauzes) with its
+  // ridge between two gables that rise over it under raking copings and kneelers, a heavy door in a dressed surround
+  // with iron straps, an oculus in each gable, a lightning rod; round it a rubble enclosure wall with a saddle-back
+  // coping, corner piers and a gate between two piers with ball finials, its leaves open. footprint w x d centred at p
+  // (2D), w along e, door and gate at +e; y: the terreplein. The walls are masonry patches (far flat stones, near relief
+  // stones in the fort's chunks); the roof slabs and the ironwork are near-only items of the same chunks, the far roof a
+  // plain deck in the fort's mesh: no draw call of its own. Returns the polyline of its path's start (door -> gate).
+  const MAG = { H: 3.25, rise: 3.0, ov: 0.38, bw: 0.62, en: 2.25, eh: 1.95, et: 0.45, gate: 1.9 };
+  const SLAB = ['#76726b', '#6d6964', '#7f7a71', '#68655f', '#7a756c', '#716d67'];   // stone slabs, a cool grey (the warm sun turns them brown)
+  function magazine(ctx, p, e, w, d, y, k0 = 1) {
+    const { B, T3 } = ctx, q = perp(e), W = w / 2, D = d / 2, M = MAG, at = (u, v) => add(add(p, mul(e, u)), mul(q, v)), P3 = (u, v, h) => h3(at(u, v), h);
+    const pal = PAL.bld, mort = pal.m, cap = '#c9bea2', yH = y + M.H, ov = M.ov, yE = yH - 0.16, k = (y + M.H + M.rise - yE) / (D + ov), yRid = y + M.H + M.rise;
+    const roofY = v => yE + k * (D + ov - Math.abs(v));                                 // the roof's surface above (u, v)
+    const vOf = (x, z) => dot(sub([x, z], p), q), N = (u, v) => [u * e[0] + v * q[0], 0, u * e[1] + v * q[1]];
+    const skin = ctx.skin, seed = Math.round(p[0] * 7 + p[1] * 13);
+    // the walls: the mortar behind, the stones as patches
+    const vents = [-1.2, 1.2], ventH = [y + 1.05, y + 1.85];
+    for (const sg of [-1, 1]) {
+      const A = at(-W, sg * D), Z = at(W, sg * D);
+      B.quad(h3(A, y - 0.3), h3(Z, y - 0.3), h3(Z, yH), h3(A, yH), mort, N(0, sg));
+      wallPatch(skin, 'dressed', pal, A, Z, A, Z, () => yH - 0.02, () => y + 0.38, [sg * q[0], sg * q[1]], { q0: true, q1: true, seed: seed + sg * 3, holes: vents.map(u => [u + W - 0.24, u + W + 0.24, ventH[0] - 0.2, ventH[1] + 0.25]) });
+    }
+    for (const sg of [-1, 1]) {
+      const A = at(sg * W, -D), Z = at(sg * W, D), apex = at(sg * W, 0);
+      if (sg < 0) B.quad(h3(A, y - 0.3), h3(Z, y - 0.3), h3(Z, yH), h3(A, yH), mort, N(sg, 0));
+      else for (const [v0, v1, h0] of [[-D, -0.6, y - 0.3], [0.6, D, y - 0.3], [-0.6, 0.6, y + 2.0]]) B.quad(P3(W, v0, h0), P3(W, v1, h0), P3(W, v1, yH), P3(W, v0, yH), mort, N(1, 0));
+      { const yv = roofY(D) + 0.02, L2 = h3(A, yv), R2 = h3(Z, yv), Ap = h3(apex, yRid + 0.05);
+        B.tri(h3(A, yH), h3(Z, yH), Ap, mort, N(sg, 0)); B.tri(h3(A, yH), Ap, L2, mort, N(sg, 0)); B.tri(h3(Z, yH), R2, Ap, mort, N(sg, 0)); }
+      for (const s2 of [-1, 1]) B.quad(h3(at(sg * W, s2 * D), yH), h3(at(sg * W, s2 * (D + ov)), yE), h3(at(sg * W, s2 * (D + ov)), roofY(D + ov) + 0.05), h3(at(sg * W, s2 * D), roofY(D) + 0.05), mort, N(sg, 0));
+      const holes = [[D - 0.42, D + 0.42, yRid - 1.82, yRid - 0.98]];
+      if (sg > 0) holes.push([D - 0.92, D + 0.92, y - 0.5, y + 2.6]);
+      wallPatch(skin, 'dressed', pal, A, Z, A, Z, () => yRid + 0.05, () => y + 0.38, [sg * e[0], sg * e[1]], { q0: true, q1: true, seed: seed + 11 + sg, holes, cap: (x, z) => Math.min(yRid, roofY(vOf(x, z))) - 0.05 });
+    }
+    // the corners: a bead of mortar 0.1 m square down every convex edge closes the joint between the two faces' stones
+    const bead = (pt, h0, h1) => B.geo(new T3.BoxGeometry(0.1, h1 - h0, 0.1), pt[0], (h0 + h1) / 2, pt[1], -Math.atan2(e[1], e[0]), mort);
+    for (const su of [-1, 1]) for (const sv of [-1, 1]) bead(at(su * W, sv * D), y - 0.2, yH);
+    for (const sv of [-1, 1]) for (const u of [-2.45, 0, 2.45]) for (const su of [-1, 1]) { bead(at(u + su * M.bw / 2, sv * (D + 1.0)), y - 0.2, y + 1.45); bead(at(u + su * M.bw / 2, sv * (D + 0.58)), y + 1.78, y + 2.55); }
+    // the plinth: a course of larger, darker stone 0.12 m proud, chamfered back to the wall (cut at the door)
+    const pl = 0.13, yP = y + 0.38;
+    for (const [u0, v0, u1, v1, nu, nv, xa, xb] of [[-W, -D, W, -D, 0, -1, 1, 1], [W, D, -W, D, 0, 1, 1, 1], [-W, D, -W, -D, -1, 0, 1, 1], [W, -D, W, -0.9, 1, 0, 1, 0], [W, 0.9, W, D, 1, 0, 0, 1]]) {
+      const a0 = at(u0, v0), b0 = at(u1, v1), dr = nrm(sub(b0, a0)), n2 = [nu * e[0] + nv * q[0], nu * e[1] + nv * q[1]], a = add(sub(a0, mul(dr, pl * xa)), mul(n2, pl)), b = add(add(b0, mul(dr, pl * xb)), mul(n2, pl));
+      B.quad(h3(a, y - 0.3), h3(b, y - 0.3), h3(b, yP), h3(a, yP), pal.s[3], N(nu, nv), 0.92 * k0);
+      B.quad(h3(a, yP), h3(b, yP), h3(b0, yP + 0.12), h3(a0, yP + 0.12), cap, [n2[0] * 0.7, 0.7, n2[1] * 0.7], 0.95);
+      for (const [A, s2] of [[a, -1], [b, 1]]) if (s2 < 0 ? !xa : !xb) { const W2 = s2 < 0 ? a0 : b0; B.quad(h3(sub(A, mul(n2, pl)), y - 0.3), h3(A, y - 0.3), h3(A, yP), h3(W2, yP + 0.12), pal.s[3], [dr[0] * s2, 0, dr[1] * s2], 0.85); }
+      const Lp = len(sub(b, a));
+      for (let s = 0.5 + hash(seed, u0) * 0.4; s < Lp - 0.3; s += 0.8 + hash(s, seed + v0) * 0.6) { const m = add(lerp(a, b, s / Lp), mul(n2, 0.006));   // its joints
+        B.quad(h3(m, y - 0.05), h3(add(m, mul(dr, 0.04)), y - 0.05), h3(add(m, mul(dr, 0.04)), yP - 0.02), h3(m, yP - 0.02), mort, N(nu, nv)); }
+    }
+    // the buttresses: two stages, each with a sloped stone cap
+    const bw = M.bw / 2, stages = [[1.0, y - 0.3, y + 1.45, 0.58, y + 1.78], [0.58, y + 1.78, y + 2.55, 0, y + 3.05]];
+    for (const sg of [-1, 1]) for (const u of [-2.45, 0, 2.45]) for (const [pr, ya, yb, pr2, yc] of stages) {
+      const F0 = at(u - bw, sg * (D + pr)), F1 = at(u + bw, sg * (D + pr)), W0 = at(u - bw, sg * D), W1 = at(u + bw, sg * D), C0 = at(u - bw, sg * (D + pr2)), C1 = at(u + bw, sg * (D + pr2));
+      B.quad(h3(F0, ya), h3(F1, ya), h3(F1, yb), h3(F0, yb), mort, N(0, sg));
+      for (const [Wq, Fq, Cq, s2] of [[W0, F0, C0, -1], [W1, F1, C1, 1]]) { B.quad(h3(Wq, ya), h3(Fq, ya), h3(Fq, yb), h3(Cq, yc), mort, N(s2, 0)); if (pr2 > 0) B.quad(h3(Wq, ya), h3(Cq, yc), h3(Cq, yc), h3(Wq, yc), mort, N(s2, 0)); }
+      wallPatch(skin, 'dressed', pal, F0, F1, F0, F1, () => yb - 0.02, () => ya + (ya < y ? 0.68 : 0), [sg * q[0], sg * q[1]], { seed: seed + u * 5 + sg + ya, noTufts: ya > y });
+      for (const [Wq, Fq, s2] of [[W0, F0, -1], [W1, F1, 1]]) wallPatch(skin, 'dressed', pal, Wq, Fq, Wq, Fq, () => yc - 0.04, () => ya + (ya < y ? 0.68 : 0), [s2 * e[0], s2 * e[1]], { seed: seed + u * 7 + s2 * 3 + ya, noTufts: true, cap: (x, z) => { const t = Math.abs(vOf(x, z)) - D; return t <= pr2 ? yc : yc + (yb - yc) * (t - pr2) / Math.max(0.01, pr - pr2); } });
+      // the cap: a slab 0.07 m proud of the faces, sloped from the face's top to the wall (or the upper stage)
+      const o = 0.07, Fo0 = at(u - bw - o, sg * (D + pr + o)), Fo1 = at(u + bw + o, sg * (D + pr + o)), Co0 = at(u - bw - o, sg * (D + pr2)), Co1 = at(u + bw + o, sg * (D + pr2)), nn = V3.nrm([sg * q[0] * (yc - yb), pr - pr2, sg * q[1] * (yc - yb)]);
+      B.quad(h3(Fo0, yb + 0.1), h3(Fo1, yb + 0.1), h3(Co1, yc + 0.1), h3(Co0, yc + 0.1), cap, nn, 0.98);
+      B.quad(h3(Fo0, yb - 0.04), h3(Fo1, yb - 0.04), h3(Fo1, yb + 0.1), h3(Fo0, yb + 0.1), cap, N(0, sg), 0.9);
+      B.quad(h3(Fo0, yb - 0.04), h3(Fo1, yb - 0.04), h3(F1, yb - 0.04), h3(F0, yb - 0.04), cap, [0, -1, 0], 0.7);
+      for (const [A, Cq, s2] of [[Fo0, Co0, -1], [Fo1, Co1, 1]]) B.quad(h3(A, yb - 0.04), h3(Cq, yc - 0.04), h3(Cq, yc + 0.1), h3(A, yb + 0.1), cap, N(s2, 0), 0.85);
+    }
+    // the chicane vents: a dark slit in a dressed surround with a sill
+    for (const sg of [-1, 1]) for (const u of vents) {
+      const o = sg * (D + 0.02), a = at(u - 0.07, o), b = at(u + 0.07, o);
+      B.quad(h3(a, ventH[0]), h3(b, ventH[0]), h3(b, ventH[1]), h3(a, ventH[1]), '#2a2622', N(0, sg));
+      for (const [u0, u1, h0, h1] of [[-0.24, -0.07, ventH[0], ventH[1]], [0.07, 0.24, ventH[0], ventH[1]], [-0.24, 0.24, ventH[1], ventH[1] + 0.24], [-0.28, 0.28, ventH[0] - 0.18, ventH[0]]]) {
+        const pr = u1 - u0 > 0.5 ? 0.12 : 0.08, A0 = at(u + u0, sg * D), A1 = at(u + u1, sg * D), F0 = at(u + u0, sg * (D + pr)), F1 = at(u + u1, sg * (D + pr));
+        B.quad(h3(F0, h0), h3(F1, h0), h3(F1, h1), h3(F0, h1), pal.q, N(0, sg), 0.96);
+        B.quad(h3(A0, h1), h3(A1, h1), h3(F1, h1), h3(F0, h1), pal.q, UP, 1.04);
+        B.quad(h3(A0, h0), h3(A1, h0), h3(F1, h0), h3(F0, h0), pal.q, [0, -1, 0], 0.7);
+        for (const [Aq, Fq, s2] of [[A0, F0, -1], [A1, F1, 1]]) B.quad(h3(Aq, h0), h3(Fq, h0), h3(Fq, h1), h3(Aq, h1), pal.q, N(s2, 0), 0.85);
+      }
+    }
+    // the cornice under the eaves: a moulded band, its underside chamfered back to the wall
+    for (const sg of [-1, 1]) {
+      const a0 = at(-W - 0.12, sg * D), a1 = at(W + 0.12, sg * D), b0 = at(-W - 0.12, sg * (D + 0.24)), b1 = at(W + 0.12, sg * (D + 0.24));
+      B.quad(h3(a0, yH - 0.42), h3(a1, yH - 0.42), h3(b1, yH - 0.2), h3(b0, yH - 0.2), cap, [sg * q[0] * 0.7, -0.7, sg * q[1] * 0.7], 0.8);
+      B.quad(h3(b0, yH - 0.2), h3(b1, yH - 0.2), h3(b1, yH + 0.06), h3(b0, yH + 0.06), cap, N(0, sg), 0.97);
+      for (const [A, Bq, s2] of [[a0, b0, -1], [a1, b1, 1]]) B.quad(h3(A, yH - 0.42), h3(Bq, yH - 0.2), h3(Bq, yH + 0.06), h3(A, yH + 0.06), cap, N(s2, 0), 0.85);
+    }
+    // the roof's deck (far: the slabs' average colour; near the slabs cover it), its eaves edge and soffit, the ridge
+    const ur = W - 0.06;
+    for (const sg of [-1, 1]) {
+      const E0 = P3(-ur, sg * (D + ov), yE), E1 = P3(ur, sg * (D + ov), yE), R0 = P3(-ur, 0, yRid), R1 = P3(ur, 0, yRid), nr = V3.nrm([sg * q[0] * k, 1, sg * q[1] * k]);
+      B.quad(E0, E1, R1, R0, '#716d66', nr, sg > 0 ? 0.92 : 1);
+      B.quad(P3(-ur, sg * (D + ov), yE - 0.16), P3(ur, sg * (D + ov), yE - 0.16), E1, E0, '#6d675d', N(0, sg), 0.85);
+      B.quad(P3(-ur, sg * (D + ov), yE - 0.16), P3(ur, sg * (D + ov), yE - 0.16), P3(ur, sg * D, yH - 0.05), P3(-ur, sg * D, yH - 0.05), '#5e584f', [0, -1, 0]);
+    }
+    for (const sg of [-1, 1]) B.quad(P3(-ur, sg * 0.17, yRid - 0.05), P3(ur, sg * 0.17, yRid - 0.05), P3(ur, 0, yRid + 0.15), P3(-ur, 0, yRid + 0.15), '#9b9486', [sg * q[0], 1.2, sg * q[1]], sg > 0 ? 0.92 : 1.02);
+    // the gables' raking copings (0.55 m deep, standing 0.22 m over the slabs), the kneelers at the eaves, the apex stone
+    for (const sg of [-1, 1]) {
+      const u0 = sg * (W + 0.08), u1 = sg * (W - 0.5), yC = v => roofY(v) + 0.24;
+      for (const s2 of [-1, 1]) {
+        const v0 = s2 * (D + ov - 0.05), v1 = 0, A0 = P3(u0, v0, yC(v0)), A1 = P3(u0, v1, yC(v1)), B0 = P3(u1, v0, yC(v0)), B1 = P3(u1, v1, yC(v1)), nn = V3.nrm([s2 * q[0] * k, 1, s2 * q[1] * k]);
+        B.quad(A0, A1, B1, B0, cap, nn, 0.98);
+        B.quad(P3(u0, v0, yC(v0) - 0.44), P3(u0, v1, yC(v1) - 0.44), A1, A0, cap, N(sg, 0), 0.9);
+        B.quad(P3(u1, v0, yC(v0) - 0.3), P3(u1, v1, yC(v1) - 0.3), B1, B0, cap, N(-sg, 0), 0.82);
+        B.quad(P3(u0, v0, yC(v0) - 0.44), P3(u0, v1, yC(v1) - 0.44), P3(u1, v1, yC(v1) - 0.3), P3(u1, v0, yC(v0) - 0.3), cap, [0, -1, 0], 0.7);
+        const kn = new T3.BoxGeometry(0.72, 0.5, 0.62), km = at(sg * (W - 0.2), s2 * (D + ov - 0.25)); B.geo(kn, km[0], yE + 0.18, km[1], -Math.atan2(e[1], e[0]), cap, 0.95);
+      }
+      const ap = at(sg * (W - 0.2), 0); B.geo(new T3.BoxGeometry(0.62, 0.36, 0.5), ap[0], yRid + 0.42, ap[1], -Math.atan2(e[1], e[0]), cap);
+      B.geo(new T3.IcosahedronGeometry(0.17, 0), ap[0], yRid + 0.78, ap[1], 0, cap, 0.95);
+      // the oculus: a dark round vent in a ring of dressed stone
+      const oc = at(sg * (W + 0.03), 0), yo = yRid - 1.4;
+      const ring = new T3.CylinderGeometry(0.4, 0.4, 0.1, 8); ring.rotateZ(Math.PI / 2); B.geo(ring, oc[0], yo, oc[1], -Math.atan2(e[1], e[0]), pal.q);
+      const dk = new T3.CylinderGeometry(0.22, 0.22, 0.12, 8); dk.rotateZ(Math.PI / 2); B.geo(dk, oc[0] + e[0] * sg * 0.02, yo, oc[1] + e[1] * sg * 0.02, -Math.atan2(e[1], e[0]), '#2a2622');
+    }
+    // the door, deep in the gable (+e), in a surround of dressed stone with a keystone, a step before it
+    { const dw = 0.6, dh = 2.0, rec = 0.28, ang = -Math.atan2(e[1], e[0]);
+      B.quad(P3(W - rec, -dw, y + 0.4), P3(W - rec, dw, y + 0.4), P3(W - rec, dw, y + dh), P3(W - rec, -dw, y + dh), '#4a3626', N(1, 0));
+      for (const s2 of [-1, 1]) B.quad(P3(W, s2 * dw, y + 0.4), P3(W - rec, s2 * dw, y + 0.4), P3(W - rec, s2 * dw, y + dh), P3(W, s2 * dw, y + dh), mort, N(0, -s2), 0.8);
+      B.quad(P3(W, -dw, y + dh), P3(W, dw, y + dh), P3(W - rec, dw, y + dh), P3(W - rec, -dw, y + dh), mort, [0, -1, 0], 0.6);
+      B.quad(P3(W, -dw, y + 0.4), P3(W, dw, y + 0.4), P3(W - rec, dw, y + 0.4), P3(W - rec, -dw, y + 0.4), pal.q, UP);
+      for (const [v0, v1, h0, h1, pr] of [[-dw - 0.3, -dw, y + 0.38, y + dh, 0.1], [dw, dw + 0.3, y + 0.38, y + dh, 0.1], [-dw - 0.36, dw + 0.36, y + dh, y + dh + 0.38, 0.13]]) {
+        const m = at(W + pr / 2 - 0.02, (v0 + v1) / 2), g = new T3.BoxGeometry(pr + 0.04, h1 - h0, v1 - v0); B.geo(g, m[0], (h0 + h1) / 2, m[1], ang, pal.q, 0.98); }
+      for (const h of [0.5, 1.05, 1.6]) { const m = at(W + 0.08, -dw - 0.15), g = new T3.BoxGeometry(0.03, 0.02, 0.3); B.geo(g, m[0], y + h + 0.3, m[1], ang, '#8a8070'); const m2 = at(W + 0.08, dw + 0.15); B.geo(g, m2[0], y + h + 0.3, m2[1], ang, '#8a8070'); }   // the surround's joints
+      { const m = at(W + 0.1, 0), g = new T3.BoxGeometry(0.2, 0.5, 0.36); B.geo(g, m[0], y + dh + 0.22, m[1], ang, pal.q, 1.06); }
+      { const m = at(W + 0.45, 0), g = new T3.BoxGeometry(0.55, 0.42, 1.7); B.geo(g, m[0], y + 0.12, m[1], ang, pal.s[3], 0.95); }   // the step
+      const near = B2 => {                                                         // the near-only ironwork and boards
+        for (const v of [-0.3, 0, 0.3]) { const a = P3(W - rec + 0.01, v - 0.012, 0), g = new T3.BoxGeometry(0.02, dh - 0.45, 0.02); B2.geo(g, a[0], y + 0.4 + (dh - 0.4) / 2, a[2], ang, '#3d2c1f'); }
+        for (const h of [0.75, 1.45, 1.85]) { const m = at(W - rec + 0.03, -0.05), g = new T3.BoxGeometry(0.03, 0.08, 1.05); B2.geo(g, m[0], y + h, m[1], ang, '#26262a'); }
+        for (const h of [0.75, 1.45, 1.85]) for (const v of [-0.4, -0.1, 0.2, 0.45]) { const m = at(W - rec + 0.05, v); B2.geo(new T3.BoxGeometry(0.03, 0.04, 0.04), m[0], y + h, m[1], ang, '#1f1f22'); }
+        { const m = at(W - rec + 0.05, 0.42); B2.geo(new T3.BoxGeometry(0.04, 0.16, 0.1), m[0], y + 1.15, m[1], ang, '#26262a'); }
+      };
+      skin.push({ draw: near, T0: p, T1: p });
+    }
+    // the near-only roof: slabs in courses from the eave, each a raised lower edge, staggered, with a little variation
+    { const T = Math.hypot(D + ov, yRid - yE), Ls = 0.42, rows = Math.floor(T / Ls);
+      const roofNear = B2 => {
+        for (const sg of [-1, 1]) {
+          const S = V3.nrm([-sg * q[0] * (D + ov), yRid - yE, -sg * q[1] * (D + ov)]), Nn = V3.nrm([sg * q[0] * k, 1, sg * q[1] * k]), E = h3(at(0, sg * (D + ov)), yE);
+          const SP = (u, t, dd) => [E[0] + e[0] * u + S[0] * t + Nn[0] * dd, E[1] + S[1] * t + Nn[1] * dd, E[2] + e[1] * u + S[2] * t + Nn[2] * dd];
+          for (let r = 0; r < rows; r++) {
+            const t0 = r * Ls, t1 = Math.min(T - 0.12, t0 + Ls + 0.08); if (t1 <= t0) continue;
+            let u = -ur - hash(r, seed + sg) * 0.4;
+            while (u < ur - 0.05) {
+              const sw = 0.42 + hash(u * 3 + r, seed) * 0.5, a = Math.max(-ur, u), b = Math.min(ur, u + sw); u += sw; if (b - a < 0.12) continue;
+              const ci = Math.floor(hash(a * 5 + r * 1.7, sg + seed) * SLAB.length), kk = 0.88 + hash(r, a * 3) * 0.2, lo = 0.1, j = (hash(r * 9, sg) - 0.5) * 0.04;
+              const c0 = SP(a, t0 + j, lo), c1 = SP(b, t0 + j, lo), c2 = SP(b, t1, 0.03), c3 = SP(a, t1, 0.03);
+              B2.quad(c0, c1, c2, c3, SLAB[ci], Nn, kk);
+              B2.quad(SP(a, t0 + j, 0.0), SP(b, t0 + j, 0.0), c1, c0, SLAB[ci], [-S[0], -S[1], -S[2]], kk * 0.62);
+            }
+          }
+          for (let u = -ur; u < ur - 0.1; u += 0.48) { const a = u + 0.02, b = Math.min(ur, u + 0.46);                       // the ridge's capping stones
+            const r0 = h3(at(a, 0), yRid + 0.17), r1 = h3(at(b, 0), yRid + 0.17), s0 = h3(at(a, sg * 0.21), yRid - 0.02), s1 = h3(at(b, sg * 0.21), yRid - 0.02);
+            B2.quad(r0, r1, s1, s0, '#a29b8c', V3.nrm([sg * q[0], 1.1, sg * q[1]]), 0.94 + hash(u, sg) * 0.12); }
+        }
+        // the lightning rod on the ridge at the back gable, its iron stay
+        const lr = at(-W + 0.75, 0); rod(B2, T3, [lr[0], yRid + 0.1, lr[1]], [lr[0], yRid + 2.1, lr[1]], 0.035, 0.018, '#2f3034', 4);
+        rod(B2, T3, [lr[0], yRid + 0.15, lr[1]], [lr[0] + e[0] * 0.5, yRid + 0.15, lr[1] + e[1] * 0.5], 0.02, 0.02, '#2f3034', 3);
+      };
+      skin.push({ draw: roofNear, T0: at(-W, 0), T1: at(W, 0) });
+    }
+    // the enclosure: a rubble wall under a saddle-back coping, piers at the corners, a gate at +e
+    const en = M.en, eh = y + M.eh, et = M.et, ex = W + en, ez = D + en, gh = M.gate / 2;
+    const runs = [[[-ex, -ez], [ex, -ez], [0, -1]], [[ex, ez], [-ex, ez], [0, 1]], [[-ex, ez], [-ex, -ez], [-1, 0]], [[ex, -ez], [ex, -gh - 0.3], [1, 0]], [[ex, gh + 0.3], [ex, ez], [1, 0]]];
+    for (const [[u0, v0], [u1, v1], [nu, nv]] of runs) {
+      const o = [nu * e[0] + nv * q[0], nu * e[1] + nv * q[1]], A = at(u0, v0), Z = at(u1, v1), Ai = add(A, mul(o, -et)), Zi = add(Z, mul(o, -et));
+      B.quad(h3(A, y - 0.3), h3(Z, y - 0.3), h3(Z, eh), h3(A, eh), mort, [o[0], 0, o[1]]);
+      B.quad(h3(Ai, y - 0.3), h3(Zi, y - 0.3), h3(Zi, eh), h3(Ai, eh), mort, [-o[0], 0, -o[1]]);
+      wallPatch(skin, 'rubbleS', PAL.bld, A, Z, A, Z, () => eh - 0.03, () => y - 0.3, o, { seed: seed + 41 + u0 * 3 + v0 });
+      wallPatch(skin, 'rubbleS', PAL.bld, Ai, Zi, Ai, Zi, () => eh - 0.03, () => y - 0.3, [-o[0], -o[1]], { seed: seed + 43 + u0 * 5 + v0 });
+      const Ao = add(A, mul(o, 0.07)), Zo = add(Z, mul(o, 0.07)), Aq = add(Ai, mul(o, -0.07)), Zq = add(Zi, mul(o, -0.07)), Am = add(A, mul(o, -et / 2)), Zm = add(Z, mul(o, -et / 2));
+      B.quad(h3(Ao, eh - 0.06), h3(Zo, eh - 0.06), h3(Zm, eh + 0.2), h3(Am, eh + 0.2), cap, [o[0], 1.4, o[1]], 0.98);
+      B.quad(h3(Aq, eh - 0.06), h3(Zq, eh - 0.06), h3(Zm, eh + 0.2), h3(Am, eh + 0.2), cap, [-o[0], 1.4, -o[1]], 0.9);
+      B.quad(h3(Ao, eh - 0.14), h3(Zo, eh - 0.14), h3(Zo, eh - 0.06), h3(Ao, eh - 0.06), cap, [o[0], 0, o[1]], 0.85);
+      B.quad(h3(Aq, eh - 0.14), h3(Zq, eh - 0.14), h3(Zq, eh - 0.06), h3(Aq, eh - 0.06), cap, [-o[0], 0, -o[1]], 0.8);
+    }
+    const ang = -Math.atan2(e[1], e[0]), pier = (u, v, s, h) => { const m = at(u, v);
+      B.geo(new T3.BoxGeometry(s, h - y + 0.3, s), m[0], (h + y - 0.3) / 2, m[1], ang, pal.s[2], 0.98);
+      B.geo(new T3.BoxGeometry(s + 0.14, 0.14, s + 0.14), m[0], h + 0.07, m[1], ang, cap);
+      B.geo(new T3.ConeGeometry((s + 0.04) * 0.7, 0.24, 4), m[0], h + 0.26, m[1], ang + Math.PI / 4, cap, 0.94); };
+    for (const [u, v] of [[-ex, -ez], [ex, -ez], [ex, ez], [-ex, ez]]) pier(u - Math.sign(u) * (et / 2 - 0.12), v - Math.sign(v) * (et / 2 - 0.12), 0.7, eh + 0.22);
+    for (const s2 of [-1, 1]) { const pu = ex - et / 2, pv = s2 * (gh + 0.3); pier(pu, pv, 0.62, eh + 0.6); const m = at(pu, pv);
+      B.geo(new T3.IcosahedronGeometry(0.2, 0), m[0], eh + 0.6 + 0.48, m[1], 0, cap);
+      // the gate's leaves, open inward against the wall
+      const hg = at(pu - 0.1, s2 * (gh - 0.02)), lw = gh - 0.08;
+      const ld = nrm(add(mul(e, -Math.cos(1.2)), mul(q, -s2 * Math.sin(1.2)))), tip = add(hg, mul(ld, lw)), mm = lerp(hg, tip, 0.5);
+      B.geo(new T3.BoxGeometry(lw, 1.55, 0.06), mm[0], y + 0.95, mm[1], -Math.atan2(ld[1], ld[0]), '#6a4d32', 0.95);
+      for (const hh of [0.45, 1.45]) B.geo(new T3.BoxGeometry(lw, 0.1, 0.09), mm[0], y + hh, mm[1], -Math.atan2(ld[1], ld[0]), '#4f3926'); }
+    return [at(W + 0.75, 0), at(ex + 0.6, 0)];
+  }
   // the bastions' gorges: one building each where it fits on the terreplein (TP: its parts), well inside the parapet's
   // back (parBack) and the talus' edge; a magazine every third bastion, barracks or a store in turn
   function bastionBuildings(ctx, TP, parBack, brick) {
@@ -1319,18 +1642,50 @@
       const inw = nrm(sub(c, S)), e = perp(inw), kinds = j % 3 === 0 ? ['magazine', 'guard'] : j % 3 === 1 ? ['guard'] : [];   // (round 6) the v5 references: open gun platforms, few and low buildings
       let done = false;
       for (const kind of kinds) { if (done) break;
-        const [w, d] = { magazine: [7.2, 4.6], barracks: [12, 4.6], store: [5.2, 3.6], guard: [6.4, 4.6] }[kind], m = kind === 'magazine' ? 1.8 : 0.6;
+        const [w, d] = { magazine: [7.2, 4.6], barracks: [12, 4.6], store: [5.2, 3.6], guard: [6.4, 4.6] }[kind], m = kind === 'magazine' ? MAG.en + 0.45 : 0.6;
         for (let t = 10; t < 34 && !done; t += 1) {
           const p = add(S, mul(inw, t)), cs = [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]].map(([u, v]) => add(add(p, mul(e, u * (w / 2 + m))), mul(inw, v * (d / 2 + m))));
           if (!cs.every(inTP) || cs.some(q => polyDist(q[0], q[1], parBack) < 1.2 || polyDist(q[0], q[1], plan.inTer) < 0.6)) continue;
           if (plan.gates.some(g => { const v = sub(p, g.p); return Math.abs(dot(v, perp(g.d))) < P.passHW + w / 2 + 2 && dot(v, g.d) > -40; })) continue;
           if ((ctx.guns || []).filter(g => { const v = sub(g.q, p); return Math.abs(dot(v, e)) < w / 2 + 2.4 && Math.abs(dot(v, inw)) < d / 2 + 2.4; }).length > 1) continue;   // (round 6) one gun at most makes way for it
-          if (!(kind === 'guard' && guardHouse(ctx, p, e, w, d, G(p[0], p[1]) + P.Ht, brick))) building(B, T3, p, e, w, d, G(p[0], p[1]) + P.Ht, kind, brick, 0.96 + hash(j, sd) * 0.08);
-          (ctx.blocks || (ctx.blocks = [])).push([p, e, w, d]); placed.push([kind, j]); done = true;
+          if (kind === 'magazine') {
+            // (18 December 2026) the magazine at the houses' detail; its door and gate face the side of the bastion
+            // nearer the town's centre... the gate (+e) is turned to the side with more room, and a path of trodden
+            // earth runs from its door out of the gate and along the gorge to the town
+            const room = sg => { let t2 = 0; for (; t2 < 20; t2 += 0.5) { const qq = add(p, mul(e, sg * (w / 2 + m + t2))); if (!inTP(qq) || polyDist(qq[0], qq[1], parBack) < 1.5) break; } return t2; };
+            const ee = room(1) >= room(-1) ? e : mul(e, -1), y0 = G(p[0], p[1]) + P.Ht;
+            const st = magazine(ctx, p, ee, w, d, y0, 0.96 + hash(j, sd) * 0.08), path = st.slice();
+            let cur = add(st[1], mul(ee, 1.6)); path.push(cur);
+            for (let k = 0; k < 40; k++) { const nx = add(cur, mul(inw, 1)); if (!inTP(nx) || polyDist(nx[0], nx[1], plan.inTer) < 1.2) break; cur = nx; }
+            if (len(sub(cur, path[path.length - 1])) > 0.5) path.push(cur);
+            (ctx.paths || (ctx.paths = [])).push([path, 0.8]);
+            (ctx.blocks || (ctx.blocks = [])).push([p, e, w + 2 * (MAG.en + 0.3), d + 2 * (MAG.en + 0.3), 2.6]);
+          } else {
+            if (!(kind === 'guard' && guardHouse(ctx, p, e, w, d, G(p[0], p[1]) + P.Ht, brick))) building(B, T3, p, e, w, d, G(p[0], p[1]) + P.Ht, kind, brick, 0.96 + hash(j, sd) * 0.08);
+            (ctx.blocks || (ctx.blocks = [])).push([p, e, w, d]);
+          }
+          placed.push([kind, j]); done = true;
         }
       }
     }
     plan.buildings = placed;
+    // (18 December 2026) a sentry box behind the parapet at each bastion's salient that has none of the gates near it,
+    // facing the town, with a short path of trodden earth to the gun way
+    for (let j = 0; j < nF; j++) {
+      const S = plan.M[j * 5]; if (plan.gates.some(g => len(sub(g.p, S)) < 26)) continue;
+      const inw = nrm(sub(c, S));
+      for (let t = 6; t < 16; t += 0.5) {
+        const p = add(S, mul(inw, t)); if (!inTP(p) || polyDist(p[0], p[1], parBack) < 1.6) continue;
+        if ([[0.9, 0.9], [-0.9, 0.9], [0.9, -0.9], [-0.9, -0.9]].some(([a, b]) => !inTP(add(p, [a, b])))) continue;
+        if ((ctx.guns || []).some(g => len(sub(g.q, p)) < 3.4) || (ctx.blocks || []).some(([bp, e, w, d]) => { const v = sub(p, bp); return Math.abs(dot(v, e)) < w / 2 + 3 && Math.abs(dot(v, perp(e))) < d / 2 + 3; })) break;
+        if ((plan.spec.keep || []).some(k => Math.hypot(p[0] - k[0], p[1] - k[1]) < k[2] + 2.5)) break;
+        sentryBox(B, T3, p, inw, G(p[0], p[1]) + P.Ht);
+        (ctx.props || (ctx.props = [])).push(p);
+        out.push(p); break;
+      }
+    }
+    plan.sentries = out.length;
+    plan.blocks = (ctx.blocks || []).map(([p, e, w, d]) => [p.map(v => +v.toFixed(1)), e.map(v => +v.toFixed(3)), w, d]);
   }
   // the gate of a bastioned front: the passage through the rampart, the gatehouse on the escarp, the bridge and the
   // drawbridge over the ditch

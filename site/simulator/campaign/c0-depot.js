@@ -81,7 +81,7 @@
   // the buildings country.js draws (props) and their footprints (solids)
   const BUILD = [
     ['church', cx, cy - 36, Math.PI / 2, [cx, cy - 36, 11, 24, 0]],                  // Saint-Dagobert: its tower on the place, the nave behind
-    ['barracks', cx, cy + 38, -Math.PI / 2, [cx, cy + 38, 42, 10, 0]],                 // the infantry barracks, along the south of the place
+    ['casMain', cx, cy + 38, Math.PI / 2, [cx, cy + 38, 42, 10, 0]],                   // the infantry barracks, along the south of the place (country.js, a caserne of three storeys; 18 December 2026)
     ['govHouse', cx - 37, cy - 27, Math.PI / 2, [cx - 37, cy - 27, 15, 10, 0]],       // the governor's house
     ['magazine', cx + 37, cy - 27, Math.PI / 2, [cx + 37, cy - 27, 11, 8, 0]],        // the powder magazine
     ['well', cx + 15, cy - 13, 0, null],                                    // the siege well
@@ -108,6 +108,132 @@
       if (clearOf(x + w / 2, y, w, h)) houses.push([+(x + w / 2).toFixed(1), +y.toFixed(1), +w.toFixed(1), +h.toFixed(1), 'house', 0]);
       x += w + 0.8 + rnd() * 1.2;
     }
+  }
+
+
+  // ---------- Longwy-Haut's town life (18 December 2026) ----------
+  // The owner on the tutorial's opening: «es veu molt buit en general … només hi ha cases com a mig … hi ha molta
+  // esplanada de terra». The rows of houses above leave most of the ground inside the rampart bare. Laid here, after the
+  // lessons' dressing (DEPOT_DRESS) so that it keeps clear of every lesson, the march routes, the gates and the street,
+  // and drawn by country.js (townLife: merged into the depot's cells, no draw call of its own):
+  //   houses   terraced town houses (houses3d.js's plans, built into one mesh): rows on the two streets from the gates,
+  //            two rows under the rampart in the north, a row facing a market by the Porte de Bourgogne;
+  //   sheds    lean-to sheds and privies in the yards; the stables behind the barracks;
+  //   walls    low dry-stone walls round the kitchen gardens and orchards behind the rows;
+  //   gardens  the beds of the kitchen gardens (the soil painted, the crops drawn);
+  //   props    woodpiles, carts, laundry, barrels, the market's stalls, benches, a well, an inn's sign;
+  //   beasts   a horse at a cart, dogs, hens in the yards.
+  // The lime trees (D._extraTrees), the townsfolk (civils) and the trodden lanes and paving (grounds) go where the
+  // depot's own lists take them. Every piece is tested on the walk's grid (api.grid: nothing on a road, a lesson, a
+  // house, a prop or a tree) and inside the town's ground of the fortress (fortify3d.js zone 5, 4 m off its rampart).
+  function townLife(api) {
+    const D = window.WALK_OPEN.dep0, G = api.grid, W = api.W, Fp = (D._fortPlans || [])[0], ZN = window.V3D_FORT && Fp ? (x, y) => V3D_FORT.zone(Fp, x, y) : () => 5;
+    const LR = window.LESSONS3D ? LESSONS3D.PLACES.map((p, i) => LESSONS3D.rectOf(i, 1.5)).filter(Boolean) : [];
+    let sd = 9001; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const T = D._town = { houses: [], sheds: [], walls: [], gardens: [], props: [], beasts: [], pave: [], why: {}, box: [GX[0] - 4, cy - 84, GX[1] + 4, cy + 84] };   // box: the town inside the works, drawn as one mesh (country.js)
+    if (D._g0 == null) D._g0 = D.grounds.length; D.grounds.length = D._g0;   // (genOpen may run again: the town's grounds once)
+    const why = k => { T.why[k] = (T.why[k] || 0) + 1; return false; };
+    const inTown = (x, y, e) => { if (ZN(x, y) !== 5) return false; if (!e) return true; for (let a = 0; a < 8; a++) if (ZN(x + Math.cos(a * Math.PI / 4) * e, y + Math.sin(a * Math.PI / 4) * e) !== 5) return false; return true; };
+    const code = (x, y) => { const i = Math.floor(x), j = Math.floor(y); return i < 0 || j < 0 || i >= W || j >= api.H ? 1 : G[j * W + i]; };
+    const inLes = (x, y) => LR.some(r => x > r[0] && x < r[2] && y > r[1] && y < r[3]);
+    // a rotated rectangle (centre, half sizes along its axis u = (c, s) and across it), every half metre of it free
+    const rectPts = (x, y, hu, hv, c, s2, m) => { const P = []; for (let u = -hu - m; u <= hu + m + 1e-6; u += 0.5) for (let v = -hv - m; v <= hv + m + 1e-6; v += 0.5) P.push([x + c * u - s2 * v, y + s2 * u + c * v]); return P; };
+    const free = (x, y, hu, hv, c, s2, m, e = 4) => {
+      for (const [px, py] of rectPts(x, y, hu, hv, c, s2, m)) { if (code(px, py)) return why('grid'); if (inLes(px, py)) return why('lesson'); if (!inTown(px, py, 0)) return why('works'); }
+      for (const [px, py] of rectPts(x, y, hu, hv, c, s2, 0).filter((_, i, A) => i % 7 === 0 || i === A.length - 1)) if (!inTown(px, py, e)) return why('rampart');
+      return true;
+    };
+    const claim = (x, y, hu, hv, c, s2, v) => api.poly([[x - c * hu + s2 * hv, y - s2 * hu - c * hv], [x + c * hu + s2 * hv, y + s2 * hu - c * hv], [x + c * hu - s2 * hv, y + s2 * hu + c * hv], [x - c * hu - s2 * hv, y - s2 * hu + c * hv]], v);
+    const quad = (x, y, hu, hv, c, s2) => [[x - c * hu + s2 * hv, y - s2 * hu - c * hv], [x + c * hu + s2 * hv, y + s2 * hu - c * hv], [x + c * hu - s2 * hv, y + s2 * hu + c * hv], [x - c * hu - s2 * hv, y - s2 * hu + c * hv]].map(r2);
+    // a row of terraced houses along x (the street side `face`: +1 south, -1 north), from x0 to x1, its fronts on y
+    // fy; each house as wide as it comes (5.2 to 7.4 m) and 7.5 to 9 m deep; party walls where two touch
+    const row = (x0, x1, fy, face, opts = {}) => {
+      const R = [];
+      for (let x = x0; x < x1 - 4.6; ) {
+        const w = Math.min(x1 - x, 5.2 + rnd() * 2.2), d = opts.d || 7.6 + rnd() * 1.2, y = fy - face * d / 2;
+        if (w < 4.8) break;
+        if (free(x + w / 2, y, w / 2, d / 2, 1, 0, 0.6)) { R.push({ x: +(x + w / 2).toFixed(2), y: +y.toFixed(2), w: +w.toFixed(2), d: +d.toFixed(2), door: face * Math.PI / 2 }); x += w + 0.04; }
+        else { if (R.length) R[R.length - 1].end = true; x += 1; }
+      }
+      // party walls: a neighbour within 0.1 m along the row (the +x end of a house facing south is its east end)
+      for (let i = 0; i < R.length; i++) { const h = R[i], e = R[i + 1] && !h.end && Math.abs(R[i + 1].x - R[i + 1].w / 2 - (h.x + h.w / 2)) < 0.1, wst = R[i - 1] && !R[i - 1].end && Math.abs(h.x - h.w / 2 - (R[i - 1].x + R[i - 1].w / 2)) < 0.1;
+        h.party = face > 0 ? [false, false, !!e, !!wst] : [false, false, !!wst, !!e]; }
+      for (const h of R) { claim(h.x, h.y, h.w / 2 + 0.3, h.d / 2 + 0.3, 1, 0, 3); T.houses.push(h);
+        // the paving in front (a band of setts painted on the ground, a kerb drawn), and the front's own pavement
+        T.pave.push(quad(h.x, fy + face * 0.9, h.w / 2 + 0.02, 0.9, 1, 0)); }
+      return R;
+    };
+    // a kitchen garden or an orchard closed by a low wall (a gate gap on the side `gate`: 0 north, 1 east, 2 south, 3 west)
+    const close = (x0, y0, x1, y1, kind, gate) => {
+      const cxx = (x0 + x1) / 2, cyy = (y0 + y1) / 2, hu = (x1 - x0) / 2, hv = (y1 - y0) / 2;
+      if (!free(cxx, cyy, hu, hv, 1, 0, 0.3, 3)) return false;
+      const C = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+      for (let k = 0; k < 4; k++) { const a = C[k], b = C[(k + 1) % 4];
+        if (k === gate) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), t0 = 0.5 - 1.3 / L, t1 = 0.5 + 1.3 / L, P = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+          T.walls.push([r2(a), r2(P(t0))], [r2(P(t1)), r2(b)]); api.line([a, P(t0)], 0.5, 5); api.line([P(t1), b], 0.5, 5); }
+        else { T.walls.push([r2(a), r2(b)]); api.line([a, b], 0.5, 5); } }
+      if (kind === 'garden') {                                                    // beds of 1.2 m with paths between, along the longer side
+        const along = hu >= hv, n = Math.floor(((along ? hv : hu) * 2 - 1.2) / 1.6);
+        for (let i = 0; i < n; i++) { const o = (along ? y0 : x0) + 1.0 + i * 1.6; const B = along ? [[x0 + 1, o], [x1 - 1, o], [x1 - 1, o + 1.1], [x0 + 1, o + 1.1]] : [[o, y0 + 1], [o + 1.1, y0 + 1], [o + 1.1, y1 - 1], [o, y1 - 1]];
+          T.gardens.push({ bed: B.map(r2), crop: Math.floor(rnd() * 5) }); D.grounds.push([B.map(r2), '#6e5236', 0.85]); }
+        D.grounds.push([C.map(r2), '#9c8a5e', 0.45]);
+      } else if (kind === 'orchard') {
+        for (let x = x0 + 2.6; x < x1 - 2; x += 5.2) for (let y = y0 + 2.6; y < y1 - 2; y += 5.2) { const tx = x + (rnd() - 0.5) * 0.8, ty = y + (rnd() - 0.5) * 0.8; D._extraTrees.push({ x: +tx.toFixed(2), y: +ty.toFixed(2), r: 1.05 + rnd() * 0.25, sp: 'apple' }); api.disk(tx, ty, 0.9, 4); }
+      }
+      return true;
+    };
+    const prop = (k, x, y, h, r = 1.2) => { if (!free(x, y, r * 0.6, r * 0.6, 1, 0, 0, 2)) return false; T.props.push([k, +x.toFixed(2), +y.toFixed(2), +h.toFixed(3)]); api.disk(x, y, r, 6); return true; };
+    const shed = (x, y, w, d, door, kind = 'shed') => { const c = Math.abs(Math.cos(door)) > 0.5; if (!free(x, y, (c ? d : w) / 2, (c ? w : d) / 2, 1, 0, 0.3, 2)) return false;
+      T.sheds.push({ x, y, w, d, door, kind }); claim(x, y, (c ? d : w) / 2 + 0.2, (c ? w : d) / 2 + 0.2, 1, 0, 3); return true; };
+    const beast = (k, x, y, h) => { if (code(x, y) || !inTown(x, y, 2)) return false; T.beasts.push({ k, x: +x.toFixed(2), y: +y.toFixed(2), h }); api.disk(x, y, k === 'horse' ? 1.3 : 0.4, 6); return true; };
+    const tree = (x, y, sp = 'beech', lime = true) => { if (!free(x, y, 0.8, 0.8, 1, 0, 0.4, 2.5)) return false; D._extraTrees.push({ x, y, r: 1.0, sp, lime }); api.disk(x, y, 0.9, 4); return true; };
+    const civ = (x, y, h, uni) => { if (code(x, y) || inLes(x, y)) return false; api.civils.push({ x, y, h, uni }); api.disk(x, y, 0.7, 6); return true; };
+
+    // 1. the rows on the two streets from the gates (their fronts 7 m off the street's middle), and their back yards
+    const sw = row(GX[0] + 13.5, cx - 49, cy - 7, 1), ss = row(GX[0] + 13.5, cx - 46.5, cy + 7, -1);
+    const ew = row(cx + 43, GX[1] - 9, cy - 7, 1), es = row(cx + 46, GX[1] - 9, cy + 19, -1);   // the south row of the east stands back behind the market
+    // 2. the rows under the rampart in the north, facing south over their gardens
+    const nw = row(cx - 40, cx - 9, cy - 42.5, 1, { d: 8 }), ne = row(cx + 10, cx + 46, cy - 42.5, 1, { d: 8 });
+    // 3. a row in the south-west, facing north over the gardens behind the west street
+    const swr = row(cx - 56, cx - 34, cy + 47, -1, { d: 7.6 });
+    // 4. the stables behind the barracks, a long low shed
+    shed(cx, cy + 53.5, 34, 6.4, Math.PI / 2 + Math.PI, 'stable');
+    // 5. the gardens and orchards behind the rows and in the corners, each closed by a low wall
+    for (const [x0, y0, x1, y1, k, g] of [
+      [cx - 60, cy - 27, cx - 47, cy - 16, 'garden', 2], [cx - 46, cy - 27, cx - 38, cy - 16, 'garden', 2], [cx - 40, cy - 33, cx - 22, cy - 25, 'orchard', 2],
+      [cx - 20, cy - 33.5, cx - 12, cy - 24, 'garden', 1], [cx + 22, cy - 33.5, cx + 34, cy - 25, 'garden', 3], [cx + 46, cy - 33, cx + 64, cy - 21, 'orchard', 3],
+      [cx + 52, cy - 19, cx + 64, cy - 11, 'garden', 0],
+      [cx - 60, cy + 16, cx - 46, cy + 26, 'garden', 0], [cx - 60, cy + 28, cx - 46, cy + 36, 'garden', 1], [cx - 44, cy + 28, cx - 36, cy + 37, 'garden', 0],
+      [cx + 50, cy + 31, cx + 64, cy + 43, 'orchard', 0], [cx + 38, cy + 33, cx + 48, cy + 43, 'garden', 0], [cx - 32, cy + 46, cx - 22, cy + 56, 'garden', 0], [cx + 24, cy + 46, cx + 36, cy + 55, 'orchard', 3]
+    ]) close(x0, y0, x1, y1, k, g) || why('close');
+    // 6. the yards: sheds, privies, woodpiles, laundry, a cart with its horse, hens and dogs
+    for (const [x, y, w, d, door] of [[cx - 52, cy - 14, 2.6, 2, Math.PI / 2], [cx + 58, cy - 9.5, 2.6, 2, Math.PI / 2], [cx - 52, cy + 14.5, 2.4, 1.8, -Math.PI / 2], [cx + 54, cy + 27, 2.8, 2, -Math.PI / 2],
+      [cx - 24, cy - 21.5, 2.4, 1.8, Math.PI / 2], [cx + 38, cy - 22, 2.4, 1.8, Math.PI / 2], [cx - 41, cy + 40, 2.4, 1.8, Math.PI]]) shed(x, y, w, d, door) || why('shed');
+    for (const [k, x, y, h] of [['woodpile', cx - 56, cy - 13.5, 0], ['woodpile', cx + 62, cy - 9, 0], ['woodpile', cx - 28, cy - 22, 0.1], ['laundry', cx - 44, cy - 13.6, 0], ['laundry', cx + 50, cy + 28.5, 0.2], ['tub', cx - 46.8, cy - 12.6, 0],
+      ['barrels', cx + 34, cy - 23, 0.3], ['crates', cx - 36, cy + 41, 0.2], ['hay', cx + 22, cy + 59, 0], ['woodpile', cx - 12, cy + 59, 0], ['cart', cx - 8, cy + 60, 0.1], ['barrels', cx + 12, cy + 59.6, 0.5]])
+      prop(k, x, y, h) || why('prop');
+    beast('horse', cx - 4.6, cy + 60.4, 0.1); beast('dog', cx - 51, cy - 11.6, 0.7); beast('dog', cx + 57, cy + 31.5, 2.2);
+    for (const [x, y] of [[cx - 50, cy + 13], [cx + 52, cy - 8.5], [cx - 22, cy - 19.8], [cx + 40, cy - 20.5]]) for (let i = 0; i < 4; i++) beast('hen', x + (rnd() - 0.5) * 3, y + (rnd() - 0.5) * 1.6, rnd() * 6.28);
+    // 7. the market by the Porte de Bourgogne: stalls, carts, barrels and sacks on a square of setts before the east row
+    { const mx = cx + 57, my = cy + 13; T.pave.push(quad(mx, my, 9, 5.6, 1, 0)); T.market = [mx, my];
+      for (const [k, x, y, h] of [['stall', mx - 5.5, my - 2.6, Math.PI / 2], ['stall', mx - 0.5, my - 2.6, Math.PI / 2], ['stall', mx + 4.5, my - 2.6, Math.PI / 2], ['stall', mx - 3, my + 2.6, -Math.PI / 2],
+        ['cart', mx + 3.2, my + 2.8, 0.3], ['barrels', mx - 7.6, my + 2.2, 0], ['sack', mx + 6.8, my + 3.4, 0], ['crates', mx + 0.6, my + 2.6, 0.4], ['table', mx - 6.8, my - 0.2, Math.PI / 2], ['benches', mx + 7.6, my - 1.4, Math.PI / 2]])
+        prop(k, x, y, h, k === 'stall' ? 1.7 : 1.1) || why('market'); }
+    // 8. the lime trees: along the south of the place (before the barracks), along the two streets, by the market
+    for (let x = cx - 20; x <= cx + 20.1; x += 6.6) tree(x, cy + 29.4) || why('tree');
+    for (const x of [cx - 58, cx - 51.5, cx + 49, cx + 55.5]) { tree(x, cy - 4.6) || why('tree'); tree(x, cy + 4.6) || why('tree'); }
+    for (const [x, y] of [[cx + 47, cy + 8], [cx + 47, cy + 18]]) tree(x, y) || why('tree');
+    // 9. the townsfolk standing at their doors, in the market, in the gardens, at the edges of the place
+    const U = ['cvb', 'cvl', 'cvl'];   // the kinds the depot's folk already wear (a new kind would add its own draw calls)
+    for (const h of T.houses) if (rnd() < 0.28) civ(h.x + (rnd() - 0.5) * h.w * 0.6, h.y + Math.sin(h.door) * (h.d / 2 + 1.3), h.door + Math.PI, U[Math.floor(rnd() * 3)]);
+    for (const [x, y, h] of [[cx + 52.5, cy + 11, 0.4], [cx + 58, cy + 13.2, 3.4], [cx + 61.5, cy + 11.4, 1.5], [cx + 55.5, cy + 15.6, -1.2], [cx - 53, cy - 21.5, 0.2], [cx + 28, cy - 29.2, 2.8],
+      [cx - 54, cy + 31.5, 1.2], [cx + 30.6, cy + 27.8, 3.0], [cx + 31.6, cy + 28.4, 0.1], [cx - 3, cy + 30.6, 1.6]]) civ(x, y, h, U[Math.floor(rnd() * 3)]) || why('civ');
+    // 10. the inn on the west street (its sign on the house nearest the place), the trodden lanes behind the rows
+    if (sw.length) sw[sw.length - 1].sign = true; if (ew.length) ew[0].sign = true;
+    for (const L of [[[cx - 62, cy - 15], [cx - 30, cy - 15]], [[cx - 62, cy + 15], [cx - 36, cy + 15]], [[cx + 44, cy - 15], [cx + 66, cy - 15]], [[cx - 30, cy - 15], [cx - 30, cy - 34]]])
+      D.grounds.push([L[0][0] === L[1][0] ? [[L[0][0] - 1.1, L[0][1]], [L[0][0] + 1.1, L[0][1]], [L[1][0] + 1.1, L[1][1]], [L[1][0] - 1.1, L[1][1]]] : [[L[0][0], L[0][1] - 1.1], [L[1][0], L[1][1] - 1.1], [L[1][0], L[1][1] + 1.1], [L[0][0], L[0][1] + 1.1]], '#b5a27a', 0.5]);
+    for (const P of T.pave) D.grounds.push([P, '#a7a194', 0.75]);
+    T.n = { houses: T.houses.length, sheds: T.sheds.length, walls: T.walls.length, beds: T.gardens.length, props: T.props.length, beasts: T.beasts.length };
   }
 
   // ---------- the relief: the valley, the escarpment, the plateau ----------
@@ -273,7 +399,7 @@
     goal: 'Segueix les ordres del capità Le Jay. L\'estrella vermella (★) de la brúixola i del minimapa marca on és la lliçó.',
     chapters: {},
     // the ten lessons' places, built into this world (lessons3d.js)
-    after: api => { if (window.DEPOT_DRESS) window.DEPOT_DRESS(api); },
+    after: api => { if (window.DEPOT_DRESS) window.DEPOT_DRESS(api); townLife(api); },
     post: [cx, cy], guard: [cx, cy, 0]
   };
 })();
