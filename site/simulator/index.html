@@ -20,8 +20,8 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 })();
 </script>
 <script>try { document.documentElement.dataset.theme = localStorage.getItem('web3d.theme') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }</script>   <!-- the theme, before the boot check is drawn (ui.js sets it again) -->
-<script src="fail.js?v=1.11.46"></script>
-<script src="account.js?v=1.11.46"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
+<script src="fail.js?v=1.11.47"></script>
+<script src="account.js?v=1.11.47"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>9e Simulator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -626,7 +626,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.11.46';
+const GAME_VERSION = '1.11.47';
 // The checks' shortcuts in the address (#nivell10, #mon, ?campok, ?awake=…) and the open levels work only on a local
 // copy (owner, 2026-12-16, before the public beta); the published game ignores them.
 window.DEV_HOST = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
@@ -1817,6 +1817,7 @@ function sqTick(dt) {
     const S = G.sep; S.t += dt;
     if (S.s === -1) {                            // si estàvem desplegats, primer tanquen files
       if (S.t < 0.6) return;
+      if (!S.said && !withCo(G, () => skTogether())) { if (!S.joined && withCo(G, () => co.state === 'parat' && !busy())) { S.joined = true; withCo(G, () => { const o = ORDER_BY_ID['SK-11']; if (o.avail(1) === true) o.run(1); }); } return; }   // ranks apart: join them en avant first
       if (!S.said) { S.said = true; SQ_SAY('Deuxième escouade, serrez les files!', 3500); withCo(G, () => { const o = ORDER_BY_ID['SK-04']; if (o.avail(1) === true) o.run(1); }); }
       else if (G.state === 'parat' && !G.auto && S.t > 1.5) { withCo(G, () => relabel()); G.needRel = false; S.s = 0; S.t = 0; }
     } else if (S.s === 0) {
@@ -1835,7 +1836,7 @@ function sqBrain(G) {                            // què faria un capità: tanca
   const O = id => ORDER_BY_ID[id], go = (o, a) => { if (o.avail(a) === true) { o.run(a); return true; } return false; };
   const c = unitCentre(), h = co.members[0].h;
   if (co.state === 'auto' || co.arm === 'charge' || co.sk) return;
-  if (co.open && co.state === 'parat' && !busy()) { go(O('SK-04'), 1); return; }                         // desplegats: primer Serrez les files
+  if (co.open && co.state === 'parat' && !busy()) { go(O(skTogether() ? 'SK-04' : 'SK-11'), 1); return; }                         // desplegats: primer Serrez les files
   if (!co.open && G.needRel) { relabel(); G.needRel = false; }
   let best = null, bd = 1e9;
   for (const e of ENEMY) { if (e.routed || e.state === 'retreat') continue; const l = e.men.filter(v => v.alive); if (!l.length) continue;
@@ -4293,6 +4294,9 @@ const marxaRecta = () => pre() || (co.state !== 'marxa' ? 'cal estar en marxa' :
 const marxaLinia = () => { const r = marxaRecta(); return r !== true ? r : formationName() !== 'línia' ? 'cal estar en línia' : true; };
 const linTir = () => formationName() === 'línia' || (formationName() === 'tiradors' && !co.sk && skTogether());
 const linTirMsg = () => co.open ? (co.sk ? 'primer, Roulement' : 'cal tenir els dos rengles junts (Serrez les files)') : 'cal estar en línia';
+// Closing the files to a flank or the centre is refused while the two ranks advance or retire by bounds, or stand apart after
+// them: it would leave two separate ranks. Only «Serrez les files – en avant / en arrière» joins them (owner, 18 December 2026).
+const skSideCloseAvail = () => { const r = aturat(); return r !== true ? r : !co.open ? 'no estan en tiradors' : co.sk && co.sk.mode !== 'place' ? 'primer, Roulement' : !skTogether() ? 'primer, Serrez les files en avant o en arrière' : true; };
 const aturatLiniaT = () => { const r = aturat(); return r !== true ? r : linTir() ? true : linTirMsg(); };
 const marxaLiniaT = () => { const r = marxaRecta(); return r !== true ? r : linTir() ? true : linTirMsg(); };
 const marxaColumna = () => { const r = marxaRecta(); return r !== true ? r : formationName() !== 'columna' ? 'cal estar en fila' : true; };
@@ -4369,9 +4373,9 @@ const ORDERS = [
   { id: 'SK-02', ctrOf: true, pk: 'open', des: 0.3, fam: 'tir', k: 'skirm', lvl: 'skirm', sec: 'Formació', fr: 'En tirailleurs (centre)', full: 'Déployez en tirailleurs, sur le centre – marche!', gl: 'obrir les files (tries els passos) a banda i banda del centre', icon: 'fan', cmds: ['skC'],
     avail: () => { const r = aturatLinia(); return r !== true ? r : true; }, run: () => skRespace('centre', SKCFG.open * STEP) },
   { id: 'SK-04', ctr: 'SK-05', des: 0.3, fam: 'tir', k: 'skirm', lvl: 'skirm', sec: 'Formació', fr: 'Serrez les files', full: 'Par le flanc {s}, serrez les files – marche!', gl: 'tornar a ajuntar les files cap a la filera d\'un flanc, al pas de charge', sides: true, icons: ['left', 'right'], cmdsS: { '-1': ['serG'], '1': ['serD'] },
-    avail: () => { const r = aturat(); return r !== true ? r : !co.open ? 'no estan en tiradors' : true; }, run: sd => skRespace(sd > 0 ? 'first' : 'last', FRONT) },
+    avail: () => skSideCloseAvail(), run: sd => skRespace(sd > 0 ? 'first' : 'last', FRONT) },
   { id: 'SK-05', ctrOf: true, des: 0.3, fam: 'tir', k: 'skirm', lvl: 'skirm', sec: 'Formació', fr: 'Serrez (centre)', full: 'Sur le centre, serrez les files – marche!', gl: 'tornar a ajuntar les files cap al centre, al pas de charge', icon: 'align', cmds: ['serC'],
-    avail: () => { const r = aturat(); return r !== true ? r : !co.open ? 'no estan en tiradors' : true; }, run: () => skRespace('centre', FRONT) },
+    avail: () => skSideCloseAvail(), run: () => skRespace('centre', FRONT) },
   { id: 'SK-11', des: 0.2, fam: 'tir', k: 'skirm', lvl: 'skirm', sec: 'Formació', fr: 'Serrez les files', fullS: { '1': 'Serrez les files – en avant!', '-1': 'Serrez les files – en arrière!' }, gl: 'ajuntar els dos rengles: en avant, el de darrere avança; en arrière, el de davant fa mitja volta i recula', sides: true, sideLbl: ['en arrière', 'en avant'], icons: ['back', 'forward'], cmdsS: { '-1': ['serArr'], '1': ['serAv'] },
     avail: () => { const r = aturat(); return r !== true ? r : !co.open ? 'no estan en tiradors' : co.sk ? 'primer, Roulement' : skTogether() ? 'els rengles ja estan junts' : true; }, run: sd => skCloseRanks(sd) },
   { id: 'SK-07', pk: 'adv', des: 0, fam: 'tir', k: 'skirm', lvl: 'skirm', sec: 'Foc', fr: 'Feu en avançant', full: 'Feu en avançant – marche!', gl: 'els rengles avancen a salts, l\'un passant per l\'esquerra de l\'altre, i disparen', icon: 'forward', cmds: ['skAv'],
@@ -8084,7 +8088,7 @@ requestAnimationFrame(t => { last = t; loop(t); });
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.11.46"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.11.47"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.
