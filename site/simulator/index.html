@@ -20,8 +20,8 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 })();
 </script>
 <script>try { document.documentElement.dataset.theme = localStorage.getItem('web3d.theme') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }</script>   <!-- the theme, before the boot check is drawn (ui.js sets it again) -->
-<script src="fail.js?v=1.11.49"></script>
-<script src="account.js?v=1.11.49"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
+<script src="fail.js?v=1.11.50"></script>
+<script src="account.js?v=1.11.50"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>9e Simulator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -626,7 +626,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.11.49';
+const GAME_VERSION = '1.11.50';
 // The checks' shortcuts in the address (#nivell10, #mon, ?campok, ?awake=…) and the open levels work only on a local
 // copy (owner, 2026-12-16, before the public beta); the published game ignores them.
 window.DEV_HOST = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
@@ -2758,6 +2758,7 @@ function feu() {
     SFX.shot(d);
   }
   SFX.rumble(0.08, tMax + 1.2);
+  if (typeof MUSIC !== 'undefined' && ENEMY.length) MUSIC.fire();               // the battle music (MUSIC): the company's volley in close order begins it too (owner, 18 December 2026)
   const S = fireStrip(), nSh = co.members.length / 20 * (1 - ((level && level.ownMisfire) || 0)); co.fireDir = null;   // 3D open world: level.ownMisfire, the company's worn muskets and missing flints (company.js) co.fireSide = null;
   if (co.open && ENEMY.length) { feuTiradors(); return; }
   if (ENEMY.length) {                                                       // efecte sobre els homes enemics dins la franja
@@ -2906,6 +2907,7 @@ function aiVolley(u, g, side) {
   const T = TUNE.mosquet, all = u.men.filter(v => v.alive), live = clearShooters(all, u.h, Math.min(T.abast, Math.hypot(g.cx - u.cx, g.cy - u.cy)));
   u.reload = DRILL.reload(u); u.aimT = 0;                                       // drill.js: as fast as ours (the web: carrega × 1.25–1.75)
   if (!live.length) return;
+  if (typeof MUSIC !== 'undefined') MUSIC.fire();                              // the battle music (MUSIC): any volley of the field begins it
   for (const v of live) { const d = Math.random() * T.escalf * (Math.random() < T.tardaP ? T.tardaK : 1); FX.push({ k: 'shot', x: v.x + Math.cos(u.h) * 1.25, y: v.y + Math.sin(u.h) * 1.25, a: u.h, t: -d }); SFX.shot(d); }
   SFX.rumble(0.08, T.escalf + 1.2);
   const S = makeStrip(all, u.h, u.h, T.obertura), n = live.length / 20 * (side === 'au' ? TUNE.ia.nAu : TUNE.ia.nFr) * (1 - Math.min(TUNE.ia.supMax, u.supp || 0)) * (u.acc ?? 1);   // u.acc (level 6, 3 December 2026): a unit's own accuracy, 1 unless a level sets it
@@ -7659,7 +7661,7 @@ const MUSIC = (() => {
     world: { p: ['world1', 'world2'], gap: [30, 75], first: [3, 8] } };
   const FADE_IN = 1.8, FADE_OUT = 3, BATTLE_START = 20000, MARCH_HOLD = 6000;
   let ac = null, out = null, duck = null, want = null, cur = null, last = {}, nextTm = 0, enFire = 0, marchT = 0;
-  let battleLv = null, lostT = 0;                                                   // the level whose combat has begun (the battle state holds until it ends)
+  let battleLv = null, lostT = 0, seenLv = null;                                                   // the level whose combat has begun (the battle state holds until it ends)
   const ensure = () => {
     if (ac) return true;
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return false;
@@ -7688,6 +7690,7 @@ const MUSIC = (() => {
     if ((window.BIVOUAC && BIVOUAC.active()) || (window.INTERLUDE && INTERLUDE.state && INTERLUDE.state.rest)) return 'camp';
     const now = performance.now();
     if (!level.interlude) {
+      if (level !== seenLv) { seenLv = level; lostT = Math.max(lostT, now); }   // a volley of the level before does not count
       const fired = Math.max(enFire, (co && co.lastShot) || 0), fighting = enemiesFighting();
       if (!fighting) battleLv = null;
       else if (fired > lostT && now - fired < BATTLE_START) battleLv = level;      // a volley before the last defeat does not count
@@ -8093,7 +8096,7 @@ requestAnimationFrame(t => { last = t; loop(t); });
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.11.49"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.11.50"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.
