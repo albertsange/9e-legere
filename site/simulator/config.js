@@ -175,6 +175,13 @@
         for (const b of row.querySelectorAll('button')) b.onclick = () => { G.set(k, opts[+b.dataset.i][0]); markAll(); };
       }
     }
+    // the performance meter (perfmeter.js): fps, the longest frame and the hitches, with a report to copy
+    if (window.PERFMETER) {
+      const row = add(mk('<div class="row3" title="Mostra a baix els fotogrames per segon i les estrebades, amb un informe per copiar"><span>Mesurador</span>' + seg(YN) + '</div>', 'gfx'));
+      const m = () => { for (const b of row.querySelectorAll('button')) b.classList.toggle('on', PERFMETER.on() === YN[+b.dataset.i][0]); };
+      marks.push(m);
+      for (const b of row.querySelectorAll('button')) b.onclick = () => { PERFMETER.set(YN[+b.dataset.i][0]); m(); };
+    }
     markAll();
     G.onChange = markAll;                                                     // the automatic quality changed the settings
   }

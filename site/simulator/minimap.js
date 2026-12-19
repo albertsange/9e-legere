@@ -123,8 +123,12 @@
     }
   }
 
+  // (19 December 2026: twenty times a second, not every frame: the open world's features are drawn again each time, and a
+  // map that moves at a walk's pace looks the same; a drag on the minimap still redraws at once)
+  let miniT = 0;
   drawMini = function () {
     if (!mini || !miniBase || !level || !co || !co.members.length) return;
+    { const t = performance.now(); if (t - miniT < 50 && !drag) return; miniT = t; }
     const c = mini.getContext('2d'), W2 = 2 * R;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W2, W2);
     const v = viewCentre();

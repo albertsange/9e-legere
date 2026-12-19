@@ -771,7 +771,11 @@
     if (ST.busy > myBusy + 0.05 && ST.t < ST.busy) return false;            // somebody else is speaking
     return true;
   }
-  let still = 0;                                                            // how long the column has not been moving
+  let still = 9;                                                            // how long the column has not been moving (none at the start: Biberon waits for the first steps)
+  // (owner, 19 December 2026: one voice at a time, in order) nothing is told before Captain Le Jay has given the order
+  // of the day (the first entry's talk, then the order's card): Biberon begins once the company has its orders
+  const ready = () => { const W = WD(); if (!W || !W.active) return false; const mis = W.active(); if (W.waking && W.waking()) return false;
+    if (mis && W.state().seenOrder !== mis) return false; const c = document.getElementById('wCard'); return !(c && c.classList.contains('show') && !V); };
   const moving = () => { const c = IL().state.col; return !!(c && c.mode !== 'halt' && c.v > 0.05); };
   const marching = () => still < 1.2;                                       // a slowing at a turn or a gap is no halt
 
@@ -817,7 +821,7 @@
     if (live) still = moving() ? 0 : still + dt;                            // while the world stands still the march is as it was
     if (live && !welcomed) welcome();
     const ST = IL().state, hd = hard(), greet = (V && V.kind === 'hello') || (!V && X.length && X[0][1] === 'hello');
-    const ok = hd && (!live || soft()) && (marching() || (V && V.kind === 'extra') || greet) && (!V || V.kind !== 'main' || playable(top()));
+    const ok = hd && ready() && (!live || soft()) && (marching() || (V && V.kind === 'extra') || greet) && (!V || V.kind !== 'main' || playable(top()));
     if (live) watch();
     if (V) {
       if (!hd) {                                                             // a dialogue, a chapter, a song: stop now, keep the sentence
@@ -857,6 +861,10 @@
   function welcome() {
     const W = WD(), mis = W.active && W.active(), d = D();
     if (!mis || !d || !hard()) return;
+    // (owner, 19 December 2026: one voice at a time) the welcome waits until Captain Le Jay's order card is closed
+    const card = document.getElementById('wCard'); if (card && (card.classList.contains('show') || card.classList.contains('on'))) return;
+    if (window.WORLD && WORLD.waking && WORLD.waking()) return;
+    if (W.state().seenOrder !== mis) return;                               // (and until the order of the day has been read)
     welcomed = true;
     const S = PS(), B = d.blocks.find(b => b.mission === mis), o = ORDERS[mis];
     if (!o) return;

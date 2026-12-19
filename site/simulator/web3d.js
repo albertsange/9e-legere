@@ -410,8 +410,11 @@
   const DYN = { k: 1, ema: 16.7, last: 0, slow: 0, quick: 0, BUDGET: 1000 / 58 };
   const basePR = () => gfx.res === 'normal' ? 1 : Math.min(2, window.devicePixelRatio || 1);
   function dynRes(now) {
-    const dt = DYN.last ? Math.min(100, now - DYN.last) : 16.7; DYN.last = now;
+    const raw = DYN.last ? now - DYN.last : 16.7, dt = Math.min(100, raw); DYN.last = now;
     if (!gfx.dynres) return;
+    const L = typeof level !== 'undefined' ? level : null; if (L !== DYN.lv) { DYN.lv = L; DYN.lvT = now; DYN.slow = 0; }
+    if (now - (DYN.lvT || 0) < 6000) return;                                // (and the first seconds of a level or a walk, while its scenery streams in)
+    if (raw > 250) return;                                                   // (19 December 2026) a stall (a load, a build) is no slow drawing: the resolution fell to 0.6 after every entry into the open world
     DYN.ema += (dt - DYN.ema) * 0.1;
     DYN.slow = DYN.ema > DYN.BUDGET ? DYN.slow + dt : 0; DYN.quick = DYN.ema < DYN.BUDGET * 0.75 ? DYN.quick + dt : 0;
     let k = DYN.k;
@@ -495,18 +498,31 @@
   let CLR_LIST = null, CLR_AT = 0;
   function clearMeshes() {                                                   // the world's instanced meshes, refreshed every 20 frames (chunks stream in)
     if (CLR_LIST && CLR_LIST.root === (world && world.root) && ++CLR_AT % 20) return CLR_LIST.list;
-    const out = []; if (world && world.root) world.root.traverse(o => { if (o.isInstancedMesh && !/wild|bird|fish|deer|hare|fowl|animal/i.test(o.name || '')) out.push(o); });
+    const out = []; if (world && world.root) world.root.traverse(o => { if (o.isInstancedMesh && !/wild|bird|fish|deer|hare|fowl|animal|beast/i.test(o.name || '')) out.push(o); });
     CLR_LIST = { root: world && world.root, list: out }; return out;
   }
+  // (19 December 2026: the grazing beasts, which move every frame, were tested again every frame: a tenth of the game's
+  // time; like the wild animals, they are scenery that walks, not scenery standing on claimed ground)
   // an instance is in a cleared place when its foot is in a circle (with CLEAR_REACH), or a test (the houses' and forts'
   // own ground, in the world's own coordinates) holds at its foot or at four points of its reach (a crown's half-width)
   const _cM = new T3.Matrix4(), _cP = new T3.Vector3(), _cL = new T3.Vector3(), _cS = new T3.Vector3(), _cQ = new T3.Quaternion(), _cInv = new T3.Matrix4();
+  // (performance, 19 December 2026: every instance was tested against every claimed circle, 1.6 s of the open world's
+  // load; the circles are now listed by 16 m cells, each in every cell its reach touches, and an instance asks its own cell)
+  let CLR_GRID = null;
+  function clearGrid(circles) {
+    if (CLR_GRID && CLR_GRID.ver === CLEAR_API.ver && CLR_GRID.n === circles.length) return CLR_GRID;
+    const m = new Map(), C = 16;
+    for (const c of circles) { const [x, z, r] = c, e = r + CLEAR_REACH;
+      for (let j = Math.floor((z - e) / C); j <= Math.floor((z + e) / C); j++) for (let i = Math.floor((x - e) / C); i <= Math.floor((x + e) / C); i++) { const k = i * 65536 + j; let L = m.get(k); if (!L) m.set(k, L = []); L.push(c); } }
+    return (CLR_GRID = { ver: CLEAR_API.ver, n: circles.length, get: (x, z) => m.get(Math.floor(x / C) * 65536 + Math.floor(z / C)) || [] });
+  }
   function clearHit(P, L, ext, circles, tests) {
-    for (const [x, z, r] of circles) if (Math.hypot(P.x - x, P.z - z) < r + CLEAR_REACH) return true;
+    for (const [x, z, r] of clearGrid(circles).get(P.x, P.z)) if (Math.hypot(P.x - x, P.z - z) < r + CLEAR_REACH) return true;
     for (const f of tests) { if (f(L.x, L.z)) return true; if (ext > 0.3) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (f(L.x + a * ext, L.z + b * ext)) return true; }
     return false;
   }
   function clearApply(m) {
+    const _t0 = performance.now(); CLR_STAT.n++; CLR_STAT.inst += m.count; const _nm = m.name || (m.parent && m.parent.name) || '?'; CLR_STAT.by[_nm] = (CLR_STAT.by[_nm] || 0) + 1;
     let st = CLEARED.get(m); if (!st) CLEARED.set(m, st = { saved: new Map(), ver: -1 });
     const all = [...CLEARS.values()], circles = [].concat(...all.filter(Array.isArray)), tests = all.filter(c => typeof c === 'function');
     m.updateMatrixWorld(); _cInv.copy(world.root.matrixWorld).invert();
@@ -524,7 +540,9 @@
       if (!clearHit(_cP, _cL, Math.min(3, half * _cS.x * 0.6), circles, tests)) { m.setMatrixAt(i, M0); st.saved.delete(i); }
     }
     m.instanceMatrix.needsUpdate = true; st.ver = m.instanceMatrix.version;
+    CLR_STAT.ms += performance.now() - _t0;
   }
+  const CLR_STAT = { n: 0, inst: 0, ms: 0, by: {} };
   function clearAll() { CLR_LIST = null; for (const m of clearMeshes()) clearApply(m); }
   function clearTick() {
     if (!CLEARS.size || !world || !world.root || window.V3D_NOCLEAR) return;   // (V3D_NOCLEAR: an A/B of its cost)
@@ -534,7 +552,7 @@
     // add(id, [[x, z, r]...]) circles in scene coordinates, or add(id, (x, z) => bool) a test in the world's coordinates
     add(id, c) { CLEARS.set(id, typeof c === 'function' ? c : c.map(q => q.slice())); CLEAR_API.ver++; if (world && world.root) clearAll(); },
     remove(id) { if (!CLEARS.delete(id)) return; CLEAR_API.ver++; if (world && world.root) clearAll(); },
-    has: id => CLEARS.has(id), get size() { return CLEARS.size; },
+    has: id => CLEARS.has(id), get size() { return CLEARS.size; }, stat: () => CLR_STAT,
     // (16 December 2026) at(x, z, m): is the point (world coordinates) claimed, within m metres; for the builders
     // that place scenery of their own after the world (wildlife.js's plants), so that they skip claimed ground
     at(x, z, m = 0) { for (const c of CLEARS.values()) { if (typeof c === 'function') { if (c(x, z)) return true; } else for (const [cx, cz, r] of c) if (Math.hypot(x - cx, z - cz) < r + m) return true; } return false; },
@@ -2270,7 +2288,11 @@
   const surfAt = (x, z) => SURF.size ? SURF.get(surfKey(Math.round(x / SURF_C), Math.round(z / SURF_C))) || 0 : 0;
   function hgtFoot(x, z) { return hgt(x, z) + (LES && !WSTAT ? surfAt(x + LES.ox, z + LES.oy) : surfAt(x, z)); }
   // Kit for country.js (the props and the country round the map, built at load time; filled in by that file).
-  const KIT = window.V3D_KIT = { clear: CLEAR_API, surf: (x, z, y) => surfPut(x, z, y - hgtW(x, z)), ANIM, SKY, skyColor, hemi, T3, piece, merge, box, cyl, col, MAT, hgt: (x, z) => hgtW(x, z), seeded: (s) => seeded(s), paint: null, build: null, farTrees: null };
+  const KIT = window.V3D_KIT = { clear: CLEAR_API, surf: (x, z, y) => surfPut(x, z, y - hgtW(x, z)), ANIM, SKY, skyColor, hemi, T3, piece, merge, box, cyl, col, MAT, hgt: (x, z) => hgtW(x, z),
+    // the 3D canvas's box without a layout read (19 December 2026): it is fixed at the window's top left, as large as the
+    // game's canvas, and the labels that asked getBoundingClientRect every frame forced the page's layout each time
+    viewRect: () => { const W = canvas.width, H = canvas.height; return { left: 0, top: 0, width: W, height: H, right: W, bottom: H }; },
+    seeded: (s) => seeded(s), paint: null, build: null, farTrees: null };
   function rectOf(poly) {                                                     // an oriented rectangle round a polygon, along its first edge
     const a = Math.atan2(poly[1][1] - poly[0][1], poly[1][0] - poly[0][0]), c = Math.cos(a), s = Math.sin(a);
     let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;

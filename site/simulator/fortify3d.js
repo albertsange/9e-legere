@@ -44,6 +44,18 @@
   const lerp1 = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
   function lineX(p, d, q, e) { const den = crs(d, e); if (Math.abs(den) < 1e-9) return null; const t = crs(sub(q, p), e) / den; return [p[0] + d[0] * t, p[1] + d[1] * t, t]; }
   const segD = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, k = q ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / q)) : 0; return Math.hypot(x - a[0] - k * dx, y - a[1] - k * dy); };
+  // a grid of segments (performance, 19 December 2026: the fortress towns' fitting tested every point against every road
+  // segment of the town, and unblock against every segment of the world, about 5 s of the open world's load): each
+  // segment is listed in every cell of size C that its box, grown by C, touches, so the nearest segment within C metres
+  // of a point is always among the segments of the point's own cell. near(x, y) returns { d, sg } exactly when d <= C,
+  // else { d: 1e9 } (or more, never less, than the true distance).
+  function segGrid(segs, C) {
+    const m = new Map(), K = (cx, cy) => cx * 65536 + cy;
+    for (const g of segs) { const [p, q] = g;
+      for (let cy = Math.floor((Math.min(p[1], q[1]) - C) / C); cy <= Math.floor((Math.max(p[1], q[1]) + C) / C); cy++)
+        for (let cx = Math.floor((Math.min(p[0], q[0]) - C) / C); cx <= Math.floor((Math.max(p[0], q[0]) + C) / C); cx++) { const k = K(cx, cy); let L = m.get(k); if (!L) m.set(k, L = []); L.push(g); } }
+    return (x, y) => { const L = m.get(K(Math.floor(x / C), Math.floor(y / C))); let d = 1e9, sg = null; if (L) for (const g of L) { const dd = segD(x, y, g[0], g[1]); if (dd < d) { d = dd; sg = g; } } return { d, sg }; };
+  }
   function inPoly(x, y, P) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
   function area(P) { let s = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; }
   // the Delaunay triangulation of 2D points (Bowyer-Watson; a few hundred points): [[i, j, k]...], counter-clockwise
@@ -2195,9 +2207,23 @@
     const inner = offsetPoly(IN, -RS), c = plan.c, eA = [Math.cos(ax), Math.sin(ax)], nA = perp(eA);
     let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9; for (const p of IN) { bx0 = Math.min(bx0, p[0]); by0 = Math.min(by0, p[1]); bx1 = Math.max(bx1, p[0]); by1 = Math.max(by1, p[1]); }
     const segs = []; for (const L of o.roads || []) for (let i = 1; i < L.length; i++) { const p = L[i - 1], q = L[i]; if (Math.max(p[0], q[0]) < bx0 - 20 || Math.min(p[0], q[0]) > bx1 + 20 || Math.max(p[1], q[1]) < by0 - 20 || Math.min(p[1], q[1]) > by1 + 20) continue; segs.push([p, q]); }
-    const roadD = (x, y) => { let d = 1e9; for (const [p, q] of segs) d = Math.min(d, segD(x, y, p, q)); return d; };
-    const rects = (o.houses || []).map(h => ({ x: h.x, y: h.y, w: h.w, h: h.h, rot: h.rot || 0 }));
-    const out = [];
+    const roadG = segGrid(segs, 8), roadD = (x, y) => roadG(x, y).d;   // (exact up to 8 m; fits asks only under FR)
+    // (only the houses near the town can touch a plot in it; the new plots are kept in a grid of 16 m cells, which a plot
+    // (at most about 15 m across with its neighbour's half) never reaches beyond: the same answers, far fewer tests)
+    const rects = (o.houses || []).filter(h => h.x > bx0 - 60 && h.x < bx1 + 60 && h.y > by0 - 60 && h.y < by1 + 60).map(h => ({ x: h.x, y: h.y, w: h.w, h: h.h, rot: h.rot || 0 }));
+    const out = [], OG = new Map(), OC = 16, ok_ = (x, y) => Math.floor(x / OC) * 65536 + Math.floor(y / OC);
+    const outPush = R => { out.push(R); const k = ok_(R.x, R.y); let L = OG.get(k); if (!L) OG.set(k, L = []); L.push(R); };
+    // (the squares and the kept points of the whole map, the props among them, only those that reach the town's box: a
+    // plot's points all lie inside it)
+    const SQ = (o.squares || []).filter(q => q.x > bx0 - q.r - 1 && q.x < bx1 + q.r + 1 && q.y > by0 - q.r - 1 && q.y < by1 + q.r + 1);
+    const KP = (o.keep || []).filter(([kx, ky, kr]) => kx > bx0 - kr && kx < bx1 + kr && ky > by0 - kr && ky < by1 + kr);
+    // the houses already there by 16 m cells, each listed in every cell within its half-diagonal and 9 m (a plot's
+    // half-diagonal, 7.3 m at most, and the gap), so that a plot meets them all from its own cell; in their order
+    const RGd = new Map();
+    rects.forEach((q, qi) => { q.qi = qi; const e = Math.hypot(q.w, q.h) / 2 + 9;
+      for (let j = Math.floor((q.y - e) / OC); j <= Math.floor((q.y + e) / OC); j++) for (let i = Math.floor((q.x - e) / OC); i <= Math.floor((q.x + e) / OC); i++) { const k = i * 65536 + j; let L = RGd.get(k); if (!L) RGd.set(k, L = []); L.push(q); } });
+    const rectNear = R => RGd.get(ok_(R.x, R.y)) || [];
+    const outNear = R => { const cx = Math.floor(R.x / OC), cy = Math.floor(R.y / OC), L = []; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const M = OG.get((cx + i) * 65536 + cy + j); if (M) L.push(...M); } return L; };
     const corners = (R, m = 0) => { const e = [Math.cos(R.rot), Math.sin(R.rot)], q = perp(e), W = R.w / 2 + m, H = R.h / 2 + m; return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [R.x + e[0] * u * W + q[0] * v * H, R.y + e[1] * u * W + q[1] * v * H]); };
     const sat = (A, B) => { const pa = corners(A), pb = corners(B); for (const P of [pa, pb]) for (let i = 0; i < 4; i++) { const e = nrm(sub(P[(i + 1) % 4], P[i])), ax2 = perp(e);
       let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (const p of pa) { const v = dot(p, ax2); a0 = Math.min(a0, v); a1 = Math.max(a1, v); } for (const p of pb) { const v = dot(p, ax2); b0 = Math.min(b0, v); b1 = Math.max(b1, v); }
@@ -2206,11 +2232,11 @@
       const P = corners(R), S = P.concat([[R.x, R.y]], P.map((p, i) => lerp(p, P[(i + 1) % 4], 0.5)));
       const why = o.why || {}, no = k => { why[k] = (why[k] || 0) + 1; return false; };
       for (const p of S) { if (!inPoly(p[0], p[1], inner)) return no('out'); if (roadD(p[0], p[1]) < FR - 0.35) return no('road');
-        for (const q of o.squares || []) if (Math.hypot(p[0] - q.x, p[1] - q.y) < q.r + 1) return no('square');
-        for (const [kx, ky, kr] of o.keep || []) if (Math.hypot(p[0] - kx, p[1] - ky) < kr) return no('keep'); }
+        for (const q of SQ) if (Math.hypot(p[0] - q.x, p[1] - q.y) < q.r + 1) return no('square');
+        for (const [kx, ky, kr] of KP) if (Math.hypot(p[0] - kx, p[1] - ky) < kr) return no('keep'); }
       const big = Object.assign({}, R, { w: R.w + 0.02, h: R.h + 0.02 });   // (round 3) neighbours may share a party wall
-      for (const q of rects) if (Math.hypot(q.x - R.x, q.y - R.y) < (Math.hypot(q.w, q.h) + Math.hypot(R.w, R.h)) / 2 + gapOld && sat(Object.assign({}, q, { w: q.w + gapOld, h: q.h + gapOld }), R)) return no('old');
-      for (const q of out) if (Math.hypot(q.x - R.x, q.y - R.y) < (Math.hypot(q.w, q.h) + Math.hypot(R.w, R.h)) / 2 + 0.2 && sat(q, big)) return no('new');
+      for (const q of rectNear(R)) if (Math.hypot(q.x - R.x, q.y - R.y) < (Math.hypot(q.w, q.h) + Math.hypot(R.w, R.h)) / 2 + gapOld && sat(Object.assign({}, q, { w: q.w + gapOld, h: q.h + gapOld }), R)) return no('old');
+      for (const q of outNear(R)) if (Math.hypot(q.x - R.x, q.y - R.y) < (Math.hypot(q.w, q.h) + Math.hypot(R.w, R.h)) / 2 + 0.2 && sat(q, big)) return no('new');
       return true;
     }
     const size = () => { const r = rnd(); return r < 0.55 ? [4.5 + rnd() * 1.5, 8 + rnd() * 2.5] : r < 0.85 ? [7.5 + rnd() * 2.5, 6 + rnd() * 1.2] : [4.4 + rnd() * 0.8, 8 + rnd() * 2]; };   // gable to the street, eaves to the street, a narrow one
@@ -2227,7 +2253,7 @@
         for (let k = 0; k < VAR.length && !done; k++) {                            // the house drawn, else a smaller one
           const [w0, h0] = size(), w = Math.min(w0, VAR[k][0]), h = Math.min(h0, VAR[k][1], maxH), m = at(s + w / 2), q = perp(m.e), d = front + h / 2;
           const R = { x: m.p[0] + q[0] * d * side, y: m.p[1] + q[1] * d * side, w, h, rot: Math.atan2(m.e[1], m.e[0]), kind: 'house' };
-          if (fits(R)) { out.push(R); s += w + 0.02; miss = 0; done = true; }   // (round 3) terraced: the next plot shares this edge
+          if (fits(R)) { outPush(R); s += w + 0.02; miss = 0; done = true; }   // (round 3) terraced: the next plot shares this edge
         }
         if (!done) s += miss++ < 3 ? 0.5 : miss < 6 ? 1.0 : 2.0;
       }
@@ -2252,13 +2278,15 @@
     const R0 = Math.max(bx1 - bx0, by1 - by0) / 2 + 4;
     if (o.why) { o.why.s2 = out.length; o.why.inner = area(inner); }
     const edges = segs.concat(inner.map((p, i) => [p, inner[(i + 1) % inner.length]]));
-    const align = p => { let best = 1e9, e = eA; for (const [a2, b2] of edges) { const d = segD(p[0], p[1], a2, b2); if (d < best) { best = d; e = nrm(sub(b2, a2)); } } return Math.atan2(e[1], e[0]); };
+    // (the nearest edge: through a grid of 24 m cells, else every edge as before, the same answer)
+    const edgeG = segGrid(edges, 24);
+    const align = p => { let { d: best, sg } = edgeG(p[0], p[1]), e = eA; if (!sg) for (const g of edges) { const d = segD(p[0], p[1], g[0], g[1]); if (d < best) { best = d; sg = g; } } if (sg) e = nrm(sub(sg[1], sg[0])); return Math.atan2(e[1], e[0]); };
     // 3. the blocks' insides: back houses where a whole house fits (now and then a courtyard is left)
     for (let v = -R0; v < R0; v += 1.5) for (let u = -R0; u < R0; u += 1.5) {
       const p = add(add(c, mul(eA, u + (rnd() - 0.5))), mul(nA, v + (rnd() - 0.5))); if (!inPoly(p[0], p[1], inner) || rnd() < 0.1) continue;
       const rot = align(p) + (rnd() < 0.5 ? 0 : Math.PI / 2);                    // square to the nearest street or the rampart
       for (let k = 0; k < 4; k++) { const [w0, h0] = size(), w = Math.min(w0, 7.5 - k * 1.1), h = Math.min(h0, 8.5 - k * 1.2), R = { x: p[0], y: p[1], w, h, rot, kind: 'house' };
-        if (fits(R)) { out.push(R); break; } }
+        if (fits(R)) { outPush(R); break; } }
     }
     return out;
   }
@@ -2274,7 +2302,8 @@
       for (let u = -1; u <= 1.001; u += 0.25) { P.push([R.x + e[0] * u * W - q[0] * H, R.y + e[1] * u * W - q[1] * H], [R.x + e[0] * u * W + q[0] * H, R.y + e[1] * u * W + q[1] * H]); }
       for (let v = -1; v <= 1.001; v += 0.25) { P.push([R.x - e[0] * W + q[0] * v * H, R.y - e[1] * W + q[1] * v * H], [R.x + e[0] * W + q[0] * v * H, R.y + e[1] * W + q[1] * v * H]); }
       return P; };
-    const worst = R => { let d = 1e9, sg = null; for (const p of box(R)) for (const g of segs) { const dd = segD(p[0], p[1], g[0], g[1]); if (dd < d) { d = dd; sg = g; } } return { d, sg }; };
+    const segG = segGrid(segs, 8);                                               // (exact up to 8 m: only d < clear matters)
+    const worst = R => { let d = 1e9, sg = null; for (const p of box(R)) { const r = segG(p[0], p[1]); if (r.d < d) { d = r.d; sg = r.sg; } } return { d, sg }; };
     const overlap = (A, B) => { const r = (Math.hypot(A.w, A.h) + Math.hypot(B.w, B.h)) / 2; if (Math.hypot(A.x - B.x, A.y - B.y) > r) return false;
       return box(A).some(p => { const e = [Math.cos(B.rot || 0), Math.sin(B.rot || 0)], d = sub(p, [B.x, B.y]); return Math.abs(dot(d, e)) < B.w / 2 + 0.3 && Math.abs(dot(d, perp(e))) < B.h / 2 + 0.3; }); };
     const moved = [], left = [];

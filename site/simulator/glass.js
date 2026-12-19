@@ -21,9 +21,9 @@
     'body.cine #titleCard', '#acct .card', '#acct .say', '#bug3 .card', '#cfg3 .dlg', '#tut .card', '#endmsg .card', '#news .card', '#vload .card',
     '#vtest .card', '#intlEnd .card', '#dCard .card', '#wCard .card', '#chap3 .card', '#jour3 .card', '#campCard', '#coPanel .cc',
     '#jPanel .jc', '#side .pn', '.screen .lvl', '.screen .lblk', '.screen .podium .pl', '.pop', '#feaP', '#detBar', '#wMap .mtip', '#wMap .mmenu', '#wMap .lg', '#storyCard', '#story .pick',
-    '#priv3', '#gcrash', '#msg', '#info', '#unitTip', '#wHov', '#wToast', '#note3', '#wNote', '#wWake', '#open3 .toast', '#pod3 .b'
+    '#priv3', '#gcrash', '#msg', '#info', '#unitTip', '#wHov', '#wToast', '#note3', '#wNote', '#wWake', '#open3 .toast', '#pod3 .b', '#perf3'
   ];
-  const TOAST = ['#priv3', '#gcrash', '#msg', '#info', '#unitTip', '#wHov', '#wToast', '#note3', '#wNote', '#wWake', '#open3 .toast', '#pod3 .b', '#storyCard', '#wMap .mtip', '#detBar', '#wMap .lg'];
+  const TOAST = ['#priv3', '#gcrash', '#msg', '#info', '#unitTip', '#wHov', '#wToast', '#note3', '#wNote', '#wWake', '#open3 .toast', '#pod3 .b', '#storyCard', '#wMap .mtip', '#detBar', '#wMap .lg', '#perf3'];
   const R = s => s.split(',').map(x => ':root ' + x.trim()).join(',');      // ':root' lifts each rule over the windows' own
   const all = SURF.join(','), small = TOAST.join(',');
   const inAll = sub => SURF.map(s => ':root ' + s + ' ' + sub).join(',');

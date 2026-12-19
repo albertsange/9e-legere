@@ -452,14 +452,27 @@
       let pts; if (w.sine) { const S = w.sine; pts = []; for (let y = -60; y <= H + 60; y += 2) pts.push([S.x + S.amp * Math.sin(y / S.per + S.ph), y]); } else pts = smooth(w.pts);
       if (!w.bridges && !w.fords) {            // where a road crosses the water: a bridge on a main road, a ford on a path
         w = Object.assign({}, w, { bridges: [], fords: [] });
-        for (const r of roads) for (let i = 1; i < r.pts.length; i++) for (let j = 1; j < pts.length; j++) {
-          const X = segX(r.pts[i - 1], r.pts[i], pts[j - 1], pts[j]); if (X) (r.kind === 'main' || w.canal ? w.bridges : w.fords).push(X);
+        // (the water's segments by 32 m cells, so that each road segment meets only the water near it: the same
+        // crossings in the same order as the test of every pair, about 1.5 s of the open world's load before)
+        const WC = 32, wg = new Map();
+        for (let j = 1; j < pts.length; j++) { const a = pts[j - 1], b = pts[j];
+          for (let cy = Math.floor(Math.min(a[1], b[1]) / WC); cy <= Math.floor(Math.max(a[1], b[1]) / WC); cy++) for (let cx = Math.floor(Math.min(a[0], b[0]) / WC); cx <= Math.floor(Math.max(a[0], b[0]) / WC); cx++) {
+            const k = cx * 65536 + cy; let L = wg.get(k); if (!L) wg.set(k, L = []); L.push(j); } }
+        for (const r of roads) for (let i = 1; i < r.pts.length; i++) {
+          const a = r.pts[i - 1], b = r.pts[i], js = new Set();
+          for (let cy = Math.floor(Math.min(a[1], b[1]) / WC); cy <= Math.floor(Math.max(a[1], b[1]) / WC); cy++) for (let cx = Math.floor(Math.min(a[0], b[0]) / WC); cx <= Math.floor(Math.max(a[0], b[0]) / WC); cx++) { const L = wg.get(cx * 65536 + cy); if (L) for (const j of L) js.add(j); }
+          for (const j of [...js].sort((x, y) => x - y)) { const X = segX(a, b, pts[j - 1], pts[j]); if (X) (r.kind === 'main' || w.canal ? w.bridges : w.fords).push(X); }
         }
       }
       const cross = [...(w.bridges || []).map(p => [p, 2.4]), ...(w.fords || []).map(p => [p, 2.6])].map(([p, hw]) => ({ x: p[0], y: p[1], hw, h: roadDir(p[0], p[1]), look: lookAt }));
       const free = (x, y) => cross.some(c => { const u = (x - c.x) * Math.cos(c.h) + (y - c.y) * Math.sin(c.h), q = -(x - c.x) * Math.sin(c.h) + (y - c.y) * Math.cos(c.h); return Math.abs(q) < (c.hw === 2.4 && (c.look === 'path' || c.look === 'track') ? 1.9 : c.hw) && Math.abs(u) < w.width / 2 + 3; });   // (a footbridge: 2.8 m)
       const e = w.width / 2 + 1;
-      for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; mark(Math.min(a[0], b[0]) - e, Math.min(a[1], b[1]) - e, Math.max(a[0], b[0]) + e, Math.max(a[1], b[1]) + e, (x, y) => segD(x, y, a, b) < e && !free(x, y), 2); }
+      // (only the crossings near the segment are asked: a long river has dozens)
+      const reach = e + 6;
+      for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], x0 = Math.min(a[0], b[0]) - e, y0 = Math.min(a[1], b[1]) - e, x1 = Math.max(a[0], b[0]) + e, y1 = Math.max(a[1], b[1]) + e;
+        const cl = cross.filter(c => c.x > x0 - reach && c.x < x1 + reach && c.y > y0 - reach && c.y < y1 + reach);
+        const freeL = cl.length ? (x, y) => cl.some(c => { const u = (x - c.x) * Math.cos(c.h) + (y - c.y) * Math.sin(c.h), q = -(x - c.x) * Math.sin(c.h) + (y - c.y) * Math.cos(c.h); return Math.abs(q) < (c.hw === 2.4 && (c.look === 'path' || c.look === 'track') ? 1.9 : c.hw) && Math.abs(u) < w.width / 2 + 3; }) : () => false;
+        mark(x0, y0, x1, y1, (x, y) => segD(x, y, a, b) < e && !freeL(x, y), 2); }
       return Object.assign({}, w, { P: pts, cross });
     });
     const wetNear = segIndex(waters.map(w => [w.P, w.width / 2]));
@@ -945,7 +958,7 @@
     if (!on) return;
     const V = window.V3D_VIEW, K = window.V3D_KIT, cv = document.getElementById('c3d');
     if (V && K && cv) {
-      const r = cv.getBoundingClientRect(), v = new K.T3.Vector3(), cam = V.cam3;
+      const r = K.viewRect ? K.viewRect() : cv.getBoundingClientRect(), v = new K.T3.Vector3(), cam = V.cam3;
       for (const [p, e] of labEls) {
         const lx = p.lx ?? p.x, ly = p.ly ?? p.y; v.set(lx, K.hgt(lx, ly) + (p.k === 'town' ? 13 : 6), ly).project(cam);
         const vis = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;

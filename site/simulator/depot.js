@@ -464,7 +464,7 @@
     const on = inDepot() && !paused && document.body.classList.contains('dpt') && !(window.V3D_STORY && V3D_STORY.on);
     if (!on) { if (icons.childElementCount) { icons.innerHTML = ''; icons._h = ''; } return; }
     const V = window.V3D_VIEW, K = window.V3D_KIT, cv = document.getElementById('c3d'); if (!V || !K || !cv || !D() || !ST().trail) return;
-    const t = head(), r = cv.getBoundingClientRect(), v = new K.T3.Vector3();
+    const t = head(), r = K.viewRect ? K.viewRect() : cv.getBoundingClientRect(), v = new K.T3.Vector3();
     let html = '';
     for (const [x, y, hh, kd, lab, cls] of markList(t, 180)) {
       v.set(x, K.hgt(x, y) + hh, y).project(V.cam3); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue;

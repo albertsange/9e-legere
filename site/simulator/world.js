@@ -59,7 +59,6 @@
     c1n10: ['Per ordre del representant Saint-Just', 'L\'exèrcit torna a passar el Sambre. El 9e guardarà el pont de Châtelet fins que hagi passat tothom.']
   };
   // the portraits of those who sign the orders (img/people, owner 14 December 2026)
-  const SIGPIC = { c1n1: 'officer-saintsauveur', c1n3: 'officer-leveneur', c1n6: 'officer-hedouville', c1n8: 'rep-gillet', c1n9: 'officer-marceau', c1n10: 'rep-saintjust' };
   const CH1 = ['c1n1', 'c1n2', 'c1n3', 'c1n4', 'c1n5', 'c1n6', 'c1n7', 'c1n8', 'c1n9', 'c1n10'];
   const done = id => !!(typeof CAMP_PROG !== 'undefined' && CAMP_PROG[id]);
   const active = () => CH1.find(id => !done(id) && typeof CAMP_BY_ID !== 'undefined' && CAMP_BY_ID[id]) || null;
@@ -243,9 +242,15 @@
     if (!id) { openCard('<small class="k">' + tr('Fi del capítol I') + '</small><h3>' + tr('La campanya del 1794 continua') + '</h3><p>' + tr('El 9e ha passat el Sambre. El capítol II encara no és a punt. Mentrestant, pots recórrer el país com vulguis.') + '</p><div class="row"><button class="btn-main" data-a="close">' + tr('Continuar') + '</button></div>', false, then); return; }
     const m = meta(id), [sig, txt] = ORDERS[id] || ['', ''];
     W.seenOrder = id; save();
-    const sp = SIGPIC[id] ? '<img src="img/people/' + SIGPIC[id] + '.webp" alt="" style="float:right;width:110px;height:110px;border-radius:50%;object-fit:cover;object-position:50% 25%;margin:0 0 8px 14px;border:2px solid var(--ge,#c9a45a)">' : '';
-    openCard('<small class="k">' + tr('Ordre del dia') + ' · ' + tr(m.d) + '</small><h3>' + tr(m.t) + '</h3>' + sp + '<p>' + tr(txt) + '</p><p class="sig">' + tr(sig) + '</p>' +
-      '<div class="eff">★ ' + tr('Destinació') + ': <b>' + tr(m.p) + '</b> · ' + tr('missió') + ' ' + m.n + ' ' + tr('del capítol I') + '. ' + tr('Segueix l\'estrella vermella de la brúixola o del mapa (M).') + '</div>' +
+    // (owner, 19 December 2026: «acceptes una missió d'una altra persona que et parla i no entens què passa») The order
+    // comes to the company through Captain Le Jay, the one voice of the orders since the depot: his portrait, his words
+    // round the order (the signer's own text quoted, signed below), and a plain box of what to do now.
+    const sp = '<img src="' + ((typeof AV === 'object' && AV.lejay) || 'img/av/lp/lejay.webp') + '" alt="" style="float:right;width:96px;height:96px;border-radius:50%;object-fit:cover;object-position:50% 25%;margin:0 0 8px 14px;border:2px solid var(--ge,#c9a45a)">';
+    openCard('<small class="k">' + tr('Ordre del dia') + ' · ' + tr(m.d) + '</small><h3>' + tr(m.t) + '</h3>' + sp +
+      '<p><b>' + tr('Capità Le Jay') + ':</b> ' + tr('«Ha arribat l\'ordre del batalló. Escolteu bé:»') + '</p>' +
+      '<blockquote style="margin:6px 0 4px;padding:2px 0 2px 12px;border-left:2px solid var(--ge,#c9a45a);font-style:italic">' + tr(txt) + '</blockquote><p class="sig">' + tr(sig) + '</p>' +
+      '<div class="eff"><b>' + tr('Què hem de fer') + '</b><br>' + tr('1. Marxar (W) fins a la guàrdia de {P}: l\'estrella vermella (★) de la brúixola i del mapa (M).').replace('{P}', tr(m.p)) +
+      '<br>' + tr('2. Davant de la guàrdia, fer Halte (Espai) i prémer E per començar la missió.') + '</div>' +
       '<div class="row"><button class="btn-main" data-a="close">' + tr('A les ordres') + '</button></div>', true, then);
     SFX.chime && SFX.chime();
   }
@@ -334,9 +339,11 @@
   };
   // the words: a list of [speaker, text]; ctx gives what was met (a town, a shop, a giver, a beast)
   const INTRO = {
-    road: () => [['bs', 'Ja hi som, chasseur. De Longwy hem baixat pel Mosa fins a Givet, i d\'allà fins al camp del batalló. Philippeville és aquí a prop, cap a l\'oest.'],
-      ['b', 'Això ja no és el dipòsit. Ara som de campanya, i el camí l\'escollim nosaltres. Per orientar-nos tenim la brúixola i el mapa.'],
-      ['ba', 'Les ordres ens les porta el correu, i les apuntem al diari. Mira, ja arriba.']],
+    road: () => [['bs', 'Ja hi som, chasseurs. De Longwy hem baixat pel Mosa fins a Givet, i d\'allà fins al camp del batalló. Philippeville és aquí a prop, cap a l\'oest.'],
+      ['b', 'Això ja no és el dipòsit. Ara som de campanya: es marxa igual que allà, amb W, A i D, i el camí l\'escollim nosaltres. Per orientar-nos tenim la brúixola i el mapa (M).'],
+      ['b', 'Les ordres del batalló m\'arriben a mi, i jo us les dono, com al dipòsit. Les trobareu sempre a dalt, a la dreta, i al diari (L).'],
+      ['bs', 'I pel camí, en Biberon us explicarà com hem arribat fins aquí. D\'històries en sap més que ningú. Si el voleu fer callar, N.'],
+      ['ba', 'Mireu, ja arriba el correu amb l\'ordre del dia.']],
     camp: (x, names) => {
       const h = ((W.hour % 24) + 24) % 24, late = h >= 17 || h < 5, L = [];
       L.push(['b', late ? 'Es fa tard, i els homes porten moltes hores caminant. Podríem aturar-nos aquí i acampar.' : 'Els homes estan cansats. Podríem aturar-nos aquí i acampar.']);
@@ -383,11 +390,13 @@
     const L = (INTRO[INTRO_OF(q.names)] || (() => []))(q.ctx, q.names), x = q.ctx;
     const end = () => { waking = null; wakeT = 0; if (window.JOURNAL && JOURNAL.wakeNote) JOURNAL.wakeNote(q.names.flatMap(n => FEAT_UI[n] || [])); if (then) then(); };
     if (!L.length || !window.DLG || q.ctx.silent) { end(); return; }
-    const POSE = { b: 'biberon', bs: 'biberon_somriu', ba: 'biberon_assenyala' };
+    // (owner, 19 December 2026) Biberon tells the history, on the road and in his own voice (podcast.js); what the
+    // player must know to play, Captain Le Jay says it: the lines written for Biberon here are spoken by Le Jay
+    const POSE = { b: 'serios', bs: 'aprova', ba: 'assenyala' };
     const who = { b: WHO.b(), l: WHO.l(), s: WHO.s(), c: WHO.c() };
     if (x.who) who.p = x.who;
     if (x.keeper) who.k = x.keeper;
-    const bimg = p => Object.assign({}, who.b, { img: (typeof AV === 'object' && AV[p]) || 'img/av/lp/biberon.webp' });
+    const bimg = p => ({ name: 'Le Jay', role: tr('capità de la companyia'), img: (typeof AV === 'object' && AV[p]) || 'img/av/lp/lejay.webp' });
     const nodes = {};
     L.splice(0, L.length, ...L.filter(([k]) => POSE[k] || who[k]));
     L.forEach(([k, t], i) => { const kk = POSE[k] ? 'b' + i : k; if (POSE[k]) who[kk] = bimg(POSE[k]); nodes['w' + i] = { who: kk, t, go: i < L.length - 1 ? 'w' + (i + 1) : 'end' }; });
@@ -446,6 +455,18 @@
       (!feat('stats') ? '' : '<div class="st">' + BARS.map(([k, l, c, mx]) => '<span>' + tr(l) + '</span><span class="bar"><i style="width:' + clamp(S[k] / mx * 100, 0, 100).toFixed(0) + '%;background:' + c + '"></i></span><em>' + Math.round(S[k]) + '</em>').join('') +
       '<span>' + tr('Sous') + '</span><span></span><em>' + S.sous + '</em></div>');   // the keys: journal.js's menu on the right
     if (hud._h !== html) { hud._h = html; hud.innerHTML = html; }
+    goalSync(id, m, p, t);
+  }
+  // the objective (owner, 19 December 2026: «sempre una línia que digui què he de fer ara»): the Objectives panel says
+  // what to do next, in plain words, instead of the general line of the walk
+  function goalSync(id, m, p, t) {
+    const el = document.getElementById('goalText'); if (!el) return;
+    let g;
+    if (window.BIVOUAC && BIVOUAC.active()) g = tr('Acampats. Prem W per aixecar el camp i marxar.');
+    else if (!id || !m) g = tr('Recorre el país com vulguis.');
+    else if (p && Math.hypot(p.x - t[0], p.y - t[1]) < 30) g = tr('Ja hi som: fes Halte (Espai) davant de la guàrdia i prem E per començar la missió.');
+    else g = tr('Marxa (W) fins a la guàrdia de {P} (★ a la brúixola), a {D} m.').replace('{P}', tr(m.p)).replace('{D}', p ? Math.round(Math.hypot(p.x - t[0], p.y - t[1]) / 10) * 10 : '?');
+    if (el.textContent !== g) el.textContent = g;
   }
   function hudPlace() {                                                     // just below the unit's card, as wide
     const u = document.getElementById('ucard'), ur = u && getComputedStyle(u).display !== 'none' ? u.getBoundingClientRect() : null;   // fixed: no offsetParent
@@ -771,8 +792,12 @@
   }
 
   // ---------- the hooks the open walk calls (interlude.js) ----------
+  const VOICE = { biberon: 'serios', biberon_assenyala: 'assenyala', biberon_somriu: 'aprova' };
   window.WORLD_HOOKS = {
     steer,
+    // (owner, 19 December 2026) the instructions and remarks of the world are Captain Le Jay's, as in the depot; Biberon
+    // only tells his histories (podcast.js)
+    voice: pose => [VOICE[pose] || (typeof AV === 'object' && AV[pose] ? pose : 'serios'), 'Capità Le Jay'],
     reset(g) {
       const S = ST(); S.found = W.found;
       ALLY.length = 0;
@@ -792,7 +817,9 @@
       // the order of the day, then the walk's opening history
       setTimeout(() => {
         if (!inWorld()) return;
-        const chap = () => { if (W.chapter && D().chapters[W.chapter]) { const c = W.chapter; W.chapter = null; W.found[c] = true; save(); IL().chapOpen(c, true); } };
+        // (owner, 19 December 2026: the written chapter said one thing while Biberon's voice said another) the first
+        // chapter goes to the journal (L) without a card; Biberon tells it aloud once the column marches (podcast.js)
+        const chap = () => { if (W.chapter && D().chapters[W.chapter]) { const c = W.chapter; W.chapter = null; W.found[c] = true; save(); } };
         const go = () => { if (W.seenOrder !== active()) orderCard(chap); else chap(); };
         // the first entry after the tutorial: Biberon on the road from Longwy, then the order of the day (piece C)
         if (!feat('road')) runWake({ names: ['road'], ctx: {} }, go); else go();
@@ -871,12 +898,13 @@
   // the floating marks over the 3D view: the things near the company and the mission
   function iconsTick() {
     requestAnimationFrame(iconsTick);
-    if (document.body.classList.contains('wrld')) hudPlace();
+    // (four times a second: the card's box is a layout read, and the card seldom moves)
+    if (document.body.classList.contains('wrld') && !(iconsTick.n = ((iconsTick.n || 0) + 1) % 15)) hudPlace();
     const on = inWorld() && !paused && document.body.classList.contains('wrld');
     if (!on) { if (icons.childElementCount) icons.innerHTML = ''; return; }
     const V = window.V3D_VIEW, K = window.V3D_KIT, cv = document.getElementById('c3d'); if (!V || !K || !cv) return;
     if (!D()) return;                                                       // the world's data is still being fetched
-    const t = head(), r = cv.getBoundingClientRect(), v = new K.T3.Vector3(), list = [], T = things(), a = active();
+    const t = head(), r = K.viewRect ? K.viewRect() : cv.getBoundingClientRect(), v = new K.T3.Vector3(), list = [], T = things(), a = active();
     if (feat('letters')) for (const L of T.letters) if (!W.items[L.id] && Math.hypot(L.x - t[0], L.y - t[1]) < 70) list.push([L.x, L.y, 1.2, '✉', '']);
     if (feat('items')) for (const A of T.money) if (!W.items[A.id] && Math.hypot(A.x - t[0], A.y - t[1]) < 50) list.push([A.x, A.y, 0.8, '✦', '']);
     if (feat('letters')) for (const id of CH1) if (done(id) && !W.trophies[id]) { const q = trophyPos(id); if (q && Math.hypot(q.x - t[0], q.y - t[1]) < 70) list.push([q.x, q.y, 1, '✪', '']); }
@@ -1114,7 +1142,7 @@
     } else { S.mor = clamp(S.mor - 5, 0, 100); S.fat = clamp(S.fat + 10, 0, 100); }
     save(); startLevel(ID);
   }
-  window.WORLD = { state: () => W, climb, waypoint: { set: setWaypoint, clear: clearWaypoint, state: WP, route, goAct, hits: HITS, mv: MV }, save, back, active, reveal, things, travel, mapOpen, mapDraw: () => { if (map.classList.contains('show')) mapDraw(); }, men, enter: () => startLevel(ID),
+  window.WORLD = { state: () => W, waking: () => !!waking, climb, waypoint: { set: setWaypoint, clear: clearWaypoint, state: WP, route, goAct, hits: HITS, mv: MV }, save, back, active, reveal, things, travel, mapOpen, mapDraw: () => { if (map.classList.contains('show')) mapDraw(); }, men, enter: () => startLevel(ID),
     // for people.js and shops.js (the life of the towns and roads)
     buy, spot: P => { SPOTS.push(P); }, card: openCard, closeCard, act: ACT, toast: say, head, inWorld, cardOn,
     dest: () => { const a = active(), p = a && postOf(a); return p ? { x: p.x, y: p.y, name: meta(a).p } : null; },
