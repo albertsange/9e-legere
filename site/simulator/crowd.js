@@ -7,9 +7,12 @@
 // only chooses clip and time per man (frameOf); nothing is computed per bone on the CPU.
 const BAKE_FPS = 30;
 
-export async function loadCrowd(T, url) {
+// extra: the url of a file of clips only (an armature retargeted onto the same skeleton, such as models/austrian-life.glb,
+// the gunners' idle and walk without a musket); its clips are baked with the model's own.
+export async function loadCrowd(T, url, extra) {
   const { GLTFLoader } = await import('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/GLTFLoader.js');
   const gltf = await new GLTFLoader().loadAsync(url);
+  if (extra) { const x = await new GLTFLoader().loadAsync(extra); for (const c of x.animations) if (!gltf.animations.some(a => a.name === c.name)) gltf.animations.push(c); }
   const skinned = [];
   gltf.scene.traverse(o => { if (o.isSkinnedMesh) skinned.push(o); });
   skinned.sort((a, b) => b.geometry.index.count - a.geometry.index.count);   // LOD0 first

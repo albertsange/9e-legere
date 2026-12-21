@@ -1484,7 +1484,8 @@
   // and the sergeants with the spontoon, until each has its model, and for all men with Configuració → Gràfics → Soldats
   // → Simples. The simulation is untouched: each man's clip and time are chosen here from what the figure would show
   // (the musket's position, his walk, the web's loading progress, the way he falls).
-  const SKIN = { ready: false, keys: { fr: 'models/chasseur.glb', au: 'models/austrian.glb', jg: 'models/jager.glb' }, set: {}, Cs: {}, guns: {}, ins: null, C: null };
+  const SKIN = { ready: false, keys: { fr: 'models/chasseur.glb', au: 'models/austrian.glb', jg: 'models/jager.glb' }, set: {}, Cs: {}, guns: {}, ins: null, C: null,
+    lazy: { ln: ['fusilier'], vb: ['volunteer'], br: ['british'], ba: ['gunner', 'gunner-life'] }, asked: {}, load: null };
   const SKIN_K = 0.85, SKIN_MAX = 400, SKIN_LOD = [22, 60];                    // metres per model unit (author_drill SCALE); LOD distances
   (async () => {
     try {
@@ -1497,12 +1498,22 @@
       // the game's musket (the Charleville of musket3d.js: butt at the origin, along +Y; the bone's +Z is the top of the
       // barrel) on the Musket bone, whose origin is the trigger; three details, chosen by distance as the men's LODs
       const mgs = (MUSKET3 ? [0, 1, 2].map(l => MUSKET3.charleville(T3, { lod: l, top: [0, 0, 1] })) : [musketGeo]).map(g => g.clone().translate(0, -0.37, 0));
-      for (const k in SKIN.Cs) {
+      const skBuild = (k) => {
         const Ck = SKIN.Cs[k];
-        SKIN.set[k] = Ck.lods.map(g => { const L = CR.crowdLayer(T3, Ck, g, Ck.material, SKIN_MAX); scene.add(L.mesh); return L; });
         SKIN.guns[k] = mgs.map(mg => { const G = CR.crowdLayer(T3, Ck, CR.onBone(T3, Ck, mg, 'Musket', 1 / SKIN_K), { color: new T3.Color('#ffffff') }, SKIN_MAX);
           G.mesh.material.vertexColors = true; scene.add(G.mesh); return G; });
-      }
+        SKIN.set[k] = Ck.lods.map(g => { const L = CR.crowdLayer(T3, Ck, g, Ck.material, SKIN_MAX); scene.add(L.mesh); return L; });
+      };
+      for (const k in SKIN.Cs) skBuild(k);
+      // the soldiers rigged in December 2026 (tools/blender/prep_tripo.py, rig_soldier.py, author_drill.py), loaded the
+      // first time a level shows their uniform (about 4 MB each): the French line fusilier (ln), the volunteer of 1792
+      // (vb), the British foot of the 33rd and the 14th (b33, b14: one model) and the British gunner (ba: no musket,
+      // his idle and walk clips in models/gunner-life.glb)
+      SKIN.load = (k) => {
+        const f = SKIN.lazy[k]; if (!f || SKIN.asked[k]) return; SKIN.asked[k] = true;
+        CR.loadCrowd(T3, 'models/' + f[0] + '.glb' + ver, f[1] ? 'models/' + f[1] + '.glb' + ver : undefined)
+          .then(Ck => { SKIN.Cs[k] = Ck; skBuild(k); }, e => console.warn('web3d: models/' + f[0] + '.glb could not load (' + (e && e.message) + '); the figures are kept.'));
+      };
       // sergent-major Louis (owner 2026-12-03): the chasseur in his own texture (models/louis.jpg: the silver band of the
       // shako, silver threads in the epaulettes); his laces and chevrons, like every man's, are pieces on the arm's bones
       const lt = await new T3.TextureLoader().loadAsync('models/louis.jpg' + ver);
@@ -1745,10 +1756,11 @@
   const SK_POSE = { portez: 'garde', sergeant: 'sergent', volonte: 'volonte', bras: 'bras', epaule: 'epaule', repose: 'reposez', charge: 'charge',
     apprete: 'apprete', joue: 'joue', croise: 'croise' };
   // the 9e's other companies (al) and its sergeants (sg) wear the chasseur's coat: the same model for now
-  const SK_ALIAS = { al: 'fr', sg: 'fr' }, skKey = (k) => SK_ALIAS[k] || k;
+  // (the British 33rd and 14th wear one model, models/british.glb)
+  const SK_ALIAS = { al: 'fr', sg: 'fr', b33: 'br', b14: 'br' }, skKey = (k) => SK_ALIAS[k] || k;
   // the officers with the sabre: Le Jay ('of') and the French regiments' officers wear the officer's model
   const skOff = (k, extra) => extra && extra.sabre && SKIN.of && (k === 'of' || skKey(k) === 'fr');
-  const skOn = (k, extra) => SKIN.ready && gfx.men !== 'simple' && (skOff(k, extra) || SKIN.set[skKey(k)] && !(extra && (extra.sabre || extra.colour || extra.pike)));
+  const skOn = (k, extra) => SKIN.ready && gfx.men !== 'simple' && (skOff(k, extra) || (SKIN.set[skKey(k)] || (SKIN.load(skKey(k)), false)) && !(extra && (extra.sabre || extra.colour || extra.pike)));
   const skInsL = () => SKIN.ins ? Object.values(SKIN.ins).flat() : [];
   const skLayers = () => SKIN.of ? [...Object.values(SKIN.set).flat(), ...Object.values(SKIN.guns).flat(), ...skInsL(), ...SKIN.of.set, SKIN.of.sab] : [...Object.values(SKIN.set).flat(), ...Object.values(SKIN.guns).flat(), ...skInsL()];
   const civLayers = () => CIV3.ready ? Object.values(CIV3.M).flatMap(M => M.set) : [];
@@ -1776,6 +1788,13 @@
     }
     if (extra && extra.lo && SKIN.set.lo) k = 'lo';                            // sergent-major Louis: his own texture
     const C = SKIN.Cs[skKey(k)], gy = hgtFoot(x, y), rank1 = m && m.rank === 1;
+    if (k === 'ba' && C.clips.idle) {                                          // the British gunners carry no musket: they stand or walk
+      const walk = a.amp > 0.35, clip = walk ? 'walk' : 'idle', hh = skHead(h);
+      const t = walk ? ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.walk.dur : SIM_T + a.seed * 7;
+      skLayer(k, x, y).put(x, gy, y, hh, clip, t, SKIN_K, true);
+      if (blob && blob.n < MAXMEN * 3) BLOBS.setMatrixAt(blob.n++, _m4.compose(_v.set(x, gy + 0.03, y), _q.identity(), _s.set(1, 1, 1)));
+      return;
+    }
     let clip = pose ? SK_POSE[pose.name] || 'garde' : 'garde', t, loop = false;
     if (!C.clips[clip]) clip = 'garde';
     if (a.amp > 0.35 && clip === 'sergent' && C.clips.march_sg) { clip = 'march_sg'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.march_sg.dur; loop = true; }
@@ -1810,6 +1829,7 @@
     if (!c.die) { c.die = DIE_KINDS[Math.floor(Math.random() * DIE_KINDS.length)]; c.dur = 2.2 + Math.random() * 0.8; }
     const CK = SKIN.Cs[skKey(k)], clip = 'die_' + c.die, D = CK.clips[clip] ? CK.clips[clip].dur : 2, u = Math.min(1, c.t / c.dur), h = c.a, gy = hgtFoot(c.x, c.y);
     skLayer(k, c.x, c.y).put(c.x, gy, c.y, skHead(h), clip, u * D, SKIN_K, false);
+    if (k === 'ba') return;                                                    // (the gunners carry no musket)
     if (u < 0.08) skGun(k, c.x, c.y).put(c.x, gy, c.y, skHead(h), clip, u * D, SKIN_K, false);
     else {
       _q2.setFromAxisAngle(UPY, -h + 0.5).multiply(_mq.setFromEuler(_e.set(0, 0, -Math.PI / 2)));
