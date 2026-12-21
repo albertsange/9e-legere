@@ -1480,13 +1480,13 @@
   // ---------- 4a2. The modelled men (3 December 2026): skinned crowds on the GPU (crowd.js) ----------
   // The chasseur (models/chasseur.glb), the Austrian fusilier (austrian.glb) and the jäger (jager.glb), made in Tripo
   // and rigged on one skeleton, play the Godot port's drill clips (tools/blender/author_drill.py) instead of the
-  // figures from primitives. The figures stay for the other uniforms, the officers with the sabre, the colour-bearers
-  // and the sergeants with the spontoon, until each has its model, and for all men with Configuració → Gràfics → Soldats
+  // figures from primitives. The figures stay for the other uniforms (the Dutch,
+  // the riders) until each has its model, and for all men with Configuració → Gràfics → Soldats
   // → Simples. The simulation is untouched: each man's clip and time are chosen here from what the figure would show
   // (the musket's position, his walk, the web's loading progress, the way he falls).
-  const SKIN = { ready: false, keys: { fr: 'models/chasseur.glb', au: 'models/austrian.glb', jg: 'models/jager.glb' }, set: {}, Cs: {}, guns: {}, ins: null, C: null,
+  const SKIN = { ready: false, keys: { fr: 'models/chasseur.glb', au: 'models/austrian.glb', jg: 'models/jager.glb' }, set: {}, Cs: {}, guns: {}, tool: {}, ins: null, C: null,
     lazy: { ln: ['fusilier'], vb: ['volunteer'], br: ['british'], ba: ['gunner', 'gunner-life'] }, asked: {}, load: null };
-  const SKIN_K = 0.85, SKIN_MAX = 400, SKIN_LOD = [22, 60];                    // metres per model unit (author_drill SCALE); LOD distances
+  const SKIN_K = 0.85, SKIN_MAX = 400, SKIN_LOD = [22, 60], SKIN_FIST = [-0.01, 0.03, -0.03];                    // metres per model unit (author_drill SCALE); LOD distances
   (async () => {
     try {
       const ver = typeof GAME_VERSION === 'string' ? '?v=' + GAME_VERSION : '';
@@ -1502,6 +1502,10 @@
         const Ck = SKIN.Cs[k];
         SKIN.guns[k] = mgs.map(mg => { const G = CR.crowdLayer(T3, Ck, CR.onBone(T3, Ck, mg, 'Musket', 1 / SKIN_K), { color: new T3.Color('#ffffff') }, SKIN_MAX);
           G.mesh.material.vertexColors = true; scene.add(G.mesh); return G; });
+        // the cadre's own arms on the same bone, in the sergeant's hold: the sabre upright, the spontoon (skTool), moved from
+        // the trigger to the middle of the closed hand (SKIN_FIST, measured on the finger bones of every model)
+        const tool = (g) => { const L = CR.crowdLayer(T3, Ck, CR.onBone(T3, Ck, g, 'Musket', 1 / SKIN_K), { color: new T3.Color('#ffffff') }, 60); L.mesh.material.vertexColors = true; scene.add(L.mesh); return L; };
+        SKIN.tool[k] = { sabre: tool(sabreGeo.clone().translate(...SKIN_FIST)), pike: tool(pikeGeo.clone().translate(SKIN_FIST[0], -0.78, SKIN_FIST[2])) };
         SKIN.set[k] = Ck.lods.map(g => { const L = CR.crowdLayer(T3, Ck, g, Ck.material, SKIN_MAX); scene.add(L.mesh); return L; });
       };
       for (const k in SKIN.Cs) skBuild(k);
@@ -1526,8 +1530,8 @@
       // the officer (models/officer.glb: Captain Le Jay, his own skeleton with the Sabre bone on the right hand and the
       // drill clips authored with the sabre held upright, author_drill.py GUN=sabre); the game's sabre on that bone
       const O = await CR.loadCrowd(T3, 'models/officer.glb' + ver);
-      SKIN.of = { C: O, set: O.lods.map(g => { const L = CR.crowdLayer(T3, O, g, O.material, 60); scene.add(L.mesh); return L; }),
-        sab: CR.crowdLayer(T3, O, CR.onBone(T3, O, sabreGeo, 'Sabre', 1 / SKIN_K), { color: new T3.Color('#ffffff') }, 60) };
+      SKIN.of = { C: O, set: O.lods.map(g => { const L = CR.crowdLayer(T3, O, g, O.material, 120); scene.add(L.mesh); return L; }),
+        sab: CR.crowdLayer(T3, O, CR.onBone(T3, O, sabreGeo, 'Sabre', 1 / SKIN_K), { color: new T3.Color('#ffffff') }, 120) };
       SKIN.of.sab.mesh.material.vertexColors = true; scene.add(SKIN.of.sab.mesh);
     } catch (e) { console.warn('web3d: the modelled men could not load (' + (e && e.message) + '); the figures are kept.'); }
   })();
@@ -1757,12 +1761,18 @@
     apprete: 'apprete', joue: 'joue', croise: 'croise' };
   // the 9e's other companies (al) and its sergeants (sg) wear the chasseur's coat: the same model for now
   // (the British 33rd and 14th wear one model, models/british.glb)
-  const SK_ALIAS = { al: 'fr', sg: 'fr', b33: 'br', b14: 'br' }, skKey = (k) => SK_ALIAS[k] || k;
-  // the officers with the sabre: Le Jay ('of') and the French regiments' officers wear the officer's model
-  const skOff = (k, extra) => extra && extra.sabre && SKIN.of && (k === 'of' || skKey(k) === 'fr');
-  const skOn = (k, extra) => SKIN.ready && gfx.men !== 'simple' && (skOff(k, extra) || (SKIN.set[skKey(k)] || (SKIN.load(skKey(k)), false)) && !(extra && (extra.sabre || extra.colour || extra.pike)));
+  const SK_ALIAS = { al: 'fr', sg: 'fr', b33: 'br', b14: 'br', nlc: 'vb' }, skKey = (k) => SK_ALIAS[k] || k;
+  // the officers: Le Jay ('of', always) and every French regiment's officers wear the officer's model
+  const skOff = (k, extra) => SKIN.of && (k === 'of' || extra && extra.sabre && (skKey(k) === 'fr' || k === 'ln' || k === 'vb'));
+  // Until each has a model of his own (docs/MODELS_PENDING.md), the other officers, the colour-bearers and the sergeants
+  // with the spontoon wear their regiment's soldier (owner, 21 December 2026: no more old figures among the cadre), in the
+  // sergeant's hold with the sabre, the staff or the spontoon in place of the musket. The Dutch have no model yet: their
+  // cadre wears the volunteer's, the nearest (blue coat, bicorne); the Hungarians' cadre the Austrian's (white coat).
+  const skTool = (extra) => extra ? extra.sabre ? 'sabre' : extra.colour ? 'colour' : extra.pike ? 'pike' : null : null;
+  const skWear = (k, extra) => k === 'nl' && skTool(extra) ? 'nlc' : k === 'hu' && skTool(extra) ? 'au' : k;   // (nlc: the volunteer's model, never the French officer's)
+  const skOn = (k, extra) => SKIN.ready && gfx.men !== 'simple' && (skOff(k, extra) || (SKIN.set[skKey(k)] || (SKIN.load(skKey(k)), false)));
   const skInsL = () => SKIN.ins ? Object.values(SKIN.ins).flat() : [];
-  const skLayers = () => SKIN.of ? [...Object.values(SKIN.set).flat(), ...Object.values(SKIN.guns).flat(), ...skInsL(), ...SKIN.of.set, SKIN.of.sab] : [...Object.values(SKIN.set).flat(), ...Object.values(SKIN.guns).flat(), ...skInsL()];
+  const skLayers = () => [...Object.values(SKIN.set).flat(), ...Object.values(SKIN.guns).flat(), ...Object.values(SKIN.tool).flatMap(t => [t.sabre, t.pike]), ...skInsL(), ...(SKIN.of ? [...SKIN.of.set, SKIN.of.sab] : [])];
   const civLayers = () => CIV3.ready ? Object.values(CIV3.M).flatMap(M => M.set) : [];
   function skBegin() { for (const L of civLayers()) L.begin(); if (!SKIN.ready) return; for (const L of skLayers()) L.begin(); }
   function skEnd() {
@@ -1788,6 +1798,7 @@
     }
     if (extra && extra.lo && SKIN.set.lo) k = 'lo';                            // sergent-major Louis: his own texture
     const C = SKIN.Cs[skKey(k)], gy = hgtFoot(x, y), rank1 = m && m.rank === 1;
+    const tool = skTool(extra);
     if (k === 'ba' && C.clips.idle) {                                          // the British gunners carry no musket: they stand or walk
       const walk = a.amp > 0.35, clip = walk ? 'walk' : 'idle', hh = skHead(h);
       const t = walk ? ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.walk.dur : SIM_T + a.seed * 7;
@@ -1795,7 +1806,7 @@
       if (blob && blob.n < MAXMEN * 3) BLOBS.setMatrixAt(blob.n++, _m4.compose(_v.set(x, gy + 0.03, y), _q.identity(), _s.set(1, 1, 1)));
       return;
     }
-    let clip = pose ? SK_POSE[pose.name] || 'garde' : 'garde', t, loop = false;
+    let clip = tool ? 'sergent' : pose ? SK_POSE[pose.name] || 'garde' : 'garde', t, loop = false;
     if (!C.clips[clip]) clip = 'garde';
     if (a.amp > 0.35 && clip === 'sergent' && C.clips.march_sg) { clip = 'march_sg'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.march_sg.dur; loop = true; }
     else if (clip === 'sergent') { t = SIM_T + a.seed * 4; loop = true; }
@@ -1814,7 +1825,8 @@
     if (clip !== 'apprete' && clip !== 'joue' && clip !== 'joue2' && clip !== 'croise' && clip !== 'croise2' && clip !== 'reposez' && clip !== 'bras' && clip !== 'epaule' && clip !== 'volonte') a.skc = null;
     const hh = skHead(h);
     skLayer(k, x, y).put(x, gy, y, hh, clip, t, SKIN_K, loop);
-    skGun(k, x, y).put(x, gy, y, hh, clip, t, SKIN_K, loop);
+    if (!tool) skGun(k, x, y).put(x, gy, y, hh, clip, t, SKIN_K, loop);
+    else if (tool !== 'colour') SKIN.tool[skKey(k)][tool].put(x, gy, y, hh, clip, t, SKIN_K, loop);
     if (extra && extra.ins && SKIN.ins && C === SKIN.Cs.fr) for (const kind of extra.ins[0]) for (const L of SKIN.ins[kind] || []) L.put(x, gy, y, hh, clip, t, SKIN_K, loop);
     if (clip === 'sergent' || clip === 'march_sg') {                            // the musket's frame, for the fanion at its muzzle
       const B = SKIN.CR.boneMatrix(T3, C, 'Musket', clip, t, loop, _skm1), bi = C.boneInverses[C.boneIndex.Musket];
@@ -2052,6 +2064,24 @@
       g.strokeStyle = '#a8842c'; g.lineWidth = 2; g.beginPath(); for (let i = 6; i < w; i += 7) { g.moveTo(i, 0); g.lineTo(i, 11); g.moveTo(i, h); g.lineTo(i, h - 11); g.moveTo(w, i); g.lineTo(w - 11, i); } g.stroke();
     }) }
   };
+  // the Hanoverians (owner, 21 December 2026; they carried the Austrian eagle): the white horse of Hanover on red, with
+  // a gold border and scrolls, on the British staff and at the British size
+  COLOUR_KIND.hn = { w: 1.6, h: 1.4, staff: 3.2, tex: () => canvasTex(288, 252, (g, w, h) => {
+    g.fillStyle = '#b51f24'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = GOLD; g.lineWidth = 5; g.strokeRect(9, 9, w - 18, h - 18);
+    for (const [x, y] of [[28, 28], [w - 28, 28], [28, h - 28], [w - 28, h - 28]]) { g.fillStyle = GOLD; g.beginPath(); g.arc(x, y, 8, 0, 6.3); g.fill(); g.fillStyle = '#b51f24'; g.beginPath(); g.arc(x, y, 3.5, 0, 6.3); g.fill(); }
+    g.save(); g.translate(w / 2, h / 2 + 2); g.scale(1.12, 1.12); g.fillStyle = '#f6f3ea'; g.lineJoin = g.lineCap = 'round';
+    const leg = (P, z) => { g.strokeStyle = '#f6f3ea'; g.lineWidth = z; g.beginPath(); P.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); };
+    g.beginPath(); g.moveTo(-50, 2); g.bezierCurveTo(-50, -20, -26, -22, -8, -16); g.bezierCurveTo(6, -14, 14, -26, 22, -42);   // the croup, the back, the crest
+    g.bezierCurveTo(28, -54, 36, -58, 42, -58); g.lineTo(44, -66); g.lineTo(49, -57); g.lineTo(68, -40); g.lineTo(65, -32); g.lineTo(58, -32); g.lineTo(47, -39);   // the ears, the muzzle, the jaw
+    g.bezierCurveTo(42, -24, 44, -10, 38, 4); g.bezierCurveTo(28, 16, 4, 10, -12, 14); g.bezierCurveTo(-26, 26, -50, 22, -50, 2); g.closePath(); g.fill();   // the chest, the belly, the thigh
+    leg([[32, 0], [56, -4], [58, 14]], 8); leg([[28, 6], [48, 16], [40, 32]], 8);                // the forelegs, at the gallop
+    leg([[-40, 12], [-52, 30], [-42, 46], [-32, 48]], 9); leg([[-30, 14], [-30, 32], [-14, 42], [-6, 46]], 9);   // the hind legs on the ground
+    g.lineWidth = 9; g.beginPath(); g.moveTo(-48, -4); g.bezierCurveTo(-66, -26, -74, -6, -72, 18); g.stroke();   // the tail
+    g.strokeStyle = '#c9c3b2'; g.lineWidth = 3; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(36 - i * 6, -52 + i * 8); g.lineTo(26 - i * 6, -44 + i * 9); g.stroke(); }   // the mane
+    g.fillStyle = '#2a2420'; g.beginPath(); g.arc(51, -48, 1.8, 0, 6.3); g.fill();
+    g.restore();
+  }) };
   const staffGeo = {}, UNIT_COLOURS = new Map();
   function staffOf(kind) {
     if (staffGeo[kind]) return staffGeo[kind];
@@ -2072,10 +2102,14 @@
     c = { K, cloth, staff }; UNIT_COLOURS.set(u, c); return c;
   }
   // The staff held before the bearer's right shoulder, its foot at his belt (0.8 m), the cloth flying from its top.
+  // (a modelled bearer: the staff stands in his right hand, _hold)
+  const _hold = new T3.Vector3();
   function placeColour(C, b) {
     const K = C.K, base = _base.compose(_v.set(b.x, hgtFoot(b.x, b.y), b.y), _q.setFromAxisAngle(UPY, -b.h), _s), t = SIM_T;
-    C.staff.matrix.copy(base).multiply(_m4.makeTranslation(0.25, 0.8, 0.18)); C.staff.matrixWorldNeedsUpdate = true;
-    C.cloth.matrix.copy(base).multiply(_m4.makeTranslation(0.25, 0.8 + K.staff - 0.06, 0.18)).multiply(_m4.makeRotationY(Math.PI * 0.82 + 0.35 * Math.sin(t * 0.5)));
+    const a = MEM.get(b); _hold.set(0.25, 0.8, 0.18);
+    if (a && a.skMus && a.skMusT === SIM_T) { _hold.set(SKIN_FIST[0], 0.37 + SKIN_FIST[1], SKIN_FIST[2]).applyMatrix4(a.skMus).applyMatrix4(_m4.copy(base).invert()); _hold.y -= 0.35; }
+    C.staff.matrix.copy(base).multiply(_m4.makeTranslation(_hold.x, _hold.y, _hold.z)); C.staff.matrixWorldNeedsUpdate = true;
+    C.cloth.matrix.copy(base).multiply(_m4.makeTranslation(_hold.x, _hold.y + K.staff - 0.06, _hold.z)).multiply(_m4.makeRotationY(Math.PI * 0.82 + 0.35 * Math.sin(t * 0.5)));
     C.cloth.matrixWorldNeedsUpdate = true;
     const P = C.cloth.geometry.attributes.position, B = C.cloth.userData.base, amp = 0.09 * K.w;
     for (let i = 0; i < P.count; i++) { const x = B[i * 3], y = B[i * 3 + 1], k = x / K.w; P.setZ(i, Math.sin(x * 5.5 - t * 4.5 + y * 1.5) * amp * k); P.setY(i, y - k * k * 0.08 * K.h); }
@@ -3510,7 +3544,8 @@
     for (const k of Object.keys(MEN)) idx[k] = Object.assign({ b: 0, l: 0, a: 0 }, shared);
     const put = (k, m, x, y, h, pose, fall, ld, extra, g) => { const I = idx[k]; if (I.b >= MAXMEN) return; if (!fall) [x, y] = stepRound(m, x, y);
       if (!fall && civOn(k)) { civPut(k, m, x, y, h, anim(m, x, y, g), extra, shared.blob); return; }
-      if (!fall && skOn(k, extra)) { skPut(k, m, x, y, h, anim(m, x, y, g), pose, ld ?? 1, extra, shared.blob); return; }
+      const w = skWear(k, extra);
+      if (!fall && skOn(w, extra)) { skPut(w, m, x, y, h, anim(m, x, y, g), pose, ld ?? 1, extra, shared.blob); return; }
       putMan(MEN[k], I, x, y, h, anim(m, x, y, g), pose, fall || 0, ld ?? 1, extra); };
     skBegin();
     stepCadences();
@@ -3543,7 +3578,9 @@
     const fogR = level.fogR, fc = fogR && co.members.length ? unitCentre() : null;   // in fog the web draws only the enemies near the unit (drawEnemies)
     const crewGun = new Map(); for (const g of GUNS) if (g.crewUnit) crewGun.set(g.crewUnit, g);
     const gunnerUni = (g) => /angl/i.test(g.name || '') ? 'ba' : 'ga';                          // owner 2026-12-01: Austrian and British gunners
-    const enemyUni = (e) => e.uni ? e.uni : crewGun.has(e) ? gunnerUni(crewGun.get(e)) : e.jager ? 'jg' : e.flag === 'b33' || e.flag === 'b14' ? e.flag : e.flag === 'hun' ? 'hu' : 'au';
+    // the Hanoverians of Hondschoote (the pickets, the counter-attacking battalions) wear the British red, as the game's own
+    // text says; they were drawn as Austrians (owner, 21 December 2026: the British model on the other English units)
+    const enemyUni = (e) => e.uni ? e.uni : crewGun.has(e) ? gunnerUni(crewGun.get(e)) : e.jager ? 'jg' : e.flag === 'b33' || e.flag === 'b14' ? e.flag : DRILL.nation(e) === 'hn' ? 'b33' : e.flag === 'hun' ? 'hu' : 'au';
     for (const e of ENEMY) for (const m of e.men) {
       if (m.gone || (!m.alive && !m.fl)) continue;
       if (fc && Math.hypot(m.x - fc.x, m.y - fc.y) > fogR) continue;

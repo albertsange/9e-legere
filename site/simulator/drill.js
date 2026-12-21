@@ -217,6 +217,7 @@
   function nation(u) {
     if (ALLY.includes(u)) return 'fr';
     if (u.flag === 'b33' || u.flag === 'b14') return 'gb';
+    if (u.flag === 'hlg' || /hann?over/i.test(u.name || '')) return 'hn';   // the Hanoverians: the British party, their own colour
     return 'au';
   }
   function colourParty(u, P, back, mid, h) {
