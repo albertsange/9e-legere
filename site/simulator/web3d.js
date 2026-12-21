@@ -1740,7 +1740,9 @@
     });
     return Ls;
   }
-  const SK_POSE = { portez: 'garde', sergeant: 'sergent', volonte: 'garde', bras: 'garde', epaule: 'garde', repose: 'reposez', charge: 'charge',
+  // (bras, epaule, volonte: the carriages of the walks, their own clips since the new rig of December 2026; a model
+  // without them falls back to garde)
+  const SK_POSE = { portez: 'garde', sergeant: 'sergent', volonte: 'volonte', bras: 'bras', epaule: 'epaule', repose: 'reposez', charge: 'charge',
     apprete: 'apprete', joue: 'joue', croise: 'croise' };
   // the 9e's other companies (al) and its sergeants (sg) wear the chasseur's coat: the same model for now
   const SK_ALIAS = { al: 'fr', sg: 'fr' }, skKey = (k) => SK_ALIAS[k] || k;
@@ -1780,16 +1782,17 @@
     else if (clip === 'sergent') { t = SIM_T + a.seed * 4; loop = true; }
     else if (a.amp > 0.35 && (clip === 'croise' || clip === 'croise2') && C.clips.croise_walk) { clip = 'croise_walk'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.croise_walk.dur; loop = true; a.skc = null; a.skCw = true; }   // Croisez on the march
     else if (a.amp > 0.35 && clip === 'apprete' && C.clips.apprete_walk) { clip = 'apprete_walk'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.apprete_walk.dur; loop = true; a.skc = null; a.skCw = true; }   // a skirmisher moving at Apprêtez (crowd.js)
+    else if (a.amp > 0.35 && (clip === 'bras' || clip === 'epaule' || clip === 'volonte') && C.clips['march_' + clip]) { clip = 'march_' + clip; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips[clip].dur; loop = true; a.skc = null; a.skCw = true; }   // the carriages of the walks, on the march
     else if (a.amp > 0.35 && (clip === 'garde' || clip === 'reposez')) { clip = 'march'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.march.dur; loop = true; }
     else if (clip === 'charge') { if (rank1) clip = 'charge2'; t = Math.max(0, Math.min(1, ld)) * C.clips[clip].dur; }
     else if (clip === 'garde') { t = SIM_T + a.seed * 4; loop = true; }
     else {
       if (rank1 && (clip === 'joue' || clip === 'croise')) clip += '2';
-      if (a.skc !== clip) { a.skc = clip; a.skt = a.skCw && (clip.startsWith('croise') || clip === 'apprete') ? SIM_T - C.clips[clip].dur : SIM_T; }   // a new position: its clip plays from the start, then holds (after a march at Croisez or Apprêtez: already held)
+      if (a.skc !== clip) { a.skc = clip; a.skt = a.skCw && (clip.startsWith('croise') || clip === 'apprete' || clip === 'bras' || clip === 'epaule' || clip === 'volonte') ? SIM_T - C.clips[clip].dur : SIM_T; }   // a new position: its clip plays from the start, then holds (after a march at Croisez or Apprêtez: already held)
       a.skCw = false;
       t = SIM_T - a.skt;
     }
-    if (clip !== 'apprete' && clip !== 'joue' && clip !== 'joue2' && clip !== 'croise' && clip !== 'croise2' && clip !== 'reposez') a.skc = null;
+    if (clip !== 'apprete' && clip !== 'joue' && clip !== 'joue2' && clip !== 'croise' && clip !== 'croise2' && clip !== 'reposez' && clip !== 'bras' && clip !== 'epaule' && clip !== 'volonte') a.skc = null;
     const hh = skHead(h);
     skLayer(k, x, y).put(x, gy, y, hh, clip, t, SKIN_K, loop);
     skGun(k, x, y).put(x, gy, y, hh, clip, t, SKIN_K, loop);
