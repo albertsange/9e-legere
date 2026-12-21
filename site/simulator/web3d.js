@@ -3514,10 +3514,10 @@
       putMan(MEN[k], I, x, y, h, anim(m, x, y, g), pose, fall || 0, ld ?? 1, extra); };
     skBegin();
     stepCadences();
-    const arms = armMode();
+    const arms = armMode();   // (m.armed: a man who keeps his musket while the others' are stacked, the camp's guard: bivouac.js)
     if (TAPS.size && co.state !== 'auto') for (const [m, p] of TAPS) if (p.t < 0) TAPS.delete(m);   // a new order: no more taps pending
     for (const k in INS) INS[k].count = 0;
-    const ours = (u) => { for (const m of u.members) { const tp = u === co && TAPS.size ? tapOf(m) : 0, ins = ROLL.get(m); put(m.uni || 'fr', m, m.x, m.y, m.h + (m.hd || 0), arms ? POSE[armOf(m, u)] || POSE.portez : null, 0, m.ld ?? 1, tp || ins ? { tap: tp, ins } : null, cadence(u)); } };
+    const ours = (u) => { for (const m of u.members) { const tp = u === co && TAPS.size ? tapOf(m) : 0, ins = ROLL.get(m); put(m.uni || 'fr', m, m.x, m.y, m.h + (m.hd || 0), arms ? POSE[armOf(m, u)] || POSE.portez : m.armed ? POSE.portez : null, 0, m.ld ?? 1, tp || ins ? { tap: tp, ins } : null, cadence(u)); } };
     ours(co); if (typeof SQ !== 'undefined' && SQ && SQ.G && SQ.G.members) ours(SQ.G);
     if (window.V3D_EXTRA) { for (const u of V3D_EXTRA) if (u !== co && u.members && !(typeof SQ !== 'undefined' && SQ && u === SQ.G)) ours(u); V3D_EXTRA.clear(); }   // other units the level draws as ours (drawCo inside withCo), e.g. the guard squad of campaign 1 level 4
     const aiPose = (u) => u.script ? (u.rest ? POSE.repose : POSE.portez) : u.ai ? (u.ph === 'aim' || u.ph === 'fire' ? POSE.joue : u.ph === 'load' && u.reload > 0 ? POSE.charge : POSE.portez) : (u.shoots && u.alert && u.reload > 0 ? POSE.charge : u.aimT > 0 ? POSE.joue : POSE.portez);

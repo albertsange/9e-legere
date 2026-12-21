@@ -26,7 +26,7 @@
   const PITCH_S = 4.5, STRIKE_S = 2.6, NIGHT_S = 20, EVENING_S = 7;          // seconds of play
   const ROW_GAP = 5.6, TENT_GAP = 5.0, STACK_B = 1.6, TENT_B = 6.5;          // the layout (m from the column's line)
   const MARCH = { march: 1, route: 1, closed: 1, ordinari: 1, accelerat: 1, carrega: 1 };
-  const FREE = { company: 1, jour: 1, camp: 1, ask: 1 };                     // orders the camp lets through (world.js answers them)
+  const FREE = { company: 1, jour: 1, camp: 1, ask: 1, act: 1, journal: 1 };   // orders the camp lets through (world.js answers them; act: E, the camp's work)
 
   // ---------- the geometry (built once, with the view's own kit) ----------
   let GEO = null;
@@ -60,12 +60,15 @@
       K, T3,
       poles: merge([rod(0.035, WOOD2, [T_L / 2 + 0.05, 0, 0], [T_L / 2 + 0.05, T_H + 0.25, 0]), rod(0.035, WOOD2, [-T_L / 2 - 0.05, 0, 0], [-T_L / 2 - 0.05, T_H + 0.25, 0]),
         rod(0.03, WOOD2, [-T_L / 2 - 0.05, T_H + 0.02, 0], [T_L / 2 + 0.05, T_H + 0.02, 0])]),
-      canvas: merge([piece(prism(T_L, T_W, T_H), CANVAS), piece(box(T_L + 0.12, 0.06, 0.06), CANVAS2, 0, T_H + 0.01, 0),
+      canvas: window.V3D_HOUSES && V3D_HOUSES.tentGeo ? V3D_HOUSES.tentGeo(T_L, T_W, T_H, 9101) : merge([piece(prism(T_L, T_W, T_H), CANVAS), piece(box(T_L + 0.12, 0.06, 0.06), CANVAS2, 0, T_H + 0.01, 0),
         piece(tri([T_L / 2 + 0.01, 0, 0.55], [T_L / 2 + 0.01, 0, -0.55], [T_L / 2 + 0.01, 1.45, 0]), '#4a3c2c')]),
       oPoles: merge([rod(0.045, WOOD2, [0, 0, 0], [0, 3.6, 0]), rod(0.035, WOOD2, [-2.4, 0, 0], [-2.4, 1.6, 0]), rod(0.035, WOOD2, [2.4, 0, 0], [2.4, 1.6, 0])]),
       oCanvas: merge([piece(box(4.7, 1.6, 3.6), '#f3ecda', 0, 0.8, 0), piece(oRoof, CANVAS, 0, 1.6 + 0.75, 0), piece(box(4.85, 0.22, 3.75), '#b0392e', 0, 1.52, 0),
         piece(box(0.06, 1.45, 1.1), '#5a4632', 2.36, 0.73, 0)]),
-      stack: merge(stack), fire: merge(fire), wood: merge(wood),
+      // (owner, 21 December 2026: «tendes amb el model nou, piquets d'armes amb les armes noves») the troop tent of
+      // houses3d.js (V3D_HOUSES.tentGeo: sagging canvas, apse, door flaps, guy lines) and the stack of three Charlevilles of
+      // country.js (K.PROPS.armsStack) when they are loaded; the old prism and rods otherwise
+      stack: K.PROPS && K.PROPS.armsStack ? merge(K.PROPS.armsStack()) : merge(stack), fire: merge(fire), wood: merge(wood),
       pot: merge([rod(0.035, WOOD2, [0, 0, -0.75], [0, 1.25, -0.75]), rod(0.035, WOOD2, [0, 0, 0.75], [0, 1.25, 0.75]), rod(0.025, IRON, [0, 1.2, -0.8], [0, 1.2, 0.8]),
         rod(0.01, IRON, [0, 1.2, 0], [0, 0.7, 0]), piece(pot, '#2b2b2e', 0, 0.55, 0)]),
       flame: merge([piece(new T3.ConeGeometry(0.28, 0.75, 6), '#ff8a2a', 0, 0.45, 0), piece(new T3.ConeGeometry(0.16, 0.5, 6), '#ffd25a', 0.05, 0.42, 0.04)]),
@@ -173,7 +176,7 @@
     // ground is cleared of the scenery's vegetation while it stands (web3d.js KIT.clear): every tent, fire, stack, cart
     // and the officers' tent, with their reach
     if (window.V3D_KIT.clear) { const seen = new Set(), C = [];
-      for (const m of B.meshes) { const k = Math.round(m.position.x * 2) + ',' + Math.round(m.position.z * 2); if (seen.has(k)) continue; seen.add(k); C.push([m.position.x, m.position.z, 2.4]); }
+      for (const m of B.meshes) { const k = Math.round(m.position.x * 2) + ',' + Math.round(m.position.z * 2); if (seen.has(k)) continue; seen.add(k); C.push([m.position.x, m.position.z, 3.4]); }   // (3.4 m: the new tent's guy lines and pegs)
       V3D_KIT.clear.add('bivouac', C); }
     say('biberon_assenyala', 'El capità ha manat formar pavellons. Acampem aquí, al costat del camí.', 4500);
     return true;
@@ -245,7 +248,7 @@
     for (const c of B.cadre) walk(c, dt, all, obst, B.ph === 'night' || B.ph === 'dawn' ? B.off : null);
     const ph = B.ph, t = B.phT;
     if (ph === 'arms') {
-      if (t >= 1.3 && level.musket !== false) { for (const p of B.stacks) p.mesh.visible = true; level.musket = false; if (window.SFX && SFX.stomp) SFX.stomp(); }
+      if (t >= 1.3 && level.musket !== false) { for (const p of B.stacks) p.mesh.visible = true; level.musket = false; for (const q of B.guards) q.m.armed = true; if (window.SFX && SFX.stomp) SFX.stomp(); }
       if (t >= 2.8) { phase('build'); breakRanks(); }
     } else if (ph === 'build') {
       // the corvée: to the wood or the water, a while there, then to the fire of its row with what it found
@@ -322,7 +325,7 @@
         phase('fallin'); say('biberon_assenyala', 'Armes recollides. La companyia ja és formada.', 4000);
       }
     } else if (ph === 'fallin') {
-      if (t >= 1.2 && level.musket === false) { level.musket = B.musket0; for (const p of B.stacks) p.mesh.visible = false; if (window.SFX && SFX.stomp) SFX.stomp(); }
+      if (t >= 1.2 && level.musket === false) { level.musket = B.musket0; for (const q of B.men) delete q.m.armed; for (const p of B.stacks) p.mesh.visible = false; if (window.SFX && SFX.stomp) SFX.stomp(); }
       if (t >= 2.4) { finish(); return; }
     }
     view(dt);
@@ -389,7 +392,7 @@
     for (const m of B.meshes) { m.visible = false; if (m.parent) m.parent.remove(m); }
     if (window.V3D_KIT && V3D_KIT.clear) V3D_KIT.clear.remove('bivouac');      // the vegetation comes back with the camp struck
     if (GEO) for (const L of GEO.lights) L.intensity = 0;
-    if (level === B.level && level.musket === false) level.musket = B.musket0;
+    if (level === B.level && level.musket === false) level.musket = B.musket0; for (const q of B.men) delete q.m.armed;
     B = null;
   }
   function finish() {
@@ -425,7 +428,7 @@
     if (MARCH[k]) { strike(k); return true; }
     if (FREE[k]) return false;
     if (B.ph === 'night') say('biberon', 'Els homes dormen, chasseur. Marxarem a l\'alba.', 3500);
-    else { say('biberon', 'Som acampats, chasseur.', 3500); const h = 'Prem <b>W</b> per aixecar el camp i marxar.'; if (window.WORLD && WORLD.toast) WORLD.toast(typeof i18nTr === 'function' ? i18nTr(h) : h, 3500); }
+    else { say('biberon', 'Som acampats, chasseur.', 3500); const h = '<b>E</b>: feines del camp · <b>W</b>: aixecar el camp i marxar.'; if (window.WORLD && WORLD.toast) WORLD.toast(typeof i18nTr === 'function' ? i18nTr(h) : h, 3500); }
     return true;
   }
 

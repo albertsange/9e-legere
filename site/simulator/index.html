@@ -20,8 +20,8 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 })();
 </script>
 <script>try { document.documentElement.dataset.theme = localStorage.getItem('web3d.theme') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }</script>   <!-- the theme, before the boot check is drawn (ui.js sets it again) -->
-<script src="fail.js?v=1.11.54"></script>
-<script src="account.js?v=1.11.54"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
+<script src="fail.js?v=1.11.55"></script>
+<script src="account.js?v=1.11.55"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>9e Simulator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -626,7 +626,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.11.54';
+const GAME_VERSION = '1.11.55';
 // The checks' shortcuts in the address (#nivell10, #mon, ?campok, ?awake=…) and the open levels work only on a local
 // copy (owner, 2026-12-16, before the public beta); the published game ignores them.
 window.DEV_HOST = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
@@ -2986,10 +2986,13 @@ function aiClose(u, live, dt) {                  // «Serrez les files»: quan c
     for (const [, i, j] of pairs) if (!used.has(i) && slot[j] === undefined) { slot[j] = live[i]; used.add(i); }
     u.men = slot.concat(dead);
     slot.forEach((v, j) => { v.rank = j < u.nf ? 0 : 1; });
-    u.closing = true;
+    u.closing = true; u.closeT = 0;
   }
   if (!u.closing) return;
-  if (aiWalkMen(u, aiLayout(u), DRILL.speed('reinforce'), dt)) u.closing = false;   // owner 2026-12-01: they walk to the files at the pas accéléré (the web: a 2.2 m/s slide)
+  // owner, 21 December 2026: a man who cannot reach his file (a house, a dead-end between two others) no longer holds the
+  // whole regiment for ever; after 12 s the regiment goes on as it stands, like the dressing (alT) and the deploying
+  u.closeT = (u.closeT || 0) + dt;
+  if (aiWalkMen(u, aiLayout(u), DRILL.speed('reinforce'), dt) || u.closeT > 12) { u.closing = false; u.closeT = 0; for (const v of u.men) delete v.h; }   // they face the front again, or a man left mid-turn would march on sideways   // owner 2026-12-01: they walk to the files at the pas accéléré (the web: a 2.2 m/s slide)
 }
 const aiSp = dt => DRILL.speed('advance') * dt;          // drill.js: every regiment advances at the pas ordinaire (the web: accéléré, level.aiPace)
 function aiMergeStep(u, dt) {                  // reserva que va cap al regiment que ha caigut i s'hi ajunta (un sol regiment)
@@ -3027,6 +3030,7 @@ function aiUnitTick(u, side, dt) {
     }
     return;
   }       // onlyPlayer: la unitat només persegueix el jugador (els jägers del nivell 2)
+  if (aiMeleeTick(u, gs, side, dt)) return;
   const vis = gs.filter(g => !losBlocked(u.cx, u.cy, g.cx, g.cy));              // només veu els qui no té tapats per una casa o el bosc
   let best = null, bs = 1e9;                                                // tria objectiu: el més proper; compta com a més proper el que ens ensenya el flanc o és més feble
   for (const g of vis) {
@@ -3124,6 +3128,33 @@ function aiAvoid(u) {                           // sondeja davant la unitat: nul
   const l = P(V.sonda1, -V.ample) || P(V.sonda2, -V.ample), r = P(V.sonda1, V.ample) || P(V.sonda2, V.ample), m = P(V.sonda1, 0) || P(V.sonda2, 0);
   if (!l && !r && !m) return null;
   return { turn: l && !r ? 1 : r && !l ? -1 : (u.avSide || (u.avSide = Math.random() < 0.5 ? 1 : -1)), stop: P(V.sonda1, 0) || (l && r) };
+}
+// Owner, 21 December 2026 (level 2: two regiments stood touching in Neerwinden and never fired, the enemy out of the
+// firing strip at that range): men of two hostile bodies within a bayonet's reach fight hand to hand. Every 2.5 s each
+// man in contact has a chance to put one of the enemy's men in contact out of the fight; while in contact the regiment
+// neither manoeuvres nor fires. True while the regiment is in contact.
+const AI_MELEE = { reach: 2.2, every: 2.5, kill: 0.22 };
+function aiMeleeTick(u, gs, side, dt) {
+  const mine = u.men.filter(v => v.alive); let foe = null, cnt = 0, theirs = null;
+  for (const g of gs) {
+    if (Math.hypot(g.cx - u.cx, g.cy - u.cy) > 30) continue;
+    const near = g.men.filter(w => mine.some(v => Math.hypot(v.x - w.x, v.y - w.y) < AI_MELEE.reach));
+    if (near.length > cnt) { cnt = near.length; foe = g; theirs = near; }
+  }
+  if (!foe) { u.meleeT = 0; return false; }
+  const mc = mine.filter(v => theirs.some(w => Math.hypot(v.x - w.x, v.y - w.y) < AI_MELEE.reach)).length;
+  u.meleeT = (u.meleeT || 0) + dt; u.ph = 'move'; u.aimT = 0;
+  if (u.meleeT < AI_MELEE.every) return true;
+  u.meleeT = 0;
+  let k = 0; for (let i = 0; i < mc; i++) if (Math.random() < AI_MELEE.kill) k++;
+  k = Math.min(k, theirs.length); if (!k) return true;
+  const dead = theirs.slice().sort(() => Math.random() - 0.5).slice(0, k);
+  if (foe.own) { for (const m of dead) killOwn(m); lastKey = ''; reac('decebut', '<b>Louis:</b> Cos a cos! Hem perdut <b>' + k + '</b> ' + (k === 1 ? 'home' : 'homes') + ' a la baioneta.', 3800);
+    if (level && level.minMen && totalMen() < level.minMen && !co.lost) { co.lost = true; setTimeout(() => deathRetry('La unitat ha quedat destrossada.'), TUNE.mort.destrossadaMs); } }
+  else if (foe.sq) sqHit(foe.sq, dead);
+  else if (foe.ally) for (const v of dead) { v.alive = false; addCorpse(v.x, v.y, foe.ally.h, true, v.rank); }
+  else for (const v of dead) killEnemy(v, foe.en);
+  return true;
 }
 function aiTickAll(dt) {
   if (screen !== 'game' || paused || tutOpen() || co.lost) return;
@@ -3752,11 +3783,12 @@ const LIGNE_DELAY = 0.4;        // s entre fileres en formar en línia (WH-04)
 function lineAxes() { const h = co.members[0].h; return { h, fx: Math.cos(h), fy: Math.sin(h), rx: -Math.sin(h), ry: Math.cos(h) }; }
 function pivotMan(dir) {          // home de l'extrem del costat dir (+1 dreta, -1 esquerra) del rengle de davant
   const g = lineAxes(), D = m => m.x * g.fx + m.y * g.fy, L = m => m.x * g.rx + m.y * g.ry;
-  const front = co.members.slice().sort((a, b) => D(b) - D(a)).slice(0, Math.floor(co.members.length / 2));
+  const front = co.members.slice().sort((a, b) => D(b) - D(a)).slice(0, Math.max(1, Math.floor(co.members.length / 2)));   // a lone man is his own pivot (owner, 21 Dec 2026: it threw)
   return front.reduce((a, b) => dir > 0 ? (L(b) > L(a) ? b : a) : (L(b) < L(a) ? b : a));
 }
 function startWheel(kind, dir) {  // kind: 'stand' (WH-01) | 'move' (WH-02) | 'turn' (WH-03)
   if (busy() || !(formationName() === 'línia' || (formationName() === 'tiradors' && !co.sk && skTogether()))) return;
+  if (co.members.length < 2) { showMsg('Un sol home no fa conversions: gira amb Flanc (A o D)', 3000); return; }   // the wheel has no wing to turn on
   if (kind === 'turn') { startTurn(dir); return; }
   if (kind === 'stand') { if (co.state !== 'parat' || !co.atencio || co.hdT !== 0) return; }
   else if (co.state !== 'marxa' || co.mode !== 'direct') return;
@@ -5812,7 +5844,18 @@ function calListen() {
   }));
 }
 
+// Owner, 21 December 2026: an error in one frame no longer stops the game for good. Before, an exception thrown by an
+// order run from the frame (a delayed order, tickPending) ended the loop: the 3D view went on with stale state (the
+// count of men, the minimap, the light of the level left) and nothing moved any more. The error is still reported to
+// fail.js (once per message), and the next frame runs.
+const LOOP_ERR = new Set();
 function loop(now) {
+  try { loopFrame(now); } catch (e) {
+    const k = String(e && e.message); if (!LOOP_ERR.has(k)) { LOOP_ERR.add(k); console.error(e); setTimeout(() => { throw e; }, 0); }
+  }
+  requestAnimationFrame(loop);
+}
+function loopFrame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (screen === 'game') {
@@ -5830,7 +5873,6 @@ function loop(now) {
     updateInfo();
     if (VOICE.on) { if (!paused && !tutOpen() && !vtestOpen()) vadTick(dt); updVoicePill(); }
   }
-  requestAnimationFrame(loop);
 }
 
 // ---------- Nivells i pantalles ----------
@@ -6977,7 +7019,8 @@ function buildCampaign2() {
   // the tumulus of Middelwinden (an old burial mound, Crowdy, essay III): the 9e took it from the flank; the last objective
   const TUM = { x: 146, y: 58, r: 10, h: 3 }, onTum = () => { const c = unitCentre(); return Math.hypot(c.x - TUM.x, c.y - TUM.y) < TUM.r * 0.45; };
   sc.push(A.label('Túmul de Middelwinden', TUM.x, TUM.y + 11, { kind: 'place', scale: 0.45 }));
-  const st = { t: 0, jag: false, jagE: null, fin: undefined, done: false, allyGone: false, down: 0, tumT: 0 };
+  const st = { t: 0, jag: false, jagE: null, fin: undefined, done: false, allyGone: false, down: 0, tumT: 0, tumE: null };
+  const tumHeld = () => !!st.tumE && !st.tumE.routed && st.tumE.state !== 'retreat' && enAlive(st.tumE) > 0;
   const downN = () => GUNS.filter(g => g.down).length, allyN = () => ALLY.reduce((t, a) => t + (a.script ? 0 : enAlive(a)), 0);
   const jagDone = () => !!st.jagE && (st.jagE.routed || st.jagE.state === 'retreat' || enAlive(st.jagE) === 0);
   const steps = [
@@ -6988,7 +7031,7 @@ function buildCampaign2() {
         'Un canó queda <b>fora de combat</b> quan n\'has abatut <b>més de la meitat dels servidors</b>. Mentre els <b>nostres batallons</b> aguantin al poble, els canons disparen contra ells; si cauen, es giraran contra tu: cal anar <b>de pressa</b>. Aprofita els <b>arbres</b> i les <b>tanques</b> i ataca pel <b>flanc</b>. Quan la bateria calli, <b>ocupa el túmul de Middelwinden</b>, al sud-est.'],
       done: () => TUT.intro },
     { title: 'Silencia la bateria', pose: 'assenyala', hl: [], unlock: ['gir', 'mov', 'pace', 'parfile', 'bataille', 'align', 'obl', 'conv', 'tournez', 'ligne', 'form', 'repos', 'musket', 'skirm'],
-      mini: () => st.fin !== undefined ? 'La bateria ha callat: porta la unitat dalt del <b>túmul de Middelwinden</b>, al sud-est, i atura-la.' : 'Canons fora de combat: <b>' + downN() + ' / 3</b> · Batallons nostres al poble: <b>' + allyN() + '</b>. ' + (allyN() > 0 ? 'Avança pels camps fins a la bateria abans que caiguin els nostres.' : 'Els nostres batallons han caigut: ara els canons ens apunten a nosaltres!') + (st.jag && !jagDone() ? ' Els jägers avancen pels prats: aixafa\'ls.' : ''),
+      mini: () => st.fin !== undefined ? (tumHeld() ? 'La bateria ha callat. Un batalló austríac defensa el <b>túmul de Middelwinden</b>, al sud-est: ataca\'l pel flanc i fes-lo fora.' : 'Porta la unitat dalt del <b>túmul de Middelwinden</b>, al sud-est, i atura-la.') : 'Canons fora de combat: <b>' + downN() + ' / 3</b> · Batallons nostres al poble: <b>' + allyN() + '</b>. ' + (allyN() > 0 ? 'Avança pels camps fins a la bateria abans que caiguin els nostres.' : 'Els nostres batallons han caigut: ara els canons ens apunten a nosaltres!') + (st.jag && !jagDone() ? ' Els jägers avancen pels prats: aixafa\'ls.' : ''),
       resetStep: () => 1, done: () => false }
   ];
   const ash = (v, i) => ((Math.sin(v * 12.9898 + i * 78.233) * 43758.5453) % 1 + 1) % 1;
@@ -7034,7 +7077,7 @@ function buildCampaign2() {
       ctx.restore();
     },
     onReset() {
-      st.t = 0; st.jag = false; st.jagE = null; st.fin = undefined; st.done = false; st.allyGone = false; st.down = 0; st.tumT = 0; this.gunsSee = false;
+      st.t = 0; st.jag = false; st.jagE = null; st.fin = undefined; st.done = false; st.allyGone = false; st.down = 0; st.tumT = 0; st.tumE = null; this.gunsSee = false;
       for (const h of vil) h.dmg = 0;
       // els tres batallons austríacs i els dos de línia són «attrezzo» de la batalla: no es retiren mai. El 1r de cada bàndol lluita dins del poble; els altres, als camps de sota
       const lastA = [{ x: VC.x + 7, y: 16.5 }, { x: VC.x + 6, y: 12 }, { x: VC.x + 5, y: 21 }];                // tots els regiments lluiten dins del poble
@@ -7071,19 +7114,26 @@ function buildCampaign2() {
           if (big) { big.onlyPlayer = true; big.onlyAllies = false; big.plaza = null; big.focus = null; big.hold = 20; big.state = ''; big.ph = 'move'; }
         }
         if (dn >= 3) {
-          st.fin = 0; for (const u of ENEMY) if (u.ai && !u.routed) { u.state = 'retreat'; u.awayH = 0; }
-          reac('aprova', '<b>Capità Le Jay:</b> La bateria ha callat! Ara, al <b>túmul de Middelwinden</b>: pugem-hi pel flanc abans que s\'hi refacin!', 7000);
+          // owner, 21 December 2026: the beaten regiments go back to the north, away from the 9e, instead of walking past it;
+          // a fresh Austrian battalion re-forms on the tumulus, facing the battery, and must be put to flight from the flank
+          const c0 = unitCentre();
+          st.fin = 0; for (const u of ENEMY) if (u.ai && !u.routed) { u.state = 'retreat'; u.awayH = u.jager ? Math.atan2(u.cy - c0.y, u.cx - c0.x) : -Math.PI / 2; }
+          const tg = buildEnemy({ name: 'Batalló austríac del túmul', flag: 'aut', cx: TUM.x, cy: TUM.y - 1, h: -Math.PI / 2, nFiles: 7, shoots: true, ai: true, hold: 30, off: 0 });
+          Object.assign(tg, { onlyPlayer: true, stay: true, acc: 0.75, reload: 10, supp: 0, state: '', n0: tg.men.length });   // the remains of a beaten battalion: fewer and shaken (acc) ENEMY.push(tg); st.tumE = tg;
+          reac('aprova', '<b>Capità Le Jay:</b> La bateria ha callat! Però un batalló austríac es refà al <b>túmul de Middelwinden</b>. Pugem-hi pel flanc i feu-los fora!', 7500);
         }
       } else {
         st.fin += dt; aiTickAll(dt);
-        if (!st.done) { st.tumT = onTum() && co.state === 'parat' ? st.tumT + dt : 0; if (st.tumT >= 3) { st.done = true; reac('aprova', '<b>Capità Le Jay:</b> El túmul és nostre, chasseurs! Des d\'aquí dalt es veu tota la batalla. <b>Vive le 9e!</b>', 6000); } }
+        for (const u of ENEMY) if (u.ai && !u.routed && u.state === 'retreat' && (u.cx > W - 1.5 || u.cx < 1.5 || u.cy < 1.5 || u.cy > H - 1.5)) { for (const m of u.men) m.alive = false; u.routed = true; }
+        if (!st.done && tumHeld()) st.tumT = 0;
+        else if (!st.done) { st.tumT = onTum() && co.state === 'parat' ? st.tumT + dt : 0; if (st.tumT >= 3) { st.done = true; reac('aprova', '<b>Capità Le Jay:</b> El túmul és nostre, chasseurs! Des d\'aquí dalt es veu tota la batalla. <b>Vive le 9e!</b>', 6000); } }
       }
     },
     win: () => st.done,
     objectives: [
       { t: 'Aixafar els jägers del prat (en perdre la meitat, es retiren)', ok: () => jagDone() },
       { t: 'Deixar fora de combat els tres canons (abatre\'n tres servidors de cada un)', ok: () => downN() >= 3 },
-      { t: 'Ocupar el túmul de Middelwinden', ok: () => st.done }
+      { t: 'Fer fora el batalló del túmul i ocupar-lo', ok: () => st.done }
     ],
     mounds: [TUM],
     goalText: 'Creua els camps cap a la bateria austríaca abans que caiguin els nostres batallons, aixafa els jägers del prat, deixa fora de combat els tres canons abatent-ne els servidors i ocupa el túmul de Middelwinden.',
@@ -7112,6 +7162,10 @@ function buildCampaign3() {
   house(84, 21, 7, 4.5, 0.05, 'house'); house(92, 19.5, 8, 4, 0.05, 'barn'); house(97, 41, 6, 4, -0.1, 'house'); house(103, 43.5, 5, 3.5, -0.1, 'house'); house(132, 21, 6, 4, 0.1, 'house');
   const roadY = x => { for (let i = 1; i < road.length; i++) if (x <= road[i][0]) { const a = road[i - 1], b = road[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return 30; };
   const QUEUE = ['c', 'i', 'c', 'c', 'i', 'c'], FINAL = ['i', 'c', 'c'];                                   // c = cavalleria (cal Ralliement), i = infanteria a la baioneta (cal línia i foc)
+  // owner, 21 December 2026 (the level was too hard and could hang): the Austrian foot's volleys and bayonets kill fewer of
+  // ours (the web: 0.14 a man a volley, 0.35 a man a second at the bayonet), they give way after losing 40 % (the web: half),
+  // and a wave that has marched 40 s after the company without catching it gives up
+  const L3 = { volley: 0.08, melee: 0.12, ours: 0.35, rout: 0.6, giveUp: 40 };
   const st = { t: 0, cart: { x: 22, y: roadY(22), hp: 3, idle: 0 }, q: QUEUE.slice(), act: null, wait: 12, resolved: 0, total: QUEUE.length + FINAL.length, volleyT: -9, done: false, fin: undefined, warnedFar: 0, finalOn: false, go: false, sx: 0, sy: 0, ncav: 0 };
   const cartOk = () => st.cart.hp > 0, arrived = () => st.cart.x >= BX + 5;
   const cartMax = () => !st.finalOn ? BX - 30 : (st.q.length || st.act ? BX - 14 : BX + 5);
@@ -7164,6 +7218,7 @@ function buildCampaign3() {
       if (TUT.step < 1) return;
       st.t += dt;
       const c = unitCentre(), cart = st.cart;
+      if (totalMen() < this.minMen && !co.lost) { co.lost = true; setTimeout(() => deathRetry('La unitat ha quedat destrossada: menys de ' + this.minMen + ' homes.'), TUNE.mort.destrossadaMs); return; }   // owner, 21 Dec 2026: the objective was only a tick before
       if (!st.go) { if (!st.sx) { st.sx = c.x; st.sy = c.y; } if (Math.hypot(c.x - st.sx, c.y - st.sy) > 1.2) st.go = true; }   // el compte enrere de la primera onada comença quan la unitat es posa a caminar
       if (st.fin === undefined) {
         if (cartOk() && cart.x < cartMax()) {                                                              // el carro només avança si l'escorta és a prop (i espera que s'acabin les onades)
@@ -7181,7 +7236,11 @@ function buildCampaign3() {
             u.ct += dt;
             if (u.kind === 'c') {
               if (u.cstate === 'charge') {
-                if (dist > 14) u.cdir = Math.atan2(dy, dx);
+                // owner, 21 December 2026: the horsemen aim at the company only until they reach it; once through (or past
+                // it) they ride on and away. Before, they turned back at 14 m every time and charged for ever without a Ralliement.
+                if (dist < 4) u.passed = true;
+                if (dist > 14 && !u.passed) u.cdir = Math.atan2(dy, dx);
+                if (u.ct > 30) { u.cstate = 'flee'; u.ct = 0; }
                 const vC = u.trot ? 4.2 : 7.5; moveCav(u, Math.cos(u.cdir) * vC, Math.sin(u.cdir) * vC, dt);
                 if (co.sq && co.arm === 'croise') { let hit = 0; for (const m of alive) if (!m.imp && co.members.some(o => Math.hypot(o.x - m.x, o.y - m.y) < 2.6)) { m.imp = true; if (Math.random() < 0.4) { killEnemy(m, u); hit++; } } if (hit) reac('aprova', '<b>Louis:</b> Un cavall s\'ha empalat a les baionetes!', 3500); }   // si la bola és a punt, els cavalls s'hi claven
                 if (co.sq && dist < 4.5) {                                                                  // reagrupats: els genets no s'hi llancen, hi giren al voltant
@@ -7215,7 +7274,8 @@ function buildCampaign3() {
                 let dmin = 1e9; for (const m of alive) for (const o of co.members) dmin = Math.min(dmin, Math.hypot(o.x - m.x, o.y - m.y));
                 if (dmin < 22 && !touch && !u.charged) { u.cstate = 'volley'; u.vt = 0; u.nv = 0; }                // s'aturen a uns 22 m i disparen
                 else if (touch) { u.cstate = 'melee'; u.mt = 0; u.tk = 0; }
-                else if (n <= u.n0 / 2) { u.cstate = 'rout'; u.ct = 0; reac('aprova', '<b>Louis:</b> Fugen! Els hem aturat amb les descàrregues!', 4500); }
+                else if (n <= u.n0 * L3.rout) { u.cstate = 'rout'; u.ct = 0; reac('aprova', '<b>Louis:</b> Fugen! Els hem aturat amb les descàrregues!', 4500); }
+                else if ((u.chase = (u.chase || 0) + dt) > L3.giveUp) { u.cstate = 'rout'; u.ct = 0; reac('aprova', '<b>Louis:</b> Ja no ens segueixen: han desistit.', 4000); }   // owner, 21 Dec 2026: the company may refuse the fight; they do not chase it for ever
               } else if (u.cstate === 'volley') {
                 u.vt += dt; const ang = Math.atan2(dy, dx); DRILL.turnTo(u, ang, dt); u.aimD = dist;   // drill.js: faces us by a conversion, not at once
                 if (u.nv) { u.reloadMax = u.rl; u.reload = Math.max(0, u.rl - u.vt); }
@@ -7223,20 +7283,20 @@ function buildCampaign3() {
                   u.vt = 0; u.nv++; u.rl = DRILL.reload(u);
                   for (const m of alive) { FX.push({ k: 'shot', x: m.x + Math.cos(ang) * 1.25, y: m.y + Math.sin(ang) * 1.25, a: ang, t: -Math.random() * 0.3 }); SFX.shot(Math.random() * 0.3); }
                   SFX.rumble(0.08, 1.5);
-                  let k = 0; for (const m of alive) if (Math.random() < 0.14) { let near = null, nd = 1e9; for (const o of co.members) { const dd = Math.hypot(o.x - m.x, o.y - m.y); if (dd < nd) { nd = dd; near = o; } } if (near) { killOwn(near); k++; } }
+                  let k = 0; for (const m of alive) if (Math.random() < L3.volley) { let near = null, nd = 1e9; for (const o of co.members) { const dd = Math.hypot(o.x - m.x, o.y - m.y); if (dd < nd) { nd = dd; near = o; } } if (near) { killOwn(near); k++; } }
                   reac(k ? 'decebut' : 'aprova', '<b>Louis:</b> ' + (k ? 'Ens disparen! Hem perdut <b>' + k + '</b> ' + (k === 1 ? 'home' : 'homes') + '.' : 'Ens han disparat, però han errat!'), 4500);
                 }
-                if (n <= u.n0 / 2) { u.cstate = 'rout'; u.ct = 0; reac('aprova', '<b>Louis:</b> Fugen! Els hem aturat amb les descàrregues!', 4500); }
+                if (n <= u.n0 * L3.rout) { u.cstate = 'rout'; u.ct = 0; reac('aprova', '<b>Louis:</b> Fugen! Els hem aturat amb les descàrregues!', 4500); }
                 else if (u.nv >= 2 && u.vt >= 8) { u.charged = true; u.cstate = 'run'; reac('alerta', '<b>Louis:</b> Ens carreguen a la baioneta!', 4000); }   // després de dues descàrregues carreguen a la baioneta
                 else if (dist > 32) u.cstate = 'run';
               } else if (u.cstate === 'melee') {
                 u.mt += dt; u.tk += dt;
                 if (u.tk >= 1) {
                   u.tk = 0;
-                  for (const m of alive) { let near = null, nd = 2.2; for (const o of co.members) { const dd = Math.hypot(o.x - m.x, o.y - m.y); if (dd < nd) { nd = dd; near = o; } } if (near && Math.random() < 0.35) killOwn(near); }
-                  for (const o of co.members.slice()) for (const m of alive) if (m.alive && Math.hypot(o.x - m.x, o.y - m.y) < 1.9 && Math.random() < 0.3) { killEnemy(m, u); break; }
+                  for (const m of alive) { let near = null, nd = 2.2; for (const o of co.members) { const dd = Math.hypot(o.x - m.x, o.y - m.y); if (dd < nd) { nd = dd; near = o; } } if (near && Math.random() < L3.melee) killOwn(near); }
+                  for (const o of co.members.slice()) for (const m of alive) if (m.alive && Math.hypot(o.x - m.x, o.y - m.y) < 2.2 && Math.random() < L3.ours) { killEnemy(m, u); break; }
                 }
-                if (alv(u).length <= 1 || u.mt > 10) { u.cstate = 'rout'; u.ct = 0; }
+                if (alv(u).length <= Math.max(1, u.n0 * L3.rout) || u.mt > 8) { u.cstate = 'rout'; u.ct = 0; reac('aprova', '<b>Louis:</b> Fugen! Els hem rebutjat a la baioneta!', 4000); }
               } else if (u.cstate === 'rout') {
                 moveCav(u, -ux * 5, -uy * 5, dt);
                 if (dist > 45 || u.ct > 12) resolveWave();
@@ -8096,7 +8156,7 @@ requestAnimationFrame(t => { last = t; loop(t); });
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.11.54"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.11.55"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.

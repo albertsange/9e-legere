@@ -462,7 +462,7 @@
   function goalSync(id, m, p, t) {
     const el = document.getElementById('goalText'); if (!el) return;
     let g;
-    if (window.BIVOUAC && BIVOUAC.active()) g = tr('Acampats. Prem W per aixecar el camp i marxar.');
+    if (window.BIVOUAC && BIVOUAC.active()) g = tr('Acampats. E: feines del camp. W: aixecar el camp i marxar.');
     else if (!id || !m) g = tr('Recorre el país com vulguis.');
     else if (p && Math.hypot(p.x - t[0], p.y - t[1]) < 30) g = tr('Ja hi som: fes Halte (Espai) davant de la guàrdia i prem E per començar la missió.');
     else g = tr('Marxa (W) fins a la guàrdia de {P} (★ a la brúixola), a {D} m.').replace('{P}', tr(m.p)).replace('{D}', p ? Math.round(Math.hypot(p.x - t[0], p.y - t[1]) / 10) * 10 : '?');
@@ -548,6 +548,7 @@
   function act() {
     if (ACT_AT && performance.now() - ACT_AT.t < 12000) { const o = nearest([ACT_AT.x, ACT_AT.y]); if (o) near = o; } else ACT_AT = null;
     const c = ST().col, halted = c && c.mode === 'halt' && c.v === 0;
+    if (window.BIVOUAC && BIVOUAC.active() && (!near || near.k !== 'shop')) { ACT_AT = null; campCard(); return; }   // at the bivouac, E is the camp's work
     if (!near) { bsay('biberon', 'Aquí no hi ha res a fer.', 5000, 'Prem E davant d\'una guàrdia, un molí, un campanar, la cantinera, una botiga o algú amb qui parlar.'); return; }
     if (!halted) { haltThen(act); return; }                                   // the column halts by itself (owner, 4 December 2026)
     ACT_AT = null;
@@ -626,6 +627,34 @@
   }
   addEventListener('keydown', e => { if (VISTA.on) { e.preventDefault(); e.stopImmediatePropagation(); vistaEnd(); } }, true);
   addEventListener('pointerdown', e => { if (VISTA.on) { e.preventDefault(); e.stopImmediatePropagation(); vistaEnd(); } }, true);
+  // ---------- the camp as the company's workshop (owner, 21 December 2026) ----------
+  // «m'agradaria que el campament actués com a centre neuràlgic des de on es poguessin fer coses que altrament necessites
+  // llocs específics per fer, tipus arreglar sabates»: at the bivouac (E), the men do with their own hands, from the
+  // company's store and at no cost in sous, what the town's trades do better: each work once a camp, and a mend by the
+  // men is smaller than the tradesman's (COMPANY.mendAll keeps every piece under its MENDTO, as the shops' mends do).
+  const CAMP_WORK = [
+    { k: 'sab', n: 'Adobar les sabates i les motxilles', d: 'Els homes posen soles i cusen les corretges amb el cuir del magatzem.', need: [['leather', 1]], go: () => COMPANY.mendAll(['sh', 'mx'], 25) },
+    { k: 'cus', n: 'Apedaçar la roba', d: 'Cada home cus el que pot de l\'habit, l\'armilla i les calces amb el drap del magatzem.', need: [['bluecloth', 1], ['pelts', 1]], any: true, go: () => COMPANY.mendAll(['sk', 'hb', 'ar', 'ca', 'po', 'ct'], 15) },
+    { k: 'mu', n: 'Netejar i revisar els fusells', d: 'Desmuntar el pany, greixar-lo i treure el rovell del canó. Sense armer, però millor que res.', go: () => COMPANY.mendAll(['mu'], 10) },
+    { k: 'fl', n: 'Repartir pedres de foguer', d: 'Una pedra nova a qui no en té, de les del magatzem.', ok: () => COMPANY.stock.get('flints') > 0, go: () => COMPANY.act.allFlints() },
+    { k: 'sh', n: 'Repartir les sabates de recanvi', d: 'Les sabates noves del magatzem, als qui les porten rebentades.', ok: () => COMPANY.stock.get('shoes') > 0, go: () => COMPANY.act.allShoes() },
+    { k: 'pe', n: 'Curar els peus nafrats', d: 'Aigua tèbia, sèu i draps nets: les nafres dels peus es curen a la vora del foc.', ok: () => COMPANY.ill(['peus']) > 0, go: () => COMPANY.treat(['peus']) }
+  ];
+  const haveOf = w => !w.need ? true : w.any ? w.need.some(([id, n]) => ITEMS.count(id) >= n) : w.need.every(([id, n]) => ITEMS.count(id) >= n);
+  function campCard(msg) {
+    const B = BIVOUAC.state, done = (B && (B.work = B.work || {})) || {};
+    const rows = CAMP_WORK.map(w => { const can = window.COMPANY && window.ITEMS && !done[w.k] && haveOf(w) && (!w.ok || w.ok());
+      const need = w.need ? ' <small>(' + w.need.map(([id, n]) => n + ' ' + tr((ITEMS.I[id] || {}).n || id) + ' · ' + ITEMS.count(id)).join(w.any ? ' / ' : ', ') + ')</small>' : '';
+      return '<span title="' + esc(tr(w.d)) + '">' + tr(w.n) + need + '</span><em>' + tr(done[w.k] ? 'fet' : '') + '</em><button class="btn-sec" data-a="campdo" data-v="' + w.k + '"' + (can ? '' : ' disabled') + '>' + tr('Fer-ho') + '</button>'; }).join('');
+    openCard('<small class="k">' + tr('El campament') + '</small><h3>' + tr('Feines del camp') + '</h3><p>' + tr('Al bivac, els homes fan amb les seves mans el que a les viles fan els oficis: amb el que porta el magatzem i sense pagar res. Cada feina, un cop per camp.') + '</p>' +
+      '<div class="shop">' + rows + '</div>' + (msg ? '<div class="eff">' + msg + '</div>' : '') + '<div class="row"><button class="btn-main" data-a="close">' + tr('Tancar') + '</button></div>');
+  }
+  ACT.campdo = k => {
+    const B = BIVOUAC.state, w = CAMP_WORK.find(q => q.k === k); if (!B || !w || !window.COMPANY || !window.ITEMS) return;
+    B.work = B.work || {}; if (B.work[k] || !haveOf(w) || (w.ok && !w.ok())) return;
+    if (w.need) { const it = w.any ? w.need.find(([id, n]) => ITEMS.count(id) >= n) : null; for (const [id, n] of it ? [it] : w.need) ITEMS.take(id, n); }
+    w.go(); B.work[k] = true; COMPANY.sync(); save(); SFX.click && SFX.click(); campCard('✓ ' + tr(w.n));
+  };
   function camp() {
     if (!feat('camp')) { IL().sayNow('biberon', 'Encara és d\'hora per acampar. Aprofitem la llum i caminem una mica més.', 4000); return; }
     if (window.BIVOUAC && BIVOUAC.active()) { IL().sayNow('biberon', 'Ja som acampats, chasseur.', 3000); return; }
@@ -646,16 +675,17 @@
   }
 
   // ---------- the map (M) ----------
-  const MV = { x: 0, y: 0, s: 0.5, drag: null, hov: null }, HITS = [];
+  const MV = { x: 0, y: 0, s: 0.5, drag: null, hov: null }, HITS = []; let mapLive = 0;
   function mapOpen() {
-    map.classList.add('show'); paused = true;
+    map.classList.add('show');                                   // owner, 21 Dec 2026: menus do not pause; the column keeps marching
+    clearInterval(mapLive); mapLive = setInterval(() => { if (map.classList.contains('show')) { if (!MV.drag) mapDraw(); } else clearInterval(mapLive); }, 400);
     const t = head(); MV.x = t[0]; MV.y = t[1]; const cv = map.querySelector('canvas'); MV.s = Math.min(cv.clientWidth / D().w, cv.clientHeight / D().h) * 1.6;
     const lr = (k, t, o) => '<div class="row">' + PICTO.svg(k, 20, o) + tr(t) + '</div>';
     map.querySelector('.lg').innerHTML = lr('order', 'les ordres') + lr('mission', 'missió per venir') + lr('won', 'missió guanyada') + (feat('views') ? lr('mill', 'mirador') + lr('mill', 'mirador per descobrir', { q: true }) : '') +
       lr('story', 'història d\'en Biberon') + (feat('letters') ? lr('letter', 'carta') : '') + (feat('cantiniere') ? lr('cantiniere', 'cantinera') : '') + live().map(P => { if (!P.legend) return ''; const L = P.legend(); return L.startsWith('<div') ? L : '<div class="row">' + L + '</div>'; }).join('') + lr('waypoint', 'la fita (clic dret: treure-la)') + lr('company', 'la companyia');
     mapDraw();
   }
-  function mapClose() { map.classList.remove('show'); paused = false; tipEl.classList.remove('on'); menuEl.classList.remove('on'); }
+  function mapClose() { map.classList.remove('show'); clearInterval(mapLive); tipEl.classList.remove('on'); menuEl.classList.remove('on'); }
   map.querySelector('.x').onclick = mapClose;
   let paperCv = null;
   function mapDraw() {
@@ -833,7 +863,7 @@
     tod: () => ((W.hour % 24) + 24) % 24,
     hint() {
       const a = active(), p = a && postOf(a), t = head(), c = ST().col;
-      if (window.BIVOUAC && BIVOUAC.active()) return BIVOUAC.state && BIVOUAC.state.ph === 'night' ? tr('Els homes dormen fins a l\'alba.') : tr('Prem <b>W</b> per aixecar el camp i marxar.');
+      if (window.BIVOUAC && BIVOUAC.active()) return BIVOUAC.state && BIVOUAC.state.ph === 'night' ? tr('Els homes dormen fins a l\'alba.') : tr('<b>E</b>: feines del camp · <b>W</b>: aixecar el camp i marxar.');
       if (near && near.k === 'post' && near.id === a) return tr('Fes <b>Halte</b> (Espai) davant de la guàrdia per començar la missió.');
       if (near && near.k === 'view') return tr('Un mirador: fes <b>Halte</b> i prem <b>E</b> per pujar-hi.');
       if (near && near.k === 'shop') return tr('La cantinera: fes <b>Halte</b> i prem <b>E</b>.');

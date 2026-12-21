@@ -279,13 +279,13 @@
     if (DLG.on()) return;
     if (WD().cardOn && WD().cardOn()) WD().closeCard();
     tab = t || tab; if (!awake(tab)) tab = 'diary';
-    if (tab === 'company') { book.classList.remove('show'); paused = false; if (!COMPANY.isOpen()) IL().order('company'); return; }
+    if (tab === 'company') { book.classList.remove('show'); if (!COMPANY.isOpen()) IL().order('company'); return; }
     if (window.COMPANY && COMPANY.isOpen()) COMPANY.close();
     if (tab === 'diary') { W().diaryNew = false; WD().save(); menuSync(true); }
-    book.classList.add('show'); paused = true; render();
+    book.classList.add('show'); render();               // menus do not pause (owner, 21 Dec 2026)
     if (window.SFX && SFX.click) SFX.click();
   }
-  function closeBook() { if (book.classList.contains('show')) { book.classList.remove('show'); paused = false; WD().save(); } if (window.COMPANY && COMPANY.isOpen()) COMPANY.close(); }
+  function closeBook() { if (book.classList.contains('show')) { book.classList.remove('show'); WD().save(); } if (window.COMPANY && COMPANY.isOpen()) COMPANY.close(); }
   book.addEventListener('click', e => {
     const q = e.target.closest('[data-q]'); if (q) { if (q.dataset.q === 'x') closeBook(); else openBook(q.dataset.q); return; }
     if (tab === 'stores' && window.ITEMS && window.ITEMS.click(e)) { render(); return; }

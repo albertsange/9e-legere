@@ -331,10 +331,10 @@
   const isOpen = () => panel.classList.contains('show');
   function open(ex) {
     if (isOpen()) { close(); return; }
-    extra = ex || ''; sync(); panel.classList.add('show'); render(); paused = true;
+    extra = ex || ''; sync(); panel.classList.add('show'); render();               // menus do not pause (owner, 21 Dec 2026)
     if (window.SFX && SFX.click) SFX.click();
   }
-  function close() { if (!isOpen()) return; panel.classList.remove('show'); paused = false; window.WORLD.save(); }
+  function close() { if (!isOpen()) return; panel.classList.remove('show'); window.WORLD.save(); }
   const col = v => v >= 60 ? '#5c9a4b' : v >= 30 ? '#c9a227' : '#b3261e';
   const bar = (v, inv) => '<span class="bar"><i style="width:' + clamp(v, 0, 100).toFixed(0) + '%;background:' + col(inv ? 100 - v : v) + '"></i></span>';
   // the state of a piece, in the piece's gender and number (good, used, worn, falling apart / in rags)
