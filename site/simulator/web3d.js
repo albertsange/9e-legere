@@ -1480,7 +1480,7 @@
   // ---------- 4a2. The modelled men (3 December 2026): skinned crowds on the GPU (crowd.js) ----------
   // The chasseur (models/chasseur.glb), the Austrian fusilier (austrian.glb) and the jäger (jager.glb), made in Tripo
   // and rigged on one skeleton, play the Godot port's drill clips (tools/blender/author_drill.py) instead of the
-  // figures from primitives. The figures stay for the other uniforms (the Dutch,
+  // figures from primitives. The Hungarians and the Austrian gunners wear the Austrian repainted (skins.js). The figures stay for the other uniforms (the Dutch,
   // the riders) until each has its model, and for all men with Configuració → Gràfics → Soldats
   // → Simples. The simulation is untouched: each man's clip and time are chosen here from what the figure would show
   // (the musket's position, his walk, the web's loading progress, the way he falls).
@@ -1494,30 +1494,41 @@
       // each model has its own skeleton, fitted to its arms, and its own drill clips (owner 2026-12-03: with one
       // shared skeleton the Austrians' and jägers' arms turned about joints outside them)
       SKIN.Cs.fr = C;
-      for (const k of ['au', 'jg']) SKIN.Cs[k] = await CR.loadCrowd(T3, SKIN.keys[k] + ver);
+      // the Austrian also bakes the gunners' clips without a musket (models/austrian-life.glb: idle and walk)
+      for (const k of ['au', 'jg']) SKIN.Cs[k] = await CR.loadCrowd(T3, SKIN.keys[k] + ver, k === 'au' ? 'models/austrian-life.glb' + ver : undefined);
+      // the Austrian's texture as an atlas of uniforms (skins.js, 18 December 2026): the Austrian fusilier, the
+      // Hungarian and the Austrian gunner, repainted from the Austrian's own texture
+      const SKS = await import('./skins.js' + ver), AT = await SKS.austrianAtlas(T3, SKIN.Cs.au), AV = SKS.AUSTRIAN_VARIANTS;
       // the game's musket (the Charleville of musket3d.js: butt at the origin, along +Y; the bone's +Z is the top of the
       // barrel) on the Musket bone, whose origin is the trigger; three details, chosen by distance as the men's LODs
       const mgs = (MUSKET3 ? [0, 1, 2].map(l => MUSKET3.charleville(T3, { lod: l, top: [0, 0, 1] })) : [musketGeo]).map(g => g.clone().translate(0, -0.37, 0));
       const skBuild = (k) => {
-        const Ck = SKIN.Cs[k];
+        const Ck = SKIN.Cs[k], au = k === 'au';
         SKIN.guns[k] = mgs.map(mg => { const G = CR.crowdLayer(T3, Ck, CR.onBone(T3, Ck, mg, 'Musket', 1 / SKIN_K), { color: new T3.Color('#ffffff') }, SKIN_MAX);
           G.mesh.material.vertexColors = true; scene.add(G.mesh); return G; });
         // the cadre's own arms on the same bone, in the sergeant's hold: the sabre upright, the spontoon (skTool), moved from
         // the trigger to the middle of the closed hand (SKIN_FIST, measured on the finger bones of every model)
         const tool = (g) => { const L = CR.crowdLayer(T3, Ck, CR.onBone(T3, Ck, g, 'Musket', 1 / SKIN_K), { color: new T3.Color('#ffffff') }, 60); L.mesh.material.vertexColors = true; scene.add(L.mesh); return L; };
         SKIN.tool[k] = { sabre: tool(sabreGeo.clone().translate(...SKIN_FIST)), pike: tool(pikeGeo.clone().translate(SKIN_FIST[0], -0.78, SKIN_FIST[2])) };
-        SKIN.set[k] = Ck.lods.map(g => { const L = CR.crowdLayer(T3, Ck, g, Ck.material, SKIN_MAX); scene.add(L.mesh); return L; });
+        SKIN.set[k] = Ck.lods.map(g => { const L = CR.crowdLayer(T3, Ck, g, au ? { map: AT.tex } : Ck.material, SKIN_MAX, au ? AT.N : 0); scene.add(L.mesh); return L; });
       };
       for (const k in SKIN.Cs) skBuild(k);
       // the soldiers rigged in December 2026 (tools/blender/prep_tripo.py, rig_soldier.py, author_drill.py), loaded the
       // first time a level shows their uniform (about 4 MB each): the French line fusilier (ln), the volunteer of 1792
       // (vb), the British foot of the 33rd and the 14th (b33, b14: one model) and the British gunner (ba: no musket,
-      // his idle and walk clips in models/gunner-life.glb)
+      // his idle and walk clips in models/gunner-life.glb, as the Austrian gunners')
       SKIN.load = (k) => {
         const f = SKIN.lazy[k]; if (!f || SKIN.asked[k]) return; SKIN.asked[k] = true;
         CR.loadCrowd(T3, 'models/' + f[0] + '.glb' + ver, f[1] ? 'models/' + f[1] + '.glb' + ver : undefined)
           .then(Ck => { SKIN.Cs[k] = Ck; skBuild(k); }, e => console.warn('web3d: models/' + f[0] + '.glb could not load (' + (e && e.message) + '); the figures are kept.'));
       };
+      // the Hungarians (hu) and the gunners (ga) draw with the Austrians' own layers, each in its column of the atlas;
+      // the gunners carry no musket (owner, 18 December 2026: the same knapsack and greatcoat as the fusiliers)
+      const inAtlas = (L, v, own) => ({ mesh: L.mesh, begin: () => own && L.begin(), end: () => own && L.end(),
+        put: (x, y, z, h, clip, t, sc, loop = true) => L.put(x, y, z, h, clip, t, sc, loop, v) });
+      SKIN.Cs.hu = SKIN.Cs.ga = SKIN.Cs.au;
+      SKIN.set.hu = SKIN.set.au.map(L => inAtlas(L, AV.hu, false)); SKIN.guns.hu = SKIN.guns.au; SKIN.tool.hu = SKIN.tool.au;
+      SKIN.set.ga = SKIN.set.au.map(L => inAtlas(L, AV.ga, false));
       // sergent-major Louis (owner 2026-12-03): the chasseur in his own texture (models/louis.jpg: the silver band of the
       // shako, silver threads in the epaulettes); his laces and chevrons, like every man's, are pieces on the arm's bones
       const lt = await new T3.TextureLoader().loadAsync('models/louis.jpg' + ver);
@@ -1767,9 +1778,9 @@
   // Until each has a model of his own (docs/MODELS_PENDING.md), the other officers, the colour-bearers and the sergeants
   // with the spontoon wear their regiment's soldier (owner, 21 December 2026: no more old figures among the cadre), in the
   // sergeant's hold with the sabre, the staff or the spontoon in place of the musket. The Dutch have no model yet: their
-  // cadre wears the volunteer's, the nearest (blue coat, bicorne); the Hungarians' cadre the Austrian's (white coat).
+  // cadre wears the volunteer's, the nearest (blue coat, bicorne).
   const skTool = (extra) => extra ? extra.sabre ? 'sabre' : extra.colour ? 'colour' : extra.pike ? 'pike' : null : null;
-  const skWear = (k, extra) => k === 'nl' && skTool(extra) ? 'nlc' : k === 'hu' && skTool(extra) ? 'au' : k;   // (nlc: the volunteer's model, never the French officer's)
+  const skWear = (k, extra) => k === 'nl' && skTool(extra) ? 'nlc' : k;   // (nlc: the volunteer's model, never the French officer's)
   const skOn = (k, extra) => SKIN.ready && gfx.men !== 'simple' && (skOff(k, extra) || (SKIN.set[skKey(k)] || (SKIN.load(skKey(k)), false)));
   const skInsL = () => SKIN.ins ? Object.values(SKIN.ins).flat() : [];
   const skLayers = () => [...Object.values(SKIN.set).flat(), ...Object.values(SKIN.guns).flat(), ...Object.values(SKIN.tool).flatMap(t => [t.sabre, t.pike]), ...skInsL(), ...(SKIN.of ? [...SKIN.of.set, SKIN.of.sab] : [])];
@@ -1799,7 +1810,7 @@
     if (extra && extra.lo && SKIN.set.lo) k = 'lo';                            // sergent-major Louis: his own texture
     const C = SKIN.Cs[skKey(k)], gy = hgtFoot(x, y), rank1 = m && m.rank === 1;
     const tool = skTool(extra);
-    if (k === 'ba' && C.clips.idle) {                                          // the British gunners carry no musket: they stand or walk
+    if ((k === 'ga' || k === 'ba') && C.clips.idle) {                                        // the gunners carry no musket: they stand or walk
       const walk = a.amp > 0.35, clip = walk ? 'walk' : 'idle', hh = skHead(h);
       const t = walk ? ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.walk.dur : SIM_T + a.seed * 7;
       skLayer(k, x, y).put(x, gy, y, hh, clip, t, SKIN_K, true);
@@ -1841,9 +1852,8 @@
     if (!c.die) { c.die = DIE_KINDS[Math.floor(Math.random() * DIE_KINDS.length)]; c.dur = 2.2 + Math.random() * 0.8; }
     const CK = SKIN.Cs[skKey(k)], clip = 'die_' + c.die, D = CK.clips[clip] ? CK.clips[clip].dur : 2, u = Math.min(1, c.t / c.dur), h = c.a, gy = hgtFoot(c.x, c.y);
     skLayer(k, c.x, c.y).put(c.x, gy, c.y, skHead(h), clip, u * D, SKIN_K, false);
-    if (k === 'ba') return;                                                    // (the gunners carry no musket)
-    if (u < 0.08) skGun(k, c.x, c.y).put(c.x, gy, c.y, skHead(h), clip, u * D, SKIN_K, false);
-    else {
+    if (u < 0.08 && k !== 'ga' && k !== 'ba') skGun(k, c.x, c.y).put(c.x, gy, c.y, skHead(h), clip, u * D, SKIN_K, false);   // (the gunners carry no musket)
+    if (u >= 0.08 && k !== 'ga' && k !== 'ba') {
       _q2.setFromAxisAngle(UPY, -h + 0.5).multiply(_mq.setFromEuler(_e.set(0, 0, -Math.PI / 2)));
       return _m5.compose(_v.set(c.x + Math.cos(h + 1.3) * 0.55 - Math.cos(h) * 0.2, gy + 0.04, c.y + Math.sin(h + 1.3) * 0.55 - Math.sin(h) * 0.2), _q2, _s.set(1, 1, 1));
     }
