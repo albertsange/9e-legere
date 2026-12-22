@@ -834,17 +834,21 @@
   const MAT_TINT = new T3.MeshLambertMaterial({ vertexColors: true, flatShading: true });   // used with instanceColor
   // Wind (owner 2026-12-01, view only): a copy of a material whose vertices sway with their height above the piece's
   // foot (local y + base), in world space so a whole wood moves as one gust. The shadows stay still.
+  // Never give a material both positionNode and castShadowPositionNode (owner, 22 December 2026: «les ombres de les cases
+  // del tutorial segueixen fent onades»): three r180 keeps the shared shadow material's own positionNode in one variable
+  // for both, so after a tree it put the tree's wind back instead of nothing, and every house and wall drawn into the
+  // shadow map after a tree swayed there with the wind. The one node below gives the still position in a shadow pass.
   function windy(mat, k, base = 0) {
     const m = new T3.MeshLambertNodeMaterial();
     m.setValues({ vertexColors: mat.vertexColors, flatShading: mat.flatShading, depthWrite: mat.depthWrite, transparent: mat.transparent, side: mat.side });
     const { Fn, vec4, max, sin, positionLocal, positionGeometry, modelWorldMatrix, modelWorldMatrixInverse } = TSL;
-    m.positionNode = Fn(() => {                                     // positionLocal: after the instance matrix
+    m.positionNode = Fn((builder) => {                              // positionLocal: after the instance matrix
+      if (builder.material && builder.material.isShadowPassMaterial) return positionLocal;   // the shadows stay still
       const wp = modelWorldMatrix.mul(vec4(positionLocal, 1));
       const wh = max(0, positionGeometry.y.add(base)).mul(k).mul(ANIM.uWind), wph = ANIM.uTime.mul(1.5).add(wp.x.mul(0.13)).add(wp.z.mul(0.09));
       const dx = wh.mul(sin(wph).add(sin(wph.mul(2.7).add(1.3)).mul(0.35)).add(0.3)), dz = wh.mul(0.45).mul(sin(wph.mul(0.8).add(2)).add(0.2));
       return positionLocal.add(modelWorldMatrixInverse.mul(vec4(dx, 0, dz, 0)).xyz);
     })();
-    m.castShadowPositionNode = positionLocal;                       // the shadows stay still, as before
     return m;
   }
   const W_CROWN = windy(MAT_TINT, 0.06, 1.2), W_CONE = windy(MAT_TINT, 0.05), W_BUSH = windy(MAT_TINT, 0.05, 1), W_TREE = windy(MAT_TINT, 0.022), WINDY = new Set([W_CROWN, W_CONE, W_BUSH, W_TREE]);   // W_TREE: a whole tree of the kit, foot at 0
