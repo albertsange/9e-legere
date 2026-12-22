@@ -4,10 +4,14 @@
 // (window.CAMP_STORY[id].cine, from campaign/capNN.js). The simulation stays frozen, because the captain's intro
 // dialog is already open underneath; the dialog appears when the cinematic ends. It plays once each time a level is
 // opened from the campaign map or from "Next", not on a restart. Space, Escape, Enter or the button skip it.
+// Biberon says each caption aloud (owner, 22 December 2026): his voice in English, the caption in the game's language
+// (audio/vox/cine/cine-<level>-<1..3>, made by tools/audio/take.mjs and voice.mjs). A shot lasts as long as its line
+// needs; the picture stays dark for a moment at the start until the three lines are there (HOLD at the most). With the
+// sound off, or without the files, the shots keep their own time.
 (() => {
   'use strict';
-  const SHOT = 5.6, FADE = 0.7;
-  const C = { on: false, cam: null, t: 0, last: 0, id: null, lastId: null, foe: null, raf: 0 };
+  const SHOT = 5.6, FADE = 0.7, LEAD = 0.5, TAIL = 0.9, HOLD = 2.5;   // s: a shot's least time, the fades, the silence before and after a line, the longest wait for the voice
+  const C = { on: false, cam: null, t: 0, last: 0, id: null, lastId: null, foe: null, raf: 0, run: 0, voice: [], ready: true, hold: 0, shot: 0, len: SHOT, said: false };   // t: the time in the shot; len: how long it lasts
   window.V3D_CTX = C;
 
   const css = document.createElement('style');
@@ -40,6 +44,36 @@
   const tr = s => (typeof i18nTr === 'function' ? i18nTr(s) : s);
   el.querySelector('.skip').onclick = () => finish();
 
+  // ---------- Biberon's voice ----------
+  let ac = null, master = null, src = null;
+  const vol = () => (typeof SFX !== 'undefined' && SFX.S ? (SFX.S.on ? 0.95 * (SFX.S.sfxVol != null ? SFX.S.sfxVol : 1) : 0) : 0.95);   // SFX is a global of the page's script, not of window
+  function audio() {
+    if (ac) return true;
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return false;
+    ac = new A(); master = ac.createGain(); master.connect(ac.destination);
+    return true;
+  }
+  async function load(f) {
+    let ogg = true; try { ogg = !!new Audio().canPlayType('audio/ogg; codecs=opus'); } catch (e) { /* mp3 then */ }
+    for (const e of ogg ? ['.ogg', '.mp3'] : ['.mp3', '.ogg']) {
+      try { const r = await fetch('audio/vox/cine/' + f + e); if (r.ok) return await ac.decodeAudioData(await r.arrayBuffer()); } catch (err) { /* the other one */ }
+    }
+    return null;
+  }
+  function voices(id) {                              // the level's three lines, fetched together
+    const run = ++C.run; C.voice = [null, null, null]; C.ready = true;
+    if (!vol() || !audio()) return;
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
+    C.ready = false;
+    Promise.all([1, 2, 3].map(n => load('cine-' + id + '-' + n))).then(v => { if (run === C.run && !C.ready) { C.voice = v; C.ready = true; } });
+  }
+  function say(b) {
+    hush(); if (!b || !vol() || ac.state !== 'running') return;   // a browser that keeps the sound asleep: the caption alone
+    master.gain.value = vol();
+    src = ac.createBufferSource(); src.buffer = b; src.connect(master); src.start();
+  }
+  function hush() { try { if (src) src.stop(); } catch (e) { /* ended */ } src = null; }
+
   const lerp = (a, b, k) => a + (b - a) * k, mix = (p, q, k) => ({ x: lerp(p.x, q.x, k), y: lerp(p.y, q.y, k) });
   const ease = k => k * k * (3 - 2 * k);
   function foe() {                                   // what the level is about: the first enemy, else a gun, else the goal zone
@@ -53,7 +87,7 @@
     const u = unitCentre(), f = C.foe, W = level.w, H = level.h, mc = { x: W / 2, y: H / 2 };
     const dl = Math.hypot(f.x - u.x, f.y - u.y), dir = dl > 1 ? { x: (f.x - u.x) / dl, y: (f.y - u.y) / dl } : { x: 1, y: 0 };
     const side = { x: -dir.y, y: dir.x }, P = (o, a, b) => ({ x: o.x + dir.x * a + side.x * b, y: o.y + dir.y * a + side.y * b });
-    const s = Math.min(2, Math.floor(C.t / SHOT)), k = ease(Math.min(1, (C.t - s * SHOT) / SHOT));
+    const s = C.shot, k = ease(Math.min(1, C.t / C.len));
     let pos, h, at, ah, fov;
     if (s === 0) {                                   // the whole field from high up, turning slowly
       const R = Math.max(40, 0.55 * Math.max(W, H)), a = Math.atan2(-dir.y, -dir.x) + lerp(-0.5, -0.1, k);
@@ -66,20 +100,26 @@
     }
     C.cam = { px: pos.x, pz: pos.y, ph: h, ax: at.x, az: at.y, ah, fov };
   }
-  function setCap(i) {
-    const S = window.CAMP_STORY[C.id];
+  function setShot(i) {
+    const S = window.CAMP_STORY[C.id], b = C.voice[i];
+    C.shot = i; C.t = 0; C.said = false; C.len = b ? Math.max(SHOT, LEAD + b.duration + TAIL) : SHOT;
     capEl.textContent = tr(S.cine[i] || ''); dots.forEach((d, j) => d.classList.toggle('on', j === i));
   }
   function frame(now) {
     if (!C.on) return;
-    const dt = Math.min(0.05, (now - C.last) / 1000); C.last = now; C.t += dt;
-    const s = Math.floor(C.t / SHOT), inS = C.t - s * SHOT;
-    if (s >= 3) { finish(); return; }
-    if (s !== C.shot) { C.shot = s; setCap(s); }
+    const real = Math.max(0, (now - C.last) / 1000), dt = Math.min(0.05, real); C.last = now;   // the first frame's time can be earlier than play()'s
+    if (C.hold >= 0) {                               // dark until the voice is there
+      C.hold += Math.min(0.25, real);                // a long frame while the level is built is not the voice's fault
+      if (C.ready || C.hold > HOLD) { C.ready = true; C.hold = -1; setShot(0); }
+    } else {
+      C.t += dt;
+      if (C.t >= C.len) { if (C.shot >= 2) { finish(); return; } setShot(C.shot + 1); }
+      if (!C.said && C.t >= LEAD) { C.said = true; say(C.voice[C.shot]); }
+    }
     // fade in at the start of each shot, out at the end of the last
-    const fin = Math.max(0, 1 - inS / FADE), fout = s === 2 ? Math.max(0, (inS - (SHOT - FADE)) / FADE) : 0;
+    const s = C.shot, fin = Math.max(0, 1 - C.t / FADE), fout = s === 2 ? Math.max(0, (C.t - (C.len - FADE)) / FADE) : 0;
     fadeEl.style.opacity = Math.max(fin * (s === 0 ? 1 : 0.85), fout);
-    capEl.style.opacity = inS < 0.35 || inS > SHOT - 0.35 ? 0 : 1;
+    capEl.style.opacity = C.t < 0.35 || C.t > C.len - 0.35 ? 0 : 1;
     aim();
     C.raf = requestAnimationFrame(frame);
   }
@@ -89,13 +129,15 @@
     const st0 = level.tutorial && level.tutorial.steps && level.tutorial.steps[0];
     el.querySelector('.head small').textContent = tr(st0 && st0.tag ? st0.tag : '');
     el.querySelector('.head b').textContent = tr(st0 && st0.title ? st0.title : '');
-    Object.assign(C, { on: true, id, lastId: id, t: 0, shot: -1, last: performance.now(), foe: foe() });
+    Object.assign(C, { on: true, id, lastId: id, t: 0, shot: 0, len: SHOT, hold: 0, said: false, last: performance.now(), foe: foe() });
+    capEl.textContent = ''; capEl.style.opacity = 0; fadeEl.style.opacity = 1; dots.forEach(d => d.classList.remove('on'));
+    voices(id);
     aim(); document.body.classList.add('ctx');
     cancelAnimationFrame(C.raf); C.raf = requestAnimationFrame(frame);
   }
   function finish() {
     if (!C.on) return;
-    C.on = false; C.cam = null; cancelAnimationFrame(C.raf);
+    C.on = false; C.cam = null; C.run++; hush(); cancelAnimationFrame(C.raf);
     document.body.classList.remove('ctx');
   }
   C.play = play; C.finish = finish;

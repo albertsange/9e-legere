@@ -103,7 +103,7 @@
     ac = new A(); master = ac.createGain(); master.connect(ac.destination);
     return true;
   }
-  const vol = () => (window.SFX && SFX.S ? (SFX.S.on ? 0.95 * (SFX.S.sfxVol != null ? SFX.S.sfxVol : 1) : 0) : 0.95);
+  const vol = () => (typeof SFX !== 'undefined' && SFX.S ? (SFX.S.on ? 0.95 * (SFX.S.sfxVol != null ? SFX.S.sfxVol : 1) : 0) : 0.95);
   function load(f) {
     if (BUF[f] !== undefined) return BUF[f];
     let ogg = true; try { ogg = !!new Audio().canPlayType('audio/ogg; codecs=opus'); } catch (e) { /* mp3 then */ }

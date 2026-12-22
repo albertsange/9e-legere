@@ -655,7 +655,7 @@
     fetch(DIR + 'marks.json').then(r => r.ok ? r.json() : {}).then(m => { MARK = m || {}; }).catch(() => {});
     return true;
   }
-  function vol() { if (master) master.gain.value = window.SFX && SFX.S ? (SFX.S.on ? 0.95 * (SFX.S.sfxVol != null ? SFX.S.sfxVol : 1) : 0) : 0.95; }
+  function vol() { if (master) master.gain.value = typeof SFX !== 'undefined' && SFX.S ? (SFX.S.on ? 0.95 * (SFX.S.sfxVol != null ? SFX.S.sfxVol : 1) : 0) : 0.95; }
   function load(f) {
     if (BUF.has(f)) return BUF.get(f);
     const p = (async () => {
@@ -762,7 +762,7 @@
     if (IL().chapOn && IL().chapOn()) return false;
     if (window.BIVOUAC && BIVOUAC.active()) return false;
     if (IL().songOn && IL().songOn()) return false;
-    if (window.SFX && SFX.S && !SFX.S.on) return false;
+    if (typeof SFX !== 'undefined' && SFX.S && !SFX.S.on) return false;
     return true;
   }
   function soft() {                                                         // these let the sentence being said end first
