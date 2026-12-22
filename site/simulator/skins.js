@@ -25,3 +25,24 @@ export async function austrianAtlas(T, C, base = './models/') {
   const load = async (f) => { const im = new Image(); im.src = base + f; await im.decode(); return im; };
   return atlasOf(T, C, await Promise.all([load('austrian-hungarian.jpg'), load('austrian-gunner.jpg')]));
 }
+
+// Repainted without Tripo (22 December 2026, tools/blender/repaint_men.py): the Dutch infantry on the volunteer of 1792
+// (volunteer-dutch.jpg) and the Austrian light horse on the Austrian (austrian-horse.jpg).
+export async function skinTexture(T, url) {
+  const t = await new T.TextureLoader().loadAsync(url); t.flipY = false; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+// The light horseman carries no knapsack (his cloak is rolled on the saddle): the knapsack and the greatcoat are part of
+// the Austrian's one mesh, so their points are pressed flat onto the coat's back and follow the chest.
+export function riderGeo(T, C, geo) {
+  const g = geo.clone(), P = g.attributes.position.clone(), J = g.attributes.skinIndex.clone(), W = g.attributes.skinWeight.clone();
+  const arm = new Set(Object.entries(C.boneIndex).filter(([n]) => /Arm|Hand/.test(n)).map(e => e[1])), s2 = C.boneIndex.mixamorigSpine2, s1 = C.boneIndex.mixamorigSpine1;
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+    if (y < 1.1 || y > 1.63 || z > (y < 1.16 ? -0.085 : -0.063) || arm.has(J.getX(i))) continue;
+    const y1 = Math.min(y, 1.36);
+    P.setXYZ(i, x * (y > 1.36 ? 0.5 : 0.7), y1, -0.045);
+    J.setXYZW(i, y1 > 1.18 ? s2 : s1, 0, 0, 0); W.setXYZW(i, 1, 0, 0, 0);
+  }
+  g.setAttribute('position', P); g.setAttribute('skinIndex', J); g.setAttribute('skinWeight', W); g.computeVertexNormals();
+  return g;
+}

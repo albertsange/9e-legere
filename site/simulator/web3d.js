@@ -1485,7 +1485,7 @@
   // → Simples. The simulation is untouched: each man's clip and time are chosen here from what the figure would show
   // (the musket's position, his walk, the web's loading progress, the way he falls).
   const SKIN = { ready: false, keys: { fr: 'models/chasseur.glb', au: 'models/austrian.glb', jg: 'models/jager.glb' }, set: {}, Cs: {}, guns: {}, tool: {}, ins: null, C: null,
-    lazy: { ln: ['fusilier'], vb: ['volunteer'], br: ['british'], ba: ['gunner', 'gunner-life'] }, asked: {}, load: null };
+    lazy: { ln: ['fusilier'], vb: ['volunteer'], br: ['british'], ba: ['gunner', 'gunner-life'], nl: ['volunteer', null, 'volunteer-dutch'] }, asked: {}, load: null };
   const SKIN_K = 0.85, SKIN_MAX = 400, SKIN_LOD = [22, 60], SKIN_FIST = [-0.01, 0.03, -0.03];                    // metres per model unit (author_drill SCALE); LOD distances
   (async () => {
     try {
@@ -1519,8 +1519,9 @@
       // his idle and walk clips in models/gunner-life.glb, as the Austrian gunners')
       SKIN.load = (k) => {
         const f = SKIN.lazy[k]; if (!f || SKIN.asked[k]) return; SKIN.asked[k] = true;
-        CR.loadCrowd(T3, 'models/' + f[0] + '.glb' + ver, f[1] ? 'models/' + f[1] + '.glb' + ver : undefined)
-          .then(Ck => { SKIN.Cs[k] = Ck; skBuild(k); }, e => console.warn('web3d: models/' + f[0] + '.glb could not load (' + (e && e.message) + '); the figures are kept.'));
+        Promise.all([CR.loadCrowd(T3, 'models/' + f[0] + '.glb' + ver, f[1] ? 'models/' + f[1] + '.glb' + ver : undefined),
+          f[2] && SKS.skinTexture(T3, 'models/' + f[2] + '.jpg' + ver)])                          // f[2]: the same man repainted (tools/blender/repaint_men.py)
+          .then(([Ck, map]) => { if (map) Ck.material = { map }; SKIN.Cs[k] = Ck; skBuild(k); }, e => console.warn('web3d: models/' + f[0] + '.glb could not load (' + (e && e.message) + '); the figures are kept.'));
       };
       // the Hungarians (hu) and the gunners (ga) draw with the Austrians' own layers, each in its column of the atlas;
       // the gunners carry no musket (owner, 18 December 2026: the same knapsack and greatcoat as the fusiliers)
@@ -1529,6 +1530,10 @@
       SKIN.Cs.hu = SKIN.Cs.ga = SKIN.Cs.au;
       SKIN.set.hu = SKIN.set.au.map(L => inAtlas(L, AV.hu, false)); SKIN.guns.hu = SKIN.guns.au; SKIN.tool.hu = SKIN.tool.au;
       SKIN.set.ga = SKIN.set.au.map(L => inAtlas(L, AV.ga, false));
+      // the Austrian light horse (22 December 2026): the Austrian in the green coat, without his knapsack (skins.js riderGeo)
+      const cvt = await SKS.skinTexture(T3, 'models/austrian-horse.jpg' + ver);
+      SKIN.Cs.cv = SKIN.Cs.au; SKIN.guns.cv = SKIN.guns.au; SKIN.tool.cv = SKIN.tool.au;
+      SKIN.set.cv = SKIN.Cs.au.lods.map(g => { const L = CR.crowdLayer(T3, SKIN.Cs.au, SKS.riderGeo(T3, SKIN.Cs.au, g), { map: cvt }, 120); scene.add(L.mesh); return L; });
       // sergent-major Louis (owner 2026-12-03): the chasseur in his own texture (models/louis.jpg: the silver band of the
       // shako, silver threads in the epaulettes); his laces and chevrons, like every man's, are pieces on the arm's bones
       const lt = await new T3.TextureLoader().loadAsync('models/louis.jpg' + ver);
@@ -1772,15 +1777,14 @@
     apprete: 'apprete', joue: 'joue', croise: 'croise' };
   // the 9e's other companies (al) and its sergeants (sg) wear the chasseur's coat: the same model for now
   // (the British 33rd and 14th wear one model, models/british.glb)
-  const SK_ALIAS = { al: 'fr', sg: 'fr', b33: 'br', b14: 'br', nlc: 'vb' }, skKey = (k) => SK_ALIAS[k] || k;
+  const SK_ALIAS = { al: 'fr', sg: 'fr', b33: 'br', b14: 'br' }, skKey = (k) => SK_ALIAS[k] || k;
   // the officers: Le Jay ('of', always) and every French regiment's officers wear the officer's model
   const skOff = (k, extra) => SKIN.of && (k === 'of' || extra && extra.sabre && (skKey(k) === 'fr' || k === 'ln' || k === 'vb'));
   // Until each has a model of his own (docs/MODELS_PENDING.md), the other officers, the colour-bearers and the sergeants
   // with the spontoon wear their regiment's soldier (owner, 21 December 2026: no more old figures among the cadre), in the
-  // sergeant's hold with the sabre, the staff or the spontoon in place of the musket. The Dutch have no model yet: their
-  // cadre wears the volunteer's, the nearest (blue coat, bicorne).
+  // sergeant's hold with the sabre, the staff or the spontoon in place of the musket. The Dutch, men and cadre, wear the
+  // volunteer's model repainted (22 December 2026: models/volunteer-dutch.jpg).
   const skTool = (extra) => extra ? extra.sabre ? 'sabre' : extra.colour ? 'colour' : extra.pike ? 'pike' : null : null;
-  const skWear = (k, extra) => k === 'nl' && skTool(extra) ? 'nlc' : k;   // (nlc: the volunteer's model, never the French officer's)
   const skOn = (k, extra) => SKIN.ready && gfx.men !== 'simple' && (skOff(k, extra) || (SKIN.set[skKey(k)] || (SKIN.load(skKey(k)), false)));
   const skInsL = () => SKIN.ins ? Object.values(SKIN.ins).flat() : [];
   const skLayers = () => [...Object.values(SKIN.set).flat(), ...Object.values(SKIN.guns).flat(), ...Object.values(SKIN.tool).flatMap(t => [t.sabre, t.pike]), ...skInsL(), ...(SKIN.of ? [...SKIN.of.set, SKIN.of.sab] : [])];
@@ -1852,8 +1856,8 @@
     if (!c.die) { c.die = DIE_KINDS[Math.floor(Math.random() * DIE_KINDS.length)]; c.dur = 2.2 + Math.random() * 0.8; }
     const CK = SKIN.Cs[skKey(k)], clip = 'die_' + c.die, D = CK.clips[clip] ? CK.clips[clip].dur : 2, u = Math.min(1, c.t / c.dur), h = c.a, gy = hgtFoot(c.x, c.y);
     skLayer(k, c.x, c.y).put(c.x, gy, c.y, skHead(h), clip, u * D, SKIN_K, false);
-    if (u < 0.08 && k !== 'ga' && k !== 'ba') skGun(k, c.x, c.y).put(c.x, gy, c.y, skHead(h), clip, u * D, SKIN_K, false);   // (the gunners carry no musket)
-    if (u >= 0.08 && k !== 'ga' && k !== 'ba') {
+    if (u < 0.08 && k !== 'ga' && k !== 'ba' && k !== 'cv') skGun(k, c.x, c.y).put(c.x, gy, c.y, skHead(h), clip, u * D, SKIN_K, false);   // (the gunners and the light horse carry no musket)
+    if (u >= 0.08 && k !== 'ga' && k !== 'ba' && k !== 'cv') {
       _q2.setFromAxisAngle(UPY, -h + 0.5).multiply(_mq.setFromEuler(_e.set(0, 0, -Math.PI / 2)));
       return _m5.compose(_v.set(c.x + Math.cos(h + 1.3) * 0.55 - Math.cos(h) * 0.2, gy + 0.04, c.y + Math.sin(h + 1.3) * 0.55 - Math.sin(h) * 0.2), _q2, _s.set(1, 1, 1));
     }
@@ -1861,39 +1865,75 @@
   }
 
   // ---------- 4b. The Austrian light horse (owner's plates, 2026-12-01): the horse and its rider ----------
-  // Horse: +X forward, the hooves at y = 0, the withers at 1.5 m, about 2.3 m long. The body, head, mane, tail and the
-  // red shabraque with its yellow border are one piece; each leg is two pieces (forearm or gaskin, and the cannon with
-  // the hoof) that swing in a trot (diagonal pairs) with the web's own speed. Two coats: chestnut and grey.
+  // Horse: +X forward, the hooves at y = 0, the withers at 1.52 m, about 2.4 m long. Made again on 22 December 2026 for the
+  // modelled riders: the trunk, the neck and the head are tubes through measured stations, the shabraque lies on the back
+  // and hangs down the sides (hDrape), each leg is two pieces (forearm or gaskin, and the cannon with the hoof) that overlap
+  // at the knee or the hock and swing in a trot (diagonal pairs) with the web's own speed. Two coats: chestnut and grey.
+  // hTube: n sides through stations [x, y, half height, half width, direction in degrees (0 = forward, 90 = up)]
+  function hTube(n, st, caps = true) {
+    const V = [], R = st.map(([x, y, ry, rz, deg]) => { const a = deg * Math.PI / 180, out = [];
+      for (let i = 0; i < n; i++) { const t = (i + 0.5) / n * 2 * Math.PI, u = Math.cos(t) * ry; out.push([x - Math.sin(a) * u, y + Math.cos(a) * u, Math.sin(t) * rz]); } return out; });
+    const tri = (a, b, c) => V.push(...a, ...b, ...c);
+    for (let k = 0; k < R.length - 1; k++) for (let i = 0; i < n; i++) { const j = (i + 1) % n; tri(R[k][i], R[k][j], R[k + 1][j]); tri(R[k][i], R[k + 1][j], R[k + 1][i]); }
+    if (caps) for (const [r, q, f] of [[R[0], st[0], 1], [R[R.length - 1], st[st.length - 1], 0]]) for (let i = 0; i < n; i++) { const c = [q[0], q[1], 0], j = (i + 1) % n; if (f) tri(c, r[j], r[i]); else tri(c, r[i], r[j]); }
+    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(V, 3)); g.computeVertexNormals(); return g;
+  }
+  const H_TRUNK = [[-0.88, 1.2, 0.1, 0.09, 0], [-0.82, 1.2, 0.22, 0.2, 0], [-0.62, 1.22, 0.3, 0.29, 0], [-0.35, 1.19, 0.29, 0.3, 0], [0, 1.16, 0.29, 0.315, 0], [0.3, 1.17, 0.31, 0.29, 0], [0.52, 1.2, 0.32, 0.25, 0], [0.7, 1.2, 0.26, 0.2, 0], [0.82, 1.18, 0.14, 0.12, 0]];
+  // hDrape: a cloth on the trunk from x0 to x1, down each side to the angle t1 (radians from the top of the back), off metres
+  // above the coat; past the widest point it hangs straight; back = how far its lower rear corner runs back
+  function hDrape(x0, x1, t1, off, back = 0) {
+    const V = [], at = (x) => { let k = 0; while (k < H_TRUNK.length - 2 && x > H_TRUNK[k + 1][0]) k++; const A = H_TRUNK[k], B = H_TRUNK[k + 1], u = (x - A[0]) / (B[0] - A[0]); return [1, 2, 3].map(i => A[i] + (B[i] - A[i]) * u); };
+    const pt = (u, v) => { const t = v * t1, x = x0 - back * Math.abs(v) ** 2 + (x1 - x0 + back * Math.abs(v) ** 2) * u, [y, ry, rz] = at(x);
+      return [x, y + Math.cos(t) * (ry + off), Math.sign(v) * (Math.abs(t) > Math.PI / 2 ? 1 : Math.abs(Math.sin(t))) * (rz + off)]; };
+    const NU = 4, NV = 10;
+    for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { const u0 = i / NU, u1 = (i + 1) / NU, v0 = j / NV * 2 - 1, v1 = (j + 1) / NV * 2 - 1, A = pt(u0, v0), B = pt(u1, v0), C = pt(u1, v1), D = pt(u0, v1);
+      V.push(...A, ...C, ...B, ...A, ...D, ...C); }
+    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(V, 3)); g.computeVertexNormals(); return g;
+  }
+  function hStrap(A, B, w, c) {                                                                // a thin strap from A to B
+    const d = new T3.Vector3(B[0] - A[0], B[1] - A[1], B[2] - A[2]), g = box(d.length(), w, 0.012);
+    g.applyQuaternion(new T3.Quaternion().setFromUnitVectors(new T3.Vector3(1, 0, 0), d.clone().normalize()));
+    return piece(g, c, (A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2);
+  }
   function horseBodyGeo(c, mane, harness) {
-    const P = [];
-    P.push(piece(loft(8, [[-0.78, 0.4, 0.46], [-0.6, 0.52, 0.6], [-0.1, 0.56, 0.64], [0.4, 0.52, 0.66], [0.72, 0.42, 0.56]], 'both').rotateZ(-Math.PI / 2), c, 0, 1.17, 0));
-    P.push(piece(tbox(0.36, 0.78, 0.3, 0.75, 0.7), c, 0.88, 1.52, 0, 0, 0, -0.62));             // neck
-    P.push(piece(tbox(0.24, 0.56, 0.22, 0.62, 0.7), c, 1.33, 1.72, 0, 0, 0, -2.25));             // head, the muzzle down and forward
+    const P = [], LEA = '#1e1712';
+    P.push(piece(hTube(10, H_TRUNK), c));
+    P.push(piece(hTube(8, [[0.46, 1.24, 0.27, 0.2, 48], [0.68, 1.46, 0.22, 0.14, 50], [0.86, 1.69, 0.165, 0.1, 52], [1.0, 1.88, 0.135, 0.085, 46], [1.09, 1.96, 0.1, 0.075, 25]]), c));   // neck
+    P.push(piece(hTube(8, [[1.03, 1.98, 0.07, 0.06, -40], [1.1, 1.92, 0.13, 0.095, -48], [1.2, 1.8, 0.13, 0.1, -50], [1.33, 1.63, 0.085, 0.07, -52], [1.42, 1.51, 0.075, 0.062, -52], [1.46, 1.46, 0.05, 0.045, -52]]), c));   // head
+    P.push(piece(hTube(6, [[1.4, 1.53, 0.079, 0.066, -52], [1.445, 1.475, 0.072, 0.06, -52], [1.475, 1.44, 0.04, 0.038, -52]]), mane));   // muzzle
     for (const s of [-1, 1]) {
-      P.push(piece(prism(4, 0, 0.04, 0.13), c, 1.12, 2.06, s * 0.07));                         // ears
-      P.push(piece(flat(0.03, 0.03, s > 0 ? 'z' : '-z'), '#141210', 1.36, 1.86, s * 0.112));   // eyes
+      P.push(piece(prism(4, 0, 0.032, 0.14), c, 1.08, 2.08, s * 0.055, s * 0.12, 0, -0.12));   // ears
+      P.push(piece(box(0.035, 0.035, 0.02), '#141210', 1.2, 1.855, s * 0.092));                // eyes
     }
-    P.push(piece(box(0.1, 0.72, 0.08), mane, 0.74, 1.66, 0, 0, 0, -0.62));                     // mane
-    P.push(piece(tbox(0.16, 0.8, 0.14, 1.6, 1.6), mane, -0.88, 0.98, 0, 0, 0, Math.PI - 0.3));  // tail
-    P.push(piece(box(0.22, 0.04, 0.04), '#1a1512', 1.42, 1.62, 0, 0, 0, -0.6));                // bridle
+    P.push(piece(hTube(4, [[0.44, 1.49, 0.03, 0.03, 45], [0.57, 1.61, 0.075, 0.035, 50], [0.75, 1.8, 0.075, 0.035, 50], [0.91, 1.98, 0.07, 0.035, 45], [1.05, 2.05, 0.05, 0.035, 10], [1.17, 1.99, 0.03, 0.03, -45]]), mane));   // mane and forelock
+    P.push(piece(hTube(6, [[-0.8, 1.36, 0.045, 0.045, 190], [-0.93, 1.28, 0.06, 0.055, 230], [-1.02, 1.05, 0.09, 0.075, 260], [-1.03, 0.78, 0.095, 0.08, 270], [-1.0, 0.5, 0.03, 0.03, 275]]), mane));   // tail
+    for (const [st, w] of [[[1.32, 1.643, 0.093, 0.078], 0.03], [[1.13, 1.885, 0.139, 0.104], 0.025]]) P.push(piece(hTube(8, [[...st, -51], [st[0] + w * 0.63, st[1] - w * 0.78, st[2] - 0.002, st[3] - 0.002, -51]], false), LEA));   // noseband, headstall
+    for (const s of [-1, 1]) P.push(hStrap([1.15, 1.82, s * 0.108], [1.33, 1.6, s * 0.08], 0.022, LEA));                                   // cheek straps
     if (harness) {                                                                              // a draught horse (the wagon): collar, saddle pad, breeching
-      P.push(piece(new T3.TorusGeometry(0.34, 0.08, 5, 10), '#3a2a1c', 0.62, 1.42, 0, 0, Math.PI / 2, -0.62 + Math.PI / 2));
-      P.push(piece(box(0.36, 0.1, 0.62), '#2a1f16', -0.05, 1.47, 0));
-      for (const s of [-1, 1]) { P.push(piece(box(1.5, 0.06, 0.02), '#2a1f16', -0.1, 1.12, s * 0.34)); P.push(piece(box(0.05, 0.4, 0.02), '#2a1f16', -0.05, 1.27, s * 0.335)); }
+      P.push(piece(new T3.TorusGeometry(0.3, 0.07, 5, 12), '#3a2a1c', 0.6, 1.38, 0, 0, Math.PI / 2, 0).rotateZ(0));
+      P.push(piece(hDrape(-0.2, 0.1, 1.2, 0.025), '#2a1f16'));
+      for (const s of [-1, 1]) P.push(piece(box(1.5, 0.06, 0.02), '#2a1f16', -0.1, 1.12, s * 0.335));
       return merge(P);
     }
-    // The saddle: shabraque on each side (red, yellow border), black sheepskin on the seat, rolled cloak at the back.
+    // The saddle: the shabraque (red, yellow border), the black sheepskin on the seat, the girth, the rolled cloak, the reins.
+    P.push(piece(hDrape(-0.56, 0.3, 2.25, 0.014, 0.16), '#d8b43a'), piece(hDrape(-0.51, 0.25, 2.08, 0.024, 0.14), '#b8242b'));
+    P.push(piece(hDrape(-0.28, 0.27, 1.15, 0.05), '#1b1a18'));
+    P.push(piece(prism(8, 0.075, 0.075, 0.54), '#d9d6cc', -0.36, 1.57, 0, Math.PI / 2, 0, 0));
     for (const s of [-1, 1]) {
-      P.push(piece(box(0.82, 0.5, 0.02), '#d8b43a', -0.12, 1.2, s * 0.37));
-      P.push(piece(box(0.74, 0.43, 0.02), '#c2262d', -0.12, 1.215, s * 0.38));
+      P.push(piece(box(0.03, 0.155, 0.156), LEA, -0.36, 1.57, s * 0.16));
+      P.push(hStrap([1.38, 1.55, s * 0.075], [0.78, 1.7, s * 0.135], 0.02, LEA), hStrap([0.78, 1.7, s * 0.135], [0.3, 1.8, -0.06 + s * 0.03], 0.02, LEA));   // reins to the left hand
     }
-    P.push(piece(box(0.6, 0.07, 0.56), '#1b1a18', 0.02, 1.47, 0));
-    P.push(piece(prism(6, 0.075, 0.075, 0.5), '#d9d6cc', -0.38, 1.5, 0, Math.PI / 2, 0, 0));
     return merge(P);
   }
-  const hUpper = (c) => merge([piece(loft(6, [[0, 0.16, 0.2], [-0.25, 0.12, 0.15], [-0.48, 0.09, 0.1]]), c)]);
-  const hLower = (c) => merge([piece(loft(6, [[0, 0.09, 0.1], [-0.42, 0.07, 0.08]]), c), piece(box(0.11, 0.08, 0.1), '#1c1a18', 0.01, -0.46, 0)]);
-  const HORSES = [['#8a5530', '#5a3a22'], ['#9a9c9e', '#5e6062']].map(([c, mn]) => ({ body: inst(horseBodyGeo(c, mn), 60), up: inst(hUpper(c), 240), lo: inst(hLower(c), 240) }));
+  const HOOF = '#1c1a18';
+  const hUpper = (c, front) => merge([piece(front ? loft(8, [[0.16, 0.12, 0.2], [0.02, 0.18, 0.26], [-0.28, 0.125, 0.16], [-0.44, 0.1, 0.12], [-0.54, 0.09, 0.105]], 'both')
+    : loft(8, [[0.2, 0.14, 0.32], [0.02, 0.23, 0.42, 0.02], [-0.22, 0.16, 0.25, -0.02], [-0.42, 0.105, 0.145, -0.07], [-0.54, 0.09, 0.12, -0.085]], 'both'), c)]);
+  const hLower = (c, front) => { const d = front ? 0 : 0.03, x = front ? 0 : 0.01;                              // the cannon, the fetlock, the pastern and the hoof
+    return merge([piece(loft(8, [[0.05, 0.085, 0.1], [-0.03, 0.098, 0.118], [-0.12, 0.072, 0.084], [-0.32 - d, 0.066, 0.078], [-0.4 - d, 0.086, 0.1, x], [-0.48 - d, 0.074, 0.085, x + 0.03]], 'top'), c),
+      piece(loft(8, [[-0.46 - d, 0.1, 0.11, x + 0.03], [-0.55 - d, 0.13, 0.155, x + 0.05]], 'both'), HOOF)]); };
+  const H_KNEE = (front) => front ? 0 : -0.08;                                                  // the lower leg's joint, forward of the upper's (the hock lies behind)
+  const HORSES = [['#7d4a2a', '#3c2618', '#4a2e1c'], ['#a3a29c', '#5e6062', '#7c7c79']].map(([c, mn, lg]) => ({ body: inst(horseBodyGeo(c, mn), 60),   // [front, hind] legs
+    up: [1, 0].map(f => inst(hUpper(c, f), 120)), lo: [1, 0].map(f => inst(hLower(lg, f), 120)) }));
   const HLEGS_W = [[0.52, 1.05, 0.16, 0], [0.52, 1.05, -0.16, Math.PI], [-0.55, 1.08, 0.16, Math.PI * 1.5], [-0.55, 1.08, -0.16, Math.PI * 0.5]];   // a four-beat walk
   // ---------- 4c. The ammunition wagon of campaign 1 level 3 (owner 2026-12-02) ----------
   // The web draws it as a box on the map; here it is a four-wheeled wagon with a canvas tilt, drawn by one horse in
@@ -1921,7 +1961,7 @@
     // the horse in the shafts
     const H = new T3.Group(); H.position.set(3.75, 0, 0); G.add(H);
     const hb = new T3.Mesh(horseBodyGeo('#6e4428', '#3a2616', true), MAT); hb.castShadow = true; H.add(hb);
-    const hl = HLEGS_W.map(([x, y, z]) => { const up = new T3.Mesh(hUpper('#6e4428'), MAT), lo = new T3.Mesh(hLower('#6e4428'), MAT); up.position.set(x, y, z); lo.position.set(0, -0.5, 0); up.add(lo); up.castShadow = lo.castShadow = true; H.add(up); return [up, lo]; });
+    const hl = HLEGS_W.map(([x, y, z]) => { const up = new T3.Mesh(hUpper('#6e4428', x > 0), MAT), lo = new T3.Mesh(hLower('#4a2e1c', x > 0), MAT); up.position.set(x, y, z); lo.position.set(H_KNEE(x > 0), -0.5, 0); up.add(lo); up.castShadow = lo.castShadow = true; H.add(up); return [up, lo]; });
     // the lantern under the front of the tilt
     const lan = new T3.Mesh(merge([piece(box(0.16, 0.22, 0.16), '#2a2624', 0, 0, 0), piece(box(0.13, 0.16, 0.17), '#ffd27a', 0, 0, 0), piece(prism(4, 0.0, 0.12, 0.1), '#2a2624', 0, 0.16, 0)]), new T3.MeshBasicMaterial({ vertexColors: true }));
     lan.position.set(1.55, 1.55, 0.5); G.add(lan);
@@ -1953,8 +1993,8 @@
     put(c.driver || 'ln', WAGON.driver, dxp, dyp, WAGON.h, null, 0, 1, null);
   }
   const HLEGS = [[0.52, 1.05, 0.16, 0], [0.52, 1.05, -0.16, Math.PI], [-0.55, 1.08, 0.16, Math.PI], [-0.55, 1.08, -0.16, 0]];   // x, y, z of the joint, trot phase
-  const HCOUNT = HORSES.map(() => ({ b: 0, l: 0 }));
-  const _rb = new T3.Matrix4();
+  const HCOUNT = HORSES.map(() => ({ b: 0 }));
+  const _rb = new T3.Matrix4(), SEAT = 0.86;                                   // SEAT: how far a modelled rider's feet-origin stands above the horse's
   function putCav(set, idx, m, x, y, h, a, fall) {
     const k = (MEM.get(m) || a).seed < 0.5 ? 0 : 1, H = HORSES[k], C = HCOUNT[k];
     if (C.b >= 60) return;
@@ -1966,13 +2006,19 @@
     for (const [lx, ly, lz, ph] of HLEGS) {
       const sn = Math.sin(p + ph), c = Math.cos(p + ph), fold = c > 0 ? 1.1 * mv * c * c : 0.05 * mv, front = lx > 0;
       _m4.compose(_v.set(lx, ly - bob, lz), _q2.setFromEuler(_e.set(0, 0, A * sn * (front ? 1 : 0.8))), _s);
-      _m5.multiplyMatrices(_base, _m4); H.up.setMatrixAt(C.l, _m5);
-      _m6.makeRotationZ(front ? -fold : fold * 0.8).setPosition(0, -0.5, 0);
-      H.lo.setMatrixAt(C.l++, _m7.multiplyMatrices(_m5, _m6));
+      _m5.multiplyMatrices(_base, _m4); const f = front ? 0 : 1, n = (C.b - 1) * 2 + (lz > 0 ? 0 : 1); H.up[f].setMatrixAt(n, _m5);
+      _m6.makeRotationZ(front ? -fold : fold * 0.8).setPosition(H_KNEE(front), -0.5, 0);
+      H.lo[f].setMatrixAt(n, _m7.multiplyMatrices(_m5, _m6));
     }
     if (fall < 1 && idx.blob && idx.blob.n < MAXMEN * 3) BLOBS.setMatrixAt(idx.blob.n++, _m4.compose(_v.set(x, gy + 0.03, y), _q.identity(), _s.set(2.4, 1, 1.5)));
     _s.set(1, 1, 1);
-    // The rider: seated, his hips over the saddle, thighs forward and apart round the horse, shins down.
+    // The modelled rider (22 December 2026): the clip ride of his model (crowd.js), its hips on the saddle; standing upright only
+    if (!(fall > 0) && set === MEN.cv && skOn('cv')) { const hh = skHead(h), yy = gy + bob + SEAT; skLayer('cv', x, y).put(x, yy, y, hh, 'ride', 0, SKIN_K, true); SKIN.tool.cv.sabre.put(x, yy, y, hh, 'ride', 0, SKIN_K, true); return; }
+    if (!(fall > 0) && set === MEN.of && SKIN.of && skOn('of')) {
+      const O = SKIN.of, hh = skHead(h), yy = gy + bob + SEAT, d = Math.hypot(cam3.position.x - x, cam3.position.z - y);
+      O.set[d < SKIN_LOD[0] ? 0 : d < SKIN_LOD[1] ? 1 : O.set.length - 1].put(x, yy, y, hh, 'ride', 0, SKIN_K, true); O.sab.put(x, yy, y, hh, 'ride', 0, SKIN_K, true); return;
+    }
+    // The rider's old figure: seated, his hips over the saddle, thighs forward and apart round the horse, shins down.
     _rb.multiplyMatrices(_base, _m4.makeTranslation(-0.02, 0.7, 0));
     set.body.setMatrixAt(idx.b++, _rb);
     for (const s of [-1, 1]) {
@@ -3554,7 +3600,7 @@
     for (const k of Object.keys(MEN)) idx[k] = Object.assign({ b: 0, l: 0, a: 0 }, shared);
     const put = (k, m, x, y, h, pose, fall, ld, extra, g) => { const I = idx[k]; if (I.b >= MAXMEN) return; if (!fall) [x, y] = stepRound(m, x, y);
       if (!fall && civOn(k)) { civPut(k, m, x, y, h, anim(m, x, y, g), extra, shared.blob); return; }
-      const w = skWear(k, extra);
+      const w = k;
       if (!fall && skOn(w, extra)) { skPut(w, m, x, y, h, anim(m, x, y, g), pose, ld ?? 1, extra, shared.blob); return; }
       putMan(MEN[k], I, x, y, h, anim(m, x, y, g), pose, fall || 0, ld ?? 1, extra); };
     skBegin();
@@ -3604,7 +3650,7 @@
       put(enemyUni(e), m, m.x, m.y, m.fl ? Math.atan2(m.fl.vy, m.fl.vx) : (m.h ?? e.h), crew ? null : m.fl ? POSE.portez : aiPose(e), 0, aiLd(e), null, m.fl ? null : cadence(e));
     }
     for (const r of (level && level.riders) || []) if (r.on) { const k = r.uni || 'of'; putCav(MEN[k], idx[k], r, r.x, r.y, r.h, anim(r, r.x, r.y), 0); }   // a rider a level puts on the road (the interludes' messenger)
-    for (const k in HORSES) { const H = HORSES[k], C = HCOUNT[k]; H.body.count = C.b; H.up.count = H.lo.count = C.l; H.body.instanceMatrix.needsUpdate = H.up.instanceMatrix.needsUpdate = H.lo.instanceMatrix.needsUpdate = true; C.b = C.l = 0; }
+    for (const k in HORSES) { const H = HORSES[k], C = HCOUNT[k]; H.body.count = C.b; H.body.instanceMatrix.needsUpdate = true; for (const L of [...H.up, ...H.lo]) { L.count = C.b * 2; L.instanceMatrix.needsUpdate = true; } C.b = 0; }
     let gi = 0;                                                                                 // the guns, and the crew the web draws with a gun that has no crew unit
     for (const g of GUNS) {
       if (gi >= 16) break;

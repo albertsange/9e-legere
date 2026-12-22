@@ -31,6 +31,10 @@ export async function loadCrowd(T, url, extra) {
     if (mc && ap) { const low = t => /(Hips|Leg|Foot|Toe)[^.]*\./.test(t.name);
       const held = ap.tracks.filter(t => !low(t)).map(t => { const n = t.getValueSize(); return new t.constructor(t.name, [0], t.values.slice(t.values.length - n)); });
       gltf.animations.push(new T.AnimationClip('apprete_walk', mc.duration, mc.tracks.filter(low).concat(held))); } }
+  // In the saddle (22 December 2026): the riders' one position, made from the sergeant's carriage (the officer: his garde), so
+  // the sabre stays in the closed right hand; the thighs over the horse, the shins down its sides, the left hand at the reins.
+  { const A = Object.fromEntries(gltf.animations.map(c => [c.name, c])), base = A.sergent || (skel.bones.some(b => b.name === 'Sabre') && A.garde);
+    if (base) gltf.animations.push(rideClip(T, gltf.scene, mixer, bones, base)); }
   const clips = {}; let rows = 0;
   for (const c of gltf.animations) { const n = Math.max(1, Math.round(c.duration * BAKE_FPS) + 1); clips[c.name] = { start: rows, frames: n, dur: c.duration, clip: c }; rows += n; }
   // texture: W = 4 * NB texels wide, rows wrapped into bands so the height stays under 4096
@@ -58,6 +62,24 @@ export async function loadCrowd(T, url, extra) {
   const bind = skinned[0].bindMatrix.clone();
   const boneInverses = skel.boneInverses.map(m => m.clone());
   return { clips, tex, data, NB, H, W, W0, rows, boneIndex, boneInverses, lods: skinned.map(s => s.geometry), material: skinned[0].material, bind, BAKE_FPS };
+}
+
+// The man faces +Z, his left is +X; each limb's bone is turned the short way until it points along its direction.
+const RIDE = [['LeftUpLeg', 'LeftLeg', [0.70, -0.30, 0.65]], ['LeftLeg', 'LeftFoot', [0.34, -0.93, -0.12]], ['LeftFoot', 'LeftToeBase', [0.22, -0.30, 0.93]],
+  ['RightUpLeg', 'RightLeg', [-0.70, -0.30, 0.65]], ['RightLeg', 'RightFoot', [-0.34, -0.93, -0.12]], ['RightFoot', 'RightToeBase', [-0.22, -0.30, 0.93]],
+  ['LeftArm', 'LeftForeArm', [0.30, -0.90, 0.32]], ['LeftForeArm', 'LeftHand', [-0.42, 0.02, 0.91]]];
+function rideClip(T, root, mixer, bones, base) {
+  const act = mixer.clipAction(base); act.play(); mixer.setTime(0);
+  const B = Object.fromEntries(bones.map(b => [b.name.replace('mixamorig', ''), b])), a = new T.Vector3(), c = new T.Vector3(), q = new T.Quaternion(), w = new T.Quaternion(), pw = new T.Quaternion();
+  const held = bones.map(b => [b.position.clone(), b.quaternion.clone(), b.scale.clone()]);
+  act.stop(); mixer.uncacheClip(base); bones.forEach((b, i) => { b.position.copy(held[i][0]); b.quaternion.copy(held[i][1]); b.scale.copy(held[i][2]); });
+  for (const [n, to, d] of RIDE) {
+    root.updateMatrixWorld(true); B[n].getWorldPosition(a); B[to].getWorldPosition(c); c.sub(a).normalize();
+    q.setFromUnitVectors(c, a.set(...d).normalize()); B[n].getWorldQuaternion(w); B[n].parent.getWorldQuaternion(pw);
+    B[n].quaternion.copy(pw.invert().multiply(q.multiply(w)));
+  }
+  const tr = []; for (const b of bones) tr.push(new T.QuaternionKeyframeTrack(b.name + '.quaternion', [0], b.quaternion.toArray()), new T.VectorKeyframeTrack(b.name + '.position', [0], b.position.toArray()), new T.VectorKeyframeTrack(b.name + '.scale', [0], b.scale.toArray()));
+  return new T.AnimationClip('ride', 0, tr);
 }
 
 // The skinning matrix of one bone in a clip at time t (armature space, as the shader reads it), for the game's own
