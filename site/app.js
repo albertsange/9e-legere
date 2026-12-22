@@ -346,7 +346,7 @@
       mi('depot', 'depot', '▦', L((S.site.depot || {}).title) || t('depot')) +
       (dpCanEdit() ? mi('depot-tauler', 'depot-tauler', '·', t('dp_mine') + (dpPendingN() ? ' (' + dpPendingN() + ')' : '')) : '') +
       (isMember() ? mi('depot-comandes', 'depot-comandes', '·', t('dp_my_orders')) : '') +
-      (isMember() ? mi('simulator', 'simulator', '▶', L((S.site.simulator || {}).title) || t('sim_title')) : '') + '</ol>' +
+      mi('simulator', 'simulator', '▶', L((S.site.simulator || {}).title) || t('sim_title')) + '</ol>' +
       '<p>' + esc(t('enc')) + ' · ' + esc(t('index')) + '</p><ol class="menu-items">' + S.children[''].map(nav).join('') + '</ol>' +
       '<ol class="extra">' + mi('regulacions', 'regulacions', '§', L((S.site.regs || {}).title) || t('regs_page')) +
       mi('decisions', 'decisions', '·', L((S.site.decisions || {}).title) || t('decisions')) +
@@ -518,7 +518,7 @@
     else if (id === 'decisions' || id === 'fonts') html = blockView(id);
     else if (id === 'regulacions') html = regsAllView();
     else if (isDepotRoute(id)) html = depotView(id);
-    else if (id === 'simulator' && isMember()) html = simulatorView();
+    else if (id === 'simulator') html = simulatorView();
     else if (id === 'registre') { html = homeView(); setTimeout(function () { history.replaceState(null, '', location.pathname); openRegister(); }, 0); }
     else if (id === 'compte') html = accountView();
     else if (id === 'gestio') html = adminView();
@@ -636,7 +636,7 @@
       { k: 'enc', href: '#enciclopedia', title: t('enc_full'), desc: t('hub_enc_d'), open: t('hub_enc_go'), stat: t('hub_enc_stat').replace('{n}', nItems).replace('{s}', secs.length) },
       { k: 'sq', href: '#esquadra', members: 1, title: t('sq_my'), desc: t('hub_sq_d'), open: t('hub_sq_go'), stat: mine ? t('hub_sq_stat').replace('{s}', mine) : '' },
       { k: 'dp', href: '#depot', title: plain(L(dp.title)) || t('depot'), desc: t('hub_dp_d'), open: t('hub_dp_go'), stat: nProd ? t('hub_dp_stat').replace('{n}', nProd).replace('{d}', nDep) : '' },
-      { k: 'sim', href: '#simulator', members: 1, title: plain(L((S.site.simulator || {}).title)) || t('sim_title'), desc: t('hub_sim_d'), open: t('hub_sim_go') }
+      { k: 'sim', href: '#simulator', title: plain(L((S.site.simulator || {}).title)) || t('sim_title'), desc: t('hub_sim_d'), open: t('hub_sim_go') }
     ];
     function mod(o) {
       var locked = o.members && !isMember();
