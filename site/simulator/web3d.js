@@ -609,6 +609,16 @@
       }
     });
   }
+  // Where a fog level's veil is open: round the company in play; during the level's opening cinematic (context.js) round
+  // the point its camera looks at, and wide enough for the shot, or two of the three shots are a blank screen (owner,
+  // 22 December 2026). The men out of the opening are not drawn. The rules (level.fogR) do not change.
+  function fogAt() {
+    if (!level || !level.fogR) return null;
+    const X = window.V3D_CTX, q = X && X.on && X.cam;
+    if (q) return { x: q.ax, y: q.az, r: Math.max(80, 1.1 * Math.hypot(q.ax - q.px, q.az - q.pz)) };
+    if (!co.members.length) return null;
+    const c = unitCentre(); return { x: c.x, y: c.y, r: level.fogR };
+  }
   const FOGP = { on: false, r: 24, c: new T3.Vector2() }, _one = new T3.Color(1, 1, 1);
   function applyLight() {
     const L = ATM || LIGHTS[gfx.light] || LIGHTS.gold;
@@ -3591,7 +3601,11 @@
       } finally { WSTAT--; }
     }
     if (world.tiles && !LES) chimneyTick(now);
-    if (FOGP.on && co.members.length) { const c = unitCentre(); FOGP.c.set(c.x, c.y); }
+    {                                                                   // a night level's opening cinematic is lit brighter than its play (owner, 22 December 2026)
+      const X = window.V3D_CTX;
+      R3.toneMappingExposure = (ATM || LIGHTS[gfx.light] || LIGHTS.gold).exp * (level && level.night && X && X.on && X.cam ? 2.2 : 1);
+    }
+    if (FOGP.on) { const F = fogAt(); if (F) { FOGP.c.set(F.x, F.y); FOGP.r = F.r; } }
     rainTick();
     ghostTrees();
     treeLodTick(now);
@@ -3635,7 +3649,7 @@
         put('ln', m, m.x, m.y, LC.h || 0, r === 0 && fire ? POSE.joue : POSE.portez, 0, 1, null, g);
       }
     }
-    const fogR = level.fogR, fc = fogR && co.members.length ? unitCentre() : null;   // in fog the web draws only the enemies near the unit (drawEnemies)
+    const fc = fogAt(), fogR = fc && fc.r;   // in fog the web draws only the enemies near the unit (drawEnemies)
     const crewGun = new Map(); for (const g of GUNS) if (g.crewUnit) crewGun.set(g.crewUnit, g);
     const gunnerUni = (g) => /angl/i.test(g.name || '') ? 'ba' : 'ga';                          // owner 2026-12-01: Austrian and British gunners
     // the Hanoverians of Hondschoote (the pickets, the counter-attacking battalions) wear the British red, as the game's own

@@ -83,17 +83,66 @@
     const z = level && level.zone; if (z) return { x: (z.x0 + z.x1) / 2, y: (z.y0 + z.y1) / 2 };
     return { x: level.w / 2, y: level.h / 2 };
   }
+  // The low pass must not go through a house (owner, 22 December 2026: at Wervicq one hid the whole picture). Before
+  // the cinematic starts, the pass is tried as drawn, then turned about the enemy, mirrored and drawn closer, and the
+  // one least changed whose camera stays out of the walls and sees the enemy all the way is kept.
+  const PASS = { r0: Math.hypot(18, 12), a0: Math.atan2(12, 18), r1: Math.hypot(13, 6), a1: Math.atan2(6, 13) };
+  const passAt = (f, base, p, k) => {
+    const r = lerp(PASS.r0, PASS.r1, k) * p.s, a = base + p.d + p.m * lerp(PASS.a0, PASS.a1, k);
+    return { x: f.x + Math.cos(a) * r, y: f.y + Math.sin(a) * r };
+  };
+  function cuts(p, q, b, m) {                        // the segment p-q crosses the box b widened by m
+    let t0 = 0, t1 = 1;
+    for (const [o, d, lo, hi] of [[p.x, q.x - p.x, b.x0 - m, b.x1 + m], [p.y, q.y - p.y, b.y0 - m, b.y1 + m]]) {
+      if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) return false; continue; }
+      const a = (lo - o) / d, c = (hi - o) / d;
+      t0 = Math.max(t0, Math.min(a, c)); t1 = Math.min(t1, Math.max(a, c));
+      if (t0 > t1) return false;
+    }
+    return true;
+  }
+  function houses() {                                // the map's buildings: a level need not declare its walls (level 3)
+    const out = [];
+    for (const it of (level.scene && level.scene.items) || []) {
+      const b = it._k === 'building' && it._a && it._a[0]; if (!b || b.kind === 'tent') continue;
+      if (b.poly) { const xs = b.poly.map(p => p[0]), ys = b.poly.map(p => p[1]); out.push({ x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }); continue; }
+      const w = (b.w || 8) / 2, h = (b.h || 5) / 2, c = Math.abs(Math.cos(b.rot || 0)), n = Math.abs(Math.sin(b.rot || 0)), X = w * c + h * n, Y = w * n + h * c;
+      out.push({ x0: b.x - X, x1: b.x + X, y0: b.y - Y, y1: b.y + Y });
+    }
+    return out;
+  }
+  function choosePass(f, base) {
+    const W = (level.walls || []).concat(houses()), T = (level.cover || []).filter(t => !t.hedge).concat(((level.scene && level.scene.items) || []).filter(i => i._k === 'tree' && i._a).map(i => ({ x: i._a[0], y: i._a[1] }))), e = (typeof ENEMY !== 'undefined' ? ENEMY : []).find(u => u.men && u.men.some(m => m.alive));
+    const men = e ? e.men.filter(m => m.alive) : [], see = men.length ? [f, men[0], men[men.length - 1]] : [f];
+    let best = null, bc = Infinity;
+    for (const s of [1, 0.8, 0.62]) for (const m of [1, -1]) for (let i = -11; i <= 12; i++) {
+      const p = { s, m, d: i * Math.PI / 12 };
+      let c = Math.abs(p.d) + (m < 0 ? 0.1 : 0) + (1 - s) * 1.5;
+      for (let j = 0; j <= 6 && c < bc; j++) {
+        const o = passAt(f, base, p, j / 6);
+        if (W.some(b => cuts(o, o, b, 2))) c += 40;                                   // in a house, or under its eaves
+        for (const q of see) {
+          if (W.some(b => cuts(o, q, b, 0.4))) c += 10;                               // a house between
+          if (T.some(t => cuts(o, q, { x0: t.x, x1: t.x, y0: t.y, y1: t.y }, 1.5))) c += 3;   // a tree
+        }
+        if (T.some(t => Math.hypot(t.x - o.x, t.y - o.y) < 4)) c += 3;                 // in a tree's crown
+      }
+      if (c < bc) { bc = c; best = p; }
+    }
+    return best;
+  }
   function aim() {
     const u = unitCentre(), f = C.foe, W = level.w, H = level.h, mc = { x: W / 2, y: H / 2 };
     const dl = Math.hypot(f.x - u.x, f.y - u.y), dir = dl > 1 ? { x: (f.x - u.x) / dl, y: (f.y - u.y) / dl } : { x: 1, y: 0 };
-    const side = { x: -dir.y, y: dir.x }, P = (o, a, b) => ({ x: o.x + dir.x * a + side.x * b, y: o.y + dir.y * a + side.y * b });
     const s = C.shot, k = ease(Math.min(1, C.t / C.len));
     let pos, h, at, ah, fov;
     if (s === 0) {                                   // the whole field from high up, turning slowly
       const R = Math.max(40, 0.55 * Math.max(W, H)), a = Math.atan2(-dir.y, -dir.x) + lerp(-0.5, -0.1, k);
       pos = { x: mc.x + Math.cos(a) * R, y: mc.y + Math.sin(a) * R }; h = R * lerp(0.62, 0.5, k); at = mix(mc, u, 0.25); ah = 0; fov = 46;
     } else if (s === 1) {                            // a low pass towards the enemy
-      pos = P(f, lerp(18, 13, k), lerp(12, 6, k)); h = lerp(6, 3.5, k); at = f; ah = 1.2; fov = 40;
+      const base = Math.atan2(dir.y, dir.x);
+      C.pass = C.pass || choosePass(f, base);
+      pos = passAt(f, base, C.pass, k); h = lerp(6, 3.5, k); at = f; ah = 1.2; fov = 40;
     } else {                                         // behind our men, over their shoulders, looking the way they face
       const m0 = co.members[0], hd = m0 ? m0.h : Math.atan2(dir.y, dir.x), fx = Math.cos(hd), fy = Math.sin(hd), d = lerp(15, 9, k), o = lerp(4, 2, k);
       pos = { x: u.x - fx * d - fy * o, y: u.y - fy * d + fx * o }; h = lerp(5, 2.6, k); at = { x: u.x + fx * 18, y: u.y + fy * 18 }; ah = 1.2; fov = 42;
@@ -129,7 +178,7 @@
     const st0 = level.tutorial && level.tutorial.steps && level.tutorial.steps[0];
     el.querySelector('.head small').textContent = tr(st0 && st0.tag ? st0.tag : '');
     el.querySelector('.head b').textContent = tr(st0 && st0.title ? st0.title : '');
-    Object.assign(C, { on: true, id, lastId: id, t: 0, shot: 0, len: SHOT, hold: 0, said: false, last: performance.now(), foe: foe() });
+    Object.assign(C, { on: true, id, lastId: id, t: 0, shot: 0, len: SHOT, hold: 0, said: false, last: performance.now(), foe: foe(), pass: null });
     capEl.textContent = ''; capEl.style.opacity = 0; fadeEl.style.opacity = 1; dots.forEach(d => d.classList.remove('on'));
     voices(id);
     aim(); document.body.classList.add('ctx');
