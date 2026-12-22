@@ -39,7 +39,7 @@
       ['Les ordres del capità', 'El capità Le Jay dona l\'ordre del dia: l\'estrella vermella ★ de la brúixola i del minimapa porta al lloc de la lliçó. Quan hi arribis, fes Halte (Espai).'],
       ['Moure la columna', 'W marxa, A i D giren la columna, Espai fa Halte. També pots clicar un lloc o una estrella i la companyia hi anirà sola.'],
       ['Les portes', 'Les portes de la plaça són estretes: la companyia hi passa amb les files serrades, i fora les torna a obrir si les duies obertes.'],
-      ['Les lliçons', 'Hi ha deu lliçons, cadascuna en un lloc diferent del dipòsit. L\'estrella vermella et porta a la següent. Una lliçó superada es pot tornar a fer.']
+      ['Les lliçons', 'Hi ha sis lliçons, cadascuna en un lloc diferent del dipòsit. L\'estrella vermella et porta a la següent. Una lliçó superada es pot tornar a fer.']
     ]
   };
   let kind = 'mon1';

@@ -5,8 +5,8 @@
 // - Orders: a courier brings the order of the day (the next mission of chapter I that is not yet won); the compass,
 //   the minimap and the map point to its place. At the place, Halte before the guard and the mission opens (the level,
 //   with its context cinematic). A place whose mission is not yet due tells you so; a won mission may be played again.
-//   After a level, «Tornar al món obert» brings the company back: after a victory, to the start of the next walk, months
-//   later, with the next order; otherwise to the place it left.
+//   After a level, «Tornar al món obert» brings the company back: always to the place it left; after
+//   a victory weeks have passed in camp there, and the next order gives the road (owner, 22 December 2026: no teleport).
 // - Time: a clock (an hour every 90 s, three times faster at the quick march), the light of the hour, and camp at night.
 // - The company's state: fatigue, morale, bread, shoes, flints and pay (sous). They tell a little in the missions
 //   (owner): fatigue and worn shoes lower the men's energy at the start, high or low morale steadies or loosens the ranks.
@@ -241,16 +241,17 @@
     const id = active();
     if (!id) { openCard('<small class="k">' + tr('Fi del capítol I') + '</small><h3>' + tr('La campanya del 1794 continua') + '</h3><p>' + tr('El 9e ha passat el Sambre. El capítol II encara no és a punt. Mentrestant, pots recórrer el país com vulguis.') + '</p><div class="row"><button class="btn-main" data-a="close">' + tr('Continuar') + '</button></div>', false, then); return; }
     const m = meta(id), [sig, txt] = ORDERS[id] || ['', ''];
-    W.seenOrder = id; save();
+    W.seenOrder = id; const stay = W.stay; W.stay = 0; save();
     // (owner, 19 December 2026: «acceptes una missió d'una altra persona que et parla i no entens què passa») The order
     // comes to the company through Captain Le Jay, the one voice of the orders since the depot: his portrait, his words
     // round the order (the signer's own text quoted, signed below), and a plain box of what to do now.
     const sp = '<img src="' + ((typeof AV === 'object' && AV.lejay) || 'img/av/lp/lejay.webp') + '" alt="" style="float:right;width:96px;height:96px;border-radius:50%;object-fit:cover;object-position:50% 25%;margin:0 0 8px 14px;border:2px solid var(--ge,#c9a45a)">';
     openCard('<small class="k">' + tr('Ordre del dia') + ' · ' + tr(m.d) + '</small><h3>' + tr(m.t) + '</h3>' + sp +
-      '<p><b>' + tr('Capità Le Jay') + ':</b> ' + tr('«Ha arribat l\'ordre del batalló. Escolteu bé:»') + '</p>' +
+      '<p><b>' + tr('Capità Le Jay') + ':</b> ' + tr(stay ? '«Hem acampat aquí mateix, chasseur, fins que ha arribat l\'ordre nova. Escolteu bé:»' : '«Ha arribat l\'ordre del batalló. Escolteu bé:»') + '</p>' +
       '<blockquote style="margin:6px 0 4px;padding:2px 0 2px 12px;border-left:2px solid var(--ge,#c9a45a);font-style:italic">' + tr(txt) + '</blockquote><p class="sig">' + tr(sig) + '</p>' +
       '<div class="eff"><b>' + tr('Què hem de fer') + '</b><br>' + tr('1. Marxar (W) fins a la guàrdia de {P}: l\'estrella vermella (★) de la brúixola i del mapa (M).').replace('{P}', tr(m.p)) +
-      '<br>' + tr('2. Davant de la guàrdia, fer Halte (Espai) i prémer E per començar la missió.') + '</div>' +
+      '<br>' + tr('2. Davant de la guàrdia, fer Halte (Espai) i prémer E per començar la missió.') +
+      (stay ? '<br>' + tr('Si el camí és llarg: al mapa (M), clica l\'ordre i tria «Anar-hi directament».') : '') + '</div>' +
       '<div class="row"><button class="btn-main" data-a="close">' + tr('A les ordres') + '</button></div>', true, then);
     SFX.chime && SFX.chime();
   }
@@ -674,14 +675,25 @@
     }, 1600);
   }
 
+  // ---------- one mark, one drawing (owner, 22 December 2026: «al minimapa les icones no es corresponen amb les del món
+  // real») ----------
+  // The badge of a mission place, a viewpoint or a story is chosen here and nowhere else: the 3D marks, the minimap, the
+  // map and its legend all draw the same kind of icons.js with the same options.
+  const postMark = (id, a) => id === a ? ['order'] : done(id) ? ['won'] : ['mission', { dim: true }];
+  const viewMark = v => [v.what === 'church' ? 'tower' : 'mill', W.views[v.id] ? undefined : { q: true }];
+
   // ---------- the map (M) ----------
   const MV = { x: 0, y: 0, s: 0.5, drag: null, hov: null }, HITS = []; let mapLive = 0;
   function mapOpen() {
     map.classList.add('show');                                   // owner, 21 Dec 2026: menus do not pause; the column keeps marching
     clearInterval(mapLive); mapLive = setInterval(() => { if (map.classList.contains('show')) { if (!MV.drag) mapDraw(); } else clearInterval(mapLive); }, 400);
-    const t = head(); MV.x = t[0]; MV.y = t[1]; const cv = map.querySelector('canvas'); MV.s = Math.min(cv.clientWidth / D().w, cv.clientHeight / D().h) * 1.6;
+    const t = head(), cv = map.querySelector('canvas'), P = D().posts.map(p => [p.x, p.y]).concat([[t[0], t[1]]]);
+    // the sheet opens on the whole campaign: the company and every mission place are in the frame (the legend's side kept free)
+    const X = P.map(p => p[0]), Y = P.map(p => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y);
+    MV.s = clamp(Math.min((cv.clientWidth - 420) / (x1 - x0 + 60), (cv.clientHeight - 200) / (y1 - y0 + 60)), 0.2, Math.min(cv.clientWidth / D().w, cv.clientHeight / D().h) * 1.6);
+    MV.x = (x0 + x1) / 2 + 100 / MV.s; MV.y = (y0 + y1) / 2;
     const lr = (k, t, o) => '<div class="row">' + PICTO.svg(k, 20, o) + tr(t) + '</div>';
-    map.querySelector('.lg').innerHTML = lr('order', 'les ordres') + lr('mission', 'missió per venir') + lr('won', 'missió guanyada') + (feat('views') ? lr('mill', 'mirador') + lr('mill', 'mirador per descobrir', { q: true }) : '') +
+    map.querySelector('.lg').innerHTML = lr('order', 'les ordres') + lr('mission', 'missió per venir', { dim: true }) + lr('won', 'missió guanyada') + (feat('views') ? '<div class="row">' + PICTO.svg('mill', 20) + PICTO.svg('tower', 20) + tr('mirador') + '</div>' + '<div class="row">' + PICTO.svg('mill', 20, { q: true }) + PICTO.svg('tower', 20, { q: true }) + tr('mirador per descobrir') + '</div>' : '') +
       lr('story', 'història d\'en Biberon') + (feat('letters') ? lr('letter', 'carta') : '') + (feat('cantiniere') ? lr('cantiniere', 'cantinera') : '') + live().map(P => { if (!P.legend) return ''; const L = P.legend(); return L.startsWith('<div') ? L : '<div class="row">' + L + '</div>'; }).join('') + lr('waypoint', 'la fita (clic dret: treure-la)') + lr('company', 'la companyia');
     mapDraw();
   }
@@ -715,12 +727,12 @@
     HITS.length = 0;
     const ico = (x, y, ch, col, sz = 18, txt, info) => {
       const kd = (window.PICTO && (PICTO.kindOf(ch) || (ch === '✓' ? 'won' : ch === '🔒' ? 'mission' : null))) || 'item', o = {};
-      if (ch === '?') o.q = true; if (ch === '✓') o.ok = false; if (info && info.dim) o.dim = true; if (info && info.ok) o.ok = true;
+      if (ch === '?') o.q = true; if (ch === '✓') o.ok = false; if (info && info.dim) o.dim = true; if (info && info.ok) o.ok = true; if (info && info.q) o.q = true;
       const hov = MV.hov && MV.hov.x === x && MV.hov.y === y, px = Math.max(26, sz * 1.65) * (hov ? 1.35 : 1);
       g.save(); g.translate(x, y); g.scale(1 / MV.s, 1 / MV.s);
       g.fillStyle = 'rgba(40,28,10,.28)'; g.beginPath(); g.ellipse(0, px * 0.46, px * 0.36, px * 0.12, 0, 0, 7); g.fill();
       if (window.PICTO) PICTO.draw(g, kd, 0, 0, px, o);
-      if (txt) { g.font = 'italic 700 13px Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = 'rgba(243,231,200,.95)'; g.strokeText(txt, 0, px * 0.5 + 10); g.fillStyle = '#3a2a10'; g.fillText(txt, 0, px * 0.5 + 10); }
+      if (txt) { const ty = info && info.up ? -px * 0.5 - 9 : px * 0.5 + 10; g.font = 'italic 700 13px Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = 'rgba(243,231,200,.95)'; g.strokeText(txt, 0, ty); g.fillStyle = '#3a2a10'; g.fillText(txt, 0, ty); }
       g.restore();
       HITS.push({ x, y, kind: kd, o, txt, info: info || {}, r: px * 0.55 });
     };
@@ -728,13 +740,14 @@
     for (const p of d.places) if (p.k === 'town' && seenAt(p.x, p.y)) { HITS.push({ x: p.x, y: p.y - 4, kind: 'town', o: {}, txt: tr(p.name), info: { d: tr('Una vila: botigues, una taverna, gent amb qui parlar.') }, r: 30 }); g.save(); g.translate(p.x, p.y); g.scale(1 / MV.s, 1 / MV.s); g.font = '700 15px Georgia,serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = 'rgba(243,231,200,.9)'; g.strokeText(tr(p.name).toUpperCase(), 0, -16); g.fillStyle = '#3a2a10'; g.fillText(tr(p.name).toUpperCase(), 0, -16); g.restore(); }
     for (const q of d.pois) if (seenAt(q.x, q.y)) ico(q.x, q.y, '◆', '', 14, '', { name: W.found[q.id] ? tr('Una història escoltada') : tr('Una història d\'en Biberon'), d: W.found[q.id] ? tr('Ja la vas escoltar. És a les Troballes (O).') : tr('Passa-hi a prop i en Biberon l\'explicarà.'), dim: !!W.found[q.id] });
     const T = things();
-    if (feat('views')) for (const v of T.views) ico(v.x, v.y, W.views[v.id] ? '👁' : '?', '', W.views[v.id] ? 17 : 15, '', { name: tr(v.name), d: W.views[v.id] ? tr('Mirador: ja hi has pujat. Des de dalt es veu tot el voltant.') : tr('Mirador per descobrir: puja-hi (E) i el mapa del voltant es dibuixarà.') });
+    if (feat('views')) for (const v of T.views) ico(v.x, v.y, viewMark(v)[0], '', W.views[v.id] ? 17 : 15, '', { q: !W.views[v.id], name: tr(v.name), d: W.views[v.id] ? tr('Mirador: ja hi has pujat. Des de dalt es veu tot el voltant.') : tr('Mirador per descobrir: puja-hi (E) i el mapa del voltant es dibuixarà.') });
     if (feat('cantiniere')) for (const s of T.shops) if (seenAt(s.x, s.y)) ico(s.x, s.y, '⛺', '', 15, '', { name: tr('La cantinera'), d: tr('Ven pa, aiguardent, tabac, sabates i pedres. Compra els botons de l\'enemic.') });
     if (feat('letters')) for (const L of T.letters) if (W.items[L.id]) ico(L.x, L.y, '✉', '', 13, '', { name: tr('Una carta trobada'), d: tr('És a les Troballes (O).') });
     for (const P of live()) if (P.map) P.map(ico, seenAt);
     const a = active();
-    for (const p of d.posts) { const m = meta(p.mission); ico(p.x, p.y, p.mission === a ? '★' : done(p.mission) ? '✓' : '⚔', '', p.mission === a ? 26 : 18, p.mission === a || done(p.mission) ? tr(m.p) : '',
-      { name: tr(m.p), d: (p.mission === a ? tr('L\'ordre del dia: cal anar-hi ara.') : done(p.mission) ? tr('Missió guanyada.') : tr('Missió per venir: encara no.')) + ' ' + tr('Missió') + ' ' + m.n + ' · ' + tr(m.t) }); }
+    for (const p of d.posts.slice().sort((p, q) => (p.mission === a) - (q.mission === a))) { const m = meta(p.mission); ico(p.x, p.y, postMark(p.mission, a)[0], '', p.mission === a ? 26 : 20, m.n + ' · ' + tr(m.p),
+      { up: d.posts.some(q => q !== p && q.y >= p.y && (q.y - p.y) * MV.s < 60 && Math.abs(q.x - p.x) * MV.s < 110),   // (the name goes above when another place stands just below)
+        dim: !!(postMark(p.mission, a)[1] || {}).dim, name: tr(m.p), d: (p.mission === a ? tr('L\'ordre del dia: cal anar-hi ara.') : done(p.mission) ? tr('Missió guanyada.') : tr('Missió per venir: encara no.')) + ' ' + tr('Missió') + ' ' + m.n + ' · ' + tr(m.t) }); }
     // the waypoint and the route to it, a dotted line along the roads
     if (WP.on && WP.R) {
       g.save(); g.setLineDash([7 / MV.s, 6 / MV.s]); g.lineCap = 'round'; g.lineJoin = 'round';
@@ -786,10 +799,10 @@
   function mapMenu(cx, cy, x, y, h) {
     tipEl.classList.remove('on');
     const t = head(), dd = Math.hypot(x - t[0], y - t[1]), seen = seenAt(x, y), name = h ? (h.info.name || h.txt || tr(PICTO.NAME[h.kind])) : seen ? tr('Aquest lloc') : tr('Terra per descobrir');
-    const R = route(t, [x, y]), L = routeLen(R), hrs = L / 1100 * 1.5;
+    const R = route(t, [x, y]), L = routeLen(R), hrs = L / 1100 * 1.5, ord = !!(h && h.kind === 'order');   // (the order's place: the courier shows the way, seen or not)
     menuEl.innerHTML = '<div class="mh">' + (window.PICTO ? PICTO.svg(h ? h.kind : 'waypoint', 30, h ? h.o : undefined) : '') + '<b>' + esc(name) + '</b></div>' +
       '<button type="button" data-mm="walk"' + (dd < 15 ? ' disabled' : '') + '>' + tr('Caminar-hi') + '<small>' + fmtD(L) + ' · ' + fmtH(hrs) + ' ' + tr('per la carretera') + '</small></button>' +
-      (!feat('travel') ? '' : '<button type="button" data-mm="go"' + (seen && dd > 120 ? '' : ' disabled') + '>' + tr('Anar-hi directament') + '<small>' + (seen ? (dd > 120 ? tr('passen') + ' ' + fmtH(hrs) + ', ' + tr('els homes es cansen') : tr('és massa a prop')) : tr('només als llocs que el 9e ja ha vist')) + '</small></button>') +
+      (!feat('travel') && !ord ? '' : '<button type="button" data-mm="go"' + ((seen || ord) && dd > 120 ? '' : ' disabled') + '>' + tr('Anar-hi directament') + '<small>' + (seen || ord ? (dd > 120 ? tr('passen') + ' ' + fmtH(hrs) + ', ' + tr('els homes es cansen') : tr('és massa a prop')) : tr('només als llocs que el 9e ja ha vist')) + '</small></button>') +
       (WP.on ? '<button type="button" data-mm="clear" class="lite">' + tr('Treure la fita') + '</button>' : '');
     const r = map.getBoundingClientRect(); menuEl.style.left = Math.min(cx + 8, r.right - 300) + 'px'; menuEl.style.top = Math.min(cy + 8, r.bottom - 220) + 'px';
     menuEl.classList.add('on');
@@ -875,10 +888,15 @@
     marks() {
       const out = [], d = D(), a = active(), T = things();
       for (const p of d.places) if (!p.quiet && p.k === 'town') out.push({ x: p.x, y: p.y, t: tr(p.name), k: 'town' });
-      for (const q of d.pois) if (!W.found[q.id]) out.push({ x: q.x, y: q.y, t: '', k: 'poi' });
-      for (const p of d.posts) out.push({ x: p.x, y: p.y, t: p.mission === a ? tr(meta(p.mission).p) : '', k: p.mission === a ? 'dest' : done(p.mission) ? 'done' : 'lock' });
-      if (feat('views')) for (const v of T.views) out.push({ x: v.x, y: v.y, t: '', k: W.views[v.id] ? 'view' : 'viewq' });
-      if (feat('cantiniere')) for (const s of T.shops) out.push({ x: s.x, y: s.y, t: '', k: 'shop' });
+      for (const q of d.pois) if (!W.found[q.id]) out.push({ x: q.x, y: q.y, t: '', k: 'poi', ico: 'story', px: 14 });
+      for (const p of d.posts) { const [ico, o] = postMark(p.mission, a); out.push({ x: p.x, y: p.y, t: p.mission === a ? tr(meta(p.mission).p) : '', k: p.mission === a ? 'dest' : 'post', ico, o, px: p.mission === a ? 22 : 17 }); }
+      if (feat('views')) for (const v of T.views) { const [ico, o] = viewMark(v); out.push({ x: v.x, y: v.y, t: '', k: 'view', ico, o, px: 16 }); }
+      if (feat('cantiniere')) for (const s of T.shops) out.push({ x: s.x, y: s.y, t: '', k: 'shop', ico: 'cantiniere', px: 16 });
+      // the things to pick up near the column, as they stand in the 3D view
+      const t = head(), by = (q, r) => Math.hypot(q.x - t[0], q.y - t[1]) < r;
+      if (feat('letters')) for (const L of T.letters) if (!W.items[L.id] && by(L, 70)) out.push({ x: L.x, y: L.y, t: '', k: 'thing', ico: 'letter', px: 13 });
+      if (feat('items')) for (const A of T.money) if (!W.items[A.id] && by(A, 50)) out.push({ x: A.x, y: A.y, t: '', k: 'thing', ico: 'assignat', px: 13 });
+      if (feat('letters')) for (const id of CH1) if (done(id) && !W.trophies[id]) { const q = trophyPos(id); if (q && by(q, 70)) out.push({ x: q.x, y: q.y, t: '', k: 'thing', ico: 'trophy', px: 13 }); }
       for (const P of live()) if (P.marks) for (const q of P.marks()) out.push(q);
       if (WP.on) out.push({ x: WP.x, y: WP.y, t: tr(WP.name), k: 'wp', ico: 'waypoint', px: 17, rim: true });
       return out;
@@ -938,17 +956,18 @@
     if (feat('letters')) for (const L of T.letters) if (!W.items[L.id] && Math.hypot(L.x - t[0], L.y - t[1]) < 70) list.push([L.x, L.y, 1.2, '✉', '']);
     if (feat('items')) for (const A of T.money) if (!W.items[A.id] && Math.hypot(A.x - t[0], A.y - t[1]) < 50) list.push([A.x, A.y, 0.8, '✦', '']);
     if (feat('letters')) for (const id of CH1) if (done(id) && !W.trophies[id]) { const q = trophyPos(id); if (q && Math.hypot(q.x - t[0], q.y - t[1]) < 70) list.push([q.x, q.y, 1, '✪', '']); }
-    if (feat('views')) for (const w of T.views) if (Math.hypot(w.x - t[0], w.y - t[1]) < 90) list.push([w.x, w.y, w.what === 'mill' ? 14 : 12, W.views[w.id] ? '👁' : '?', W.views[w.id] ? '' : tr('mirador')]);
+    if (feat('views')) for (const w of T.views) if (Math.hypot(w.x - t[0], w.y - t[1]) < 90) list.push([w.x, w.y, w.what === 'mill' ? 14 : 12, viewMark(w)[0], W.views[w.id] ? '' : tr('mirador'), '', viewMark(w)[1]]);
+    for (const q of D().pois) if (!W.found[q.id] && Math.hypot(q.x - t[0], q.y - t[1]) < 90) list.push([q.x, q.y, 2.6, 'story', '']);
     if (feat('cantiniere')) for (const s of T.shops) if (Math.hypot(s.x - t[0], s.y - t[1]) < 90) list.push([s.x, s.y, 4, '⛺', tr('cantinera')]);
-    const p = a && postOf(a); if (p && Math.hypot(p.x - t[0], p.y - t[1]) < 160) list.push([p.x, p.y, 5, '★', tr('ordres'), 'mis']);
+    for (const p of D().posts) if (Math.hypot(p.x - t[0], p.y - t[1]) < (p.mission === a ? 160 : 110)) { const [k, o] = postMark(p.mission, a); list.push([p.x, p.y, 5, k, p.mission === a ? tr('ordres') : tr(meta(p.mission).p), p.mission === a ? 'mis' : '', o]); }
     for (const P of live()) if (P.icons) for (const q of P.icons(t)) list.push(q);
     let html = '';
-    for (const [x, y, hgt, ch, lab, cls] of list) {
+    for (const [x, y, hgt, ch, lab, cls, io] of list) {
       v.set(x, K.hgt(x, y) + hgt, y).project(V.cam3); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue;
       const px = r.left + (v.x + 1) / 2 * r.width, py = r.top + (1 - v.y) / 2 * r.height, tt = 'translate(' + px.toFixed(0) + 'px,' + py.toFixed(0) + 'px) translate(-50%,-100%)';
       // a drawn badge (icons.js) or, for a thing to pick up, its thumbnail (items.js); a click walks there and acts (owner, 4 December 2026)
       const it = typeof ch === 'string' && ch.startsWith('item:') && window.ITEMS ? ch.slice(5) : null, kd = !it && window.PICTO ? PICTO.kindOf(ch) || (ch === '✓' ? 'won' : null) : null;
-      const g = it ? '<span class="th"><img src="' + ITEMS.thumb(it) + '" alt=""></span>' : kd ? PICTO.svg(kd, cls === 'mis' ? 40 : 34, ch === '?' ? { q: true } : undefined) : ch;
+      const g = it ? '<span class="th"><img src="' + ITEMS.thumb(it) + '" alt=""></span>' : kd ? PICTO.svg(kd, cls === 'mis' ? 40 : 34, io || (ch === '?' ? { q: true } : undefined)) : ch;
       const hv = HOV && Math.abs(HOV.x - x) < 2 && Math.abs(HOV.y - y) < 2 ? ' hov' : '';
       html += '<i class="' + (cls || '') + hv + '" data-gx="' + x.toFixed(1) + '" data-gy="' + y.toFixed(1) + '" style="--t:' + tt + ';transform:' + tt + '">' + g + (lab ? '<small>' + lab + '</small>' : '') + '</i>';
     }
@@ -1167,8 +1186,10 @@
       for (const q of M) if (q.w <= W.day) q.v++;
       for (let k = 0; k < nW; k++) { const q = M[3 + Math.floor(Math.random() * (M.length - 3))]; q.w = W.day + 2 + Math.floor(Math.random() * 4); }
       if (!feat('company')) W.wakeWin = true;                                 // the company, its state and the finds awaken on the way back
-      const nx = active(), b = nx && blockOf(nx);
-      if (b) { W.spawn = b.start; W.pos = null; W.hour = ((b.hours || [9])[0]) % 24; W.day += 30; W.chapter = b.first; }
+      // (owner, 22 December 2026: «quan acabes una missió et teletransportes a una altra banda del món») The 9e stays where
+      // it was, at the post it entered the action from: only the weeks pass (the dates of the orders), in camp on the spot.
+      // The road to the next post is the player's: on foot, or by the map's quick journey.
+      const nx = active(), b = nx && blockOf(nx); if (b) { W.hour = 8; W.day += 30; W.chapter = b.first; W.stay = 1; }
     } else { S.mor = clamp(S.mor - 5, 0, 100); S.fat = clamp(S.fat + 10, 0, 100); }
     save(); startLevel(ID);
   }

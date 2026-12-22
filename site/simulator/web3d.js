@@ -1181,7 +1181,7 @@
       pack: '#7a4a2a', patch: '#ece8de', roll: null, packStrap: '#4a3122', pouch: '#4a3122', trou: '#8f979f', gait: '#4a3326', shoe: '#3a2a20',
       briquet: true, knot: null },
     sg: { ...CH, coat: '#1f2f6b', trou: '#1f2f6b', hatband: '#c9ccd2', epaul: '#c9ccd2', cresc: '#c9ccd2', cord: '#d7dbe2' },
-    // Captain Le Jay (and level 10's captain), after ~/Personal/9e/generations/9e_lejay-lowpoly-primitives_1796132843.jpg, made from
+    // Captain Le Jay (and the last lesson's captain), after ~/Personal/9e/generations/9e_lejay-lowpoly-primitives_1796132843.jpg, made from
     // the Godot port's Le Jay (9e_lejay-turnaround2): very dark navy, silver lace, gorget, white gloves, riding boots.
     of: { coat: '#20284a', trou: '#20284a', vest: '#f1efe8', noBelts: true, waistbelt: '#f4f1e6', plate: '#c9ccd2', tails: true, longTails: true, pipe: '#c9ccd2',
       collar: '#c2262d', cuff: '#c2262d', skin: '#e9b896', hair: '#d8d5cc', hairSides: true, hand: '#f4f3ee', gorget: '#d2a73c',
@@ -2784,7 +2784,7 @@
   })();
   window.V3D_TERRAIN = TERRAIN;
 
-  // The depot of Longwy and its ten lessons are one world (lessons3d.js): from the depot to a lesson and back the
+  // The depot of Longwy and its lessons are one world (lessons3d.js): from the depot to a lesson and back the
   // world is not built again, it is only shifted so that the lesson's origin falls on its place (owner, 16 December
   // 2026: the company walks from one lesson to the next, with no loading between them).
   const atmKey = L0 => L0.night ? 'night' : L0.rain ? 'rain' : L0.fogR ? 'fog' + L0.fogR : '';
@@ -3743,7 +3743,7 @@
 
     // captain
     const k = level.captain, t = now / 1000;
-    capG.visible = false;   // owner (3D port): level 10's captain is drawn with the officer's figure (cadre.js)
+    capG.visible = false;   // owner (3D port): the last lesson's captain is drawn with the officer's figure (cadre.js)
     if (k) { capG.position.set(k.x, hgt(k.x, k.y) + 2.4 + Math.sin(t * 2.2) * 0.15, k.y); rings.forEach(r => { r.rotation.z = t * 1.6 + r.userData.o; }); capGlow.material.opacity = 0.45 + 0.12 * Math.sin(t * 3); }
 
     // smoke, flashes, dust
@@ -3816,6 +3816,6 @@
   draw = frame;
 
   window.V3D_VIEW = { hgt, sunDir: SUN_DIR, tileMs: TILE_MS, get flocks() { return flocks; }, birds: birdBody, cam3, scene, R3, gfx, AIR, dyn: DYN, taps: TAPS, fig: { bodyGeo, legGeo, shinGeo, armGeo, KNEE, musketGeo, UNIFORM, MAT }, get ghosted() { return world ? world.ghosted.size : 0; }, get world() { return world; }, get tilt() { return tilt; }, set tilt(v) { tilt = Math.max(TILT_MIN, Math.min(TILT_MAX, v)); } };   // for checks from the console
-  // Prototype entry: «#nivell10» in the address opens level 10 straight away.
-  if (window.DEV_HOST && /nivell10/.test(location.hash)) setTimeout(() => { try { startLevel(9); } catch (e) { console.error(e); } }, 1200);
+  // Prototype entry: «#nivell6» in the address (or the older «#nivell10») opens the last lesson straight away.
+  if (window.DEV_HOST && /nivell(10|6)/.test(location.hash)) setTimeout(() => { try { startLevel(LEVELS.length - 1); } catch (e) { console.error(e); } }, 1200);
 })();

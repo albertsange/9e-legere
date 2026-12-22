@@ -6,7 +6,7 @@
 // than 8 men are left.
 (() => {
   'use strict';
-  const LVL = 7, LOOP_MAX = 110, FADE_IN = 1.8, FADE_OUT = 1.6, CUT = 0.6, HOUR = 18.8;   // the cinematic's hour: a low, warm evening sun
+  const LVL = 4, LOOP_MAX = 110, FADE_IN = 1.8, FADE_OUT = 1.6, CUT = 0.6, HOUR = 18.8;   // the cinematic's hour: a low, warm evening sun
   const C = { on: false, t: 0, pt: 0, phase: 0, st: 0, shot: null, c: null, ending: 0, last: 0, cam: null };
   window.V3D_CINE = C;
 
@@ -168,13 +168,13 @@
   showScreen = function (name) {
     if (name !== 'title' && C.on) stop();
     const r = _show.apply(this, arguments);
-    if (name === 'title' && !C.on && !(window.DEV_HOST && /nivell10/.test(location.hash))) { begin(); const g = document.getElementById('c3d'); if (g) g.style.display = 'block'; }
+    if (name === 'title' && !C.on && !(window.DEV_HOST && /nivell(10|6)/.test(location.hash))) { begin(); const g = document.getElementById('c3d'); if (g) g.style.display = 'block'; }
     return r;
   };
   // The page opens on the title screen without calling showScreen: start once the web game has booted.
   const boot = setInterval(() => {
     if (typeof LEVELS === 'undefined' || !LEVELS[LVL]) return;
     clearInterval(boot);
-    if (screen === 'title' && !C.on && !(window.DEV_HOST && /nivell10/.test(location.hash))) { try { begin(); document.getElementById('c3d').style.display = 'block'; } catch (e) { console.error(e); stop(); } }
+    if (screen === 'title' && !C.on && !(window.DEV_HOST && /nivell(10|6)/.test(location.hash))) { try { begin(); document.getElementById('c3d').style.display = 'block'; } catch (e) { console.error(e); stop(); } }
   }, 300);
 })();

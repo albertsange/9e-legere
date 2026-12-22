@@ -1056,10 +1056,11 @@
   }
   const activeList = () => QDEF.filter(q => rec(q.id) && rec(q.id).s === 'on');
   function trackTarget() {
+    const as = q => { const t = targetOf(q); if (!t) return t; const p = [t[0], t[1]]; p.ico = CAT[catOf(q)].ico; return p; };   // with the badge of its kind
     const tk = window.JOURNAL ? JOURNAL.tracked() : null;
-    if (tk && Q[tk] && !done(tk)) return targetOf(Q[tk]);
+    if (tk && Q[tk] && !done(tk)) return as(Q[tk]);
     if (tk === 'order') return null;                                      // the order is followed: its star is already there
-    for (const q of activeList()) { const t = targetOf(q); if (t) return t; }
+    for (const q of activeList()) { const t = as(q); if (t) return t; }
     return null;
   }
 
@@ -1096,14 +1097,22 @@
       const out = [];
       for (const A of ACT) {
         if (!A.vis) continue; const d = Math.hypot(A.x - t[0], A.y - t[1]);
-        if (A.key === 'x') { if (d < (A.def.ir || 30)) out.push([A.x, A.y, A.obj ? 1 : 2.4, A.obj ? 'pickup' : 'errand', tr(A.name)]); }
-        else if (d < 45 && wantsTalk(A)) out.push([A.x, A.y, 2.4, 'errand', tr(A.name)]);
+        if (A.key === 'x') { if (d < (A.def.ir || 30)) out.push([A.x, A.y, A.obj ? 1 : 2.4, A.obj ? 'pickup' : CAT[catOf(A.q)].ico, tr(A.name)]); }
+        else if (d < 45 && wantsTalk(A)) { out.push([A.x, A.y, 2.4, CAT[catOf(A.q)].ico, tr(A.name)]); if (A.key === 'g' && !(rec(A.q.id) || {}).known) { reveal(A.q.id); save(); } }   // seen on the road: on the map from now on
       }
       return out;
     },
     clicks(t) { const out = []; for (const A of ACT) if (A.vis && !A.obj && Math.hypot(A.x - t[0], A.y - t[1]) < 60) out.push({ x: A.x, y: A.y, name: tr(A.name), h: 2 }); return out; },
-    compass(t) { const q = trackTarget(); return q ? [['p', ico('errand', 16), Math.atan2(q[1] - t[1], q[0] - t[0]), Math.hypot(q[0] - t[0], q[1] - t[1])]] : []; },
-    marks() { const q = trackTarget(); return q ? [{ x: q[0], y: q[1], t: '', k: 'q', ico: 'errand', px: 15, rim: true }] : []; },
+    compass(t) { const q = trackTarget(); return q ? [['p', ico(q.ico || 'errand', 16), Math.atan2(q[1] - t[1], q[0] - t[0]), Math.hypot(q[0] - t[0], q[1] - t[1])]] : []; },
+    marks() {                                                               // the errand followed (kept on the rim), and every giver and find near, with the badge they carry in the 3D view
+      const q = trackTarget(), out = [], t = WD().head();
+      for (const A of ACT) {
+        if (!A.vis || (q && Math.hypot(A.x - q[0], A.y - q[1]) < 3)) continue; const d = Math.hypot(A.x - t[0], A.y - t[1]);
+        if (A.key === 'x' ? d < (A.def.ir || 30) : d < 160 && wantsTalk(A)) out.push({ x: A.x, y: A.y, t: '', k: 'q', ico: A.key === 'x' && A.obj ? 'pickup' : CAT[catOf(A.q)].ico, px: 15 });
+      }
+      if (q) out.push({ x: q[0], y: q[1], t: '', k: 'q', ico: q.ico || 'errand', px: 17, rim: true });
+      return out;
+    },
     // on the map: every errand the company knows of (heard of, taken or done), with the icon of its kind, at its giver (an
     // errand under way: where it leads now); the hover says what, who and where, the kind, the state and the reward
     map(ic) {

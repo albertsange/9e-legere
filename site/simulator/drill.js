@@ -67,7 +67,7 @@
   function reload(u) {
     const T = TUNE.mosquet, n = Math.max(1, u && u.men ? u.men.filter(v => v.alive).length : 20);
     let t = 0; for (let i = 0; i < n; i++) t = Math.max(t, T.carrega * (1 + (Math.random() - 0.5) * T.varia));
-    return t;
+    return t * (u && u.inv > 0 && window.COMBAT ? COMBAT.RULES.invLoad : 1);   // combat.js: the rear rank ahead loads slower, theirs as ours
   }
 
   // After a demi-tour the men keep their places, but the order of u.men (which the web's aiLayout reads as rank and

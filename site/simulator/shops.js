@@ -506,7 +506,7 @@
       for (const S of D().shops || []) if (Math.hypot(S.x - t[0], S.y - t[1]) < 55) out.push([S.x, S.y, 3.3, KINDS[S.kind].ic, tr(kindName(S.kind))]);
       return out;
     },
-    marks() { return (D().shops || []).map(S => ({ x: S.x, y: S.y, t: '', k: 'shop' })); },
+    marks() { return (D().shops || []).map(S => ({ x: S.x, y: S.y, t: '', k: 'shop', ico: S.kind, px: 15 })); },   // the trade's own sign, as over its door
     compass(t) {
       const out = [], St = WD().state().stats;
       const need = (k, ch) => { const S = nearestShop(k, t); if (S) { const d = Math.hypot(S.x - t[0], S.y - t[1]); if (d < 1500) out.push(['p', ch, Math.atan2(S.y - t[1], S.x - t[0]), d]); } };
@@ -518,7 +518,7 @@
     map(ico_, seenAt) {                                                 // under each town seen, the signs of its trades; the rumours' marks
       const by = {};
       for (const S of D().shops || []) (by[S.town] = by[S.town] || []).push(S);
-      for (const id in by) { const L = by[id], p = D().places.find(q => q.id === id); if (!p || !seenAt(p.x, p.y)) continue; ico_(p.x, p.y + 12, L.map(S => KINDS[S.kind].ic).join(''), '#5b3a14', 11); }
+      for (const id in by) { const L = by[id], p = D().places.find(q => q.id === id); if (!p || !seenAt(p.x, p.y)) continue; const s = WD().waypoint.mv.s, n = L.length; L.forEach((S, i) => ico_(p.x + (i - (n - 1) / 2) * 27 / s, p.y + 20 / s, S.kind, '#5b3a14', 11, '', { name: tr(kindName(S.kind)) + ' · ' + tr(p.name) })); }
       for (const m of W_().rumMarks || []) if (m.mark && !rumDone(m)) ico_(m.x, m.y, m.mark, '#7a2e1e', 15);
     },
     legend: () => ['cobbler', 'baker', 'tailor', 'armourer', 'tavern', 'surgeon'].map(k => '<span class="icoi">' + ico(k, 16) + '</span>').join(' ') + ' ' + tr('botigues de les viles')

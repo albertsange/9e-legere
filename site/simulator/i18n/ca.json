@@ -2646,7 +2646,7 @@
   "k": "El segon regiment no és ben bé al davant: corregeix amb un <b>oblic</b> i atura't de cara a ell."
  },
  {
-  "k": "Obre <b>Joue</b> i tria <b>oblique à gauche</b>: la franja vermella ha de tocar el primer regiment."
+  "k": "Obre <b>Joue</b> i tria <b>oblique à gauche</b>: la franja pintada ha de tocar el primer regiment."
  },
  {
   "k": "Obre <b>Joue</b> i tria <b>En avant</b>: foc recte contra el segon regiment."
@@ -3724,5 +3724,454 @@
  },
  {
   "k": "Has tocat un obstacle: torna-ho a provar"
+ },
+ {
+  "k": "Segona lliçó, al clos de l'altiplà, a llevant de la fortalesa: els oblics, el Tournez i el Par peloton. Passareu una porta en diagonal i girareu una cantonada sense trencar la línia. Allà us esperen el sergent-major Louis i el chasseur Lefon."
+ },
+ {
+  "k": "Baixeu pel camí del bosc fins a la clariana. Allà fareu el Par peloton en ligne i la contremarche, i aprendreu per què el primer rengle ha d'anar sempre al davant."
+ },
+ {
+  "k": "Als horts del sud: avui carregareu el fusell de veritat. Foc oblic, foc recte i, per acabar, la baioneta. Com més a prop, més mortal. Dispareu primer."
+ },
+ {
+  "k": "Al camp de maniobres, a la plana de l'oest. Marxareu al costat d'una altra companyia del 9e contra dos regiments, i us faré recarregar més de pressa. Si voleu, avui podeu donar les ordres de viva veu."
+ },
+ {
+  "k": "La primera lliçó ja l'heu feta a la plaça d'armes. Les altres cinc les fareu pel dipòsit, cadascuna al seu lloc. Cada dia us donaré l'ordre del dia, i quan sapigueu marxar, girar, carregar i fer foc, anirem a la frontera."
+ },
+ {
+  "k": "Aquí aprendreu l'ofici en sis lliçons, cadascuna al seu lloc. Cada dia us donaré l'ordre del dia, i quan sapigueu marxar, girar, carregar i fer foc, anirem a la frontera."
+ },
+ {
+  "k": "Aquest és el dipòsit del 9e, on vau aprendre l'ofici. La instrucció ja l'heu acabada, però podeu tornar a fer qualsevol de les sis lliçons quan vulgueu."
+ },
+ {
+  "k": "Ja sabeu tot el que us podia ensenyar. Podeu tornar a fer qualsevol de les sis lliçons quan vulgueu."
+ },
+ {
+  "k": "les sis lliçons es poden tornar a fer"
+ },
+ {
+  "k": "<b>Per l'esquena!</b>",
+  "h": 1
+ },
+ {
+  "k": "<b>De flanc!</b>",
+  "h": 1
+ },
+ {
+  "k": "<b>Es trenquen!</b>",
+  "h": 1
+ },
+ {
+  "k": "De tan lluny, poques bales toquen: <b>acosta't</b>.",
+  "h": 1
+ },
+ {
+  "k": "El front era <b>al revés</b>: la meitat dels trets s'han perdut.",
+  "h": 1
+ },
+ {
+  "k": "Dona'ls un moment per <b>apuntar</b> abans del Feu.",
+  "h": 1
+ },
+ {
+  "k": "La línia era <b>desordenada</b>: alinea-la abans de disparar.",
+  "h": 1
+ },
+ {
+  "k": "<b>Ens agafen de flanc!</b>",
+  "h": 1
+ },
+ {
+  "k": "No ho han aguantat: es retiren!",
+  "h": 1
+ },
+ {
+  "k": "<b>Louis:</b> No ho han aguantat: es retiren!",
+  "h": 1
+ },
+ {
+  "k": "Bon dia, <b>chasseur</b>. Avui toquen els <b>oblics</b> i el <b>Tournez</b>: moure la línia en diagonal i girar-la un quart de volta sense que es trenqui. I, al final, coneixeràs dos homes de la companyia que et vigilaran l'<b>ordre</b> i l'<b>energia</b>.",
+  "h": 1
+ },
+ {
+  "k": "La barra <b>Ordre</b>, a dalt a l'esquerra, diu com està d'alineada la línia: <b>verda</b>, bé; <b>groga</b>, es comença a desfer; <b>vermella</b>, un desastre. Tot moviment desordena, però <b>no tot igual</b>:<br>• <b>Poc</b>: estar aturat, marxar en <b>columna</b> i el pas <b>ordinaire</b>.<br>• <b>Més</b>: el pas <b>accéléré</b> i el <b>de charge</b>, la marxa <b>oblíqua</b>, el <b>Par file</b>, les <b>conversions</b> i el <b>Tournez</b>.<br>Per arreglar-ho: atura't, <b>Garde à vous</b> i, a <b>Formacions</b>, <b>Alignement</b> i <b>Fixe!</b>",
+  "h": 1
+ },
+ {
+  "k": "Posa ordre"
+ },
+ {
+  "k": "Primer, <b>Garde à vous!</b>",
+  "h": 1
+ },
+ {
+  "k": "Ara, <b>Fixe!</b>, perquè tornin el cap al front.",
+  "h": 1
+ },
+ {
+  "k": "La conversió els ha desalineat: ordre <b>",
+  "h": 1
+ },
+ {
+  "k": "%</b>. Obre <b>Formacions</b>, fes <b>Alignement</b> cap a un costat i tria <b>0°</b> al selector d'angle.",
+  "h": 1
+ },
+ {
+  "k": "La barra <b>Energia</b> baixa quan <b>caminem</b>, i com més ràpid és el pas, més baixa (en columna, menys). Aturats, recuperem una mica (fins al <b>80 %</b>), però si estem drets massa estona ens tornem a cansar. Per omplir-la de debò: <b>Repos</b>, al centre de la rosa (tecla <b>R</b>).<br>Per sota del <b>25 %</b> em sentiràs rondinar; a <b>zero</b>, la unitat s'atura <b>esgotada</b> i no es mourà fins que descansi. I una tropa cansada <b>es desordena més</b>, <b>carrega més lent</b> i <b>dispara pitjor</b>.",
+  "h": 1
+ },
+ {
+  "k": "Que descansin"
+ },
+ {
+  "k": "<b>Repos</b> (centre de la rosa, tecla <b>R</b>) perquè recuperin forces: energia <b>",
+  "h": 1
+ },
+ {
+  "k": "Descansant… energia <b>",
+  "h": 1
+ },
+ {
+  "k": "%</b> (cal arribar al 90 %).",
+  "h": 1
+ },
+ {
+  "k": "Ja han descansat: <b>Garde à vous!</b> i hem acabat.",
+  "h": 1
+ },
+ {
+  "k": "Ordre <b>",
+  "h": 1
+ },
+ {
+  "k": "%</b>: <b>Formacions → Alignement</b> (0°), dins la zona i de cara a l'est.",
+  "h": 1
+ },
+ {
+  "k": "Posar ordre: la línia alineada"
+ },
+ {
+  "k": "Repos, fins que hagin recuperat l'energia"
+ },
+ {
+  "k": "Garde à vous: alineats i de cara a l'est"
+ },
+ {
+  "k": "Passa per la porta de la tanca, gira la cantonada amb un Tournez, segueix el camí, atura't i fes front a l'est amb un Par peloton, amb la línia alineada i descansada dins la zona marcada."
+ },
+ {
+  "k": "Un cop allà, aprendràs per què el <b>primer rengle</b> ha d'anar sempre al davant, i què fer quan l'enemic ataca per darrere: la <b>Contremarche</b>. També faràs servir el que ja saps: <b>Par le flanc</b>, <b>En avant</b>, <b>Halte</b> i <b>Par file</b>.",
+  "h": 1
+ },
+ {
+  "k": "Atura la línia amb <b>Halte</b>, dins la zona vermella.",
+  "h": 1
+ },
+ {
+  "k": "Encara no són tots a la zona vermella: <b>En avant</b> i <b>Halte</b>.",
+  "h": 1
+ },
+ {
+  "k": "Mira la companyia: al <b>primer rengle</b> hi ha els <b>caporals</b> i els millors tiradors. Per això el primer rengle ha d'anar <b>sempre al davant</b>, de cara a l'enemic. Això és el <b>front</b>.",
+  "h": 1
+ },
+ {
+  "k": "A dalt a l'esquerra, sota l'<b>Ordre</b>, hi tens l'indicador <b>Front</b>. <b>Verd</b>: el primer rengle és al davant i mira cap on toca. <b>Groc</b>: tens l'enemic de costat. <b>Vermell</b>: el front és <b>al revés</b>, estàs en fila o l'enemic és darrere teu.",
+  "h": 1
+ },
+ {
+  "k": "Ara ho veuràs. Fes un <b>Demi-tour</b> i mira què diu l'indicador.",
+  "h": 1
+ },
+ {
+  "k": "Prova el Demi-tour"
+ },
+ {
+  "k": "Dóna <b>Demi-tour à droite</b>, amb la línia aturada, i mira l'indicador <b>Front</b>, a dalt a l'esquerra.",
+  "h": 1
+ },
+ {
+  "k": "El front al revés"
+ },
+ {
+  "k": "Ho veus? Ara mirem enrere, però el <b>segon rengle</b> és al davant i els <b>caporals</b> han quedat al darrere. L'indicador és <b>vermell</b>.",
+  "h": 1
+ },
+ {
+  "k": "Amb el front al revés:<br>• <b>Només toquen la meitat</b> dels trets.<br>• Triguem <b>més a carregar</b>.<br>• <b>No podem</b> creuar la baioneta, ni disparar en oblic, ni desplegar-nos en tiradors.<br>El Demi-tour serveix per <b>retirar-se</b> uns metres de pressa, no per combatre.",
+  "h": 1
+ },
+ {
+  "k": "Per desfer-ho, un altre <b>Demi-tour</b>.",
+  "h": 1
+ },
+ {
+  "k": "Torna el front al seu lloc"
+ },
+ {
+  "k": "Un altre <b>Demi-tour à droite</b>: el primer rengle torna al davant i l'indicador, a <b>verd</b>.",
+  "h": 1
+ },
+ {
+  "k": "La contremarche"
+ },
+ {
+  "k": "Fora de la zona: En avant!"
+ },
+ {
+  "k": "<b>Alerta!</b> L'enemic ataca per darrere, des de l'oest. Un Demi-tour ens deixaria amb els caporals al darrere. Per girar la companyia <b>amb el primer rengle al davant</b> hi ha la <b>Contremarche</b>.",
+  "h": 1
+ },
+ {
+  "k": "Obre <b>Formacions</b> i dóna <b>Contremarche</b>. És una sola ordre, i la unitat fa sola tota la seqüència: tothom gira a la dreta menys l'home de l'ala esquerra, que fa mitja volta i s'hi queda; la columna fa dos <b>Par file à gauche</b> seguits i torna pel costat; després <b>Halte</b>, <b>Front</b>, <b>À droite – alignement</b> sobre aquell home i, per acabar, <b>Fixe</b>, i ell torna a l'altre extrem de la línia. Triga més que un Demi-tour: dóna-la <b>abans</b> que l'enemic arribi.",
+  "h": 1
+ },
+ {
+  "k": "El front: un Demi-tour, i un altre per desfer-lo"
+ },
+ {
+  "k": "Baixa pel camí estret en columna, forma la línia a la clariana sense aturar-te, prova el front i fes contremarche dins la zona marcada."
+ },
+ {
+  "k": ", encara a la zona verda: millor si t'acostes"
+ },
+ {
+  "k": "): <b>Apprêtez</b>, <b>Joue</b> (<b>En avant</b>) i <b>Feu!</b>",
+  "h": 1
+ },
+ {
+  "k": "El front és al revés: <b>Demi-tour</b> abans de disparar.",
+  "h": 1
+ },
+ {
+  "k": "El front és al revés: primer, <b>Demi-tour</b>.",
+  "h": 1
+ },
+ {
+  "k": "Carregant… espera que acabin."
+ },
+ {
+  "k": "Prou exercicis, <b>chasseur</b>: avui la companyia <b>dispara</b>. Dos regiments <b>austríacs</b> (van de blanc) ens barren el pas: un vigila des del nord, a tocar del <b>bosc</b>; l'altre ens espera al <b>final del camí</b>. Passa el ratolí per sobre d'una unitat i et dirà <b>qui és</b> i <b>quants homes</b> té.",
+  "h": 1
+ },
+ {
+  "k": "Si ens veuen, <b>es giraran cap a nosaltres</b> i ens dispararan. <b>Dispara primer</b>, i aprofita els <b>arbres</b> per cobrir-te, que les bales no travessen els troncs.",
+  "h": 1
+ },
+ {
+  "k": "Quan tots hagin acabat, la barra de sobre les ordres dirà <b>Carregats</b>. Per moure's, els homes han de dur l'arma a l'espatlla (<b>Portez</b>); s'hi posen sols quan acaben de carregar.",
+  "h": 1
+ },
+ {
+  "k": "La distància ho és tot"
+ },
+ {
+  "k": "Quan apuntis, veuràs a terra la franja on aniran les bales, de tres colors:<br>• <b>Vermell</b>, fins a 15 m: <b>mortal</b>. A 10 m, més de la meitat dels trets fan caure un home, i un regiment es pot trencar de cop.<br>• <b>Groc</b>, fins a 30 m: <b>eficaç</b>.<br>• <b>Verd</b>, fins a",
+  "h": 1
+ },
+ {
+  "k": "m: <b>poc eficaç</b>. Gairebé llences la pólvora.<br>I ells et disparen amb les <b>mateixes regles</b>.",
+  "h": 1
+ },
+ {
+  "k": "Mentre apuntes, el tauler <b>Descàrrega</b>, a l'esquerra, et diu a quina distància són, <b>quants homes poden caure</b> i què et fa perdre trets: el <b>front al revés</b>, el <b>desordre</b> o el <b>cansament</b>.",
+  "h": 1
+ },
+ {
+  "k": "Tres consells: la <b>primera descàrrega</b>, carregada amb calma, és la millor; després de <b>Joue</b>, dona'ls <b>un moment per apuntar</b>, però no massa, que se'ls cansen els braços; i si agafes l'enemic <b>de flanc</b> o <b>per l'esquena</b>, fa molt més mal.",
+  "h": 1
+ },
+ {
+  "k": "La seqüència de foc: <b>Apprêtez</b> (preparar l'arma), <b>Joue</b> (apuntar) i <b>Feu!</b> (disparar). Les tens al grup <b>Mosquet</b>, i la tecla <b>F</b> les dóna una darrere l'altra. Després de la descàrrega, els homes queden amb l'arma buida.",
+  "h": 1
+ },
+ {
+  "k": "Quan donis <b>Joue</b>, triaràs: <b>En avant</b> (foc recte), <b>Oblique à gauche</b> o <b>Oblique à droite</b> (a 45°).",
+  "h": 1
+ },
+ {
+  "k": "El <b>primer regiment</b> és al nord: avança pel camí fins que quedi a <b>45° a l'esquerra</b> i fes-li foc en <b>oblique à gauche</b>.",
+  "h": 1
+ },
+ {
+  "k": "Avança fins a tenir-lo a tret, atura't de cara a ell i fes-li <b>foc recte</b> (<b>Joue → En avant</b>). Mira els colors: com més a prop, millor, però ells també disparen.",
+  "h": 1
+ },
+ {
+  "k": "El primer regiment ha perdut el coratge i fuig. El segon <b>trontolla</b> i té els mosquets <b>buits</b>: ara, a la baioneta!",
+  "h": 1
+ },
+ {
+  "k": "Dóna <b>Mosquet → Portez vos armes</b> i després <b>Croisez la baïonnette</b>, i avança (<b>En avant</b>, millor al <b>pas de charge</b>) fins que les baionetes els toquin. Abans de la baioneta, sempre una descàrrega; i amb el <b>front</b> al seu lloc.",
+  "h": 1
+ },
+ {
+  "k": "Acabar amb ell a la baioneta"
+ },
+ {
+  "k": "Dispara en oblic al 1r regiment, amaga't a la zona segura, dispara de cara al 2n i acaba-ho a la baioneta. No baixis de 8 homes."
+ },
+ {
+  "k": "Avui heu aprofitat el bosc millor que molts veterans. Ara netegeu els mosquets, abans que la pólvora s'hi enganxi."
+ },
+ {
+  "k": "Els rengles estan separats: Tiradors → <b>Serrez les files – en avant</b>.",
+  "h": 1
+ },
+ {
+  "k": "Ordres de viva veu"
+ },
+ {
+  "k": "Abans de sortir, una cosa nova: <b>pots donar les ordres de viva veu</b>, com es fa al camp de batalla. Són tres ordres de prova. Si ara no et va bé, ho pots activar quan vulguis amb el botó <b>Veu</b>, a sobre del mapa.<br><button type=\"button\" class=\"btn-main\" style=\"margin-top:8px\" onclick=\"L9try()\">Provar la veu</button>",
+  "h": 1
+ },
+ {
+  "k": "Compta també amb el <b>cansament</b> i l'<b>ordre</b>: una tropa esgotada s'atura i carrega més a poc a poc. Vigila les barres d'<b>energia</b> i d'<b>ordre</b>, i el <b>front</b>: ells també t'agafaran de flanc si els deixes.",
+  "h": 1
+ },
+ {
+  "k": "Austríacs abatuts: <b>",
+  "h": 1
+ },
+ {
+  "k": "</b>. Quan n'hagin perdut la meitat, es retiraran.",
+  "h": 1
+ },
+ {
+  "k": "Oblics, Tournez i Par peloton: passa una porta en diagonal i gira una cantonada sense trencar la línia. Al final, el Louis i el Lefon t'ensenyen a vigilar l'ordre i l'energia."
+ },
+ {
+  "k": "Baixa per un camí estret en columna, forma la línia en marxa i aprèn què és el front: per què el primer rengle ha d'anar sempre al davant, i com girar-se amb la contremarche."
+ },
+ {
+  "k": "Foc i baioneta"
+ },
+ {
+  "k": "Carrega, acosta't i dispara primer: com més a prop, més mortal. Foc oblic, foc recte, a cobert entre els arbres i, per acabar, a la baioneta."
+ },
+ {
+  "k": "Marxa amb la companyia, al costat d'una altra del 9e, contra dos regiments austríacs. Si vols, dóna les ordres de viva veu."
+ },
+ {
+  "k": "Hi ha sis lliçons, cadascuna en un lloc diferent del dipòsit. L'estrella vermella et porta a la següent. Una lliçó superada es pot tornar a fer."
+ },
+ {
+  "k": "A la lliçó següent, si vols, podràs donar les ordres de viva veu: amb el botó Veu, a sobre del minimapa."
+ },
+ {
+  "k": "«Hem acampat aquí mateix, chasseur, fins que ha arribat l'ordre nova. Escolteu bé:»"
+ },
+ {
+  "k": "Si el camí és llarg: al mapa (M), clica l'ordre i tria «Anar-hi directament»."
+ },
+ {
+  "k": "poc eficaç"
+ },
+ {
+  "k": "en fila: no pot disparar"
+ },
+ {
+  "k": "Ordena Front! per tornar a la línia."
+ },
+ {
+  "k": "al revés"
+ },
+ {
+  "k": "El segon rengle és al davant. Demi-tour per desfer-ho; per mirar enrere, Contremarche."
+ },
+ {
+  "k": "enemic al darrere"
+ },
+ {
+  "k": "Contremarche: el primer rengle passa a mirar enrere."
+ },
+ {
+  "k": "enemic a la dreta"
+ },
+ {
+  "k": "enemic a l'esquerra"
+ },
+ {
+  "k": "Gira la línia cap a ell: Par peloton."
+ },
+ {
+  "k": "de cara a l'enemic"
+ },
+ {
+  "k": "primer rengle al davant"
+ },
+ {
+  "k": "Els caporals i els millors tiradors són al davant."
+ },
+ {
+  "k": "Front al revés"
+ },
+ {
+  "k": "Primera descàrrega"
+ },
+ {
+  "k": "Encara apunten"
+ },
+ {
+  "k": "Braços cansats"
+ },
+ {
+  "k": "el front és al revés: Demi-tour, o Contremarche per mirar enrere"
+ },
+ {
+  "k": "El segon rengle és al davant! Els caporals són al darrere: <b>Demi-tour</b>, o <b>Contremarche</b>.",
+  "h": 1
+ },
+ {
+  "k": "<b>Louis:</b> El segon rengle és al davant! Els caporals són al darrere: <b>Demi-tour</b>, o <b>Contremarche</b>.",
+  "h": 1
+ },
+ {
+  "k": "Els agafem per l'esquena"
+ },
+ {
+  "k": "Els agafem de flanc"
+ },
+ {
+  "k": "Homes que poden caure:"
+ },
+ {
+  "k": "Cap enemic a tret dins de la zona pintada."
+ },
+ {
+  "k": "Com més a prop, més mortal."
+ },
+ {
+  "k": "El dipòsit del 9e a Longwy: la plaça d'armes, la vall de la Chiers i els sis llocs de la instrucció."
+ },
+ {
+  "k": "mortal"
+ },
+ {
+  "k": "eficaç"
+ },
+ {
+  "k": "Descàrrega"
+ },
+ {
+  "k": "Desordre"
+ },
+ {
+  "k": "Cansament"
+ },
+ {
+  "k": "en fila"
+ },
+ {
+  "k": "Contremarche"
+ },
+ {
+  "k": "Front"
+ },
+ {
+  "k": "El front"
  }
 ]

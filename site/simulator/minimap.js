@@ -199,20 +199,15 @@
     // written upright whatever the turn of the minimap; a mark beyond the rim goes on the rim
     for (const q of (level.miniMarks && level.miniMarks()) || []) {
       const dx = q.x - v.x, dy = q.y - v.y, d = Math.hypot(dx, dy), out = d > span * 0.9;
-      if (out && q.k !== 'dest' && q.k !== 'poi' && !q.rim) continue;
-      if (out && q.k === 'poi' && d > span * 3) continue;                     // far stops stay off the rim
+      if (out && q.k !== 'dest' && !q.rim && !(q.k === 'poi' && d <= span * 3)) continue;   // far stops stay off the rim
       const kk = out ? span * 0.86 / d : 1, x = v.x + dx * kk, y = v.y + dy * kk;
       c.save(); c.translate(x, y); c.rotate(-rot); c.scale(1 / k, 1 / k);
-      if (q.k === 'dest') { c.fillStyle = '#c9473a'; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 2.6 : 6.2; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill(); c.stroke(); }
-      else if (q.k === 'poi' || q.k === 'seen') { c.fillStyle = q.k === 'poi' ? '#e3b03c' : 'rgba(150,140,120,.9)'; c.strokeStyle = '#3a2a10'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(0, -5); c.lineTo(4.5, 0); c.lineTo(0, 5); c.lineTo(-4.5, 0); c.closePath(); c.fill(); c.stroke(); }
-      else if (q.ico && window.PICTO) PICTO.draw(c, q.ico, 0, 0, q.px || 15, q.o);          // a drawn icon (icons.js): the open world's errands, the waypoint
-      else if (q.k === 'done' || q.k === 'lock') { if (window.PICTO) PICTO.draw(c, q.k === 'done' ? 'won' : 'mission', 0, 0, 13, q.k === 'lock' ? { dim: true } : undefined); }
-      else if (q.k === 'view' || q.k === 'viewq') { c.fillStyle = q.k === 'view' ? '#1f3a78' : 'rgba(250,244,226,.95)'; c.strokeStyle = q.k === 'view' ? '#fff' : '#3a2a10'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(0, -6); c.lineTo(4.5, 3.5); c.lineTo(-4.5, 3.5); c.closePath(); c.fill(); c.stroke();
-        if (q.k === 'viewq') { c.fillStyle = '#3a2a10'; c.font = '700 7px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', 0, 0.8); } }
-      else if (q.k === 'shop') { c.fillStyle = '#e8d9b0'; c.strokeStyle = '#5b3a14'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(0, -5.5); c.lineTo(5.5, 4); c.lineTo(-5.5, 4); c.closePath(); c.fill(); c.stroke(); c.beginPath(); c.moveTo(0, -5.5); c.lineTo(0, 4); c.stroke(); }
+      // every mark is the badge of icons.js that floats over the thing in the 3D view and stands on the map (owner, 22 December 2026)
+      const kd = q.ico || { dest: 'order', done: 'won', lock: 'mission', poi: 'story', seen: 'story' }[q.k];
+      if (kd && window.PICTO) PICTO.draw(c, kd, 0, 0, q.px || (q.k === 'dest' ? 22 : 16), q.o || (q.k === 'lock' || q.k === 'seen' ? { dim: true } : undefined));
       if (!out && q.t) {
         c.font = (q.k === 'town' || q.k === 'dest' ? '700 11px ' : q.k === 'place' ? 'italic 600 10px ' : '600 9.5px ') + '"Alegreya", Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-        const ty = q.k === 'town' || q.k === 'place' ? 0 : -11;
+        const ty = q.k === 'town' || q.k === 'place' ? 0 : -(q.px || 16) / 2 - 6;
         c.lineWidth = 3; c.strokeStyle = 'rgba(250,244,226,.9)'; c.strokeText(q.t, 0, ty); c.fillStyle = q.k === 'dest' ? '#8a2a20' : '#2e3318'; c.fillText(q.t, 0, ty);
       }
       c.restore();

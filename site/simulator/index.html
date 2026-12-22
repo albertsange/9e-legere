@@ -20,9 +20,9 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 })();
 </script>
 <script>try { document.documentElement.dataset.theme = localStorage.getItem('web3d.theme') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }</script>   <!-- the theme, before the boot check is drawn (ui.js sets it again) -->
-<script src="fail.js?v=1.11.63"></script>
-<script src="credits.js?v=1.11.63"></script>   <!-- the opening credits, before the title screen (owner, 22 December 2026) -->
-<script src="account.js?v=1.11.63"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
+<script src="fail.js?v=1.11.64"></script>
+<script src="credits.js?v=1.11.64"></script>   <!-- the opening credits, before the title screen (owner, 22 December 2026) -->
+<script src="account.js?v=1.11.64"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>9e Simulator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -627,7 +627,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.11.63';
+const GAME_VERSION = '1.11.64';
 // The checks' shortcuts in the address (#nivell10, #mon, ?campok, ?awake=…) and the open levels work only on a local
 // copy (owner, 2026-12-16, before the public beta); the published game ignores them.
 window.DEV_HOST = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
@@ -1318,7 +1318,7 @@ const TUNE = {
               enAlerta: 30,                   // a aquesta distància (si ens veuen) es giren cap a nosaltres
               enGir: 0.17,                    // velocitat de gir d'un regiment enemic (rad/s, ~10°/s)
               supTret: 0.12,                  // (vegeu també apuntat)
-              apuntat: 1.3,                   // en tiradors, «Feu!»: cada home tria el seu enemic i apunta millor (multiplica la punteria)
+              apuntat: 1.6,                   // en tiradors, «Feu!»: cada home tria el seu enemic i apunta millor (multiplica la punteria)
                                // supressió que afegeix cada tret de tirador que passa a prop d'un regiment
               supDescarrega: 0.5,             // supressió que afegeix una descàrrega que l'encerta
               supDecau: 0.06,                 // la supressió baixa tant per segon
@@ -1876,7 +1876,8 @@ function sqClick() { if (tutLocked()) return; if (!SQ) sqSplit(); else if (SQ.mo
 // ---------- Puntuació i rànquing ----------
 // Cada nivell dóna fins a 1000 punts: 4 parts de 250 (temps, baixes, ordres donades i ordre mitjà del regiment). Es guarda la millor de cada nivell.
 const STAT = { t: 0, ord: 0, dead: 0, oSum: 0, men0: 20, kInf: 0, kCav: 0, kGun: 0 };
-const SCORE_REF = { 1: { t: 90, o: 12 }, 2: { t: 100, o: 14 }, 3: { t: 110, o: 16 }, 4: { t: 140, o: 20 }, 5: { t: 200, o: 25 }, 6: { t: 120, o: 14 }, 7: { t: 150, o: 20 }, 8: { t: 170, o: 30 }, 9: { t: 150, o: 10 }, 10: { t: 300, o: 35 }, c1n1: { t: 360, o: 32, k: 15 }, c1n2: { t: 300, o: 30, k: 40 }, c1n3: { t: 570, o: 30, k: 14 }, c1n4: { t: 420, o: 30, k: 30 }, c1n5: { t: 600, o: 30, k: 160 } };   // temps (s) i ordres de referència: 250 punts; amb el triple, 0
+const SCORE_REF = {   // tutorial: by LEVELS[i].k
+   1: { t: 90, o: 12 }, 2: { t: 100, o: 14 }, 3: { t: 110, o: 16 }, 4: { t: 170, o: 23 }, 5: { t: 170, o: 20 }, 6: { t: 120, o: 14 }, 7: { t: 210, o: 26 }, 8: { t: 170, o: 30 }, 9: { t: 150, o: 10 }, 10: { t: 300, o: 35 }, c1n1: { t: 360, o: 32, k: 15 }, c1n2: { t: 300, o: 30, k: 40 }, c1n3: { t: 570, o: 30, k: 14 }, c1n4: { t: 420, o: 30, k: 30 }, c1n5: { t: 600, o: 30, k: 160 } };   // temps (s) i ordres de referència: 250 punts; amb el triple, 0
 function statReset() { STAT.kInf = 0; STAT.kCav = 0; STAT.kGun = 0; STAT.t = 0; STAT.ord = 0; STAT.dead = 0; STAT.oSum = 0; STAT.men0 = co ? co.members.length : 20; }
 const killPts = () => STAT.kInf + 2 * STAT.kCav + 10 * STAT.kGun;      // campanya: infanteria 1, cavalleria 2, canó destrossat 10 (5 de la dotació + 5 del canó)
 function scoreCalc(n) {
@@ -1934,7 +1935,7 @@ function progDone(n) {
   PROG.levels[n] = { at: new Date().toISOString() }; progSaveLocal(); progQueue();
 }
 const UNLOCK_ALL = window.DEV_HOST && !/[?&]locked\b/.test(location.search);   // 3D game (owner, 2026-12-16): the web opens every level; the published game opens each one after the one before (a local copy opens all, unless «?locked»)
-function levelUnlocked(i) { const L = LEVELS[i]; if (!L || L.locked) return false; if (UNLOCK_ALL) return true; return i === 0 || !!PROG.levels[LEVELS[i - 1].n]; }
+function levelUnlocked(i) { const L = LEVELS[i]; if (!L || L.locked) return false; if (UNLOCK_ALL) return true; return i === 0 || !!PROG.levels[LEVELS[i - 1].k]; }
 
 function reset() {
   SQ = null; setTimeout(sqButton, 0);
@@ -2244,7 +2245,7 @@ function armOnMarch(fn) {
 }
 function setArm(a, text) { say(text); co.arm = a; SFX.rustle(); lastKey = ''; }
 function startLoad() {
-  const T = TUNE.mosquet, slow = 1 + T.cansats * (1 - co.cansament / 100); co.fireDir = null; co.fireSide = null;
+  const T = TUNE.mosquet, slow = (1 + T.cansats * (1 - co.cansament / 100)) * (COMBAT.inv() ? COMBAT.RULES.invLoad : 1); co.fireDir = null; co.fireSide = null;   // combat.js: the rear rank ahead loads slower
   say('Chargez vos armes!'); co.arm = 'charge'; co.rlEnd = false; lastKey = '';
   for (const m of co.members) { m.ld = 0; m.ldDur = T.carrega * (1 - T.varia / 2 + Math.random() * T.varia) * slow; m.okT = 0; }
 }
@@ -2277,8 +2278,8 @@ function inStrip(S, x, y) {                      // retorna la distància al lla
 // Probabilitat que caigui UN home que és dins la franja a la distància u: més a prop, més probable; el primer rengle molt més que el segon;
 // escala amb el nombre de tiradors (n = fracció de la unitat que dispara). Cada home és independent: només s'aplica als que són dins la franja.
 function dieProb(u, rank, n) {
-  const T = TUNE.mosquet, acc = T.punteria[0] + (T.punteria[1] - T.punteria[0]) * Math.min(1, u / T.abast);
-  return Math.min(T.maxMort, acc * (rank ? T.rengle2 : T.rengle1) * n);
+  const T = TUNE.mosquet, acc = COMBAT.reach(u);                                // combat.js (owner, 22 December 2026): distance decides (the web: T.punteria, a straight line from 0.55 to 0.15)
+  return Math.min(T.maxMort, acc * (rank === 'flank' ? COMBAT.RULES.flankRank : rank ? T.rengle2 : T.rengle1) * n);
 }
 function segRect(x0, y0, x1, y1, w) {            // el segment toca el rectangle? (Liang–Barsky)
   let t0 = 0, t1 = 1; const dx = x1 - x0, dy = y1 - y0;
@@ -2297,15 +2298,20 @@ function losBlocked(x0, y0, x1, y1) {            // els arbres (level.cover) i l
   for (const t of C) { if (t.hedge && (t.x - x0) * (t.x - x0) + (t.y - y0) * (t.y - y0) < 16) continue; const k = Math.max(0, Math.min(1, ((t.x - x0) * dx + (t.y - y0) * dy) / L2)), ex = x0 + dx * k - t.x, ey = y0 + dy * k - t.y; if (ex * ex + ey * ey < t.r * t.r * TUNE.mosquet.arbreRadi2) return true; }
   return false;
 }
-function hitMen(S, men, n) {                      // retorna { inside, dead } de la llista d'homes {x,y,rank}
-  const inside = [], dead = [], ca = Math.cos(S.a), sa = Math.sin(S.a), E = TUNE.mosquet.escut;
+// The men of the list inside the strip, each with the chance p that he falls. inc (combat.js): 'front', 'flank' or 'rear',
+// the side the shot takes them from; from the side a ball passes through more men of the line.
+function hitProbs(S, men, n, inc) {
+  const inside = [], ca = Math.cos(S.a), sa = Math.sin(S.a), E = TUNE.mosquet.escut, fl = inc === 'flank';
   for (const m of men) { const u = inStrip(S, m.x, m.y); if (u < 0 || losBlocked(S.ox, S.oy, m.x, m.y)) continue; m._u = u; m._v = -(m.x - S.ox) * sa + (m.y - S.oy) * ca; inside.push(m); }
-  for (const m of inside) {
+  return inside.map(m => {
     let b = 0; for (const o of inside) if (o !== m && o._u < m._u - E.davant && Math.abs(o._v - m._v) < E.ample) b++;   // homes davant seu, en la mateixa línia de tir: l'empara
-    const cover = b <= E.lliures ? 1 : Math.pow(E.factor, b - E.lliures);                    // en columna només els dos primers rengles de cara reben els trets
-    if (Math.random() < dieProb(m._u, m.rank, n) * cover * (level && level.misfire ? 1 - level.misfire : 1)) dead.push(m);   // 3D campaign: in the rain (level.misfire) part of the shots misfire, on both sides
-  }
-  return { inside, dead };
+    const cover = fl ? Math.pow(COMBAT.RULES.flankShield, b) : b <= E.lliures ? 1 : Math.pow(E.factor, b - E.lliures);                    // en columna només els dos primers rengles de cara reben els trets
+    return { m, p: dieProb(m._u, fl ? 'flank' : m.rank, n * COMBAT.incK(inc)) * cover * (level && level.misfire ? 1 - level.misfire : 1) };   // 3D campaign: in the rain (level.misfire) part of the shots misfire, on both sides
+  });
+}
+function hitMen(S, men, n, inc) {                 // retorna { inside, dead } de la llista d'homes {x,y,rank}, i u, la distància mitjana
+  const P = hitProbs(S, men, n, inc);
+  return { inside: P.map(q => q.m), dead: P.filter(q => Math.random() < q.p).map(q => q.m), u: P.length ? P.reduce((t, q) => t + q.m._u, 0) / P.length : 0, inc: inc || 'front' };
 }
 
 // ---------- Cadàvers: un cilindre arrodonit (com un Tic Tac) i un bassal de sang ----------
@@ -2500,7 +2506,7 @@ function manShot(m, delay, wide) {                // un tret apuntat d'un tirado
   co.lastShot = performance.now(); for (const g of GUNS) if (!g.adv) g.mute = 7;
   if (!best) return null;
   best.e.supp = Math.min(1, (best.e.supp || 0) + T.supTret);
-  const acc = (T.punteria[0] + (T.punteria[1] - T.punteria[0]) * best.u / T.abast) * (wide ? T.apuntat : 1);
+  const acc = COMBAT.reach(best.u) * (wide ? T.apuntat : 1) * COMBAT.ownK(true);
   if (Math.random() < acc * (best.v.rank ? T.tirRengle2 : 1) && !(level && level.keepMin && best.e === ENEMY[0] && enAlive(best.e) <= level.keepMin)) setTimeout(() => { if (best.v.alive) killEnemy(best.v, best.e); }, delay * 1000 + T.tirImpacteMs);
   return best.e;
 }
@@ -2726,6 +2732,7 @@ function drawGuns() {
 }
 
 function drawFireStrip() {
+  if (window.COMBAT) return COMBAT.drawStrip(fireStrip());                    // combat.js: the three zones, red, amber and green
   const S = fireStrip(), w1 = S.hw + S.R * S.tg;
   ctx.save(); ctx.translate(S.ox * M, S.oy * M); ctx.rotate(S.a);
   const g = ctx.createLinearGradient(0, 0, S.R * M, 0);
@@ -2760,22 +2767,24 @@ function feu() {
   }
   SFX.rumble(0.08, tMax + 1.2);
   if (typeof MUSIC !== 'undefined' && ENEMY.length) MUSIC.fire();               // the battle music (MUSIC): the company's volley in close order begins it too (owner, 18 December 2026)
-  const S = fireStrip(), nSh = co.members.length / 20 * (1 - ((level && level.ownMisfire) || 0)); co.fireDir = null;   // 3D open world: level.ownMisfire, the company's worn muskets and missing flints (company.js) co.fireSide = null;
-  if (co.open && ENEMY.length) { feuTiradors(); return; }
+  const S = fireStrip(), nSh = co.members.length / 20 * (1 - ((level && level.ownMisfire) || 0)) * COMBAT.ownK(); co.fireDir = null; co.fireSide = null;   // 3D open world: level.ownMisfire, the company's worn muskets and missing flints (company.js)
+  if (co.open && ENEMY.length) { feuTiradors(); COMBAT.fired(co); return; }
+  const why = COMBAT.own().filter(q => q.f < 0.9).sort((p, q) => p.f - q.f)[0];   // what took most from this volley, for the report
   if (ENEMY.length) {                                                       // efecte sobre els homes enemics dins la franja
-    const c = unitCentre(); let near = Infinity, ok = false, hits = 0, exp = 0, tot = 0, exposed = [];
+    const c = unitCentre(); let near = Infinity, ok = false, hits = 0, exp = 0, tot = 0, exposed = [], broke = null, side = 'front', zu = 0;
+    COMBAT.fired(co);
     for (const e of ENEMY) {
       const live = e.men.filter(v => v.alive); if (!live.length) continue;
       for (const v of live) near = Math.min(near, Math.hypot(v.x - c.x, v.y - c.y));
-      const r = hitMen(S, live, nSh); for (const v of r.dead) { killEnemy(v, e); hits++; }
-      if (r.inside.length) { ok = true; e.volleys++; e.supp = Math.min(1, (e.supp || 0) + TUNE.mosquet.supDescarrega); exp += r.inside.length; tot += live.length; }
+      const inc = COMBAT.incidence(S.a, e.h), r = hitMen(S, live, nSh, inc); for (const v of r.dead) { killEnemy(v, e); hits++; }
+      if (r.inside.length) { ok = true; zu = r.u; if (inc !== 'front') side = inc; e.volleys++; e.supp = Math.min(1, (e.supp || 0) + COMBAT.shock(r.u, inc)); if (e.ai && !e.noRetreat && COMBAT.breaks(r.dead.length, live.length, r.u, inc)) { e.shaken = true; broke = e; } exp += r.inside.length; tot += live.length; }
       exposed.push({ e, n: r.inside.length, of: live.length });
     }
     if (near < Infinity) {
       co.volley = { t: performance.now(), ok, hits, d: near };
       if (!ok && near > TUNE.mosquet.abast) reac('assenyala', 'Massa lluny, chasseur: a <b>' + Math.round(near) + ' m</b> les bales no arriben. Cal estar a menys de <b>' + TUNE.mosquet.abast + ' m</b>.', 5000);
       else if (!ok) reac('assenyala', 'No miren cap a l\'enemic: <b>gira la unitat</b> cap a ell abans de disparar.', 5000);
-      else setTimeout(() => reac('aprova', (hits ? 'Impacte! L\'enemic ha perdut <b>' + hits + '</b> ' + (hits === 1 ? 'home' : 'homes') + '.' : 'Les bales han passat alt. Mala descàrrega.') + (exp < tot * 0.6 ? ' Només <b>' + exp + '</b> dels <b>' + tot + '</b> homes tenien l\'enemic a tir.' : ''), 4600), 900);
+      else setTimeout(() => reac('aprova', (side === 'rear' ? '<b>Per l\'esquena!</b> ' : side === 'flank' ? '<b>De flanc!</b> ' : '') + (hits ? 'Impacte! L\'enemic ha perdut <b>' + hits + '</b> ' + (hits === 1 ? 'home' : 'homes') + '.' : 'Les bales han passat alt. Mala descàrrega.') + (exp < tot * 0.6 ? ' Només <b>' + exp + '</b> dels <b>' + tot + '</b> homes tenien l\'enemic a tir.' : '') + (broke ? ' <b>Es trenquen!</b>' : COMBAT.zone(zu).k === 'feble' ? ' De tan lluny, poques bales toquen: <b>acosta\'t</b>.' : why && why.k === 'inv' ? ' El front era <b>al revés</b>: la meitat dels trets s\'han perdut.' : why && why.k === 'aim' ? ' Dona\'ls un moment per <b>apuntar</b> abans del Feu.' : why && why.k === 'order' ? ' La línia era <b>desordenada</b>: alinea-la abans de disparar.' : ''), 5200), 900);
       if (level && level.onVolley) level.onVolley();
     }
   }
@@ -2810,10 +2819,10 @@ function enemyVolley(e, S, all) {
   for (const v of live) { const d = Math.random() * T.escalf * (Math.random() < T.tardaP ? T.tardaK : 1); FX.push({ k: 'shot', x: v.x + Math.cos(e.h) * 1.25, y: v.y + Math.sin(e.h) * 1.25, a: e.h, t: -d }); SFX.shot(d); }
   SFX.rumble(0.08, T.escalf + 1.2);
   if (typeof MUSIC !== 'undefined') MUSIC.fire();                              // the battle music (MUSIC)
-  const r = hitMen(S, co.members, live.length / 20 * T.enPunteria * (1 - (e.supp || 0))), n = r.dead.length;
+  const inc = COMBAT.incidence(e.h, co.members[0].h), r = hitMen(S, co.members, live.length / 20 * T.enPunteria * (1 - (e.supp || 0)) * COMBAT.unitK(e), inc), n = r.dead.length; COMBAT.fired(e);
   for (const m of r.dead) killOwn(m);
   e.aimT = 0; lastKey = '';
-  setTimeout(() => reac(n ? 'decebut' : 'aprova', '<b>Louis:</b> ' + (n ? 'Ens disparen! Hem perdut <b>' + n + '</b> ' + (n === 1 ? 'home' : 'homes') + '.' : 'Ens han disparat, però han errat!'), 4600), 700);
+  setTimeout(() => reac(n ? 'decebut' : 'aprova', '<b>Louis:</b> ' + (inc === 'rear' ? '<b>Per l\'esquena!</b> ' : inc === 'flank' ? '<b>Ens agafen de flanc!</b> ' : '') + (n ? 'Ens disparen! Hem perdut <b>' + n + '</b> ' + (n === 1 ? 'home' : 'homes') + '.' : 'Ens han disparat, però han errat!'), 4600), 700);
   if (level && level.minMen && totalMen() < level.minMen && !co.lost) {
     co.lost = true; setTimeout(() => deathRetry('La unitat ha quedat destrossada.'), TUNE.mort.destrossadaMs);
   }
@@ -2869,7 +2878,7 @@ function aiAboutOrWheel(u, want, rate, dt) {
   if (u.about) {
     const a = u.about; a.t += dt; const k = Math.min(1, a.t / DRILL.ABOUT_T);          // as long as our demi-tour (drill.js)
     for (const v of u.men) v.h = a.h0 + Math.PI * k;
-    if (k >= 1) { u.about = null; u.h = wrapA(a.h0 + Math.PI); for (const v of u.men) delete v.h; DRILL.relayout(u); u.sinceAbout = 0; }
+    if (k >= 1) { u.about = null; u.h = wrapA(a.h0 + Math.PI); for (const v of u.men) delete v.h; DRILL.relayout(u); u.sinceAbout = 0; u.inv = u.inv > 0 ? 0 : COMBAT.RULES.aiSettle; }
     return false;
   }
   const df = wrapA(want - u.h), R = DRILL.RULES; u.sinceAbout = (u.sinceAbout ?? 1e9) + dt;
@@ -2911,20 +2920,20 @@ function aiVolley(u, g, side) {
   if (typeof MUSIC !== 'undefined') MUSIC.fire();                              // the battle music (MUSIC): any volley of the field begins it
   for (const v of live) { const d = Math.random() * T.escalf * (Math.random() < T.tardaP ? T.tardaK : 1); FX.push({ k: 'shot', x: v.x + Math.cos(u.h) * 1.25, y: v.y + Math.sin(u.h) * 1.25, a: u.h, t: -d }); SFX.shot(d); }
   SFX.rumble(0.08, T.escalf + 1.2);
-  const S = makeStrip(all, u.h, u.h, T.obertura), n = live.length / 20 * (side === 'au' ? TUNE.ia.nAu : TUNE.ia.nFr) * (1 - Math.min(TUNE.ia.supMax, u.supp || 0)) * (u.acc ?? 1);   // u.acc (level 6, 3 December 2026): a unit's own accuracy, 1 unless a level sets it
-  const r = hitMen(S, g.men, n);
+  const S = makeStrip(all, u.h, u.h, T.obertura), n = live.length / 20 * (side === 'au' ? TUNE.ia.nAu : TUNE.ia.nFr) * (1 - Math.min(TUNE.ia.supMax, u.supp || 0)) * (u.acc ?? 1) * COMBAT.unitK(u);   // u.acc (level 6, 3 December 2026): a unit's own accuracy, 1 unless a level sets it
+  const inc = COMBAT.incidence(u.h, g.h), r = hitMen(S, g.men, n, inc); COMBAT.fired(u);   // combat.js: the same rules for every regiment
   if (g.own) {
     const k = r.dead.length; for (const m of r.dead) killOwn(m); lastKey = '';
-    setTimeout(() => reac(k ? 'decebut' : 'aprova', '<b>Louis:</b> ' + (k ? 'Ens disparen! Hem perdut <b>' + k + '</b> ' + (k === 1 ? 'home' : 'homes') + '.' : 'Ens han disparat, però han errat!'), 4600), 700);
+    setTimeout(() => reac(k ? 'decebut' : 'aprova', '<b>Louis:</b> ' + (inc === 'rear' ? '<b>Per l\'esquena!</b> ' : inc === 'flank' ? '<b>Ens agafen de flanc!</b> ' : '') + (k ? 'Ens disparen! Hem perdut <b>' + k + '</b> ' + (k === 1 ? 'home' : 'homes') + '.' : 'Ens han disparat, però han errat!'), 4600), 700);
     if (level && level.minMen && totalMen() < level.minMen && !co.lost) { co.lost = true; setTimeout(() => deathRetry('La unitat ha quedat destrossada.'), TUNE.mort.destrossadaMs); }
   } else if (g.sq) {
     sqHit(g.sq, r.dead);
   } else if (g.ally) {
     for (const v of r.dead) { v.alive = false; addCorpse(v.x, v.y, g.ally.h, true, v.rank); }
-    if (r.inside.length) g.ally.supp = Math.min(1, (g.ally.supp || 0) + T.supDescarrega * TUNE.ia.supFrac);
+    if (r.inside.length) g.ally.supp = Math.min(1, (g.ally.supp || 0) + COMBAT.shock(r.u, inc) * TUNE.ia.supFrac);
   } else {
     for (const v of r.dead) killEnemy(v, g.en);
-    if (r.inside.length) { g.en.supp = Math.min(1, (g.en.supp || 0) + T.supDescarrega * TUNE.ia.supFrac); g.en.volleys++; }
+    if (r.inside.length) { g.en.supp = Math.min(1, (g.en.supp || 0) + COMBAT.shock(r.u, inc) * TUNE.ia.supFrac); g.en.volleys++; }
   }
 }
 function aiLayout(u) {                          // lloc de cada home en una línia de dos rengles (índex d'home → posició), segons el centre i el rumb de la unitat
@@ -3094,7 +3103,7 @@ function aiUnitTick(u, side, dt) {
     // owner, 2 December 2026: a regiment never stands idle in front of the enemy. Unable to fire for 6 s while not pinned
     // by fire (the target out of its strip or masked), it closes in by 10 m; pinned (u.idleAim long), a level may send it back.
     u.idleAim = soft ? 0 : (u.idleAim || 0) + dt;
-    if (!soft && u.idleAim > 6 && (u.supp || 0) <= T.supMax && best && !u.stay) { u.hold = Math.max(12, Math.min(u.hold || 40, d) - 10); u.ph = 'move'; u.gap = GAP; u.idleAim = 0; }
+    if (!soft && u.idleAim > 6 && (u.supp || 0) <= T.supMax && best && !u.stay) { u.hold = Math.max(u.holdMin || 12, Math.min(u.hold || 40, d) - 10); u.ph = 'move'; u.gap = GAP; u.idleAim = 0; }
     return;
   }
   if (ph === 'fire') { if (soft) { aiVolley(u, best, side); u.reloadMax = u.reload; u.ph = 'load'; } else { u.ph = 'aim'; u.aimT = 0; } }
@@ -3162,7 +3171,7 @@ function aiTickAll(dt) {
   for (const e of ENEMY) if (e.ai) {
     if (e.n0 === undefined) e.n0 = e.men.length;
     const n = enAlive(e);
-    if (!e.noRetreat && e.state !== 'retreat' && !e.routed && n > 0 && n <= e.n0 * TUNE.ia.retirada.perduda && e.n0 > n) { const c = co.members.length ? unitCentre() : { x: e.cx - 1, y: e.cy }; e.state = 'retreat'; e.awayH = Math.atan2(e.cy - c.y, e.cx - c.x); reac('louis', '<b>Louis:</b> Han perdut la meitat dels homes: es retiren!', 2600); }
+    if (!e.noRetreat && e.state !== 'retreat' && !e.routed && n > 0 && (e.shaken || n <= e.n0 * TUNE.ia.retirada.perduda) && e.n0 > n) { const c = co.members.length ? unitCentre() : { x: e.cx - 1, y: e.cy }; e.state = 'retreat'; e.awayH = Math.atan2(e.cy - c.y, e.cx - c.x); reac('louis', e.shaken ? '<b>Louis:</b> No ho han aguantat: es retiren!' : '<b>Louis:</b> Han perdut la meitat dels homes: es retiren!', 2600); e.shaken = false; }
     aiUnitTick(e, 'au', dt);
   }
   for (const a of ALLY) if (!a.script) { if (aiReformTick(a, dt)) continue; aiUnitTick(a, 'fr', dt); }
@@ -3199,7 +3208,7 @@ function drawCaptain() {                        // el capità Le Jay: una bola d
 function updateMusket(dt) {
   if (SWAPPED) { updateGlide(dt); if (co.arm === 'charge') { let done = 0; for (const m of co.members) { if (m.ld < 1) { m.ld = Math.min(1, m.ld + dt / m.ldDur); if (m.ld >= 1) m.okT = 1.4; } else { done++; if (m.okT > 0) m.okT -= dt; } } if (done === co.members.length) { co.arm = 'portez'; co.loaded = true; say('Portez vos armes!'); } } else for (const m of co.members) if (m.okT > 0) m.okT -= dt; return; }
   if (level && level.tick) level.tick(dt);
-  updateBayonet(); updateEnemies(dt); updateGlide(dt); updateSkirm(dt); updateReload(dt); updateGuns(dt); for (const c of CORPSES) c.t += dt;
+  COMBAT.tick(dt); updateBayonet(); updateEnemies(dt); updateGlide(dt); updateSkirm(dt); updateReload(dt); updateGuns(dt); for (const c of CORPSES) c.t += dt;
   for (const e of ENEMY) for (const v of e.men) if (v.fl && !v.gone) { v.fl.t += dt; if (v.fl.t > 0) { v.x += v.fl.vx * dt; v.y += v.fl.vy * dt; } if (v.fl.t > 4) v.gone = true; }
   if (co.arm === 'charge' && !co.ldSnd) { co.ldSnd = true; SFX.loadStart(() => co.arm === 'charge' ? 0.4 + 0.6 * co.members.filter(m => m.ld < 1).length / co.members.length : 0); }
   else if (co.arm !== 'charge' && co.ldSnd) { co.ldSnd = false; SFX.loadStop(); }
@@ -4092,7 +4101,8 @@ function tutUpdate() {
   if (s && s.cue && !tutOpen()) { const cu = s.cue(); if (cu && TUT.cued !== TUT.step + ':' + cu) { TUT.cued = TUT.step + ':' + cu; lastKey = ''; SFX.chime(); reac('assenyala', cu, 3500); } }
   if (s && s.done && s.done()) {
     if (!s.tag) reac('aprova', ['Molt bé, chasseurs!', 'Així es fa!', 'Bé, chasseurs.', 'Perfecte, chasseurs!', 'Ben executat!'][Math.max(0, Math.min(TUT.step - 3, 4))], 1700);
-    TUT.step++; TUT.reached = Math.max(TUT.reached, TUT.step); TUT.dismissed = false; lastKey = '';
+    TUT.step++; while (st[TUT.step] && st[TUT.step].skip && st[TUT.step].skip()) TUT.step++;   // skip: a step that does not apply (the voice, when it is not wanted)
+    TUT.reached = Math.max(TUT.reached, TUT.step); TUT.dismissed = false; lastKey = '';
     if (st[TUT.step] && st[TUT.step].enter) st[TUT.step].enter();
     if (st[TUT.step] && st[TUT.step].when) TUT.pending = true;                  // el diàleg espera una condició
     else if (st[TUT.step] && st[TUT.step].mini) tutShow();
@@ -4721,6 +4731,7 @@ function buildUnitCard() {
   const c = document.getElementById('ucard');
   c.innerHTML = '<div class="section" id="ucTitle">Unitat · 20 homes</div><div class="ucbody"><canvas id="ucGlyph" width="76" height="76"></canvas>' +
     '<dl><dt>Forma</dt><dd id="ucForm"></dd><dt>Posició</dt><dd id="ucPos"></dd><dt>Estat</dt><dd id="ucEst"></dd><dt id="ucPasL">Pas</dt><dd id="ucPas"></dd></dl></div>' +
+    '<div class="ucord" id="ucFrRow" style="display:none"><span>Front</span><b></b></div>' +   // combat.js: which rank leads, and where the enemy stands
     '<div class="ucord"><span id="ucOrdLbl">Ordre</span><div class="bar"><i id="ucBar"></i></div><b id="ucPct"></b></div>' +
     '<div class="ucord" id="ucEnRow" style="display:none"><span>Energia</span><div class="bar"><i id="ucEnBar"></i></div><b id="ucEnPct"></b></div>';
 }
@@ -4992,7 +5003,7 @@ function checkLevel() {
   if (disorderRms() > 0.03 || co.hdT !== 0) return;      // cal que la línia estigui alineada i amb el cap al front
   }
   paused = true; SFX.ding();
-  if (typeof curLevel === 'number') { progDone(LEVELS[curLevel].n); scoreShow(LEVELS[curLevel].n); } else if (typeof curLevel === 'string' && CAMP_BY_ID[curLevel]) { scoreShow(curLevel); campDone(curLevel, scoreCalc(curLevel).total); } else document.getElementById('endScore').innerHTML = '';
+  if (typeof curLevel === 'number') { progDone(LEVELS[curLevel].k); scoreShow(LEVELS[curLevel].k); } else if (typeof curLevel === 'string' && CAMP_BY_ID[curLevel]) { scoreShow(curLevel); campDone(curLevel, scoreCalc(curLevel).total); } else document.getElementById('endScore').innerHTML = '';
   OBJ.complete = true; objUpdate();
   { const camp = typeof curLevel === 'string' && !!CAMP_BY_ID[curLevel], tb = document.getElementById('btnToLevels'); tb.textContent = camp ? 'Campanya' : 'Tutorial';
     document.getElementById('btnNext').style.display = camp ? (campNextId() ? '' : 'none') : typeof curLevel === 'number' && levelUnlocked(curLevel + 1) ? '' : 'none'; }
@@ -6016,7 +6027,7 @@ function buildLevel2() {
   const corner1 = () => co.state === 'marxa' && co.mode === 'direct' && Math.abs(wrapA(head())) < 0.1 && pivotMan(1).x >= 39.7 && pivotMan(1).x < 44.2;
   const steps = [
     { title: 'Oblics i Tournez', pose: 'serios', hl: [], unlock: ['gir', 'mov', 'parfile', 'bataille', 'align', 'pace'], tag: 'Nivell 2', intro: true, btn: 'Comencem',
-      text: 'Bon dia, <b>chasseur</b>. Avui toquen els <b>oblics</b> i el <b>Tournez</b>: moure la línia en diagonal i girar-la un quart de volta sense que es trenqui.',
+      text: 'Bon dia, <b>chasseur</b>. Avui toquen els <b>oblics</b> i el <b>Tournez</b>: moure la línia en diagonal i girar-la un quart de volta sense que es trenqui. I, al final, coneixeràs dos homes de la companyia que et vigilaran l\'<b>ordre</b> i l\'<b>energia</b>.',
       done: () => TUT.intro },
     { title: 'Marxa oblíqua', pose: 'assenyala', unlock: ['obl'],
       get hl() { if (co.state === 'parat') return ['avant']; if (co.state === 'marxa' && co.mode === 'direct') return cy() < 17.2 ? ['oblD'] : []; if (co.state === 'marxa' && co.mode === 'oblic') return cy() >= 17.2 ? ['avantR'] : []; return []; },
@@ -6037,23 +6048,42 @@ function buildLevel2() {
       text: ['La unitat ja és al final del camí. Ara cal fer front a l\'est, cap a l\'enemic, dins la zona vermella. Quan t\'avisi, atura-la amb <b>Halte</b>.',
         '<b>Par peloton à gauche – marche!</b> (a la rosa, tecla <b>Q</b>) és una conversió des d\'aturat: el pivot gira al lloc i l\'extrem dret de la línia fa la volta al <b>pas accéléré</b>. Quan la línia miri a l\'est, digues <b>Halte</b>: la conversió no s\'atura sola.'],
       done: () => co.state === 'parat' && Math.abs(wrapA(head())) < 0.35 && formationName() === 'línia' },
-    { title: 'Alinear i acabar', pose: 'alerta', hl: ['align', 'alignD'], unlock: [],
-      text: 'Amb tant de moviment, els homes s\'han <b>desalineat</b>. Obre <b>Formacions</b>, fes <b>Alignement</b> cap a un costat i tria <b>0°</b> al selector d\'angle (el <b>Fixe!</b> el diuen sols). Quan la línia estigui alineada dins la zona i mirant a l\'est, s\'haurà acabat el nivell.',
+    { title: 'El sergent-major Louis', pose: 'louis', tag: 'Ordre', hl: [], unlock: [], btn: 'Entesos', ack: true,
+      text: ['Sóc el <b>sergent-major Louis</b>, i la formació em toca a mi. Només t\'ho diré un cop: <b>no suporto el desordre</b>. Si la tropa es desordena, <b>em veuràs aparèixer</b>, i si no es posa en ordre de seguida, <b>ja la hi posaré jo, a cops</b>.',
+        'La barra <b>Ordre</b>, a dalt a l\'esquerra, diu com està d\'alineada la línia: <b>verda</b>, bé; <b>groga</b>, es comença a desfer; <b>vermella</b>, un desastre. Tot moviment desordena, però <b>no tot igual</b>:<br>• <b>Poc</b>: estar aturat, marxar en <b>columna</b> i el pas <b>ordinaire</b>.<br>• <b>Més</b>: el pas <b>accéléré</b> i el <b>de charge</b>, la marxa <b>oblíqua</b>, el <b>Par file</b>, les <b>conversions</b> i el <b>Tournez</b>.<br>Per arreglar-ho: atura\'t, <b>Garde à vous</b> i, a <b>Formacions</b>, <b>Alignement</b> i <b>Fixe!</b>'],
+      done() { return !!this.acked; } },
+    { title: 'Posa ordre', pose: 'louis', unlock: [], get hl() { return !co.atencio ? ['garde'] : co.hdT !== 0 ? ['fixe'] : orderPct() < 85 ? ['align', 'alignD'] : []; },
+      mini: () => !co.atencio ? 'Primer, <b>Garde à vous!</b>' : co.hdT !== 0 ? 'Ara, <b>Fixe!</b>, perquè tornin el cap al front.' : 'La conversió els ha desalineat: ordre <b>' + orderPct() + ' %</b>. Obre <b>Formacions</b>, fes <b>Alignement</b> cap a un costat i tria <b>0°</b> al selector d\'angle.',
+      done: () => co.state === 'parat' && co.hdT === 0 && !co.fix && orderPct() >= 85 },
+    { title: 'El chasseur Lefon', pose: 'lefon', tag: 'Energia', hl: [], unlock: ['repos'], btn: 'Entesos', ack: true,
+      enter() { co.cansament = Math.min(co.cansament, 45); },
+      text: ['<i>(rondinant)</i> Sí, sóc el <b>Lefon</b>. Què vols ara? Porto <b>tres hores caminant</b> i ja no sento les cames. Jo rondino sempre, però quan rondino de debò és que la tropa està <b>cansada</b>: fes-me cas.',
+        'La barra <b>Energia</b> baixa quan <b>caminem</b>, i com més ràpid és el pas, més baixa (en columna, menys). Aturats, recuperem una mica (fins al <b>80 %</b>), però si estem drets massa estona ens tornem a cansar. Per omplir-la de debò: <b>Repos</b>, al centre de la rosa (tecla <b>R</b>).<br>Per sota del <b>25 %</b> em sentiràs rondinar; a <b>zero</b>, la unitat s\'atura <b>esgotada</b> i no es mourà fins que descansi. I una tropa cansada <b>es desordena més</b>, <b>carrega més lent</b> i <b>dispara pitjor</b>.'],
+      done() { return !!this.acked; } },
+    { title: 'Que descansin', pose: 'lefon', unlock: [], get hl() { return co.atencio && co.cansament < 90 ? ['repos'] : []; },
+      mini: () => co.atencio ? '<b>Repos</b> (centre de la rosa, tecla <b>R</b>) perquè recuperin forces: energia <b>' + Math.round(co.cansament) + ' %</b>.' : 'Descansant… energia <b>' + Math.round(co.cansament) + ' %</b> (cal arribar al 90 %).',
+      done: () => co.cansament >= 90 },
+    { title: 'A punt', pose: 'aprova', unlock: [], get hl() { return !co.atencio ? ['garde'] : co.hdT !== 0 ? ['fixe'] : orderPct() < 85 ? ['align', 'alignD'] : []; },
+      mini: () => !co.atencio ? 'Ja han descansat: <b>Garde à vous!</b> i hem acabat.' : 'Ordre <b>' + orderPct() + ' %</b>: <b>Formacions → Alignement</b> (0°), dins la zona i de cara a l\'est.',
       done: () => false }
   ];
   return {
     w: W, h: H, start: { x: 4, y: 10 }, obstacles: obs, scene: MapKit.scene(decorSc(sc, W, H, { seed: 2, hamlets: 0, trees: 5, roads: [[[2, 10], [30, 18], [46, 18], [46, 44]]], boxes: [[2, 30, 24, 48], [28, 0, 32, 50], [37, 0, 56, 50]], pts: [[8, 12, 10]] })),
     zone: { x0: 41, y0: 37, x1: 51, y1: 45 }, driftScale: 0.8, goalHeading: 0,
+    // order and energy count only once Louis and Lefon have explained them (the former level 5, owner, 22 December 2026)
+    get warnDisorder() { return TUT.step >= 5; }, get advanced() { return TUT.step >= 6; }, fatigueScale: 1.4, finishOk: () => TUT.step >= 8 && co.atencio && co.cansament >= 85,
     tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 1 },
     objectives: [
       { t: 'Passar la porta de la tanca en oblic', ok: () => minX() > FX + 1.3 },
       { t: 'Primer Tournez: girar cap al sud', ok: () => co.state === 'marxa' && Math.abs(wrapA(head() - Math.PI / 2)) < 0.15 && maxY() > 25 },
       { t: 'Aturar la unitat al final del camí', ok: () => co.state === 'parat' && maxY() > 33 },
       { t: 'Fer front a l\'est amb el Par peloton, dins la zona', ok: () => co.state === 'parat' && formationName() === 'línia' && inLevelZone() && Math.abs(wrapA(head())) < 0.35 },
-      { t: 'Alinear la línia, de cara a l\'est', ok: () => OBJ.complete }
+      { t: 'Posar ordre: la línia alineada', ok: () => TUT.step >= 6 },
+      { t: 'Repos, fins que hagin recuperat l\'energia', ok: () => TUT.step >= 8 },
+      { t: 'Garde à vous: alineats i de cara a l\'est', ok: () => OBJ.complete }
     ],
-    goalText: 'Passa per la porta de la tanca, gira la cantonada amb un Tournez, segueix el camí, atura\'t i fes front a l\'est amb un Par peloton, amb la línia alineada dins la zona marcada.',
-    endText: 'Al Tournez, algú ha trepitjat el del costat. No diré qui.'
+    goalText: 'Passa per la porta de la tanca, gira la cantonada amb un Tournez, segueix el camí, atura\'t i fes front a l\'est amb un Par peloton, amb la línia alineada i descansada dins la zona marcada.',
+    endText: 'El Louis gairebé no ha cridat i el Lefon només ha rondinat una mica. Per a ells, això és estar content.'
   };
 }
 
@@ -6077,45 +6107,10 @@ function buildFree() {
   };
 }
 
+// The tutorial has six lessons since 22 December 2026 (owner: «el tutorial és massa llarg»); the web game has ten. Nothing
+// taught was lost: 1 = web 1; 2 = web 2 and 5 (order, energy); 3 = web 4 and the front; 4 = web 6 and 7 and the zones of
+// fire; 5 = web 8; 6 = web 9 (the voice, optional) and 10. Web 3 only repeated 1 and 2.
 function buildLevel3() {
-  const A = MapKit.A, sc = [], obs = [];
-  const W = 84, H = 72, FX = 28, GY0 = 17.5, GY1 = 25.5, PX0 = 33.5, PX1 = 38.5, PY0 = 30, PY1 = 46;
-  const rect = (x0, y0, x1, y1, msg) => obs.push({ x0, y0, x1, y1, msg });
-  const MSG_F = 'Has tocat la tanca: torna-ho a provar', MSG_W = 'Has tocat el mur: torna-ho a provar';
-  rect(FX, 0, FX + 1, GY0, MSG_F); rect(FX, GY1, FX + 1, H, MSG_F);                         // tanca amb porta
-  const wall = (x0, y0, x1, y1) => { sc.push(A.wall([[x0, y0], [x1, y1]])); rect(Math.min(x0, x1) - 0.15, Math.min(y0, y1) - 0.15, Math.max(x0, x1) + 0.15, Math.max(y0, y1) + 0.15, MSG_W); };
-  wall(PX0, PY0, PX0, PY1); wall(PX1, PY0, PX1, PY1);                                       // camí estret: només hi cap una columna
-  sc.push(
-    A.field([[0, 0], [W, 0], [W, H], [0, H]], { kind: 'meadow' }),
-    A.road([[2, 12], [FX, 21.5], [36, 27], [36, 50], [46, 56], [W - 2, 58]], { kind: 'track' }),
-    A.fence([[FX + 0.5, 0], [FX + 0.5, GY0]]), A.fence([[FX + 0.5, GY1], [FX + 0.5, H]]),
-    A.wood([[2, 40], [20, 40], [20, 68], [2, 68]], { kind: 'mixed', seed: 11 }), A.wood([[40, 4], [78, 4], [78, 30], [42, 28]], { kind: 'broad', seed: 6 }),
-    A.hedge([[38, 40], [60, 42], [80, 40]], { seed: 5 }),
-    A.label('Porte du camp', 20, 8, { kind: 'place', scale: 0.55 }), A.label('Chemin creux', 45, 38, { kind: 'town', scale: 0.55 }),
-    A.benchmark(10, 30, '301·2'), A.mark(46, 62, 'W')
-  );
-  const steps = [
-    { title: 'Repàs general', pose: 'serios', hl: [], unlock: ['gir', 'mov', 'pace', 'parfile', 'bataille', 'align', 'obl', 'conv', 'tournez'], tag: 'Nivell 3', intro: true, btn: 'A les vostres ordres, capità',
-      text: ['<b>Chasseur</b>, avui no t\'aniré dient què has de fer: ho fas sol, amb tot el que has après. Passa la <b>porta</b> de la tanca i el <b>camí estret</b>, i arriba a la <b>zona vermella</b>.',
-        'Recorda que pel camí estret la unitat només hi cap en <b>columna</b>. A la zona has d\'arribar en <b>línia</b>, aturat, <b>alineat</b> i mirant a l\'<b>est</b>. Pel camí els homes es desalinearan: arreglar-ho és cosa teva.'],
-      done: () => TUT.intro }
-  ];
-  return {
-    w: W, h: H, start: { x: 5, y: 12 }, obstacles: obs, scene: MapKit.scene(decorSc(sc, W, H, { seed: 3, hamlets: 1, trees: 8, hedges: 1, name: 'Les Maisons', roads: [[[2, 12], [28, 21.5], [36, 27], [36, 50], [46, 56], [82, 58]]], boxes: [[2, 40, 20, 68], [40, 4, 78, 30], [38, 38, 80, 42], [26, 0, 31, 72], [33, 30, 39, 47]], pts: [[5, 12, 10]] })),
-    zone: { x0: 58, y0: 52, x1: 74, y1: 64 }, driftScale: 1, goalHeading: 0,
-    tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 1 },
-    objectives: [
-      { t: 'Passar la porta de la tanca', ok: () => co.members.every(m => m.x > FX + 1.3) },
-      { t: 'Travessar el camí estret en columna', ok: () => co.members.every(m => m.y > PY1 + 0.5) },
-      { t: 'Fer front a l\'est dins la zona marcada', ok: () => co.state === 'parat' && formationName() === 'línia' && inLevelZone() && Math.abs(wrapA(co.members[0].h)) < 0.35 },
-      { t: 'Alinear la línia, de cara a l\'est', ok: () => OBJ.complete }
-    ],
-    goalText: 'Passa per la porta, travessa el camí estret en columna i fes front a l\'est, en línia alineada, dins la zona marcada.',
-    endText: 'I tot sense que us digués res. Ja teniu la instrucció bàsica del 9e Léger.'
-  };
-}
-
-function buildLevel4() {
   const A = MapKit.A, sc = [], obs = [];
   const W = 66, H = 46, LX0 = 14, LX1 = 17.5, LY0 = 28.5, LY1 = 32, CX = 15.75, EX = 38;
   const MSG_W = 'Has tocat el mur: torna-ho a provar';
@@ -6138,9 +6133,9 @@ function buildLevel4() {
   const cornerWin = () => co.state === 'marxa' && Math.abs(wrapA(head() - Math.PI / 2)) < 0.1 && maxY() >= 29.4 && maxY() < 31;
   const ligneWin = () => co.state === 'marxa' && Math.abs(wrapA(head())) < 0.1 && formationName() === 'columna' && maxX() >= 44 && maxX() < 56;
   const steps = [
-    { title: 'Camí estret i clariana', pose: 'serios', hl: [], unlock: ['gir', 'mov', 'pace', 'parfile', 'bataille', 'align', 'obl', 'conv', 'tournez'], tag: 'Nivell 4', intro: true, btn: 'Comencem',
+    { title: 'Camí estret i clariana', pose: 'serios', hl: [], unlock: ['gir', 'mov', 'pace', 'parfile', 'bataille', 'align', 'obl', 'conv', 'tournez', 'repos'], tag: 'Nivell 3', intro: true, btn: 'Comencem',
       text: ['<b>Chasseur</b>, avui la unitat baixa per un <b>camí estret</b> fins a una clariana. Pel camí només hi passa en columna; a la clariana s\'ha de tornar a formar la línia de pressa, <b>sense aturar-se</b>, amb <b>Par peloton en ligne</b>.',
-        'I quan l\'enemic ataqui per darrere, tota la unitat haurà de fer mitja volta amb la <b>Contremarche</b>. També faràs servir el que ja saps: <b>Par le flanc</b>, <b>En avant</b>, <b>Halte</b> i <b>Par file</b>.'],
+        'Un cop allà, aprendràs per què el <b>primer rengle</b> ha d\'anar sempre al davant, i què fer quan l\'enemic ataca per darrere: la <b>Contremarche</b>. També faràs servir el que ja saps: <b>Par le flanc</b>, <b>En avant</b>, <b>Halte</b> i <b>Par file</b>.'],
       done: () => TUT.intro },
     { title: 'Fins a l\'entrada del camí', pose: 'assenyala', unlock: [],
       get hl() { if (co.state === 'parat') return ['avant']; return co.state === 'marxa' && cx() >= 14.9 ? ['halte'] : []; },
@@ -6162,15 +6157,36 @@ function buildLevel4() {
       text: ['Quan tota la columna sigui a la clariana, cal tornar a formar sense aturar-se. A <b>Formacions</b> hi ha <b>Par peloton en ligne – marche!</b>: el primer home continua caminant i cada filera allarga el pas fins a posar-se al seu costat, a l\'esquerra, i així es forma la línia.',
         'Continua caminant cap a l\'est. T\'avisaré quan sigui el moment: si ho fas massa aviat, les fileres de darrere toparien amb els murs del camí.'],
       done: () => co.state === 'marxa' && formationName() === 'línia' && Math.abs(wrapA(head())) < 0.1 },
-    { title: 'Halte i contremarche', pose: 'alerta', unlock: ['form'],
-      get hl() { if (co.state === 'marxa') return ['halte']; return co.state === 'parat' && formationName() === 'línia' ? ['counter'] : []; },
-      text: ['<b>Alerta!</b> L\'enemic ataca per darrere, des de l\'oest. Atura la unitat amb <b>Halte</b> dins la zona vermella.',
-        'Després, amb la línia aturada, obre <b>Formacions</b> i dóna <b>Contremarche</b>. És una sola ordre, i la unitat fa sola tota la seqüència: tothom gira a la dreta menys l\'home de l\'ala esquerra, que fa mitja volta i s\'hi queda; la columna fa dos <b>Par file à gauche</b> seguits i torna pel costat; després <b>Halte</b>, <b>Front</b>, <b>À droite – alignement</b> sobre aquell home i, per acabar, <b>Fixe</b>, i ell torna a l\'altre extrem de la línia. Quan acabin, la unitat mirarà a l\'oest.'],
+    { title: 'Halte', pose: 'assenyala', unlock: [], get hl() { return co.state === 'marxa' ? ['halte'] : co.state === 'parat' && !inLevelZone() ? ['avant'] : []; },
+      mini: () => co.state === 'marxa' ? 'Atura la línia amb <b>Halte</b>, dins la zona vermella.' : inLevelZone() ? 'Bé.' : 'Encara no són tots a la zona vermella: <b>En avant</b> i <b>Halte</b>.',
+      done: () => co.state === 'parat' && formationName() === 'línia' && inLevelZone() },
+    { title: 'El front', pose: 'serios', tag: 'El front', hl: [], unlock: [], btn: 'Entesos', ack: true,
+      text: ['Mira la companyia: al <b>primer rengle</b> hi ha els <b>caporals</b> i els millors tiradors. Per això el primer rengle ha d\'anar <b>sempre al davant</b>, de cara a l\'enemic. Això és el <b>front</b>.',
+        'A dalt a l\'esquerra, sota l\'<b>Ordre</b>, hi tens l\'indicador <b>Front</b>. <b>Verd</b>: el primer rengle és al davant i mira cap on toca. <b>Groc</b>: tens l\'enemic de costat. <b>Vermell</b>: el front és <b>al revés</b>, estàs en fila o l\'enemic és darrere teu.',
+        'Ara ho veuràs. Fes un <b>Demi-tour</b> i mira què diu l\'indicador.'],
+      done() { return !!this.acked; } },
+    { title: 'Prova el Demi-tour', pose: 'assenyala', unlock: [], get hl() { return co.state === 'parat' && !COMBAT.inv() ? ['demi'] : []; },
+      mini: 'Dóna <b>Demi-tour à droite</b>, amb la línia aturada, i mira l\'indicador <b>Front</b>, a dalt a l\'esquerra.',
+      done: () => co.state === 'parat' && COMBAT.inv() },
+    { title: 'El front al revés', pose: 'serios', tag: 'El front', hl: [], unlock: [], btn: 'Entesos', ack: true,
+      text: ['Ho veus? Ara mirem enrere, però el <b>segon rengle</b> és al davant i els <b>caporals</b> han quedat al darrere. L\'indicador és <b>vermell</b>.',
+        'Amb el front al revés:<br>• <b>Només toquen la meitat</b> dels trets.<br>• Triguem <b>més a carregar</b>.<br>• <b>No podem</b> creuar la baioneta, ni disparar en oblic, ni desplegar-nos en tiradors.<br>El Demi-tour serveix per <b>retirar-se</b> uns metres de pressa, no per combatre.',
+        'Per desfer-ho, un altre <b>Demi-tour</b>.'],
+      done() { return !!this.acked; } },
+    { title: 'Torna el front al seu lloc', pose: 'assenyala', unlock: [], get hl() { return co.state === 'parat' && COMBAT.inv() ? ['demi'] : []; },
+      mini: 'Un altre <b>Demi-tour à droite</b>: el primer rengle torna al davant i l\'indicador, a <b>verd</b>.',
+      done: () => co.state === 'parat' && COMBAT.side() === 'ok' && Math.abs(wrapA(head())) < 0.2 },
+    { title: 'La contremarche', pose: 'alerta', unlock: ['form'],
+      get hl() { if (co.state === 'marxa') return inLevelZone() ? ['halte'] : []; if (co.state !== 'parat' || formationName() !== 'línia') return []; return Math.abs(wrapA(head())) < 0.2 ? ['counter'] : COMBAT.side() === 'ok' && !inLevelZone() ? ['avant'] : []; },
+      cue: () => Math.abs(wrapA(head() - Math.PI)) > 0.2 || formationName() !== 'línia' || COMBAT.side() !== 'ok' ? '' : co.state === 'parat' && !inLevelZone() ? 'Fora de la zona: En avant!' : co.state === 'marxa' && inLevelZone() ? 'Ara! Halte!' : '',
+      text: ['<b>Alerta!</b> L\'enemic ataca per darrere, des de l\'oest. Un Demi-tour ens deixaria amb els caporals al darrere. Per girar la companyia <b>amb el primer rengle al davant</b> hi ha la <b>Contremarche</b>.',
+        'Obre <b>Formacions</b> i dóna <b>Contremarche</b>. És una sola ordre, i la unitat fa sola tota la seqüència: tothom gira a la dreta menys l\'home de l\'ala esquerra, que fa mitja volta i s\'hi queda; la columna fa dos <b>Par file à gauche</b> seguits i torna pel costat; després <b>Halte</b>, <b>Front</b>, <b>À droite – alignement</b> sobre aquell home i, per acabar, <b>Fixe</b>, i ell torna a l\'altre extrem de la línia. Triga més que un Demi-tour: dóna-la <b>abans</b> que l\'enemic arribi.'],
       done: () => false }
   ];
   return {
     w: W, h: H, start: { x: 6, y: 9 }, obstacles: obs, scene: MapKit.scene(decorSc(sc, W, H, { seed: 4, hamlets: 1, trees: 6, name: 'Les Maisons', roads: [[[2, 9], [15.75, 12], [15.75, 30.25], [44, 30.25], [62, 30]]], boxes: [[1, 2, 12, 6], [2, 36, 10, 44], [21, 2, 36, 23], [21, 36.5, 36, 45], [40, 2, 64, 16], [40, 41, 64, 45], [13, 27, 18, 33]], pts: [[38, 30, 8]] })),
-    zone: { x0: 42, y0: 22, x1: 61, y1: 38 }, driftScale: 0.8, goalHeading: Math.PI,
+    zone: { x0: 42, y0: 22, x1: 63, y1: 38 }, driftScale: 0.8, goalHeading: Math.PI, advanced: true, tutFront: true,   // tutFront: Le Jay explains the front here, so Louis keeps quiet (combat.js)
+    finishOk: () => TUT.step >= 10 && COMBAT.side() === 'ok',      // a demi-tour also faces west: only the first rank ahead counts
     tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 1 },
     objectives: [
       { t: 'Posar la línia sobre l\'entrada del camí i posar-la en columna', ok: () => co.state === 'parat' && formationName() === 'columna' && Math.abs(cx() - CX) < 1.1 },
@@ -6178,174 +6194,15 @@ function buildLevel4() {
       { t: 'Girar cap a l\'est amb el Par file', ok: () => co.state === 'marxa' && !co.pf && Math.abs(wrapA(head())) < 0.1 && maxY() > 29 && minX() > 14 },
       { t: 'Formar la línia a la clariana amb Par peloton en ligne', ok: () => formationName() === 'línia' && Math.abs(wrapA(head())) < 0.1 && minX() > EX + 0.5 },
       { t: 'Aturar la línia dins la zona marcada', ok: () => co.state === 'parat' && formationName() === 'línia' && inLevelZone() },
+      { t: 'El front: un Demi-tour, i un altre per desfer-lo', ok: () => TUT.step >= 10 },
       { t: 'Contremarche: línia alineada i de cara a l\'oest', ok: () => OBJ.complete }
     ],
-    goalText: 'Baixa pel camí estret en columna, forma la línia a la clariana sense aturar-te i fes contremarche dins la zona marcada.',
+    goalText: 'Baixa pel camí estret en columna, forma la línia a la clariana sense aturar-te, prova el front i fes contremarche dins la zona marcada.',
     endText: 'Si mai us ataquen per l\'esquena en un camí estret, ja sabeu com girar-vos.'
   };
 }
 
-function buildLevel5() {
-  const A = MapKit.A, sc = [];
-  const W = 80, H = 46;
-  const ZA = { x0: 29, y0: 20, x1: 41, y1: 38 }, ZB = { x0: 28, y0: 4, x1: 41, y1: 19 }, ZC = { x0: 62, y0: 4, x1: 76, y1: 19 };
-  sc.push(
-    A.field([[0, 0], [W, 0], [W, H], [0, H]], { kind: 'meadow' }),
-    A.road([[2, 34], [34, 34], [34, 12], [W - 4, 12]], { kind: 'track' }),
-    A.wood([[4, 2], [22, 2], [24, 20], [5, 22]], { kind: 'mixed', seed: 31 }), A.wood([[44, 22], [74, 22], [74, 33], [44, 33]], { kind: 'broad', seed: 32 }),
-    A.wood([[6, 40], [74, 40], [74, 45], [6, 45]], { kind: 'mixed', seed: 33 }),
-    A.label('Base A', 34, 38.5, { kind: 'town', scale: 0.55 }), A.label('Base B', 35, 8, { kind: 'town', scale: 0.55 }), A.label('Base C', 70, 8, { kind: 'town', scale: 0.55 }),
-    A.mark(34, 34, 'A'), A.mark(34, 12, 'B'), A.mark(70, 12, 'C'), A.benchmark(8, 28, '305·1')
-  );
-  const inR = z => { const c = unitCentre(); return c.x >= z.x0 && c.x <= z.x1 && c.y >= z.y0 && c.y <= z.y1; };
-  const ordPct = orderPct;
-  const ready = (z, rest = true) => co.state === 'parat' && formationName() === 'línia' && inR(z) && (!rest || co.cansament >= 90) && ordPct() >= 85 && co.hdT === 0;
-  const hint = (z, nom, extra, rest = true) => () => {
-    const e = Math.round(co.cansament), o = ordPct();
-    if (co.chaos) return '<b>Louis:</b> D\'aquí no es mou ningú fins que la línia estigui <b>alineada</b>: <b>Halte</b>, <b>Garde à vous</b> i <b>Alignement</b>.';
-    if (co.state === 'conv' || co.state === 'gir' || co.state === 'auto') return '…';
-    if (co.state === 'marxa') return e < 25 ? '<b>Energia baixa (' + e + ' %).</b> Atura els homes amb <b>Halte</b> i deixa\'ls descansar.' : o < 40 ? '<b>Ordre baix (' + o + ' %).</b> Atura la unitat i alinea la línia.' : extra + ' Energia ' + e + ' %, ordre ' + o + ' %.';
-    if (!inR(z)) return extra;
-    if (rest && e < 90) return co.atencio ? 'A la base ' + nom + ': <b>Repos</b> (centre de la rosa, tecla <b>R</b>) perquè recuperin forces (' + e + ' %).' : 'Descansant… energia ' + e + ' % (cal arribar al 90 %).';
-    if (!co.atencio) return rest ? 'Ja han descansat: <b>Garde à vous!</b> i alinea\'ls.' : 'Base A: <b>Garde à vous!</b> i alinea la unitat.';
-    if (o < 85) return 'Ordre ' + o + ' %: <b>Formacions → Alignement</b> (0°)';
-    return 'Base ' + nom + ' a punt!';
-  };
-  const hintHl = (z, rest = true) => {                                  // quin botó assenyalar segons la situació
-    const e = co.cansament, o = ordPct();
-    if (co.chaos) return co.state === 'marxa' ? ['halte'] : !co.atencio ? ['garde'] : co.hdT !== 0 ? ['fixe'] : ['align'];
-    if (co.state === 'marxa') return e < 25 || o < 40 ? ['halte'] : [];
-    if (co.state !== 'parat') return [];
-    if (!inR(z)) return ['avant'];
-    if (rest && e < 90) return co.atencio ? ['repos'] : [];
-    if (!co.atencio) return ['garde'];
-    if (co.hdT !== 0) return ['fixe'];
-    return o < 85 ? ['align'] : [];
-  };
-  const steps = [
-    { title: 'El cansament i el desordre', pose: 'serios', hl: [], unlock: ['gir', 'mov', 'pace', 'parfile', 'bataille', 'align', 'obl', 'conv', 'tournez', 'ligne', 'form', 'repos'], tag: 'Nivell 5', intro: true, btn: 'Endavant',
-      text: ['<b>Chasseur</b>, una unitat no només camina: també <b>es cansa</b> i <b>es desordena</b>. Has de saber quan aturar-la perquè descansi i quan tornar-la a alinear.',
-        'T\'ho explicaran dos homes de la companyia: el <b>sergent-major Louis</b>, que vetlla per l\'<b>ordre</b>, i el <b>chasseur Lefon</b>, que et farà saber quan la tropa està <b>cansada</b>.'],
-      done: () => TUT.intro },
-    { title: 'El sergent-major Louis', pose: 'louis', tag: 'Ordre', hl: [], unlock: [], btn: 'Entesos', ack: true,
-      text: ['Sóc el <b>sergent-major Louis</b>, i la formació em toca a mi. Només t\'ho diré un cop: <b>no suporto el desordre</b>. Si la tropa es desordena, <b>em veuràs aparèixer</b>, i si no es posa en ordre de seguida, <b>ja la hi posaré jo, a cops</b>.',
-        'La barra <b>Ordre</b> de la unitat diu com està d\'alineada la línia: <b>verda</b>, bé; <b>groga</b>, es comença a desfer; <b>vermella</b>, un desastre. Tot moviment desordena, però <b>no tot igual</b>:<br>• <b>Poc</b>: estar aturat, marxar en <b>columna</b> i el pas <b>ordinaire</b>.<br>• <b>Més</b>: el pas <b>accéléré</b> i el <b>de charge</b>, la marxa <b>oblíqua</b>, el <b>Par file</b>, les <b>conversions</b> i el <b>Tournez</b>.<br>Per arreglar-ho: atura\'t, <b>Garde à vous</b> i, a <b>Formacions</b>, <b>Alignement</b> i <b>Fixe!</b>'],
-      done() { return !!this.acked; } },
-    { title: 'Prova el desordre', pose: 'louis', unlock: [], mini: 'Fes <b>En avant</b> i, caminant, un <b>Tournez à gauche</b> (a la rosa, tecla <b>S</b>). Mira com baixa la barra <b>Ordre</b>.',
-      get hl() { return co.state === 'parat' ? ['avant'] : co.state === 'marxa' && !co.conv ? ['wh03L'] : []; },
-      cue: () => co.state === 'parat' ? 'Primer, En avant!' : co.state === 'marxa' && !co.conv ? 'Ara! Tournez à gauche!' : '',
-      done: () => co.state === 'marxa' && !co.conv && Math.abs(wrapA(co.members[0].h)) > 1.2 },
-    { title: 'El chasseur Lefon', pose: 'lefon', tag: 'Energia', hl: [], unlock: [], btn: 'Entesos', ack: true,
-      text: ['<i>(rondinant)</i> Sí, sóc el <b>Lefon</b>. Què vols ara? Porto <b>tres hores caminant</b> i ja no sento les cames. Jo rondino sempre, però quan rondino de debò és que la tropa està <b>cansada</b>: fes-me cas.',
-        'Mira, amb tant de moviment ja estem <b>cansats</b>. La barra <b>Energia</b> baixa quan <b>caminem</b>, i com més ràpid és el pas, més baixa (en columna, menys). Aturats, recuperem una mica (fins al <b>50 %</b>), però si estem drets massa estona ens tornem a cansar. Per omplir-la de debò: <b>Repos</b>, al centre de la rosa (tecla <b>R</b>).<br>Per sota del <b>25 %</b> em sentiràs rondinar; a <b>zero</b>, la unitat s\'atura <b>esgotada</b> i no es mourà fins que descansi.'],
-      done() { return !!this.acked; } },
-    { title: 'El recorregut', pose: 'assenyala', tag: 'Exercici', hl: [], unlock: [], btn: 'Som-hi', ack: true,
-      text: ['Hi ha <b>tres bases</b>: A, B i C. A la <b>A</b> n\'hi ha prou d\'arribar <b>aturats, en línia</b> i <b>alineats</b> (ordre en verd). A la <b>B</b> i a la <b>C</b>, a més, <b>descansats</b> (energia del 90 % o més). A la C, de cara a l\'est.',
-        'Fins a la base A la unitat hi arribarà amb forces, però després ja no: <b>pensa on la faràs parar a descansar</b>. Fes servir els <b>Tournez</b> per girar sense trencar la línia, i compte amb els arbres.'],
-      done() { return !!this.acked; } },
-    { title: 'Base A', pose: 'assenyala', unlock: [], get hl() { return hintHl(ZA, false); }, mini: hint(ZA, 'A', 'Gira cap a l\'est (<b>Tournez à droite</b>) i camina fins a la <b>base A</b>.', false), done: () => OBJ.done[0] },
-    { title: 'Base B', pose: 'assenyala', unlock: [], get hl() { return hintHl(ZB); }, mini: hint(ZB, 'B', 'Cap al nord, a la <b>base B</b>: <b>En avant</b> i <b>Tournez à gauche</b> a l\'alçada de la base A.'), done: () => OBJ.done[1] },
-    { title: 'Base C', pose: 'assenyala', unlock: [], get hl() { return hintHl(ZC); }, mini: hint(ZC, 'C', 'Cap a l\'est, a la <b>base C</b>: <b>Tournez à droite</b> i camina. Atura\'t de cara a l\'est.'), done: () => false }
-  ];
-  return {
-    w: W, h: H, start: { x: 6, y: 34 }, obstacles: [], scene: MapKit.scene(decorSc(sc, W, H, { seed: 5, hamlets: 1, trees: 8, name: 'Les Maisons', roads: [[[2, 34], [34, 34], [34, 12], [76, 12]]], boxes: [[4, 2, 24, 22], [44, 22, 74, 33], [6, 40, 74, 45]], pts: [] })), zone: ZC, driftScale: 1.1, goalHeading: 0,
-    advanced: true, warnDisorder: true, fatigueScale: 2.2, exhaust: true, finishOk: () => co.cansament >= 90,
-    tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 5 },
-    objectives: [
-      { t: 'Base A: aturats, en línia i alineats', ok: () => ready(ZA, false) },
-      { t: 'Base B: aturats, en línia, descansats i alineats', ok: () => OBJ.done[0] && ready(ZB) },
-      { t: 'Base C: de cara a l\'est, descansats i alineats', ok: () => OBJ.complete }
-    ],
-    goalText: 'Arriba a les tres bases aturat, en línia i alineat (i descansat a la B i a la C). Vigila l\'energia i l\'ordre.',
-    endText: 'El Louis gairebé no ha cridat i el Lefon només ha rondinat una mica. Per a ells, això és estar content.'
-  };
-}
-
-function buildLevel6() {
-  const A = MapKit.A, sc = [];
-  const W = 110, H = 50, EX = 40, EY = 10, R = TUNE.mosquet.abast;
-  sc.push(
-    A.field([[0, 0], [W, 0], [W, H], [0, H]], { kind: 'meadow' }),
-    A.road([[0, 40], [40, 40], [40, 16]], { kind: 'track' }),
-    A.wood([[4, 1], [30, 1], [32, 5], [6, 6]], { kind: 'mixed', seed: 61 }), A.wood([[56, 32], [104, 32], [104, 48], [58, 48]], { kind: 'broad', seed: 62 }),
-    A.wood([[68, 1], [104, 1], [104, 14], [70, 12]], { kind: 'mixed', seed: 63 }),
-    A.label('Els austríacs', 52, 17, { kind: 'town', scale: 0.55 }), A.label('Camp de tir', 22, 45, { kind: 'place', scale: 0.55 })
-  );
-  const near = () => { const c = unitCentre(); return Math.hypot(EX - c.x, EY - c.y); };
-  const dist = near;
-  const facing = () => inStrip(fireStrip(), EX, EY) >= 0;          // el centre dels austríacs és dins la franja de foc
-  const approach = () => co.state === 'parat' && dist() <= R - 3 && facing() && co.arm === 'portez' && formationName() === 'línia';
-  const left = () => ENEMY.length ? enAlive(ENEMY[0]) : 0;
-  const fired = () => !!(co.volley && co.volley.ok);
-  const fireHint = () => {
-    const d = Math.round(dist());
-    if (co.chaos) return '…';
-    if (!co.loaded) return co.arm === 'charge' ? 'Carregant… espera que els rellotges es posin en <b>verd</b>.' : 'Estan descarregats: <b>Mosquet → Chargez</b>.';
-    if (co.state !== 'parat') return 'Atura\'t amb <b>Halte</b> abans de disparar.';
-    if (d > R) return 'Massa lluny (' + d + ' m): acosta\'t a menys de ' + R + ' m (<b>En avant</b>).';
-    if (!facing()) return 'Gira cap als austríacs (<b>Par le flanc</b> o, en marxa, <b>Tournez</b>).';
-    return co.arm === 'portez' ? 'Són a ' + d + ' m: <b>Apprêtez</b>, <b>Joue</b> i <b>Feu!</b> (al grup <b>Mosquet</b>, o la tecla <b>F</b>).' : co.arm === 'apprete' ? '<b>Joue!</b> per apuntar.' : co.arm === 'joue' ? '<b>Feu!</b> (el botó vermell o la tecla <b>F</b>).' : '…';
-  };
-  const stabHint = () => {
-    if (co.stab) return 'Els austríacs fugen!';
-    const d = Math.round(dist());
-    if (co.arm === 'joue' || co.arm === 'apprete' || co.arm === 'charge') return co.arm === 'charge' ? 'Carregant…' : '<b>Mosquet → Portez vos armes</b>, i després <b>Croisez la baïonnette</b>.';
-    if (co.arm === 'portez') return '<b>Mosquet → Croisez la baïonnette</b>: amb l\'arma calada sí que es pot caminar.';
-    if (co.arm === 'repose') return '<b>Mosquet → Portez vos armes</b> primer.';
-    if (!facing() && co.state === 'parat') return 'Encara els austríacs (<b>Tournez</b> o <b>Par peloton</b>) i <b>carrega a la baioneta</b>.';
-    const c = unitCentre(), off = Math.abs(wrapA(Math.atan2(EY - c.y, EX - c.x) - co.members[0].h));
-    return 'A la baioneta! <b>En avant</b> cap als austríacs. Distància: <b>' + d + ' m</b> · queden: <b>' + left() + '</b>.' + (off > 0.2 && co.state === 'marxa' ? ' Corregeix la direcció amb un <b>oblic</b>.' : '');
-  };
-  const ALL = ['gir', 'mov', 'pace', 'parfile', 'bataille', 'align', 'obl', 'conv', 'tournez', 'ligne', 'form', 'repos'];
-  const steps = [
-    { title: 'Primer foc', pose: 'serios', hl: [], unlock: ALL, tag: 'Nivell 6', intro: true, btn: 'Endavant',
-      text: ['Prou exercicis, chasseur. Al nord-est, a uns <b>45 metres</b>, hi ha una unitat <b>austríaca</b> (van de blanc), i la companyia ha d\'estar a punt per <b>disparar</b>.',
-        'Passa el ratolí per sobre d\'una unitat i et dirà <b>qui és</b>, <b>quants homes</b> té i quina <b>bandera</b> porta. Els austríacs no es mouran: nosaltres sí.'],
-      done: () => TUT.intro },
-    { title: 'Carregar', pose: 'assenyala', tag: 'Mosquet', hl: [], unlock: ['musket'], btn: 'Entesos', ack: true,
-      text: ['Un mosquet descarregat no serveix de res. Obre <b>Mosquet → Chargez</b>: cada home carrega al seu ritme (un bon chasseur fa <b>3 trets per minut</b>, però quan està <b>cansat</b> triga més) i el seu <b>rellotge</b> es posa en <b>verd</b> quan acaba.',
-        'Quan tots hagin acabat, la barra de sobre les ordres dirà <b>Carregats</b>, i al grup <b>Mosquet</b> tindràs les ordres de foc. Per moure\'s, els homes han de dur l\'arma a l\'espatlla (<b>Portez</b>); s\'hi posen sols quan acaben de carregar.'],
-      done() { return !!this.acked; } },
-    { title: 'Carrega', pose: 'assenyala', unlock: [], mini: 'Obre <b>Mosquet</b> i dóna <b>Chargez</b>. Espera que tots els rellotges es posin en verd.',
-      get hl() { return co.loaded ? [] : ['chargez']; }, cue: () => co.loaded || co.arm === 'charge' ? '' : 'Mosquet → Chargez!', done: () => co.loaded },
-    { title: 'Acosta\'t i encara\'ls', pose: 'assenyala', tag: 'Distància', hl: [], unlock: [], btn: 'Som-hi', ack: true,
-      text: ['El mosquet només és eficaç fins a uns <b>' + R + ' metres</b>: més lluny, llences la pólvora. I com més a prop, més encertes.',
-        'Els austríacs no són just davant nostre, sinó en <b>diagonal</b>: <b>avança</b> una mica i fes un <b>Tournez</b> en marxa per <b>encarar-los</b>. Quan siguis a menys de <b>' + R + ' m</b> i de cara a ells, fes <b>Halte</b>.'],
-      done() { return !!this.acked; } },
-    { title: 'Avança', pose: 'assenyala', unlock: [],
-      get hl() { return co.state === 'marxa' ? (dist() <= R - 3 && facing() ? ['halte'] : !facing() ? ['wh03L'] : []) : co.state === 'parat' && !approach() ? ['avant'] : []; },
-      mini: () => co.state === 'marxa' ? (dist() <= R - 3 && facing() ? 'Són a ' + Math.round(dist()) + ' m i els tens de cara: <b>Halte!</b>' : !facing() ? 'Encara\'ls amb un <b>Tournez</b> (a la rosa, tecles <b>S</b> / <b>X</b>). Distància: <b>' + Math.round(dist()) + ' m</b>.' : 'Ja els tens de cara, a <b>' + Math.round(dist()) + ' m</b>. Continua fins a menys de ' + R + ' m.') : approach() ? 'A punt!' : 'Fes <b>En avant</b> i encara\'ls amb un <b>Tournez</b>. Distància als austríacs: <b>' + Math.round(dist()) + ' m</b>.',
-      done: () => approach() },
-    { title: 'Foc', pose: 'serios', tag: 'Foc!', hl: [], unlock: [], btn: 'Entesos', ack: true,
-      text: ['La seqüència de foc: <b>Apprêtez</b> (preparar l\'arma), <b>Joue</b> (apuntar) i <b>Feu!</b> (disparar). Les tens al grup <b>Mosquet</b>, i la tecla <b>F</b> les dóna una darrere l\'altra.',
-        'No disparen tots alhora: sentiràs un <b>traqueteig</b>. Després de la descàrrega, els homes queden amb l\'arma buida.'],
-      done() { return !!this.acked; } },
-    { title: 'Dispara', pose: 'assenyala', unlock: [], get hl() { return !co.loaded ? ['chargez'] : co.state !== 'parat' ? ['halte'] : co.arm === 'portez' && dist() <= R && facing() ? ['appretez'] : co.arm === 'apprete' ? ['joue'] : co.arm === 'joue' ? ['feu'] : []; },
-      mini: fireHint, resetStep: () => 3, done: () => fired() },
-    { title: 'A la baioneta', pose: 'serios', tag: 'Baioneta', hl: [], unlock: [], btn: 'Endavant!', ack: true,
-      text: ['<b>Bona descàrrega!</b> Ara, a la baioneta!',
-        'Dóna <b>Mosquet → Portez vos armes</b> i després <b>Croisez la baïonnette</b>, i avança (<b>En avant</b>, millor al <b>pas de charge</b>) fins que les baionetes els toquin. Com més <b>de pressa</b> arribi la tropa al contacte, <b>més baixes</b> els farà. Els que no caiguin, fugiran.'],
-      done() { return !!this.acked; } },
-    { title: 'Carrega!', pose: 'assenyala', unlock: [], get hl() { return co.arm === 'portez' ? ['croisez'] : co.arm === 'croise' && co.state === 'parat' ? ['avant'] : co.arm !== 'croise' && co.arm !== 'charge' ? ['portez'] : []; },
-      mini: stabHint, resetStep: () => 3, done: () => false }
-  ];
-  return {
-    w: W, h: H, start: { x: 8, y: 40 }, obstacles: [], scene: MapKit.scene(decorSc(sc, W, H, { seed: 6, hamlets: 1, trees: 12, hedges: 1, name: 'Les Maisons', roads: [[[0, 40], [40, 40], [40, 16]]], boxes: [[4, 1, 32, 6], [56, 32, 104, 48], [68, 1, 104, 14], [22, 41, 40, 47]], pts: [[40, 10, 16], [8, 40, 8], [52, 17, 6]] })), zone: null, musket: true, driftScale: 0.5, goalHeading: 0,
-    enemies: [{ name: 'Regiment austríac', flag: 'aut', cx: EX, cy: EY, h: Math.PI / 2 }],
-    tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 3 },
-    win: () => !!(co.stab && performance.now() - co.stab.t > 3200),
-    objectives: [
-      { t: 'Carregar els mosquets', ok: () => co.loaded || fired() || OBJ.done[0] },
-      { t: 'Acostar-se als austríacs a menys de ' + R + ' m i encarar-los', ok: () => OBJ.done[0] && (approach() || fired()) || OBJ.done[1] },
-      { t: 'Disparar contra els austríacs', ok: () => OBJ.done[1] && fired() },
-      { t: 'Acabar amb ells a la baioneta', ok: () => !!co.stab }
-    ],
-    goalText: 'Carrega, encara els austríacs a menys de ' + R + ' m, dispara i acaba amb ells a la baioneta.',
-    endText: 'Ara netegeu els mosquets, abans que la pólvora s\'hi enganxi.'
-  };
-}
-
-function buildLevel7() {
+function buildLevel4() {
   const A = MapKit.A, sc = [], obs = [];
   const W = 84, H = 56, R = TUNE.mosquet.abast, OB = TUNE.mosquet.oblic;
   const RA = { x: 34, y: 24 }, RB = { x: 72, y: 40 };                       // 1r regiment (nord, en oblic) i 2n (al final del camí, de cara)
@@ -6378,63 +6235,96 @@ function buildLevel7() {
       if (aimed(0)) return co.state === 'marxa' ? 'Ja tens el primer regiment a l\'oblic (' + d + ' m): <b>Halte!</b>' : 'El primer regiment queda a l\'oblic (' + d + ' m). <b>Apprêtez</b>, <b>Joue</b> (amb <b>oblique à gauche</b>) i <b>Feu!</b>';
       return rel(0) < OB ? 'Encara no hi ets: continua <b>En avant</b> fins que el primer regiment quedi a 45° (' + d + ' m).' : 'T\'has passat: <b>En arrière</b> un parell de metres.';
     }
-    if (aimed(1) && d <= R) return co.state === 'marxa' ? 'El segon regiment és a tret i de cara (' + d + ' m): <b>Halte!</b>' : 'El segon regiment és de cara (' + d + ' m): <b>Apprêtez</b>, <b>Joue</b> (<b>En avant</b>) i <b>Feu!</b>';
+    if (aimed(1) && d <= R) return co.state === 'marxa' ? 'El segon regiment és a tret i de cara (' + d + ' m): <b>Halte!</b>' : 'El segon regiment és de cara (' + d + ' m' + (d > 30 ? ', encara a la zona verda: millor si t\'acostes' : '') + '): <b>Apprêtez</b>, <b>Joue</b> (<b>En avant</b>) i <b>Feu!</b>';
     return d > R ? 'Avança pel camí: el segon regiment és a ' + d + ' m, encara fora de tret.' : 'El segon regiment no és ben bé al davant: corregeix amb un <b>oblic</b> i atura\'t de cara a ell.';
   };
   const fireHint = i => {
     if (co.chaos) return '…';
+    if (COMBAT.inv()) return 'El front és al revés: <b>Demi-tour</b> abans de disparar.';
     if (!co.loaded) return co.arm === 'charge' ? 'Carregant… espera que els rellotges es posin en <b>verd</b>.' : 'Estan descarregats: <b>Mosquet → Chargez</b>.';
     if (co.state !== 'parat' || co.arm === 'portez') return placeHint(i);
-    if (co.arm === 'apprete') return i === 0 ? 'Obre <b>Joue</b> i tria <b>oblique à gauche</b>: la franja vermella ha de tocar el primer regiment.' : 'Obre <b>Joue</b> i tria <b>En avant</b>: foc recte contra el segon regiment.';
+    if (co.arm === 'apprete') return i === 0 ? 'Obre <b>Joue</b> i tria <b>oblique à gauche</b>: la franja pintada ha de tocar el primer regiment.' : 'Obre <b>Joue</b> i tria <b>En avant</b>: foc recte contra el segon regiment.';
     if (co.arm === 'joue') return aimed(i) ? 'La franja toca l\'enemic: <b>Feu!</b> (o la tecla <b>F</b>).' : 'La franja no toca l\'enemic (o hi ha arbres pel mig): <b>Redressez</b>, mou-te una mica i torna-ho a provar.';
     return '…';
   };
   const ALL = ['gir', 'mov', 'pace', 'parfile', 'bataille', 'align', 'obl', 'conv', 'tournez', 'ligne', 'form', 'repos'];
   const hlFire = i => !co.loaded ? ['chargez'] : co.state === 'marxa' ? (aimed(i) ? ['halte'] : []) : co.state !== 'parat' ? [] : co.arm === 'portez' ? (aimed(i) ? ['appretez'] : ['avant']) : co.arm === 'apprete' ? ['joue'] : co.arm === 'joue' && aimed(i) ? ['feu'] : [];
+  const e2 = () => ENEMY[1], st = { pin: false };
+  const chargeHint = () => {                                                // the 2nd regiment pinned by our volley: the bayonet
+    if (co.stab) return 'Els austríacs fugen!';
+    if (COMBAT.inv()) return 'El front és al revés: primer, <b>Demi-tour</b>.';
+    if (co.arm === 'joue' || co.arm === 'apprete') return '<b>Mosquet → Portez vos armes</b>, i després <b>Croisez la baïonnette</b>.';
+    if (co.arm === 'charge') return 'Carregant… espera que acabin.';
+    if (co.arm === 'repose') return '<b>Mosquet → Portez vos armes</b> primer.';
+    if (co.arm === 'portez') return '<b>Mosquet → Croisez la baïonnette</b>: amb l\'arma calada sí que es pot caminar.';
+    const c = unitCentre(), t = cen(1), off = Math.abs(wrapA(Math.atan2(t.y - c.y, t.x - c.x) - co.members[0].h));
+    return 'A la baioneta! <b>En avant</b> cap als austríacs. Distància: <b>' + dist(1) + ' m</b>.' + (off > 0.2 && co.state === 'marxa' ? ' Corregeix la direcció amb un <b>oblic</b>.' : '');
+  };
   const steps = [
-    { title: 'Plom austríac', pose: 'serios', hl: [], unlock: ALL, tag: 'Nivell 7', intro: true, btn: 'Som-hi',
-      text: ['<b>Chasseur</b>, escolta bé. Dos regiments austríacs ens barren el pas: un vigila des del nord, a tocar del <b>bosc</b>; l\'altre ens espera al <b>final del camí</b>.',
-        'Si ens veuen, <b>es giraran cap a nosaltres</b> i ens dispararan. No t\'hi plantis al davant: <b>dispara primer</b>, de biaix si cal, i aprofita els <b>arbres</b> per cobrir-te, que les bales no travessen els troncs. Primer, carrega.'],
+    { title: 'Primer foc', pose: 'serios', hl: [], unlock: ALL, tag: 'Nivell 4', intro: true, btn: 'Som-hi',
+      text: ['Prou exercicis, <b>chasseur</b>: avui la companyia <b>dispara</b>. Dos regiments <b>austríacs</b> (van de blanc) ens barren el pas: un vigila des del nord, a tocar del <b>bosc</b>; l\'altre ens espera al <b>final del camí</b>. Passa el ratolí per sobre d\'una unitat i et dirà <b>qui és</b> i <b>quants homes</b> té.',
+        'Si ens veuen, <b>es giraran cap a nosaltres</b> i ens dispararan. <b>Dispara primer</b>, i aprofita els <b>arbres</b> per cobrir-te, que les bales no travessen els troncs.'],
       done: () => TUT.intro },
-    { title: 'Carregar', pose: 'assenyala', unlock: ['musket'], mini: 'Dóna <b>Mosquet → Chargez</b> i espera que tots els rellotges es posin en verd.',
-      get hl() { return co.loaded ? [] : ['chargez']; }, cue: () => co.loaded || co.arm === 'charge' ? '' : 'Mosquet → Chargez!', done: () => co.loaded },
-    { title: 'Joue: tres opcions', pose: 'assenyala', tag: 'Foc oblic', hl: [], unlock: [], btn: 'Entesos', ack: true,
-      text: ['Quan donis <b>Joue</b>, triaràs: <b>En avant</b> (foc recte), <b>Oblique à gauche</b> o <b>Oblique à droite</b> (a 45°). La <b>franja vermella</b> et mostra on aniran les bales.',
-        'El <b>primer regiment</b> és al nord: avança pel camí fins que quedi a <b>45° a l\'esquerra</b> i fes-li foc en <b>oblique à gauche</b>. Com més a prop, més en cauran; i el primer rengle en rep molt més que el segon.'],
+    { title: 'Carregar', pose: 'assenyala', tag: 'Mosquet', hl: [], unlock: ['musket'], btn: 'Entesos', ack: true,
+      text: ['Un mosquet descarregat no serveix de res. Obre <b>Mosquet → Chargez</b>: cada home carrega al seu ritme (un bon chasseur fa <b>3 trets per minut</b>, però quan està <b>cansat</b> triga més) i el seu <b>rellotge</b> es posa en <b>verd</b> quan acaba.',
+        'Quan tots hagin acabat, la barra de sobre les ordres dirà <b>Carregats</b>. Per moure\'s, els homes han de dur l\'arma a l\'espatlla (<b>Portez</b>); s\'hi posen sols quan acaben de carregar.'],
       done() { return !!this.acked; } },
-    { title: 'El 1r regiment', pose: 'assenyala', unlock: [], get hl() { return hlFire(0); }, mini: () => fireHint(0), resetStep: () => 3, done: () => shot(0) },
+    { title: 'Carrega', pose: 'assenyala', unlock: [], mini: 'Dóna <b>Mosquet → Chargez</b> i espera que tots els rellotges es posin en verd.',
+      get hl() { return co.loaded ? [] : ['chargez']; }, cue: () => co.loaded || co.arm === 'charge' ? '' : 'Mosquet → Chargez!', done: () => co.loaded },
+    { title: 'La distància ho és tot', pose: 'serios', tag: 'Distància', hl: [], unlock: [], btn: 'Entesos', ack: true,
+      text: ['Quan apuntis, veuràs a terra la franja on aniran les bales, de tres colors:<br>• <b>Vermell</b>, fins a 15 m: <b>mortal</b>. A 10 m, més de la meitat dels trets fan caure un home, i un regiment es pot trencar de cop.<br>• <b>Groc</b>, fins a 30 m: <b>eficaç</b>.<br>• <b>Verd</b>, fins a ' + R + ' m: <b>poc eficaç</b>. Gairebé llences la pólvora.<br>I ells et disparen amb les <b>mateixes regles</b>.',
+        'Mentre apuntes, el tauler <b>Descàrrega</b>, a l\'esquerra, et diu a quina distància són, <b>quants homes poden caure</b> i què et fa perdre trets: el <b>front al revés</b>, el <b>desordre</b> o el <b>cansament</b>.',
+        'Tres consells: la <b>primera descàrrega</b>, carregada amb calma, és la millor; després de <b>Joue</b>, dona\'ls <b>un moment per apuntar</b>, però no massa, que se\'ls cansen els braços; i si agafes l\'enemic <b>de flanc</b> o <b>per l\'esquena</b>, fa molt més mal.'],
+      done() { return !!this.acked; } },
+    { title: 'Joue: tres opcions', pose: 'assenyala', tag: 'Foc oblic', hl: [], unlock: [], btn: 'Som-hi', ack: true,
+      text: ['La seqüència de foc: <b>Apprêtez</b> (preparar l\'arma), <b>Joue</b> (apuntar) i <b>Feu!</b> (disparar). Les tens al grup <b>Mosquet</b>, i la tecla <b>F</b> les dóna una darrere l\'altra. Després de la descàrrega, els homes queden amb l\'arma buida.',
+        'Quan donis <b>Joue</b>, triaràs: <b>En avant</b> (foc recte), <b>Oblique à gauche</b> o <b>Oblique à droite</b> (a 45°).',
+        'El <b>primer regiment</b> és al nord: avança pel camí fins que quedi a <b>45° a l\'esquerra</b> i fes-li foc en <b>oblique à gauche</b>.'],
+      done() { return !!this.acked; } },
+    { title: 'El 1r regiment', pose: 'assenyala', unlock: [], get hl() { return hlFire(0); }, mini: () => fireHint(0), resetStep: () => 5, done: () => shot(0) },
     { title: 'Zona segura', pose: 'serios', tag: 'Cobertura', hl: [], unlock: [], btn: 'Entesos', ack: true,
       text: ['<b>Bona descàrrega!</b> Ara el primer regiment es girarà i ens contestarà. No et quedis a camp obert: <b>ves de pressa a la zona segura</b>, marcada en vermell al mapa, entre el <b>bosc nord</b> i el <b>bosc sud</b>.',
         'Allà, els arbres ens tapen: <b>cap dels dos regiments ens pot veure ni disparar</b>. Corre: fins que hi siguem, a camp obert ens poden tocar.'],
       done() { return !!this.acked; } },
     { title: 'Cap a la zona segura', pose: 'assenyala', unlock: [], get hl() { return co.state === 'marxa' ? (inZone() ? ['halte'] : []) : inZone() ? [] : ['avant']; },
-      mini: () => inZone() ? (co.state === 'marxa' ? 'Ja hi ets: <b>Halte!</b>' : 'A cobert!') : 'Entra a la <b>zona segura</b> (marcada en vermell, entre els dos boscos) i fes <b>Halte</b>.', resetStep: () => 3, done: () => co.state === 'parat' && inZone() },
+      mini: () => inZone() ? (co.state === 'marxa' ? 'Ja hi ets: <b>Halte!</b>' : 'A cobert!') : 'Entra a la <b>zona segura</b> (marcada en vermell, entre els dos boscos) i fes <b>Halte</b>.', resetStep: () => 5, done: () => co.state === 'parat' && inZone() },
     { title: 'El 2n regiment', pose: 'serios', tag: 'Foc recte', hl: [], unlock: [], btn: 'Endavant', ack: true,
       text: ['Aquí no ens veuen. <b>Recarrega</b> tranquil·lament i, quan estiguis a punt, surt a camp obert: el <b>segon regiment</b> és al final del camí, <b>de cara</b>.',
-        'Avança fins a tenir-lo a tret, atura\'t de cara a ell i fes-li <b>foc recte</b> (<b>Joue → En avant</b>). Quan rebi la descàrrega, tots dos <b>perdran el coratge</b>.'],
+        'Avança fins a tenir-lo a tret, atura\'t de cara a ell i fes-li <b>foc recte</b> (<b>Joue → En avant</b>). Mira els colors: com més a prop, millor, però ells també disparen.'],
       done() { return !!this.acked; } },
-    { title: 'Foc recte', pose: 'assenyala', unlock: [], get hl() { return hlFire(1); }, mini: () => fireHint(1), resetStep: () => 3, done: () => shot(1) },
-    { title: 'Fugen!', pose: 'aprova', unlock: [], hl: [], mini: 'Els austríacs fugen corrents!', done: () => false }
+    { title: 'Foc recte', pose: 'assenyala', unlock: [], get hl() { return hlFire(1); }, mini: () => fireHint(1), resetStep: () => 5, done: () => shot(1) },
+    { title: 'A la baioneta', pose: 'serios', tag: 'Baioneta', hl: [], unlock: [], btn: 'Endavant!', ack: true,
+      text: ['El primer regiment ha perdut el coratge i fuig. El segon <b>trontolla</b> i té els mosquets <b>buits</b>: ara, a la baioneta!',
+        'Dóna <b>Mosquet → Portez vos armes</b> i després <b>Croisez la baïonnette</b>, i avança (<b>En avant</b>, millor al <b>pas de charge</b>) fins que les baionetes els toquin. Abans de la baioneta, sempre una descàrrega; i amb el <b>front</b> al seu lloc.'],
+      done() { return !!this.acked; } },
+    { title: 'Carrega!', pose: 'assenyala', unlock: [], get hl() { return co.arm === 'croise' ? (co.state === 'parat' && !co.stab ? ['avant'] : []) : co.arm === 'portez' ? ['croisez'] : co.arm !== 'charge' ? ['portez'] : []; },
+      mini: chargeHint, resetStep: () => 5, done: () => false }
   ];
   return {
-    w: W, h: H, start: { x: 6, y: 44 }, obstacles: obs, scene: MapKit.scene(decorSc(sc, W, H, { seed: 7, hamlets: 1, trees: 6, name: 'Les Maisons', roads: [[[0, 44], [40, 44], [52, 37], [66, 40]]], boxes: [[36, 28, 48, 41], [52, 43, 63, 54], [2, 3, 22, 18], [50, 49, 82, 55], [41, 49, 51, 54.5], [22, 37, 32, 39], [9, 30, 19, 54]], pts: [[34, 24, 12], [72, 40, 12], [56, 30, 4], [60, 34, 4]] })), get zone() { return TUT.step === 5 ? ZONE : null; }, musket: true, driftScale: 0.5, goalHeading: 0, minMen: 8, cover,
+    w: W, h: H, start: { x: 6, y: 44 }, obstacles: obs, scene: MapKit.scene(decorSc(sc, W, H, { seed: 7, hamlets: 1, trees: 6, name: 'Les Maisons', roads: [[[0, 44], [40, 44], [52, 37], [66, 40]]], boxes: [[36, 28, 48, 41], [52, 43, 63, 54], [2, 3, 22, 18], [50, 49, 82, 55], [41, 49, 51, 54.5], [22, 37, 32, 39], [9, 30, 19, 54]], pts: [[34, 24, 12], [72, 40, 12], [56, 30, 4], [60, 34, 4]] })), get zone() { return TUT.step === 6 || TUT.step === 7 ? ZONE : null; }, musket: true, driftScale: 0.5, goalHeading: 0, minMen: 8, advanced: true, cover,
     enemies: [{ name: '1r Regiment austríac', flag: 'aut', cx: RA.x, cy: RA.y, h: Math.PI / 2, shoots: true }, { name: '2n Regiment austríac', flag: 'aut', cx: RB.x, cy: RB.y, h: Math.PI, shoots: true }],
-    tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 3 },
-    onVolley() { if (ENEMY.every(e => e.volleys > 0) && !ENEMY.some(e => e.routed)) setTimeout(() => { for (const e of ENEMY) routEnemy(e); SFX.cry(8, 0.08); reac('aprova', 'Els dos regiments han perdut el coratge i <b>fugen corrents</b>!', 4500); }, 1400); },
-    win: () => ENEMY.length > 0 && ENEMY.every(e => e.routed) && performance.now() - Math.max(...ENEMY.map(e => e.routedAt)) > 3200,
+    tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 5 },
+    onReset() { st.pin = false; },
+    onVolley() {                                                              // both fired at: the 1st flees, the 2nd stands with empty muskets (the bayonet's turn)
+      if (st.pin || !ENEMY.every(e => e.volleys > 0)) return;
+      st.pin = true;
+      setTimeout(() => { if (!ENEMY.length) return; routEnemy(ENEMY[0]); e2().reload = 1e6; e2().aimT = 0; SFX.cry(8, 0.08); }, 1400);
+    },
+    win: () => ENEMY.length > 0 && !!co.stab && performance.now() - co.stab.t > 3200,
     objectives: [
       { t: 'Carregar els mosquets', ok: () => co.loaded || shot(0) || shot(1) || OBJ.done[0] },
       { t: 'Foc oblic contra el 1r regiment', ok: () => shot(0) },
-      { t: 'Anar a la zona segura', ok: () => shot(1) || TUT.step >= 6 },
+      { t: 'Anar a la zona segura', ok: () => shot(1) || TUT.step >= 8 },
       { t: 'Foc recte contra el 2n regiment', ok: () => shot(1) },
-      { t: 'Aguantar amb almenys 8 homes', ok: () => co.members.length >= 8 && ENEMY.every(e => e.routed) }
+      { t: 'Acabar amb ell a la baioneta', ok: () => !!co.stab },
+      { t: 'Aguantar amb almenys 8 homes', ok: () => co.members.length >= 8 && !!co.stab }
     ],
-    goalText: 'Dispara en oblic al 1r regiment, amaga\'t a la zona segura i dispara de cara al 2n; no baixis de 8 homes.',
-    endText: 'Avui heu aprofitat el bosc millor que molts veterans.'
+    goalText: 'Dispara en oblic al 1r regiment, amaga\'t a la zona segura, dispara de cara al 2n i acaba-ho a la baioneta. No baixis de 8 homes.',
+    endText: 'Avui heu aprofitat el bosc millor que molts veterans. Ara netegeu els mosquets, abans que la pólvora s\'hi enganxi.'
   };
 }
 
-function buildLevel8() {
+function buildLevel5() {
   const A = MapKit.A, sc = [], W = 110, H = 60, STEP_M = STEP;
   const ZONE = { x0: 40, y0: 20, x1: 47, y1: 40, label: 'LÍNIA DE FOC' };
   sc.push(
@@ -6457,7 +6347,7 @@ function buildLevel8() {
   const clear = () => co.members.every(m => Math.abs(m.y - col.cy) >= 3);
   const ALL = ['gir', 'mov', 'pace', 'parfile', 'bataille', 'align', 'obl', 'conv', 'tournez', 'ligne', 'form', 'repos'];
   const steps = [
-    { title: 'Els tiradors', pose: 'serios', hl: [], unlock: ALL, tag: 'Nivell 8', intro: true, btn: 'Som-hi',
+    { title: 'Els tiradors', pose: 'serios', hl: [], unlock: ALL, tag: 'Nivell 5', intro: true, btn: 'Som-hi',
       text: ['<b>Chasseur</b>, la columna ha de creuar el camp i un <b>regiment austríac</b> de 40 homes li barra el pas. Si els deixem apuntar tranquils, la faran miques.',
         'Nosaltres som els tiradors: ens escamparem, avançarem disparant i els farem abaixar el cap. La columna vindrà darrere nostre.'],
       done: () => TUT.intro },
@@ -6481,7 +6371,7 @@ function buildLevel8() {
         'Acaba amb <b>Roulement</b> i dóna <b>Tiradors → Serrez les files</b> a <b>gauche</b> o a <b>droite</b>: ens apartem cap a un costat i li deixem el camí lliure.'],
       done() { return !!this.acked; } },
     { title: 'Aparta la línia', pose: 'assenyala', unlock: ['skirm'], hl: [], tag: 'Serrez les files',
-      mini: () => co.sk ? 'Primer, <b>Roulement</b> per acabar el foc.' : co.open ? 'Tiradors → <b>Serrez les files</b> a <b>gauche</b> o <b>droite</b>.' : 'Espera que acabin de moure\'s…',
+      mini: () => co.sk ? 'Primer, <b>Roulement</b> per acabar el foc.' : co.open && !skTogether() ? 'Els rengles estan separats: Tiradors → <b>Serrez les files – en avant</b>.' : co.open ? 'Tiradors → <b>Serrez les files</b> a <b>gauche</b> o <b>droite</b>.' : 'Espera que acabin de moure\'s…',
       resetStep: () => 1, done: () => !co.open && !co.sk && co.state === 'parat' && !busy() && clear() },
     { title: 'La columna dispara', pose: 'serios', tag: 'Foc de la columna', hl: [], unlock: ['skirm'], btn: 'Foc!', ack: true,
       text: ['Ja té el camí lliure. <b>Columna, foc!</b>'], done() { return !!this.acked; } },
@@ -6500,7 +6390,7 @@ function buildLevel8() {
     { title: 'Retirada ben coberta', pose: 'aprova', unlock: ['skirm'], hl: [], mini: 'La columna és a recer, chasseur!', done: () => false }
   ];
   const build = {
-    w: W, h: H, start: { x: 18, y: 30 }, obstacles: [], scene: MapKit.scene(decorSc(sc, W, H, { seed: 8, hamlets: 1, trees: 12, hedges: 1, name: 'Les Granges', roads: [[[0, 30], [40, 30], [75, 28], [110, 28]]], boxes: [[2, 3, 26, 20], [4, 43, 28, 58], [0, 20, 110, 40], [29, 7, 31, 19], [29, 39, 31, 51]], pts: [] })), get zone() { return null; }, musket: true, skirm: true, driftScale: 0.5, goalHeading: 0, minMen: 6, cover: [], keepMin: 24,
+    w: W, h: H, start: { x: 18, y: 30 }, obstacles: [], scene: MapKit.scene(decorSc(sc, W, H, { seed: 8, hamlets: 1, trees: 12, hedges: 1, name: 'Les Granges', roads: [[[0, 30], [40, 30], [75, 28], [110, 28]]], boxes: [[2, 3, 26, 20], [4, 43, 28, 58], [0, 20, 110, 40], [29, 7, 31, 19], [29, 39, 31, 51]], pts: [] })), get zone() { return null; }, musket: true, skirm: true, driftScale: 0.5, goalHeading: 0, minMen: 6, advanced: true, cover: [], keepMin: 24,
     column: col,
     enemies: [{ name: 'Regiment austríac', flag: 'aut', cx: 80, cy: 30, h: Math.PI, shoots: true, alert: true, nFiles: 20 }],
     guns: [],
@@ -6552,83 +6442,7 @@ function buildLevel8() {
   return build;
 }
 
-function buildLevel9() {
-  const A = MapKit.A, sc = [], W = 100, H = 56, R = TUNE.mosquet.abast;
-  const bosc = (pts, seed) => A.wood(pts, { kind: 'mixed', spacing: 3.2, seed });
-  sc.push(
-    A.field([[0, 0], [W, 0], [W, H], [0, H]], { kind: 'meadow' }),
-    A.road([[0, 40], [60, 41], [W, 40]], { kind: 'track' }),
-    bosc([[3, 2], [34, 2], [36, 14], [5, 15]], 91), A.wood([[44, 3], [62, 2], [64, 11], [46, 12]], { kind: 'broad', spacing: 3.2, seed: 92 }),
-    bosc([[3, 46], [30, 47], [32, 54], [5, 54]], 93), A.wood([[66, 46], [97, 46], [97, 54], [68, 54]], { kind: 'broad', spacing: 3.2, seed: 94 }),
-    A.building({ x: 78, y: 8, w: 8, h: 5 }), A.building({ x: 88, y: 12, w: 6, h: 4, rot: 0.15 }), A.building({ x: 72, y: 18, w: 6, h: 4, rot: -0.1 }), A.building({ x: 86, y: 21, w: 5, h: 3.5 }),
-    A.fence([[68, 24], [96, 25]]), A.hedge([[40, 20], [58, 22], [64, 20]], { seed: 6 }),
-    A.tree(40, 28, { r: 1.2, seed: 11 }), A.tree(44, 31, { r: 1.1, seed: 12 }), A.tree(37, 33, { r: 1.3, seed: 13 }), A.tree(92, 32, { r: 1.2, seed: 14 }), A.tree(55, 49, { kind: 'con', r: 1.2, seed: 15 }),
-    A.fence([[60, 28], [60, 34]]),
-    A.label('Camp d\'instrucció', 18, 10, { kind: 'place', scale: 0.55 }), A.label('Les Granges', 82, 4, { kind: 'place', scale: 0.5 })
-  );
-  const st = { base: 0, amb: false, fin: false, noMic: false };   // 3D port (owner 2026-12-03): the voice is back, as in the web, and still optional
-  window.L9noMic = () => { st.noMic = true; lastKey = ''; };               // sense micròfon: es pot completar el nivell amb els botons
-  const ordOk = id => LASTORD.id === id && LASTORD.n > st.base && (LASTORD.voice || !voiceSupported() || st.noMic);
-  const fired = () => !!(co.volley && co.volley.ok);
-  const arm = () => st.noMic ? (co.arm === 'portez' ? 'Prem <b>Mosquet → Apprêtez</b>.' : co.arm === 'apprete' ? 'Prem <b>Joue</b>.' : co.arm === 'joue' ? 'Prem <b>Feu!</b>.' : 'Estan descarregats: <b>Mosquet → Chargez</b>.') : co.arm === 'portez' ? 'Digues <b>«Apprêtez – vos armes!»</b>.' : co.arm === 'apprete' ? 'Digues <b>«Joue!»</b>.' : co.arm === 'joue' ? 'Digues <b>«Feu!»</b>.' : 'Estan descarregats: <b>Mosquet → Chargez</b>.';
-  const ALL = ['gir', 'mov', 'pace', 'parfile', 'bataille', 'align', 'obl', 'conv', 'tournez', 'ligne', 'form', 'repos', 'musket'];
-  const steps = [
-    { title: 'Ordres amb veu', pose: 'serios', hl: [], unlock: ALL, tag: 'Nivell 9', intro: true, btn: 'Endavant',
-      text: ['Respira, <b>chasseur</b>: els austríacs han fugit, de moment. Aprofitem la calma per <b>practicar maniobres</b>.',
-        'I avui t\'ensenyaré una cosa nova: <b>pots donar les ordres de viva veu</b>, com es fa al camp de batalla. Prova-ho.'],
-      done: () => TUT.intro },
-    { title: 'Activa la veu', pose: 'assenyala', unlock: ALL, hl: [], hlMic: true, mini: () => voiceSupported() ? 'Prem el botó <b>Veu</b> (el micròfon de sobre el mapa, al costat de Centrar) i dóna permís per fer servir el micròfon. La primera vegada es fa una petita prova.<br><button type="button" class="btn-sec" style="margin-top:6px;padding:4px 10px" onclick="L9noMic()">No puc fer servir el micròfon</button>' : 'El teu navegador no admet la veu: practicarem amb els botons.',
-      done: () => VOICE.on || !voiceSupported() || st.noMic },
-    // 3D port (owner 2026-12-03): the Sala d'instrucció, optional. Le Jay records how the player says each order, so
-    // that an accent does not matter (voicetpl.js). Skipped without a microphone or when the voice is already recorded.
-    { title: 'La sala d\'instrucció', pose: 'pensa', tag: 'Opcional', hl: [], unlock: ALL, btn: 'Ara no', ack: true,
-      text: ['Abans de començar, si vols, <b>t\'escolto dir cada ordre</b> dues vegades i les guardo tal com les dius tu. Així t\'entendré <b>encara que el teu francès no sigui perfecte</b>.',
-        'Començo per les ordres més útils i ho pots deixar quan vulguis: amb les deu primeres ja n\'hi ha prou, i el que no gravis ara ho aniré aprenent mentre jugues. Ho pots repetir a <b>Configuració → Veu → Calibrar la veu</b>.<br><button type="button" class="btn-main" style="margin-top:8px" onclick="L9sala()">Entrar a la sala d\'instrucció</button>'],
-      done() { return !!this.acked || st.noMic || !VOICE.on || !window.VTPL || VTPL.phrases().length >= 4; } },
-    { title: 'Preventiva i executiva', pose: 'serios', tag: 'La veu', hl: [], unlock: ALL, btn: 'Entesos', ack: true,
-      text: ['Una ordre té <b>dues parts</b>: la <b>preventiva</b> (<i>«En avant…»</i>), que avisa, i l\'<b>executiva</b> (<i>«…marche!»</i>), que fa moure la tropa. Digues la primera, fes una breu pausa i crida la segona.',
-        'Parla <b>en francès</b>, clar i fort. A sota veuràs què he entès. Si no ho encerto del tot, no passa res: vaig aprenent com parles.'],
-      done() { return !!this.acked || st.noMic || !voiceSupported(); } },
-    { title: 'En avant', pose: 'assenyala', unlock: ALL, hl: [], enter() { st.base = LASTORD.n; },
-      mini: () => st.noMic ? 'Prem <b>En avant</b> a la rosa (o la tecla <b>W</b>).' : 'Digues en veu alta: <b>«En avant… marche!»</b>', done: () => ordOk('MA-01') },
-    { title: 'Halte', pose: 'assenyala', unlock: ALL, hl: [], enter() { st.base = LASTORD.n; },
-      mini: () => st.noMic ? 'Ara atura\'ls: prem <b>Halte</b> (tecla <b>Espai</b>).' : 'Ara atura\'ls: <b>«Halte!»</b>', done: () => ordOk('HALTE') && co.state === 'parat' },
-    { title: 'Contremarche', pose: 'assenyala', unlock: ALL, hl: [], enter() { st.base = LASTORD.n; },
-      mini: () => co.state !== 'parat' || busy() ? 'Espera que acabin de moure\'s…' : (st.noMic ? 'Mitja volta de tota la unitat: <b>Formacions → Contremarche</b>.' : 'Mitja volta de tota la unitat: <b>«Contremarche!»</b>'), done: () => ordOk('CD-06') && co.state === 'parat' && !busy() },
-    { title: 'Chargez', pose: 'assenyala', unlock: ALL, hl: [], enter() { st.base = LASTORD.n; },
-      mini: () => co.arm === 'charge' ? 'Carregant… espera que els rellotges es posin en <b>verd</b>.' : (st.noMic ? 'Carrega els mosquets: <b>Mosquet → Chargez</b>.' : 'Carrega els mosquets: <b>«Chargez – vos armes!»</b>'), done: () => ordOk('LS-01') && co.loaded },
-    { title: 'Ens han tornat a atacar!', pose: 'louis', unlock: ALL, hl: [],
-      enter() {
-        const c = unitCentre(), h = co.members[0].h; st.amb = true;
-        const e = buildEnemy({ name: 'Regiment austríac', flag: 'aut', cx: c.x + Math.cos(h) * 34, cy: c.y + Math.sin(h) * 34, h: h + Math.PI, shoots: true, alert: true });
-        e.reload = 40; ENEMY.push(e);
-        reac('louis', '<b>Louis:</b> Chasseurs, ens tornen a atacar!', 5000);
-      },
-      mini: () => co.chaos ? '…' : co.state !== 'parat' ? (st.noMic ? 'Atura\'t: prem <b>Halte</b> (tecla <b>Espai</b>).' : 'Atura\'t: <b>«Halte!»</b>') : arm(), resetStep: () => 7, done: () => fired() },
-    { title: 'Han fugit', pose: 'aprova', unlock: ALL, hl: [], mini: 'Els austríacs tornen a fugir!', done: () => false }
-  ];
-  window.L9sala = () => { steps[2].acked = true; TUT.dismissed = true; tutShow(); tutSnap(); openCalib(); };
-  return {
-    w: W, h: H, start: { x: 14, y: 40 }, obstacles: [], scene: MapKit.scene(sc), zone: null, musket: true, driftScale: 0.5, goalHeading: 0, minMen: 6,
-    enemies: [],
-    tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 4 },
-    onReset() { st.amb = false; st.fin = false; },
-    onMicFail() { st.noMic = true; },
-    tick(dt) {
-      if (st.amb && !st.fin && fired() && ENEMY[0] && performance.now() - co.volley.t > 1800) { st.fin = true; routEnemy(ENEMY[0]); reac('louis', '<b>Louis:</b> Fugen! Així es fa, chasseurs.', 4000); }
-    },
-    win: () => st.fin && performance.now() - co.volley.t > 5500,
-    objectives: [
-      { t: 'Activar el mode de veu', ok: () => TUT.step >= 2 },
-      { t: 'Dir quatre ordres de viva veu: En avant, Halte, Contremarche i Chargez', ok: () => TUT.step >= 8 },
-      { t: 'Disparar contra els austríacs que tornen', ok: () => st.amb && fired() }
-    ],
-    goalText: 'Activa la veu, digues quatre ordres i fes foc contra els austríacs quan tornin.',
-    endText: 'La propera vegada, més fort. Al camp de batalla, amb els canons, no us sentiria ningú.'
-  };
-}
-
-function buildLevel10() {
+function buildLevel6() {
   const A = MapKit.A, sc = [], obs = [], walls = [], W = 140, H = 84;
   const MSG_H = 'Has tocat una casa: torna-ho a provar';
   const house = (x, y, w, h) => { sc.push(A.building({ x, y, w, h })); const r = { x0: x - w / 2, y0: y - h / 2, x1: x + w / 2, y1: y + h / 2 }; obs.push(Object.assign({ msg: MSG_H }, r)); walls.push(r); };
@@ -6648,21 +6462,47 @@ function buildLevel10() {
     A.label('Camp de batalla', 22, 8, { kind: 'town', scale: 0.55 }), A.label('La Ferme', 62, 44, { kind: 'place', scale: 0.5 }), A.label('Les Forges', 100, 44, { kind: 'place', scale: 0.5 })
   );
   const cover = [...woods.flatMap(w => w.trees)], cap = { x: 5, y: 44, near: true };
-  const st = { ret: false, retAt: 0, fired: false, au0: 40 };
+  const st = { ret: false, retAt: 0, fired: false, au0: 40, base: 0, want: false, noMic: false };
+  // the voice (the former level 9, owner, 22 December 2026), optional: with «Ara no», without a microphone or in a browser
+  // that has no speech recognition, its steps pass by themselves
+  const GO = 9, skip = () => !st.want || st.noMic || !voiceSupported();                            // GO: the step from which the armies move
+  // the level may be built more than once (the depot draws every lesson), so the buttons act on the level being played
+  const L9 = {}; for (const k of ['noMic', 'try', 'sala']) window['L9' + k] = () => { if (level && level.L9) level.L9[k](); };
+  L9.noMic = () => { st.noMic = true; lastKey = ''; };
+  L9.try = () => { st.want = true; steps[1].acked = true; TUT.dismissed = true; tutShow(); tutSnap(); };
+  L9.sala = () => { steps[3].acked = true; TUT.dismissed = true; tutShow(); tutSnap(); openCalib(); };
+  const ordOk = id => LASTORD.id === id && LASTORD.n > st.base && LASTORD.voice;
   const auLeft = () => ENEMY.reduce((n, e) => n + (e.ai ? enAlive(e) : 0), 0);
   const UN = ['gir', 'mov', 'pace', 'parfile', 'bataille', 'align', 'obl', 'conv', 'tournez', 'ligne', 'form', 'repos', 'musket', 'skirm'];
   const steps = [
-    { title: 'Marxant a la guerra', pose: 'serios', hl: [], unlock: UN, tag: 'Nivell 10', intro: true, btn: 'Endavant',
+    { title: 'Marxant a la guerra', pose: 'serios', hl: [], unlock: UN, tag: 'Nivell 6', intro: true, btn: 'Endavant',
       text: ['<b>Chasseur</b>, avui no es tracta d\'uns quants austríacs: ens han ordenat avançar contra la seva línia.',
         'No anem sols: a la nostra dreta marxa una altra companyia del 9e, que <b>lluita pel seu compte</b>, sense esperar les nostres ordres. Davant tenim <b>dos regiments austríacs</b> de la nostra mida, i ells tampoc no s\'estaran quiets.'],
       done: () => TUT.intro },
+    { title: 'Ordres de viva veu', pose: 'assenyala', tag: 'Opcional', hl: [], unlock: UN, btn: 'Ara no', ack: true,
+      text: ['Abans de sortir, una cosa nova: <b>pots donar les ordres de viva veu</b>, com es fa al camp de batalla. Són tres ordres de prova. Si ara no et va bé, ho pots activar quan vulguis amb el botó <b>Veu</b>, a sobre del mapa.<br><button type="button" class="btn-main" style="margin-top:8px" onclick="L9try()">Provar la veu</button>'],
+      done() { return !!this.acked || !voiceSupported(); } },
+    { title: 'Activa la veu', skip, pose: 'assenyala', tag: 'La veu', unlock: UN, hl: [], hlMic: true, mini: () => 'Prem el botó <b>Veu</b> (el micròfon de sobre el mapa, al costat de Centrar) i dóna permís per fer servir el micròfon. La primera vegada es fa una petita prova.<br><button type="button" class="btn-sec" style="margin-top:6px;padding:4px 10px" onclick="L9noMic()">No puc fer servir el micròfon</button>',
+      done: () => skip() || VOICE.on },
+    { title: 'La sala d\'instrucció', skip, pose: 'pensa', tag: 'Opcional', hl: [], unlock: UN, btn: 'Ara no', ack: true,
+      text: ['Abans de començar, si vols, <b>t\'escolto dir cada ordre</b> dues vegades i les guardo tal com les dius tu. Així t\'entendré <b>encara que el teu francès no sigui perfecte</b>.',
+        'Començo per les ordres més útils i ho pots deixar quan vulguis: amb les deu primeres ja n\'hi ha prou, i el que no gravis ara ho aniré aprenent mentre jugues. Ho pots repetir a <b>Configuració → Veu → Calibrar la veu</b>.<br><button type="button" class="btn-main" style="margin-top:8px" onclick="L9sala()">Entrar a la sala d\'instrucció</button>'],
+      done() { return !!this.acked || skip() || !window.VTPL || VTPL.phrases().length >= 4; } },
+    { title: 'Preventiva i executiva', skip, pose: 'serios', tag: 'La veu', hl: [], unlock: UN, btn: 'Entesos', ack: true,
+      text: ['Una ordre té <b>dues parts</b>: la <b>preventiva</b> (<i>«En avant…»</i>), que avisa, i l\'<b>executiva</b> (<i>«…marche!»</i>), que fa moure la tropa. Digues la primera, fes una breu pausa i crida la segona.',
+        'Parla <b>en francès</b>, clar i fort. A sota veuràs què he entès. Si no ho encerto del tot, no passa res: vaig aprenent com parles.'],
+      done() { return !!this.acked || skip(); } },
+    { title: 'En avant', skip, pose: 'assenyala', tag: 'La veu', unlock: UN, hl: [], enter() { st.base = LASTORD.n; }, mini: 'Digues en veu alta: <b>«En avant… marche!»</b>', done: () => skip() || ordOk('MA-01') },
+    { title: 'Halte', skip, pose: 'assenyala', tag: 'La veu', unlock: UN, hl: [], enter() { st.base = LASTORD.n; }, mini: 'Ara atura\'ls: <b>«Halte!»</b>', done: () => skip() || ordOk('HALTE') && co.state === 'parat' },
+    { title: 'Chargez', skip, pose: 'assenyala', tag: 'La veu', unlock: UN, hl: [], enter() { st.base = LASTORD.n; },
+      mini: () => co.arm === 'charge' ? 'Carregant… espera que els rellotges es posin en <b>verd</b>.' : 'Carrega els mosquets: <b>«Chargez – vos armes!»</b>', done: () => skip() || co.loaded },
     { title: 'El capità Le Jay', pose: 'assenyala', tag: 'Capità', hl: [], unlock: UN, btn: 'Som-hi', ack: true,
       text: ['Jo aniré <b>darrere la companyia</b>. Mentre em tinguis a prop, els homes <b>carregaran uns 5 segons més de pressa</b>. No em deixis enrere!',
-        'Compta també amb el <b>cansament</b> i l\'<b>ordre</b>: una tropa esgotada s\'atura i carrega més a poc a poc. Vigila les barres d\'<b>energia</b> i d\'<b>ordre</b>.',
+        'Compta també amb el <b>cansament</b> i l\'<b>ordre</b>: una tropa esgotada s\'atura i carrega més a poc a poc. Vigila les barres d\'<b>energia</b> i d\'<b>ordre</b>, i el <b>front</b>: ells també t\'agafaran de flanc si els deixes.',
         'Entre nosaltres i els austríacs hi ha <b>bosc i cases</b>. Ens <b>tapen la vista</b>, però també a ells: qui és darrere una casa no pot ser vist ni disparat. Aprofita-ho per sorprendre\'ls. Quan hagin perdut <b>la meitat dels homes</b>, es retiraran.'],
       done() { return !!this.acked; } },
     { title: 'A la guerra', pose: 'serios', hl: [], unlock: UN,
-      mini: () => 'Austríacs abatuts: <b>' + (st.au0 - auLeft()) + ' / ' + st.au0 / 2 + '</b>. Quan n\'hagin perdut la meitat, es retiraran.', resetStep: () => 2, done: () => st.ret },
+      mini: () => 'Austríacs abatuts: <b>' + (st.au0 - auLeft()) + ' / ' + st.au0 / 2 + '</b>. Quan n\'hagin perdut la meitat, es retiraran.', resetStep: () => GO, done: () => st.ret },
     { title: 'Es retiren!', pose: 'aprova', hl: [], unlock: UN, mini: 'Els austríacs es retiren, chasseur!', done: () => false }
   ];
   return {
@@ -6673,13 +6513,16 @@ function buildLevel10() {
       { name: '1r Regiment austríac', flag: 'aut', cx: 120, cy: 38, h: Math.PI, shoots: true, ai: true, hold: 33, off: 0.3 },
       { name: '2n Regiment austríac', flag: 'aut', cx: 120, cy: 56, h: Math.PI, shoots: true, ai: true, hold: 35, off: -0.3 }
     ],
-    tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 2 },
+    tutorial: { steps, figs: [], startAtencio: true, resetStep: () => GO },
     onReset() {
       st.ret = false; st.fired = false; st.au0 = 0;
-      for (const e of ENEMY) if (e.ai) { e.reload = 24 + Math.random() * 10; e.supp = 0; e.state = ''; e.last = { x: 14, y: 44 }; st.au0 += e.men.length; }
+      // a gentle first battle (owner, 22 December 2026: «fem-la suau la 6»): they aim worse (acc) and never close to the red
+      // zone by themselves (holdMin); only the player brings the fight under 15 m
+      for (const e of ENEMY) if (e.ai) { e.reload = 24 + Math.random() * 10; e.supp = 0; e.state = ''; e.last = { x: 14, y: 44 }; e.acc = 0.55; e.holdMin = 24; st.au0 += e.men.length; }
       ALLY.push(Object.assign(buildEnemy({ name: 'Companyia B', flag: '9e', cx: 14, cy: 54, h: 0 }), { ai: true, hold: 30, reload: 10 + Math.random() * 8, supp: 0, state: '', off: 0, last: { x: 120, y: 46 } }));
       cap.x = 5; cap.y = 44;
     },
+    L9, onMicFail() { st.noMic = true; },
     onVolley() { st.fired = true; },
     tick(dt) {
       if (screen !== 'game' || paused || tutOpen() || co.lost) return;
@@ -6687,8 +6530,8 @@ function buildLevel10() {
       cap.x += (tx - cap.x) * k; cap.y += (ty - cap.y) * k;
       cap.near = co.members.length > 0 && Math.hypot(cap.x - c.x, cap.y - c.y) <= TUNE.capita.dist;
       co.ldBoost = cap.near ? TUNE.mosquet.carrega / (TUNE.mosquet.carrega - TUNE.capita.bonus) : 1;          // recarrega uns 5 s més de pressa de mitjana
-      if (TUT.step >= 2 && !st.ret) aiTickAll(dt);
-      if (TUT.step >= 2 && !st.ret && auLeft() <= st.au0 * TUNE.ia.retirada.mitja) {
+      if (TUT.step >= GO && !st.ret) aiTickAll(dt);
+      if (TUT.step >= GO && !st.ret && auLeft() <= st.au0 * TUNE.ia.retirada.mitja) {
         st.ret = true; st.retAt = performance.now();
         for (const e of ENEMY) if (e.ai) { e.state = 'retreat'; e.awayH = Math.atan2(e.cy - c.y, e.cx - c.x); }
         reac('louis', '<b>Louis:</b> Han perdut la meitat dels homes: es retiren!', 5000);
@@ -7284,8 +7127,9 @@ function buildCampaign3() {
                   u.vt = 0; u.nv++; u.rl = DRILL.reload(u);
                   for (const m of alive) { FX.push({ k: 'shot', x: m.x + Math.cos(ang) * 1.25, y: m.y + Math.sin(ang) * 1.25, a: ang, t: -Math.random() * 0.3 }); SFX.shot(Math.random() * 0.3); }
                   SFX.rumble(0.08, 1.5);
-                  let k = 0; for (const m of alive) if (Math.random() < L3.volley) { let near = null, nd = 1e9; for (const o of co.members) { const dd = Math.hypot(o.x - m.x, o.y - m.y); if (dd < nd) { nd = dd; near = o; } } if (near) { killOwn(near); k++; } }
-                  reac(k ? 'decebut' : 'aprova', '<b>Louis:</b> ' + (k ? 'Ens disparen! Hem perdut <b>' + k + '</b> ' + (k === 1 ? 'home' : 'homes') + '.' : 'Ens han disparat, però han errat!'), 4500);
+                  const inc = COMBAT.incidence(ang, co.members[0].h), vk = L3.volley * COMBAT.reach(dist) / COMBAT.reach(22) * COMBAT.incK(inc);   // combat.js
+                  let k = 0; for (const m of alive) if (Math.random() < vk) { let near = null, nd = 1e9; for (const o of co.members) { const dd = Math.hypot(o.x - m.x, o.y - m.y); if (dd < nd) { nd = dd; near = o; } } if (near) { killOwn(near); k++; } }
+                  reac(k ? 'decebut' : 'aprova', '<b>Louis:</b> ' + (inc === 'rear' ? '<b>Per l\'esquena!</b> ' : inc === 'flank' ? '<b>Ens agafen de flanc!</b> ' : '') + (k ? 'Ens disparen! Hem perdut <b>' + k + '</b> ' + (k === 1 ? 'home' : 'homes') + '.' : 'Ens han disparat, però han errat!'), 4500);
                 }
                 if (n <= u.n0 * L3.rout) { u.cstate = 'rout'; u.ct = 0; reac('aprova', '<b>Louis:</b> Fugen! Els hem aturat amb les descàrregues!', 4500); }
                 else if (u.nv >= 2 && u.vt >= 8) { u.charged = true; u.cstate = 'run'; reac('alerta', '<b>Louis:</b> Ens carreguen a la baioneta!', 4000); }   // després de dues descàrregues carreguen a la baioneta
@@ -7612,16 +7456,14 @@ Object.assign(CAMP_IMG, {
   c1n10: 'img/camp/c1n10.webp',
 });
 
-const LEVELS = [{ n: 1, title: 'Sortir de la plaça', desc: 'Primers passos: treu la unitat d\'una plaça tancada, passa un corredor de carros i torna a formar.', build: buildLevel1 },
-  { n: 2, title: 'La porta i la cantonada', desc: 'Oblics, Tournez i Par peloton: passa una porta en diagonal, gira una cantonada sense trencar la línia i fes front a l\'enemic amb una conversió des d\'aturat.', build: buildLevel2 }];
-LEVELS.push({ n: 3, title: 'Repàs general', desc: 'Practica el que has après: porta en oblic, camí estret en columna i formació final alineada, sense ajuda.', build: buildLevel3 });
-LEVELS.push({ n: 4, title: 'La clariana', desc: 'Par peloton en ligne i contremarche: baixa per un camí estret en columna, forma la línia en marxa i gira tota la unitat.', build: buildLevel4 });
-LEVELS.push({ n: 5, title: 'Cansament i desordre', desc: 'Coneix el sergent-major Louis i el chasseur Lefon: recorre tres bases parant a descansar i a alinear la unitat.', build: buildLevel5 });
-LEVELS.push({ n: 6, title: 'Primer foc', desc: 'Carrega, acosta\'t a una unitat austríaca, fes-li foc i acaba-la a la baioneta.', build: buildLevel6 });
-LEVELS.push({ n: 7, title: 'Foc recte i foc oblic', desc: 'Dos regiments austríacs es giraran i et dispararan: dispara primer, en oblic i de cara, i cobreix-te amb els arbres.', build: buildLevel7 });
-LEVELS.push({ n: 8, title: 'Els tiradors', desc: 'Escampa\'t en tiradors i avança disparant per cobrir una columna francesa davant d\'un regiment austríac.', build: buildLevel8 });
-LEVELS.push({ n: 9, title: 'Ordres amb veu', desc: 'Activa el mode de veu, digues quatre ordres senzilles de viva veu i fes foc quan els austríacs tornin.', build: buildLevel9 });
-LEVELS.push({ n: 10, title: 'Dues companyies', desc: 'Marxa amb la companyia, al costat d\'una altra del 9e, contra dos regiments austríacs. Amb el capità Le Jay a prop, els homes recarreguen més de pressa.', build: buildLevel10 });
+// n: the number shown; k: the web game's level it comes from, which stays the key of the progress, the ranking, the
+// reference scores and the pictures, so that nothing saved before the change is lost or mixed
+const LEVELS = [{ n: 1, k: 1, title: 'Sortir de la plaça', desc: 'Primers passos: treu la unitat d\'una plaça tancada, passa un corredor de carros i torna a formar.', build: buildLevel1 },
+  { n: 2, k: 5, img: 2, title: 'La porta i la cantonada', desc: 'Oblics, Tournez i Par peloton: passa una porta en diagonal i gira una cantonada sense trencar la línia. Al final, el Louis i el Lefon t\'ensenyen a vigilar l\'ordre i l\'energia.', build: buildLevel2 },
+  { n: 3, k: 4, title: 'La clariana', desc: 'Baixa per un camí estret en columna, forma la línia en marxa i aprèn què és el front: per què el primer rengle ha d\'anar sempre al davant, i com girar-se amb la contremarche.', build: buildLevel3 },
+  { n: 4, k: 7, title: 'Foc i baioneta', desc: 'Carrega, acosta\'t i dispara primer: com més a prop, més mortal. Foc oblic, foc recte, a cobert entre els arbres i, per acabar, a la baioneta.', build: buildLevel4 },
+  { n: 5, k: 8, title: 'Els tiradors', desc: 'Escampa\'t en tiradors i avança disparant per cobrir una columna francesa davant d\'un regiment austríac.', build: buildLevel5 },
+  { n: 6, k: 10, title: 'Dues companyies', desc: 'Marxa amb la companyia, al costat d\'una altra del 9e, contra dos regiments austríacs. Si vols, dóna les ordres de viva veu.', build: buildLevel6 }];
 
 const FREE = { build: buildFree };
 const NEWS_KEY = '9eNews_1.10.0';   // 3D port: the 1.10 notice (owner, 4 December 2026)
@@ -7875,11 +7717,11 @@ const LEVEL_IMG = {"1": "img/levels/1.webp", "2": "img/levels/2.webp", "3": "img
 function renderLevelGrid() {
   const grid = document.getElementById('lvlGrid'); grid.innerHTML = '';
   LEVELS.forEach((L, i) => {
-    const done = !!PROG.levels[L.n], ok = levelUnlocked(i);
+    const done = !!PROG.levels[L.k], ok = levelUnlocked(i);
     const b = document.createElement('button');
     b.className = 'lvl'; b.disabled = !ok;
     const tag = done ? 'Completat ✓' : ok ? 'Disponible' : L.locked ? 'Bloquejat' : 'Bloquejat: supera el nivell anterior';
-    b.innerHTML = (LEVEL_IMG[L.n] ? '<span class="img"><img alt="" src="' + LEVEL_IMG[L.n] + '"></span>' : '<span class="img ph"><i>' + (L.locked ? 'Properament' : '') + '</i></span>') + '<span class="n">' + L.n + '</span><span class="t">' + L.title + '</span><span class="d">' + L.desc + '</span><span class="tag' + (done ? ' done' : '') + '">' + tag + '</span>';
+    b.innerHTML = (LEVEL_IMG[L.img || L.k] ? '<span class="img"><img alt="" src="' + LEVEL_IMG[L.img || L.k] + '"></span>' : '<span class="img ph"><i>' + (L.locked ? 'Properament' : '') + '</i></span>') + '<span class="n">' + L.n + '</span><span class="t">' + L.title + '</span><span class="d">' + L.desc + '</span><span class="tag' + (done ? ' done' : '') + '">' + tag + '</span>';
     b.onclick = () => startLevel(i);
     grid.appendChild(b);
   });
@@ -7887,11 +7729,11 @@ function renderLevelGrid() {
   const note = document.getElementById('lvlNote');
   if (note) note.textContent = PROG.uid ? 'El teu progrés es desa al teu compte.' : 'El progrés es desa en aquest navegador. Passa llista (inicia sessió) per desar-lo al teu compte.';
 }
-// The Nivells screen (owner, 4 December 2026, docs/STORY_MODE.md): two blocks over the grid, «Instrucció» (the ten
-// tutorial levels, the grid below) and «Capítol I» (the campaign screen, closed until the tutorial is done).
+// The Nivells screen (owner, 4 December 2026, docs/STORY_MODE.md): two blocks over the grid, «Instrucció» (the
+// tutorial's lessons, the grid below) and «Capítol I» (the campaign screen, closed until the tutorial is done).
 function renderLevelBlocks() {
   const box = document.getElementById('lvlBlocks'); if (!box) return;
-  const tl = LEVELS.filter(L => !L.locked), tn = tl.filter(L => !!PROG.levels[L.n]).length;
+  const tl = LEVELS.filter(L => !L.locked), tn = tl.filter(L => !!PROG.levels[L.k]).length;
   const cl = CAMP.filter(L => /^c1n/.test(L.id)), cn = cl.filter(L => !!CAMP_PROG[L.id]).length, open = campUnlocked();
   const lock = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
   const tile = (id, img, k, t, sub, st, cls) => '<button class="lblk' + cls + '" id="' + id + '"><span class="im">' + (img ? '<img alt="" src="' + img + '">' : '') + '</span><span class="bd"><span class="k">' + k + '</span><span class="t">' + t + '</span><span class="s">' + sub + '</span><span class="st">' + st + '</span></span></button>';
@@ -7955,9 +7797,9 @@ document.getElementById('btnBackTitle').onclick = () => showScreen('title');
 // without it, the web game's own rule.
 function campUnlocked() {
   if (window.STORY && STORY.campOpen) return STORY.campOpen();
-  return UNLOCK_ALL || LEVELS.filter(L => !L.locked).every(L => !!PROG.levels[L.n]);
+  return UNLOCK_ALL || LEVELS.filter(L => !L.locked).every(L => !!PROG.levels[L.k]);
 }
-const tutDone = () => UNLOCK_ALL || (window.DEV_HOST && /[?&]campok\b/.test(location.search)) || LEVELS.filter(L => !L.locked).every(L => !!PROG.levels[L.n]);
+const tutDone = () => UNLOCK_ALL || (window.DEV_HOST && /[?&]campok\b/.test(location.search)) || LEVELS.filter(L => !L.locked).every(L => !!PROG.levels[L.k]);
 let campTry = 0;
 function louisGate() {
   let m = document.getElementById('louisGate');
@@ -8150,15 +7992,16 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.11.63"></script>
-<script src="cadre.js?v=1.11.63"></script>
-<script src="voicetpl.js?v=1.11.63"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
+<script src="drill.js?v=1.11.64"></script>
+<script src="combat.js?v=1.11.64"></script>   <!-- the rules of fire and of the front (owner, 22 December 2026) -->
+<script src="cadre.js?v=1.11.64"></script>
+<script src="voicetpl.js?v=1.11.64"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.11.63"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.11.64"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.

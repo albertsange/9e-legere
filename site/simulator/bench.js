@@ -1,5 +1,5 @@
 // 9e Simulator · web3d prototype: the benchmark (view only, 2 December 2026).
-// «#bench» in the address opens level 10 behind its opening dialog (the simulation waits there, so nothing of the
+// «#bench» in the address opens the last lesson behind its opening dialog (the simulation waits there, so nothing of the
 // game moves or changes), adds twelve copies of its first Austrian regiment and of its allied company round the map
 // (about 320 men in all, drawn by the ordinary figure code), fires volleys of smoke (FX 'shot', silent) and flies the
 // camera round a fixed path of 24 seconds. An overlay shows the frame rate, the frame time and the draw calls; at the
@@ -31,7 +31,7 @@
     if (preset && PRESETS[preset]) V3D_GFX.setAll(Object.assign({}, V3D_GFX.all(), PRESETS[preset]));
     const tq = /[?&]terrain=(relief|flat|off)\b/.exec(location.search);                 // «?terrain=off» measures a preset without the ground's textures
     if (tq) V3D_GFX.set('terrain', tq[1]);
-    startLevel(9);
+    startLevel(LEVELS.length - 1);
     setTimeout(populate, 1500);
   }
   function populate() {

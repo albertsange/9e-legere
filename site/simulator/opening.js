@@ -439,9 +439,9 @@
       if (on && show && !reveal.shown.has(sel)) { reveal.shown.add(sel); e.classList.remove('opShow'); void e.offsetWidth; e.classList.add('opShow'); }
       if (!on && reveal.shown.has(sel)) { reveal.shown.delete(sel); e.classList.remove('opShow'); }
     }
-    // the voice button: in the story's lessons only from lesson 9 («Ordres amb veu») on
+    // the voice button: in the story's lessons only in the last one, which teaches it
     const mic = document.getElementById('micBtn3');
-    if (mic) mic.classList.toggle('opGone2', typeof screen !== 'undefined' && screen === 'game' && typeof curLevel === 'number' && curLevel < 8 && !!(level && level.tutorial) && !!window.STORY && STORY.mode === 'story');
+    if (mic) mic.classList.toggle('opGone2', typeof screen !== 'undefined' && screen === 'game' && typeof curLevel === 'number' && curLevel < LEVELS.length - 1 && !!(level && level.tutorial) && !!window.STORY && STORY.mode === 'story');
     // the objectives: those done and the one under way, never those still to come
     const li = document.querySelectorAll('#objList li');
     let cur = false;
@@ -458,52 +458,32 @@
   //   C. a crane down onto the company formed at the post, and Le Jay gives the order of the day.
   // A skip (the button, Space, Escape or Enter) fades to black and lands in the same place. The texts: [the time gone
   // by en, ca], Biberon [en, ca] (audio/vox/interval/int-N, when recorded), Le Jay [en, ca]. N = the lesson's index.
-  const IV = {
-    1: [['A few days later', 'Uns dies després'],
+  const IV = {                                             // n: the lesson's index; vox: Biberon's recording (made when the lessons were ten)
+    1: Object.assign([['A few days later', 'Uns dies després'],
       ['Those first days we got lost even on the square. But the captain was in no hurry… and little by little, we learned to march together.',
         'Els primers dies ens perdíem fins i tot a la plaça. Però el capità no tenia pressa… i nosaltres, a poc a poc, vam aprendre a marxar junts.'],
-      ['Chasseurs! Today, the close on the plateau: a gate on the diagonal, and a corner. Without breaking the line.',
-        'Chasseurs! Avui, al clos de l\'altiplà: una porta en diagonal i una cantonada. Sense trencar la línia.']],
-    2: [['Three weeks later', 'Tres setmanes després'],
-      ['November came, and every morning the mist rose from the Chiers. Le Jay said a good soldier marches the same in fog as in sunshine.',
-        'Va arribar el novembre, i cada matí la boira pujava de la Chiers. Le Jay deia que un bon soldat marxa igual amb boira que amb sol.'],
-      ['The eastern meadows. Today, no help: everything you have learned. I want the last line dressed straight.',
-        'Els prats de l\'est. Avui, sense ajuda: tot el que heu après. Vull la línia final ben alineada.']],
-    3: [['A week later', 'Una setmana després'],
+      ['Chasseurs! Today, the close on the plateau: a gate on the diagonal, and a corner. Without breaking the line. Louis and Lefon will be watching you.',
+        'Chasseurs! Avui, al clos de l\'altiplà: una porta en diagonal i una cantonada. Sense trencar la línia. En Louis i en Lefon us vigilaran.']], { vox: 1 }),
+    2: Object.assign([['A month later', 'Un mes després'],
       ['One day the captain told us: you are no longer a flock. He didn\'t smile when he said it… but to us it was like a medal.',
         'Un dia el capità ens va dir: ja no sou un ramat. No ho va dir somrient… però per a nosaltres va ser com una medalla.'],
-      ['Down the forest track to the clearing. There: the line on the march, and the countermarch.',
-        'Pel camí del bosc fins a la clariana. Allà: la línia en marxa i la contramarxa.']],
-    4: [['The cold sets in', 'Arriba el fred'],
-      ['December came in cold and grey. At the mill, Sergeant-Major Louis was waiting for us… and Lefon, already grumbling before we had begun.',
-        'El desembre va arribar fred i gris. Al molí ens esperava el sergent-major Louis… i en Lefon, que ja rondinava abans de començar.'],
-      ['The mill road. Three bases, and when you halt, dress the unit. A tired soldier must still form up well.',
-        'La carretera del molí. Tres bases, i quan pareu, alineeu la unitat. Un soldat cansat també ha de formar bé.']],
-    5: [['A new year', 'Un any nou'],
+      ['Down the forest track to the clearing. There: the line on the march, the front, and the countermarch.',
+        'Pel camí del bosc fins a la clariana. Allà: la línia en marxa, el front i la contramarxa.']], { vox: 3 }),
+    3: Object.assign([['A new year', 'Un any nou'],
       ['With the new year they gave us real muskets, and powder. Lefon didn\'t know which end to load… and to be honest, neither did I.',
         'Amb l\'any nou ens van donar mosquets de debò, i pólvora. En Lefon no sabia per quina punta es carregava… i jo tampoc, la veritat.'],
-      ['The firing ground. You will load, and fire at a regiment of wood and straw. Imagine it is real.',
-        'El camp de tir. Carregareu i fareu foc contra un regiment de fusta i palla. Imagineu-vos que és de debò.']],
-    6: [['A month later', 'Un mes després'],
-      ['The first time we fired all together, half the company\'s ears rang all day. After that, no more. You get used to anything.',
-        'El primer cop que vam disparar tots junts, a mitja companyia li van xiular les orelles tot el dia. Després, ja no. Un s\'acostuma a tot.'],
-      ['The southern gardens: direct fire and oblique fire. Two regiments will turn towards you. Fire first.',
-        'Els horts del sud: foc recte i foc oblic. Dos regiments es giraran cap a vosaltres. Dispareu primer.']],
-    7: [['A few days later', 'Pocs dies després'],
+      ['The southern gardens. You will load, and fire at two regiments. The closer you are, the deadlier it is. Fire first.',
+        'Els horts del sud. Carregareu i fareu foc contra dos regiments. Com més a prop, més mortal. Dispareu primer.']], { vox: 5 }),
+    4: Object.assign([['A month later', 'Un mes després'],
       ['In February they taught us the true trade of the chasseurs: spread out, take aim, cover your comrades. That was what we had come for.',
         'Al febrer ens van ensenyar l\'ofici de debò dels chasseurs: escampar-se, apuntar, cobrir els companys. Per a això havíem vingut.'],
       ['The western closes. Open the files and advance firing: the skirmishers cover the column.',
-        'Els closos de l\'oest. Obriu les files i avanceu disparant: els tiradors cobreixen la columna.']],
-    8: [['The rains come', 'Arriben les pluges'],
-      ['In March came the rains, and the Chiers rose. And with the rain, the rumours: they said Vienna and Berlin were already getting ready for war.',
-        'Al març van arribar les pluges, i la Chiers va créixer. I amb la pluja, els rumors: deien que a Viena i a Berlín ja es preparaven per a la guerra.'],
-      ['The ford of the Chiers. Today, orders by voice. Four simple orders, and fire when the Austrians come back.',
-        'El gual de la Chiers. Avui, ordres amb veu. Quatre ordres senzilles, i foc quan tornin els austríacs.']],
-    9: [['Spring', 'La primavera'],
+        'Els closos de l\'oest. Obriu les files i avanceu disparant: els tiradors cobreixen la columna.']], { vox: 7 }),
+    5: Object.assign([['Spring', 'La primavera'],
       ['By April we were no longer recruits. We marched, wheeled and fired as one man. Only the last test was left.',
         'A l\'abril ja no érem reclutes. Marxàvem, giràvem i fèiem foc com un sol home. Només faltava l\'última prova.'],
       ['The manoeuvre ground. You will march beside another company of the 9e, against two regiments.',
-        'El camp de maniobres. Marxareu al costat d\'una altra companyia del 9e, contra dos regiments.']]
+        'El camp de maniobres. Marxareu al costat d\'una altra companyia del 9e, contra dos regiments.']], { vox: 9 })
   };
   const IV_A = 4.6, IV_B = 12.4, IV_T = 19.5, IV_DIP = 0.55, IV_BIB = 1.0;
   const ivHead = () => { const I = window.INTERLUDE, T = I && I.state && I.state.trail ? I.state.trail.pts : null; return T ? T[T.length - 1] : null; };
@@ -587,7 +567,7 @@
       else titleEl.classList.remove('on');
     }
     // Biberon from the march off (A) through the flight (B); Le Jay over the crane (C), once Biberon is done
-    if (t >= IV_BIB && !C.said.has('b')) { C.said.add('b'); say('interval/int-' + v.i); }
+    if (t >= IV_BIB && !C.said.has('b')) { C.said.add('b'); say('interval/int-' + L.vox); }
     const bib = t >= IV_BIB && (t < IV_BIB + ivDur(L[1][ca]) || performance.now() < voiceUntil);
     if (bib) { ivSub('Biberon', L[1][ca]); v.jT = Math.max(IV_B + 0.4, t + 0.3); v.T = Math.max(IV_T, v.jT + ivDur(L[2][ca]) + 0.9); }
     else if (t >= v.jT && t < v.T - 0.6) ivSub('Le Jay', L[2][ca]);
@@ -598,18 +578,18 @@
 
   // ---------- the depot's tools, one at a time ----------
   // The walk's panel (interlude.js) in the depot shows what the lessons have taught: the march and the orders of the
-  // day after lesson 1; the fast march after lesson 2; singing and asking after lesson 3; the arms after lesson 5; the
-  // voice button for lesson 9 («Ordres amb veu»). A hint with no speaker names each tool when it first comes.
+  // day after lesson 1; the fast march after lesson 2; singing and asking after lesson 3; the arms after lesson 4; the
+  // voice button for the last lesson. A hint with no speaker names each tool when it first comes.
   const STAGES = [
     { n: 2, sel: ['#intl3 [data-o="fast"]'], say: 'Per als trams llargs ja tens la marxa ràpida: tecla <b>T</b>.' },
     { n: 3, sel: ['#intl3 [data-o="sing"]'], say: 'Ara la companyia ja pot cantar en marxa: tecla <b>C</b>.' },
-    { n: 5, sel: ['#intl3 .grp:has([data-o="portez"])'], say: 'Ara també pots donar les ordres de l\'arma en marxa: tecles <b>4</b> a <b>7</b>.' },
-    { n: 8, sel: ['#micBtn3'], say: 'La lliçó següent es fa de viva veu: amb el botó Veu, a sobre del minimapa, cridaràs les ordres.' }
+    { n: 4, sel: ['#intl3 .grp:has([data-o="portez"])'], say: 'Ara també pots donar les ordres de l\'arma en marxa: tecles <b>4</b> a <b>7</b>.' },
+    { n: 5, sel: ['#micBtn3'], say: 'A la lliçó següent, si vols, podràs donar les ordres de viva veu: amb el botó Veu, a sobre del minimapa.' }
   ];
   const RKEY = '9e_reveal_v1';
   function depotReveal() {
     const on = typeof screen !== 'undefined' && screen === 'game' && document.body.classList.contains('dpt') && !(window.STORY && STORY.mode === 'levels');
-    const won = on ? LEVELS.filter(L => PROG.levels[L.n]).length : 99;
+    const won = on ? LEVELS.filter(L => PROG.levels[L.k]).length : 99;
     let said = 0; try { said = +localStorage.getItem(RKEY) || 0; } catch (e) { /* private window */ }
     for (const st of STAGES) {
       const show = !on || won >= st.n;

@@ -2,7 +2,7 @@
 // 15 December 2026). View only.
 //
 // The owner: a lesson must look like the place where it is played (the place d'armes, the clearing, the mill...) and
-// like the rest of the game, not like a map of its own. So the ten lessons of the web game (LEVELS[0..9], their rules,
+// like the rest of the game, not like a map of its own. So the lessons of the tutorial (LEVELS, their rules,
 // obstacles, steps and objectives unchanged) are drawn inside the depot's own world (campaign/c0-depot.js, built by
 // genOpen as the depot is: its ground and relief, its houses, the fortress, the roads, the river, the woods), with the
 // lesson's map laid at its post. The web's simulation keeps its own coordinates; web3d.js draws the depot's world in a
@@ -24,17 +24,15 @@
   // ---------- where each lesson lies in the depot (depot coordinates of the lesson's (0, 0)) ----------
   // Chosen so that the lesson's map lies on the open ground of its place, clear of the fortress's works and of the
   // river, with the place's own buildings round it.
+  // (22 December 2026: six lessons in place of ten; the east meadows, the mill road, the range and the ford are the
+  // depot's own country again)
   const PLACES = [
     { ox: 398, oy: 326, paved: true, yard: true },     // 1  the place d'armes: the closed square is the barracks' yard, the corridor of tents the recruits' camp before it
     { ox: 585, oy: 150 },     // 2  the close on the plateau east of the fortress: the gate and the corner
-    { ox: 575, oy: 250 },     // 3  the east meadows, on the plateau (lesson 10 has the camp de maniobres)
-    { ox: 53, oy: 239 },      // 4  the clearing in the wood on the slope
-    { ox: 400, oy: 119 },     // 5  the meadows by the mill road, in the valley of the Chiers
-    { ox: 173, oy: 442 },     // 6  the shooting range under the fortress
-    { ox: 558, oy: 457 },     // 7  the orchards
-    { ox: 146, oy: 382 },     // 8  the closes
-    { ox: 40, oy: 44 },       // 9  the meadow over the ford of the Chiers, on its north bank
-    { ox: 6, oy: 346 }        // 10 the camp de maniobres
+    { ox: 53, oy: 239 },      // 3  the clearing in the wood on the slope
+    { ox: 558, oy: 457 },     // 4  the orchards
+    { ox: 146, oy: 382 },     // 5  the closes
+    { ox: 6, oy: 346 }        // 6  the camp de maniobres
   ];
   const at = i => (PLACES[i] ? Object.assign({ walk: 'dep0' }, PLACES[i]) : null);
 
@@ -46,7 +44,7 @@
     window.decorSc = function (sc) { if (CAP && !CAP.raw) CAP.raw = sc.slice(); return dec.apply(this, arguments); };
   }
   LEVELS.forEach((L, i) => {
-    if (i > 9 || !PLACES[i] || L._at) return;
+    if (!PLACES[i] || L._at) return;
     const build = L.build;
     L._at = true;
     L.build = function () {
@@ -139,7 +137,7 @@
   }
 
   // ---------- the lessons' places, built into the depot's own world ----------
-  // One world for the depot and its ten lessons (owner, 16 December 2026: the company walks from one lesson to the
+  // One world for the depot and its lessons (owner, 16 December 2026: the company walks from one lesson to the
   // next, and a lesson is played where the company stands, in the same world): the depot's data (genOpen, interlude.js)
   // is dressed last with every lesson's place (DEPOT_DRESS, called through WALK_OPEN.dep0.after): what of the depot
   // stood on a lesson's map is left out (its crops, trees, hedges, fences, tents, houses, props, beasts and folk), the
@@ -197,13 +195,9 @@
         ['bench', 54.6, 7, Math.PI, 0.6], ['bench', 54.6, 13, Math.PI, 0.6], ['bench', 54.6, 35, Math.PI, 0.6], ['bench', 54.6, 41, Math.PI, 0.6], ['bench', -4.4, 43.7, 0, 0.6], ['bench', -4.4, 48.25, 0, 0.6],
         ['sentry', 17.3, 21.3, Math.PI / 2, 0.7], ['sentry', 2.9, 21.3, Math.PI / 2, 0.7]] },
     { p: [['hay', 62, 8, 0.4, 1.6], ['hay', 63.5, 15, 1.1, 1.6], ['cart', 63, 30, 1.6, 2], ['woodpile', 40, -5, 0, 1.4]], t: [[8, 55], [22, 56], [36, 55], [50, 56]], h: [[[66, -6], [67, 22], [66, 54]]] },
-    { p: [['cart', 40, 78, 0, 2], ['hay', 58, 78, 0.6, 1.6], ['sack', 42, 80.5, 0, 0]], t: [[90, 2], [91, 20], [89, 38], [90, 56], [91, 70]], h: [[[12, -5], [48, -6], [86, -5]]], a: [['sheep', 97, 30, 4], ['sheep', 98, 44, 4]] },
     { p: [['woodpile', 70, 40, 0.3, 1.4], ['sack', 70.5, 43, 0, 0]] },
-    { p: [['hay', 20, 52, 0.3, 1.6], ['hay', 34, 53, 1.2, 1.6], ['cart', 55, 52, 0.2, 2]], t: [[86, 10], [87, 30]] },
-    { p: [['bellTent', 62, -9, 0, 2.4], ['armsStack', 30, -4.5, 0, 0.8], ['armsStack', 38, -4.5, 0, 0.8], ['sack', 50, -5.5, 0, 0], ['barrels', 72, -5.5, 0.4, 1.2], ['crates', 76, -5.5, 0.1, 1], ['flagpole', 90, -6, 0, 0.6]], t: [[116, 10], [117, 35]] },
     { p: [['hay', 90, 10, 0.5, 1.6], ['cart', 90, 30, 1.5, 2], ['woodpile', 40, 62, 0.2, 1.4]] },
     { p: [['laundry', 115, 20, 1.5, 2], ['tub', 115, 24.5, 0, 1], ['woodpile', 60, -5, 0, 1.4], ['cart', 100, 66, 0.2, 2]] },
-    { p: [['cart', 60, -6, 0, 2], ['barrels', 66, -5, 0.3, 1.2], ['hay', 85, -6, 0.9, 1.6]] },
     { p: [['bellTent', 131, -17.5, 0, 2.4], ['armsStack', 64, -4, 0, 0.8], ['armsStack', 76, -4, 0, 0.8], ['armsStack', 88, -4, 0, 0.8], ['armsStack', 100, -4, 0, 0.8],
       ['campfire', 115, -7, 0, 1.4], ['flame', 115, -7, 0, 0], ['cauldron', 115, -7, 0, 0]],
       tents: [60, 66, 72, 78, 84, 90, 96, 102, 108].map(x => [x, -10, Math.PI / 2]) }
@@ -426,7 +420,7 @@
         }
       }
     }
-    // round each lesson's map (but lesson 1's, inside the fortress, and lesson 4's, in its clearing): its own lattice,
+    // round each lesson's map (but lesson 1's, inside the fortress, and lesson 3's, in its clearing): its own lattice,
     // square with the map, 3 m off its edges
     // three lattices, one along each side but the west, their first row 3.5 m off the map: a hedge, a wall or a fence
     // closes the drill ground there
@@ -435,7 +429,7 @@
     // reaches up to them instead of stopping a parcel short
     const both = o => { lattice(o); const h = v => v != null ? v * 2 : v;
       lattice(Object.assign({}, o, { cw: o.cw / 2, ch: o.ch / 2, i0: h(o.i0), i1: h(o.i1), j0: h(o.j0), j1: h(o.j1), ni: h(o.ni), nj: h(o.nj), keep: 0.8, id: o.id + 500, fine: true })); };
-    RR.forEach((r, i) => { if (i === 0 || i === 3) return;
+    RR.forEach((r, i) => { if (i === 0 || i === 2) return;
       const cw = 17 + (i % 3) * 1.5, ch = 14 + (i % 2) * 1.5, e = 3.5, id = 40 + i * 20;
       both({ x0: r[0] - e, y0: r[1] - e, cw, ch, i0: 0, i1: 9, j0: -4, j1: 0, a: 0, keep: 0.93, id });             // north
       both({ x0: r[0] - e, y0: r[3] + e, cw, ch, i0: 0, i1: 9, j0: 0, j1: 4, a: 0, keep: 0.93, id: id + 7 });       // south

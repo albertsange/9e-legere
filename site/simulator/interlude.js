@@ -1,6 +1,6 @@
 // 9e Simulator · web3d prototype: the end of the tutorial and the walking interludes (owner, 2 December 2026).
 //
-// 1. The tutorial's closing. When tutorial level 10 is won, the end card offers "Continuar": a short scene round the
+// 1. The tutorial's closing. When the last lesson is won, the end card offers "Continuar": a short scene round the
 //    company (letterbox, slow orbit), where Captain Le Jay says the troop is formed and Biberon introduces himself. It
 //    ends with a choice: walk to Philippeville or go straight to the campaign map. The history is told on the road.
 // 2. The walks between the levels of the campaign (campaign/cap01-walks.js: one route before each level), with no
@@ -135,7 +135,7 @@
     e.preventDefault(); e.stopImmediatePropagation();
   }, true);
 
-  // "Continuar ▸" on the end card of tutorial level 10 (the last of the tutorial)
+  // "Continuar ▸" on the end card of the last lesson
   const btn = document.createElement('button'); btn.id = 'btnStory'; btn.className = 'btn-main'; btn.type = 'button'; btn.textContent = 'Continuar ▸'; btn.style.display = 'none';
   document.querySelector('#endmsg .row').appendChild(btn);
   btn.onclick = () => storyPlay();
@@ -150,7 +150,7 @@
   // The depot of Longwy (campaign/c0-depot.js, depot.js): the tutorial's own small open world, a route as the walks are,
   // so that it is built, loaded and entered as they are (piece B, 4 December 2026).
   if (window.WALK_ROUTES && !WALK_ROUTES.some(R => R.id === 'dep0')) WALK_ROUTES.push({ id: 'dep0', next: null, hours: [9, 9], title: 'El dipòsit de Longwy',
-    tag: 'Tutorial · Longwy · 1791 – 1792', seed: 1791, desc: 'El dipòsit del 9e a Longwy: la plaça d\'armes, la vall de la Chiers i els deu llocs de la instrucció.',
+    tag: 'Tutorial · Longwy · 1791 – 1792', seed: 1791, desc: 'El dipòsit del 9e a Longwy: la plaça d\'armes, la vall de la Chiers i els sis llocs de la instrucció.',
     from: 'Longwy', village: 'Longwy-Bas', dest: { kind: 'town', name: 'Longwy-Haut' }, guard: 'La guàrdia del dipòsit', world: true, arrive: ['', ''] });
   const ROUTES = {}; for (const R of window.WALK_ROUTES || []) ROUTES[R.id] = R;
   const ST = {};
@@ -657,7 +657,7 @@
     for (const r of D.roads) sc.push(a_.road(r.pts, r.look ? { kind: r.kind, look: r.look, width: LOOK_W[r.look] } : { kind: r.kind }));
     for (const b of houses) sc.push(a_.building({ x: b.x, y: b.y, w: b.w, h: b.h, rot: b.rot, kind: b.kind }));
     if (D._wall) sc.push(a_.wall(D._wall));
-    // a walk may dress its own data last (the depot: the ten lessons' places, lessons3d.js), in place
+    // a walk may dress its own data last (the depot: the lessons' places, lessons3d.js), in place
     if (typeof D.after === 'function') D.after({ sc, grid, W, H, mark, line, disk, poly, props, civils, walkers, mills, animals });
     return { sc, props, civils, walkers, mills, animals, mounds, grid, roads, wall: D._wall };
   }
@@ -1520,7 +1520,7 @@
   const walkBtn = document.createElement('button'); walkBtn.id = 'btnWalk'; walkBtn.className = 'btn-main'; walkBtn.type = 'button'; walkBtn.style.display = 'none';
   const nextBtn = document.getElementById('btnNext'); nextBtn.parentNode.insertBefore(walkBtn, nextBtn);
   walkBtn.onclick = () => { const id = walkBtn.dataset.w; if (id) startLevel(id); };
-  const lastTut = () => typeof curLevel === 'number' && typeof LEVELS !== 'undefined' && curLevel === LEVELS.findIndex(L => L.n === 10);
+  const lastTut = () => typeof curLevel === 'number' && typeof LEVELS !== 'undefined' && curLevel === LEVELS.length - 1;
   const _check = checkLevel;
   checkLevel = function () {
     const was = document.getElementById('endmsg').classList.contains('show'), r = _check.apply(this, arguments);

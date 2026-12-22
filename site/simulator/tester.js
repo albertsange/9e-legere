@@ -127,7 +127,7 @@
   }
   function resetLevel(i) {
     const PROG = g('PROG'), L = (g('LEVELS') || [])[i]; if (!PROG || !L) return;
-    delete PROG.levels[L.n]; g('progSaveLocal')(); try { g('renderLevelGrid')(); } catch (e) {}
+    delete PROG.levels[L.k]; g('progSaveLocal')(); try { g('renderLevelGrid')(); } catch (e) {}
     const a = A(); if (a && a.user) a.push().catch(() => {});
     refreshTab();
   }
@@ -163,7 +163,7 @@
       box.append(tb);
     };
     sec('Tutorial');
-    list(LEVELS.map((L, i) => ({ L, i })).filter(x => !x.L.locked).map(({ L, i }) => ({ t: L.n + '. ' + tr(L.title), won: !!PROG.levels[L.n], play: () => play(i), reset: () => resetLevel(i) })));
+    list(LEVELS.map((L, i) => ({ L, i })).filter(x => !x.L.locked).map(({ L, i }) => ({ t: L.n + '. ' + tr(L.title), won: !!PROG.levels[L.k], play: () => play(i), reset: () => resetLevel(i) })));
     const miss = CAMP.filter(L => /^c1n/.test(L.id));
     if (miss.length) { sec('Capítol I'); list(miss.map(L => ({ t: tr(L.title || L.id), won: !!CP[L.id], play: () => play(L.id), reset: () => resetMission(L.id) }))); }
     sec('Informes d\'error');

@@ -1,20 +1,20 @@
 // 9e Simulator · web3d prototype: the depot of Longwy, 1791 (owner, 4 December 2026, docs/STORY_MODE.md, piece B).
 //
-// The players' home before the war: a small open world (the walk «dep0», campaign/c0-depot.js) where the ten tutorial
-// levels of the web game are played, each from a post that fits it. interlude.js walks the column through it, as through
+// The players' home before the war: a small open world (the walk «dep0», campaign/c0-depot.js) where the tutorial's
+// six lessons are played, each from a post that fits it. interlude.js walks the column through it, as through
 // the open world of chapter I; this file is its life, served to interlude.js as window.DEPOT_HOOKS (the interface of
 // world.js's WORLD_HOOKS: tod, marks, reset, steer, village, tick, compass, hint, order, and voice):
 //   - Captain Le Jay gives the order of the day on a glass card: the next tutorial level, at its post. The compass, the
 //     minimap and a mark over the view point to it; Halte at the post (or a click on its mark) opens the card again,
 //     with «Començar». A level not yet due says so; a level won may be played again.
-//   - The levels' own rules are untouched (LEVELS[0..9]): a level started here is the web's level, and its end card
+//   - The lessons' own rules are untouched (LEVELS), and a lesson's end card
 //     offers «Tornar al dipòsit ▸» (#btnDepot), which brings the company back next to the post of the next order.
 //   - The first entry: the company arrives at the Porte de France, Le Jay welcomes it, gives the first order, and the
 //     hint teaches W A S D and the click on a mark.
 //   - A living depot, without shops, errands, items, hunting or stats: townsfolk walking (and stepping aside from the
 //     soldiers), the beasts at pasture, another company of the 9e drilling on the place d'armes by the École du peloton
 //     (drill.js only: DRILL.march, DRILL.turnTo), the clock (an hour every ninety seconds), the light, the Angelus.
-//   - After tutorial level 10, in the story mode: the closing (interlude.js §1) is played here, on the place d'armes,
+//   - After the last lesson, in the story mode: the closing (interlude.js §1) is played here, on the place d'armes,
 //     and the company marches out by the road to Luxembourg into the open world (WORLD.enter). In the levels mode there
 //     is no closing.
 // The state is kept in localStorage «9e_depot_v1». «#depot» in the address opens the depot. window.DEPOT = { enter,
@@ -36,35 +36,36 @@
   const hintNote = (html, ms) => { if (window.NOTE) NOTE(html, { ms }); else if (IL() && IL().sayNow) IL().sayNow('assenyala', html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), ms); };
 
   // ---------- the state ----------
-  const def = () => ({ hour: 9, pos: null, spawn: null, arrived: false, seenOrder: null, closing: false, closingDue: false, from: null, wp: null, calm: false });
+  const def = () => ({ hour: 9, pos: null, spawn: null, arrived: false, seenOrder: null, closing: false, closingDue: false, from: null, wp: null, calm: false, v: 2 });
   let S = def();
-  try { S = Object.assign(def(), JSON.parse(localStorage.getItem(KEY) || '{}') || {}); } catch (e) { S = def(); }
+  // v 2 (22 December 2026): six lessons in place of ten; a state saved before holds the old indices
+  const OLD = [0, 1, 2, 2, 1, 3, 3, 4, 5, 5];
+  try {
+    const J = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (J) { if (J.v !== 2) { const m = i => (i == null ? i : OLD[i] == null ? null : OLD[i]); J.v = 2; J.wx = m(J.wx); J.seenOrder = m(J.seenOrder); J.from = null; J.after = undefined; J.justDone = null; } S = Object.assign(def(), J); }
+  } catch (e) { S = def(); }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage may be blocked */ } };
 
   // ---------- the tutorial: which level is due ----------
-  const won = i => !!(typeof PROG === 'object' && PROG.levels && LEVELS[i] && PROG.levels[LEVELS[i].n]);
-  const TUT = () => { const n = []; for (let i = 0; i < 10 && i < LEVELS.length; i++) n.push(i); return n; };
+  const won = i => !!(typeof PROG === 'object' && PROG.levels && LEVELS[i] && PROG.levels[LEVELS[i].k]);
+  const TUT = () => { const n = []; for (let i = 0; i < LEVELS.length; i++) n.push(i); return n; };
   const due = () => { for (const i of TUT()) if (!won(i)) return i; return null; };
   const done = () => due() === null || !!S.closing;
   const postOf = i => { const d = D(); return d ? d.posts.find(p => p.i === i) : null; };
-  // the places of the ten lessons (also when the depot's data is not loaded yet: the title screen's card asks)
-  const PLACES = ['La plaça d\'armes', 'El clos de l\'altiplà', 'Els prats de l\'est', 'La clariana', 'El molí de la Chiers', 'El camp de tir', 'Els horts del sud', 'Els closos de l\'oest', 'El gual de la Chiers', 'El camp de maniobres'];
+  // the places of the lessons (also when the depot's data is not loaded yet: the title screen's card asks)
+  const PLACES = ['La plaça d\'armes', 'El clos de l\'altiplà', 'La clariana', 'Els horts del sud', 'Els closos de l\'oest', 'El camp de maniobres'];
   const placeName = p => (p ? PLACES[p.i] || '' : '');
   // the date of the depot follows the lessons: October 1791 to April 1792
-  const DATES = ['Octubre de 1791', 'Octubre de 1791', 'Novembre de 1791', 'Novembre de 1791', 'Desembre de 1791', 'Gener de 1792', 'Febrer de 1792', 'Febrer de 1792', 'Març de 1792', 'Abril de 1792'];
+  const DATES = ['Octubre de 1791', 'Octubre de 1791', 'Novembre de 1791', 'Gener de 1792', 'Febrer de 1792', 'Abril de 1792'];
   const dateNow = () => { const d = due(); return d === null ? 'Abril de 1792' : DATES[d] || DATES[0]; };
   // Captain Le Jay's orders, one for each lesson (the lesson itself is the web's level, unchanged)
   const ORDERS = [
     'Primera lliçó, a la plaça d\'armes. Sortireu del pati tancat, passareu entre els carros i tornareu a formar.',
-    'Segona lliçó, al clos de l\'altiplà, a llevant de la fortalesa: els oblics, el Tournez i el Par peloton. Passareu una porta en diagonal i girareu una cantonada sense trencar la línia.',
-    'Tercera lliçó, als prats de l\'est: tot el que heu après, i aquest cop sense ajuda. Una porta en oblic, un camí estret en filera, i al final la línia ben alineada.',
-    'Baixeu pel camí del bosc fins a la clariana. Allà fareu el Par peloton en ligne i la contremarche: el camí estret en filera, la línia en marxa i la companyia girada del tot.',
-    'A la vall, a la carretera del molí, us esperen el sergent-major Louis i el chasseur Lefon. Hi ha tres bases. A cada una fareu alto i alineareu la companyia, i a la segona i la tercera, descansareu.',
-    'Al camp de tir, sota la plaça. Carregareu el fusell de veritat i fareu foc contra un regiment austríac de fusta i palla. Feu com si fos de debò.',
-    'Als horts del sud: foc recte i foc oblic. Dos regiments es giraran cap a vosaltres. Dispareu primer.',
+    'Segona lliçó, al clos de l\'altiplà, a llevant de la fortalesa: els oblics, el Tournez i el Par peloton. Passareu una porta en diagonal i girareu una cantonada sense trencar la línia. Allà us esperen el sergent-major Louis i el chasseur Lefon.',
+    'Baixeu pel camí del bosc fins a la clariana. Allà fareu el Par peloton en ligne i la contremarche, i aprendreu per què el primer rengle ha d\'anar sempre al davant.',
+    'Als horts del sud: avui carregareu el fusell de veritat. Foc oblic, foc recte i, per acabar, la baioneta. Com més a prop, més mortal. Dispareu primer.',
     'Als closos de l\'oest: els tiradors. Obriu les files i avanceu disparant per cobrir la columna.',
-    'Al gual de la Chiers, avui les ordres les doneu de viva veu. Quatre ordres senzilles, i foc quan tornin els austríacs.',
-    'Al camp de maniobres, a la plana de l\'oest. Marxareu al costat d\'una altra companyia del 9e contra dos regiments, i us faré recarregar més de pressa.'
+    'Al camp de maniobres, a la plana de l\'oest. Marxareu al costat d\'una altra companyia del 9e contra dos regiments, i us faré recarregar més de pressa. Si voleu, avui podeu donar les ordres de viva veu.'
   ];
   const SIG = 'Capità Le Jay';
 
@@ -137,17 +138,17 @@
   function welcomeCard(then) {
     openCard('saluda', tr('Longwy') + ' · ' + tr('Octubre de 1791'), tr('Benvinguts al dipòsit del 9e'),
       '<p>' + tr('Chasseurs, som a la plaça forta de Longwy-Haut. Aquí dalt hi ha la plaça d\'armes, l\'església i les casernes, i a baix, Longwy-Bas, la Chiers i el camí de Luxemburg.') + '</p>' +
-      '<p>' + tr(won(0) ? 'La primera lliçó ja l\'heu feta a la plaça d\'armes. Les altres nou les fareu pel dipòsit, cadascuna al seu lloc. Cada dia us donaré l\'ordre del dia, i quan sapigueu marxar, girar, carregar i fer foc, anirem a la frontera.' : 'Aquí aprendreu l\'ofici en deu lliçons, cadascuna al seu lloc. Cada dia us donaré l\'ordre del dia, i quan sapigueu marxar, girar, carregar i fer foc, anirem a la frontera.') + '</p><p class="sig">' + tr(SIG) + '</p>',
+      '<p>' + tr(won(0) ? 'La primera lliçó ja l\'heu feta a la plaça d\'armes. Les altres cinc les fareu pel dipòsit, cadascuna al seu lloc. Cada dia us donaré l\'ordre del dia, i quan sapigueu marxar, girar, carregar i fer foc, anirem a la frontera.' : 'Aquí aprendreu l\'ofici en sis lliçons, cadascuna al seu lloc. Cada dia us donaré l\'ordre del dia, i quan sapigueu marxar, girar, carregar i fer foc, anirem a la frontera.') + '</p><p class="sig">' + tr(SIG) + '</p>',
       [[tr('A les vostres ordres, capità') + ' ▸', 'close', true]], then);
   }
   function calmCard(then) {
     openCard('saluda', tr('Longwy') + ' · ' + tr('Abril de 1792'), tr('Benvinguts de nou a Longwy'),
-      '<p>' + tr('Aquest és el dipòsit del 9e, on vau aprendre l\'ofici. La instrucció ja l\'heu acabada, però podeu tornar a fer qualsevol de les deu lliçons quan vulgueu.') + '</p><p class="sig">' + tr(SIG) + '</p>',
+      '<p>' + tr('Aquest és el dipòsit del 9e, on vau aprendre l\'ofici. La instrucció ja l\'heu acabada, però podeu tornar a fer qualsevol de les sis lliçons quan vulgueu.') + '</p><p class="sig">' + tr(SIG) + '</p>',
       [[tr('A les vostres ordres, capità'), 'close', true]], then);
   }
   function doneCard(then) {
     openCard('saluda', tr('Longwy') + ' · ' + tr('Abril de 1792'), tr('La instrucció s\'ha acabat'),
-      '<p>' + tr('Ja sabeu tot el que us podia ensenyar. Podeu tornar a fer qualsevol de les deu lliçons quan vulgueu.') + '</p>' +
+      '<p>' + tr('Ja sabeu tot el que us podia ensenyar. Podeu tornar a fer qualsevol de les sis lliçons quan vulgueu.') + '</p>' +
       '<p>' + tr('Quan estigueu a punt, agafarem el camí de Luxemburg cap a la frontera.') + '</p><p class="sig">' + tr(SIG) + '</p>', [[tr('A les vostres ordres, capità'), 'close', true]], then);
   }
 
@@ -220,7 +221,7 @@
   // ---------- a lesson: begin it, and come back ----------
   function begin(i) {
     if (!LEVELS[i]) return;
-    S.from = { i, prev: won(i) ? PROG.levels[LEVELS[i].n].at || 1 : null }; savePos();
+    S.from = { i, prev: won(i) ? PROG.levels[LEVELS[i].k].at || 1 : null }; savePos();
     const hr = ((S.hour % 24) + 24) % 24; if (hr < 7.5 || hr >= 18) S.hour = 8;            // the drill is done by day: a lesson begun at dusk or at night is held the next morning at eight
     save();
     startLevel(i);
@@ -232,12 +233,12 @@
     const F = S.from; if (!F) return;
     const P = postOf(F.i); if (!P) return;                                   // the depot's data not loaded yet: settled on the next entry
     S.from = null;
-    const L = LEVELS[F.i], cur = L && PROG.levels[L.n], win = !!cur && (cur.at || 1) !== F.prev, E = S.end;
+    const L = LEVELS[F.i], cur = L && PROG.levels[L.k], win = !!cur && (cur.at || 1) !== F.prev, E = S.end;
     S.end = null;
     const here = E ? { end: E, or: P.spawn } : P.spawn;
     if (win) {
       const nx = due();
-      if (F.i === 9 && window.STORY && STORY.mode !== 'levels' && !S.closing) { S.closingDue = true; S.spawn = D().closingAt || postOf(0).spawn; }
+      if (F.i === LEVELS.length - 1 && window.STORY && STORY.mode !== 'levels' && !S.closing) { S.closingDue = true; S.spawn = D().closingAt || postOf(0).spawn; }
       else { S.spawn = here; if (nx !== null) S.after = nx; }
       S.hour = (S.hour + 3) % 24;                                             // a lesson takes some hours of the day
     } else S.spawn = here;
@@ -440,7 +441,7 @@
     const h = S.hour, t = head(), d = due(), p = d !== null ? postOf(d) : null, pl = D().places.filter(q => q.k === 'town').find(q => Math.hypot(q.x - t[0], q.y - t[1]) < q.r);
     const hh = String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0');
     const ord = p ? '<div class="ord">★ <b>' + tr('Lliçó') + ' ' + LEVELS[d].n + '</b> · ' + esc(tr(LEVELS[d].title)) + (placeName(p) !== LEVELS[d].title ? ' · ' + esc(tr(placeName(p))) : '') + ' · ' + Math.round(Math.hypot(p.x - t[0], p.y - t[1]) / 10) * 10 + ' m</div>'
-      : '<div class="ord ok">✓ <b>' + tr('Instrucció acabada') + '</b> · ' + tr(STORY_ON() && !S.closing ? 'el camí de Luxemburg porta a la frontera' : 'les deu lliçons es poden tornar a fer') + '</div>';
+      : '<div class="ord ok">✓ <b>' + tr('Instrucció acabada') + '</b> · ' + tr(STORY_ON() && !S.closing ? 'el camí de Luxemburg porta a la frontera' : 'les sis lliçons es poden tornar a fer') + '</div>';
     const html = '<div class="dt">' + tr(dateNow()) + '</div><div class="hr">' + hh + ' · ' + esc(tr(pl ? pl.name : 'Longwy')) + '</div>' + ord +
       '<div class="kk"><kbd>W</kbd> ' + tr('marxar') + ' · <kbd>A</kbd><kbd>D</kbd> ' + tr('girar') + ' · <kbd>' + tr('Espai') + '</kbd> ' + tr('fer alto') + ' · <kbd>M</kbd> ' + tr('ordres') + ' · ' + tr('clic a una marca: anar-hi') + '</div>';
     if (hud._h !== html) { hud._h = html; hud.innerHTML = html; }
@@ -533,7 +534,7 @@
   // reached); a skip lands in the same place. Revisits and lessons already seen go by the fade (travel).
   // The season's weather while each lesson is due (view only: level.wx, web3d.js; never level.rain, which the open
   // world's company feels): grey (overcast), mist, rain.
-  const WX = [null, null, { mist: 0.6 }, { grey: 0.5 }, { grey: 0.6, mist: 0.25 }, { grey: 0.15 }, { grey: 0.4 }, { mist: 0.45 }, { rain: 1 }, null];
+  const WX = [null, null, { mist: 0.6 }, { grey: 0.5 }, { mist: 0.45 }, null];
   function applyWx() { if (inDepot() || (typeof level !== 'undefined' && level && level.walk === ID)) level.wx = S.wx != null ? WX[S.wx] || null : null; }
   function seatAt(i) {                                  // the company formed at lesson i's post, facing it
     const p = postOf(i); if (!p || !p.spawn) return false;
@@ -731,8 +732,8 @@
     bd.style.display = on ? '' : 'none';
     // the labels: a first win with a lesson to come → «Lliçó següent ▸» and «Explorar el dipòsit»; the last lesson →
     // «Cap a la frontera ▸» (the closing); a lesson lost or played again → «Tornar al dipòsit ▸»
-    const L = LEVELS[S.from ? S.from.i : -1], cur = L && PROG.levels[L.n], win = !!(on && cur && (cur.at || 1) !== S.from.prev);
-    const last = on && S.from.i === 9, more = win && S.from.prev == null && !last;
+    const L = LEVELS[S.from ? S.from.i : -1], cur = L && PROG.levels[L.k], win = !!(on && cur && (cur.at || 1) !== S.from.prev);
+    const last = on && S.from.i === LEVELS.length - 1, more = win && S.from.prev == null && !last;
     bx.style.display = more ? '' : 'none';
     if (on) {
       bd.textContent = tr(more ? 'Lliçó següent' : win && last ? 'Cap a la frontera' : 'Tornar al dipòsit') + ' ▸';

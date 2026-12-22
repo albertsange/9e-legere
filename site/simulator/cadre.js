@@ -2,14 +2,14 @@
 // Captain Le Jay on the right of the front rank and the right guide sergeant (with the fanion) behind him on the
 // right of the rear rank, in every level; from tutorial 5 on (and in the campaign) sergent-major Louis acting as the
 // lieutenant, the file-closer behind the centre, and the left guide (a sergeant) behind the left file (EdP 02, owner
-// 2026-12-01: the cadre follows the École du peloton in full). Where the level has the web's own captain (level 10) that captain
+// 2026-12-01: the cadre follows the École du peloton in full). Where the level has the web's own captain (the last lesson) that captain
 // is the web's, and the cadre has none. They are kept apart from co.members, so the web's drill, order, energy and
 // fighting rules are unchanged: they walk to their places, do not fire, tire or fall. Places from the École du
 // peloton sheets the owner gave (100e de ligne): a port of DrillSim.build_cadre .. update_cadre.
 (() => {
   'use strict';
   const GUIDE_WALK = 1.4, GUIDE_RUN = 1.75,   // m/s: his own walk, and at most when he must keep up with the company
-        LIEUTENANT_FROM = 5, LIEUTENANT_BACK = 1.3, GUIDE_JUMP = 6;
+        LIEUTENANT_FROM = 2, LIEUTENANT_BACK = 1.3, GUIDE_JUMP = 6;
   const C = { list: [], fire: false, front: false, mark: null, h: 0, ahead: null, cpMark: null };
   const V = (x, y) => ({ x, y });
   const dot = (a, b) => a.x * b.x + a.y * b.y;
@@ -176,7 +176,7 @@
       const out = [];   // a cadre not yet moved has no heading of his own: he faces the company's way (drawn with none, he was not drawn at all)
       for (const c of C.list) out.push({ ref: c, x: c.x, y: c.y, h: Number.isFinite(c.h) ? c.h : C.h, uni: c.role === 'cp' ? 'of' : 'sg', role: c.role,
         pose: c.role === 'cp' ? null : 'sergeant', sabre: c.role === 'cp', fanion: c.role === 'gd' });   // the left guide (gi) is a sergeant like the right guide
-      if (level && level.captain && co.members.length) {          // level 10: the web's captain, drawn with the same figure
+      if (level && level.captain && co.members.length) {          // the last lesson: the web's captain, drawn with the same figure
         const k = level.captain, cc = centre(co.members), toCo = Math.atan2(cc.y - k.y, cc.x - k.x);
         // owner 2026-12-01: walking, he faces the way he walks; standing, the company (the web moves him; the view turns him)
         let w = WEB_CP.get(k); if (!w) { w = { x: k.x, y: k.y, h: toCo, t: performance.now() }; WEB_CP.set(k, w); }
