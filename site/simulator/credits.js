@@ -29,7 +29,7 @@
   document.head.appendChild(css);
   const el = document.createElement('div'); el.id = 'credits'; el.setAttribute('data-noi18n', '');
   el.innerHTML = '<div class="creditCard credit1"><img src="img/logo-white.png" alt=""><b>9<sup>e</sup> Légère</b><small>presents</small></div>' +
-    '<div class="creditCard credit2"><small>Based on the original work<br>by Terry Crowdy</small><b>Incomparable</b><i>Napoleon’s 9th Light Infantry Regiment</i></div>' +
+    '<div class="creditCard credit2"><small>Based on the original work<br>by T. E. Crowdy</small><b>Incomparable</b><i>Napoleon’s 9th Light Infantry Regiment</i></div>' +
     '<div class="creditCard credit3"><b>9<sup>e</sup> Simulator</b></div>';
 
   let skipped = false, wake = null;
