@@ -330,7 +330,7 @@
   // and the tiles fiery), with a cooler sky light and a quieter ground bounce, and a pale cream-and-blue sky.
   const LIGHTS = {
     neutral: { sky: '#fff0dc', ground: '#7f8f4e', hemi: 1.55, sun: '#ffd7a6', power: 3.4, exp: 1.05, haze: '#f4dcc2', far: '#e4e0d6', stops: ['#efc9a6', '#f6dcc0', '#fbeedd'], zen: '#c4d0d8', cover: 0.45 },
-    gold: { sky: '#ece9e2', ground: '#8c8568', hemi: 1.5, sun: '#ffd09a', power: 3.5, exp: 1.14, haze: '#e8d6b8', far: '#dcdbd2', stops: ['#d6d9d3', '#e4e0d4', '#ede5d5'], zen: '#bfc9cc', cover: 0.5, cloud: ['#fbf7ee', '#d2cec6'], shade: 0.9 }
+    gold: { sky: '#ece9e2', ground: '#8c8568', hemi: 1.5, sun: '#ffd09a', power: 3.5, exp: 1.14, haze: '#e8d6b8', far: '#dcdbd2', stops: ['#aecbdd', '#d5e2e4', '#efe6d2'], zen: '#7fa8c8', cover: 0.5, cloud: ['#fffaf0', '#dfdeda'], shade: 0.9 }
   };
   // The level's own light (owner 2026-12-02): campaign 1 level 3 is played at night (moonlight, a dark blue sky and
   // haze, the wagon's lantern); in a fog level (level.fogR, campaign 1 level 4) a grey dawn, and the fog closes round
@@ -494,11 +494,13 @@
   // and is left alone) whose foot stands within r + CLEAR_REACH of a centre is hidden (its matrix saved and scaled to
   // nothing), and given back by KIT.clear.remove(id). Meshes whose matrices are rewritten later (the trees' LOD) are
   // cleared again before the next frame is drawn (clearTick, by the buffer's version).
+  // (userData.twin: a far shape that shares its near mesh's matrices, perf3d.js; read twice, each reading would mark the
+  // matrices as rewritten for the other and both would be cleared again every frame)
   const CLEARS = new Map(), CLEAR_REACH = 2.6, CLEARED = new WeakMap(), ZERO4 = new T3.Matrix4().makeScale(0, 0, 0);
   let CLR_LIST = null, CLR_AT = 0;
   function clearMeshes() {                                                   // the world's instanced meshes, refreshed every 20 frames (chunks stream in)
     if (CLR_LIST && CLR_LIST.root === (world && world.root) && ++CLR_AT % 20) return CLR_LIST.list;
-    const out = []; if (world && world.root) world.root.traverse(o => { if (o.isInstancedMesh && !/wild|bird|fish|deer|hare|fowl|animal|beast/i.test(o.name || '')) out.push(o); });
+    const out = []; if (world && world.root) world.root.traverse(o => { if (o.isInstancedMesh && !o.userData.twin && !/wild|bird|fish|deer|hare|fowl|animal|beast/i.test(o.name || '')) out.push(o); });
     CLR_LIST = { root: world && world.root, list: out }; return out;
   }
   // (19 December 2026: the grazing beasts, which move every frame, were tested again every frame: a tenth of the game's
@@ -569,9 +571,13 @@
   function settleScenery() {
     if (!world || !world.root) return 0;
     const root = world.root, inv = new T3.Matrix4().copy(root.matrixWorld).invert(), M = new T3.Matrix4(), P = new T3.Vector3(), L = [], drop = new Map(), key = (x, z) => Math.round(x * 10) + ',' + Math.round(z * 10);
-    root.updateMatrixWorld(true);
-    root.traverse(o => { if (o.isInstancedMesh && o.count && !/wild|bird/i.test(o.name || '')) L.push(o); });
     let n = 0;
+    // the trees first, in their own list: their meshes hold only those in view and are filled again from it (layoutTrees),
+    // so a tree brought down in a mesh alone went up again at the next change
+    for (const t of world.trees) { const d = t.base - hgtW(t.x, t.y); if (d <= 0.2) continue; const dy = d + 0.05; for (const k of ['cm', 'fm', 'tm', 'sm']) if (t[k]) t[k].elements[13] -= dy; t.base -= dy; t.top -= dy; t.cy -= dy; n++; }
+    if (n) layoutTrees();
+    root.updateMatrixWorld(true);
+    root.traverse(o => { if (o.isInstancedMesh && o.count && !o.userData.twin && !/wild|bird/i.test(o.name || '')) L.push(o); });
     for (const m of L) {
       if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox;
       if (bb.min.y < -0.35 || bb.min.y > 0.35) continue;
@@ -646,7 +652,7 @@
     // washed them out). (The cascades keep the PCFSoft filter: a type of their own is what rebuilds the materials
     // when the quality changes while playing; with the same type as the simple shadows, these were lost.)
     const type = sh === 'simple' ? T3.PCFShadowMap : cs ? T3.PCFSoftShadowMap : T3.VSMShadowMap, size = sh === 'simple' ? 1024 : 2048;
-    sun.shadow.radius = sh === 'simple' ? 2.2 : 5;
+    sun.shadow.radius = sh === 'simple' ? 2.2 : 5; sun.shadow.normalBias = sh === 'simple' ? 0.09 : 0.02;   // simple: larger texels, which striped the sloping banks
     if (R3.shadowMap.enabled !== (sh !== 'off') || R3.shadowMap.type !== type || sun.shadow.mapSize.x !== size || !!csm !== cs) {
       // WebGPURenderer builds one shadow node per light, for the shadow type and size of that moment, and rebuilds the
       // materials only when the lights change: so a new sun (a copy of the old one) takes the new type and size (a
@@ -1224,34 +1230,9 @@
     piece(new T3.OctahedronGeometry(0.06, 0).scale(0.55, 3, 0.25), '#c9ced6', 0, 2.6, 0), piece(cyl(0.02, 0.02, 0.06, 6), '#c9a23a', 0, 2.38, 0)]);
   const PIKES = inst(pikeGeo, 60);
 
-  // The field gun (the Austrian 6-pounder of the Godot port's references ~/Personal/9e/generations/9e_austrian-6pdr-*): ochre
-  // carriage with black ironwork, bronze barrel, two wheels of twelve spokes with iron tyres, a single trail with the
-  // ammunition chest on it. +X is the muzzle's way, the axle at the origin, as the web draws it (barrel -0.6 to 1.8 m).
-  const gunGeo = (() => {
-    const O = '#c79c3c', I = '#2a2624', B = '#9a6842', P = [];
-    for (const s of [-1, 1]) {                                                                // wheels
-      const z = s * 0.72;
-      for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2;
-        P.push(piece(box(0.07, 0.3, 0.07), O, Math.cos(a) * 0.57, 0.66 + Math.sin(a) * 0.57, z, 0, 0, a));
-        P.push(piece(box(0.035, 0.3, 0.075), I, Math.cos(a) * 0.625, 0.66 + Math.sin(a) * 0.625, z, 0, 0, a)); }
-      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2;
-        P.push(piece(box(0.035, 0.5, 0.035), O, Math.cos(a) * 0.29, 0.66 + Math.sin(a) * 0.29, z, 0, 0, a + Math.PI / 2)); }
-      P.push(piece(prism(8, 0.085, 0.085, 0.16), I, 0, 0.66, z, Math.PI / 2, 0, 0));
-    }
-    P.push(piece(box(0.12, 0.12, 1.5), I, 0, 0.66, 0));                                         // axle
-    for (const s of [-1, 1]) P.push(piece(box(0.95, 0.34, 0.09), O, 0.0, 0.84, s * 0.17, 0, 0, 0.06));   // the cheeks under the barrel
-    P.push(piece(box(2.55, 0.24, 0.3), O, -1.15, 0.45, 0, 0, 0, 0.27));                         // the trail, down to the ground
-    for (const x of [-0.45, -1.55, -2.15]) P.push(piece(box(0.05, 0.27, 0.32), I, x, 0.45 + (x + 1.15) * 0.277, 0, 0, 0, 0.27));   // iron bands
-    P.push(piece(box(0.5, 0.32, 0.46), O, -1.0, 0.75, 0, 0, 0, 0.27));                        // ammunition chest on the trail
-    P.push(piece(box(0.52, 0.04, 0.48), '#a8822f', -1.04, 0.92, 0, 0, 0, 0.27));
-    P.push(piece(prism(8, 0.09, 0.135, 2.0), B, 0.6, 1.0, 0, 0, 0, -Math.PI / 2));             // barrel, breech to muzzle
-    P.push(piece(prism(8, 0.11, 0.11, 0.08), B, 1.56, 1.0, 0, 0, 0, -Math.PI / 2));            // muzzle swell
-    P.push(piece(prism(8, 0.065, 0.065, 0.02), '#1a1512', 1.605, 1.0, 0, 0, 0, -Math.PI / 2)); // bore
-    P.push(piece(ico(0.07, 0), B, -0.45, 1.0, 0));                                             // cascabel
-    for (const s of [-1, 1]) P.push(piece(box(0.05, 0.08, 0.04), B, 0.45, 1.13, s * 0.06));   // dolphins
-    return merge(P);
-  })();
-  const GUNS3 = inst(gunGeo, 16, MAT_TINT);
+  // The field guns (beasts3d.js, V3D_BEASTS.gun): a bronze barrel on a carriage in its nation's paint, ochre with black
+  // ironwork for the Austrian 6-pounder, lead grey for the British. +X is the muzzle's way, the axle over the origin.
+  const GUNS3 = { ga: inst(window.V3D_BEASTS.gun({ T3, merge }), 16, MAT_TINT), ba: inst(window.V3D_BEASTS.gun({ T3, merge }, { wood: '#7f8890', dark: '#666e75' }), 16, MAT_TINT) };
   const GUN_CREW_SPOTS = [[-2.3, -0.9], [-2.4, 0.9], [-0.2, -1.4]];                             // the web's three crew for a gun with no crew unit
   const GUN_REFS = new WeakMap();
   const BLOBS = inst(merge([piece(new T3.CircleGeometry(0.32, 10).rotateX(-Math.PI / 2), '#000000')]), MAXMEN * 3, new T3.MeshBasicMaterial({ color: '#2c3a18', transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), false);
@@ -1563,6 +1544,14 @@
       SKIN.of = { C: O, set: O.lods.map(g => { const L = CR.crowdLayer(T3, O, g, O.material, 120); scene.add(L.mesh); return L; }),
         sab: CR.crowdLayer(T3, O, CR.onBone(T3, O, sabreGeo, 'Sabre', 1 / SKIN_K), { color: new T3.Color('#ffffff') }, 120) };
       SKIN.of.sab.mesh.material.vertexColors = true; scene.add(SKIN.of.sab.mesh);
+      // the officers and the ensigns of the other regiments (23 December 2026): Le Jay's body in each nation's uniform, with
+      // the volunteer's cocked hat (skins.js cadreGeo, CADRE); made the first time a level shows one, the soldier till then
+      let hat = null, geos = null; SKIN.of.nat = {};
+      SKIN.of.load = (k) => { if (SKIN.asked['of-' + k]) return; SKIN.asked['of-' + k] = true;
+        hat = hat || CR.loadCrowd(T3, 'models/volunteer.glb' + ver);
+        hat.then(async V => { geos = geos || O.lods.map((g, l) => SKS.cadreGeo(T3, O, V, l)); const map = await SKS.cadreTexture(T3, V, k, ver);
+          SKIN.of.nat[k] = geos.map(g => { const L = CR.crowdLayer(T3, O, g.clone(), { map }, 60); scene.add(L.mesh); return L; });
+        }).catch(e => console.warn('web3d: the officers (' + k + ') could not load (' + (e && e.message) + '); their stand-ins are kept.')); };
     } catch (e) { console.warn('web3d: the modelled men could not load (' + (e && e.message) + '); the figures are kept.'); }
   })();
   // ---------- 4a3. The country people modelled (15 December 2026) ----------
@@ -1793,7 +1782,12 @@
   // (the British 33rd and 14th wear one model, models/british.glb)
   const SK_ALIAS = { al: 'fr', sg: 'fr', b33: 'br', b14: 'br' }, skKey = (k) => SK_ALIAS[k] || k;
   // the officers: Le Jay ('of', always) and every French regiment's officers wear the officer's model
-  const skOff = (k, extra) => SKIN.of && (k === 'of' || extra && extra.sabre && (skKey(k) === 'fr' || k === 'ln' || k === 'vb'));
+  // the other nations' officers and their ensigns with the colour wear it too, in their own uniform and the cocked hat
+  // (CAD: the uniform of each regiment's cadre); the French colour stays with a sergeant-major, one of the soldiers
+  const CAD = { br: 'br', ln: 'ln', vb: 'ln', au: 'au', ga: 'au', hu: 'hu', jg: 'jg', nl: 'nl' };
+  const skCad = (k) => { const c = SKIN.of && SKIN.of.nat && CAD[skKey(k)]; if (!c) return null; if (!SKIN.of.nat[c]) SKIN.of.load(c); return SKIN.of.nat[c] || null; };
+  const skOff = (k, extra) => { if (!SKIN.of) return false; if (k === 'of') return true; if (!extra) return false; const fr = skKey(k) === 'fr' || k === 'ln' || k === 'vb';
+    return !!(extra.sabre ? fr || skCad(k) : extra.colour && !fr && skCad(k)); };
   // Until each has a model of his own (docs/MODELS_PENDING.md), the other officers, the colour-bearers and the sergeants
   // with the spontoon wear their regiment's soldier (owner, 21 December 2026: no more old figures among the cadre), in the
   // sergeant's hold with the sabre, the staff or the spontoon in place of the musket. The Dutch, men and cadre, wear the
@@ -1801,7 +1795,7 @@
   const skTool = (extra) => extra ? extra.sabre ? 'sabre' : extra.colour ? 'colour' : extra.pike ? 'pike' : null : null;
   const skOn = (k, extra) => SKIN.ready && gfx.men !== 'simple' && (skOff(k, extra) || (SKIN.set[skKey(k)] || (SKIN.load(skKey(k)), false)));
   const skInsL = () => SKIN.ins ? Object.values(SKIN.ins).flat() : [];
-  const skLayers = () => [...Object.values(SKIN.set).flat(), ...Object.values(SKIN.guns).flat(), ...Object.values(SKIN.tool).flatMap(t => [t.sabre, t.pike]), ...skInsL(), ...(SKIN.of ? [...SKIN.of.set, SKIN.of.sab] : [])];
+  const skLayers = () => [...Object.values(SKIN.set).flat(), ...Object.values(SKIN.guns).flat(), ...Object.values(SKIN.tool).flatMap(t => [t.sabre, t.pike]), ...skInsL(), ...(SKIN.of ? [...SKIN.of.set, SKIN.of.sab, ...Object.values(SKIN.of.nat || {}).flat()] : [])];
   const civLayers = () => CIV3.ready ? Object.values(CIV3.M).flatMap(M => M.set) : [];
   function skBegin() { for (const L of civLayers()) L.begin(); if (!SKIN.ready) return; for (const L of skLayers()) L.begin(); }
   function skEnd() {
@@ -1818,10 +1812,17 @@
   function skPut(k, m, x, y, h, a, pose, ld, extra, blob) {
     if (skOff(k, extra)) {                                                     // the officer: the sabre upright, standing or marching
       const O = SKIN.of, gy = hgtFoot(x, y), hh = skHead(h), d = Math.hypot(cam3.position.x - x, cam3.position.z - y);
-      const L = O.set[d < SKIN_LOD[0] ? 0 : d < SKIN_LOD[1] ? 1 : O.set.length - 1];
+      const S = k !== 'of' && skCad(k) || O.set, L = S[d < SKIN_LOD[0] ? 0 : d < SKIN_LOD[1] ? 1 : S.length - 1];
       let clip = 'garde', t = SIM_T + a.seed * 4;
       if (a.amp > 0.35) { clip = 'march'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * O.C.clips.march.dur; }
-      L.put(x, gy, y, hh, clip, t, SKIN_K, true); O.sab.put(x, gy, y, hh, clip, t, SKIN_K, true);
+      L.put(x, gy, y, hh, clip, t, SKIN_K, true);
+      if (!(extra && extra.colour)) O.sab.put(x, gy, y, hh, clip, t, SKIN_K, true);
+      else {                                                                   // the ensign: the staff stands in the hand that holds the sabre (placeColour)
+        const B = SKIN.CR.boneMatrix(T3, O.C, 'Sabre', clip, t, true, _skm1);
+        a.skMus = (a.skMus || new T3.Matrix4()).makeTranslation(x, gy, y).multiply(_skm2.makeRotationY(hh)).multiply(_skm2.makeScale(SKIN_K, SKIN_K, SKIN_K))
+          .multiply(B).multiply(_skm2.copy(O.C.boneInverses[O.C.boneIndex.Sabre]).invert()).multiply(_skm2.makeScale(1 / SKIN_K, 1 / SKIN_K, 1 / SKIN_K)).multiply(_skm2.makeTranslation(-SKIN_FIST[0], -0.37 - SKIN_FIST[1], -SKIN_FIST[2]));
+        a.skMusT = SIM_T;
+      }
       if (blob && blob.n < MAXMEN * 3) BLOBS.setMatrixAt(blob.n++, _m4.compose(_v.set(x, gy + 0.03, y), _q.identity(), _s.set(1, 1, 1)));
       return;
     }
@@ -1953,23 +1954,8 @@
   // The web draws it as a box on the map; here it is a four-wheeled wagon with a canvas tilt, drawn by one horse in
   // shafts and led by a driver; the wheels turn with the distance it rolls, and at night a lantern hangs at the front.
   const WAGON = (() => {
-    const G = new T3.Group(), WD = '#7a5a34', DK = '#4a3420', IR = '#2a2624';
-    const body = [];
-    body.push(piece(box(2.9, 0.08, 1.15), DK, 0, 0.92, 0));                                  // floor
-    for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) body.push(piece(box(2.9, 0.16, 0.05), i % 2 ? WD : '#86643c', 0, 1.02 + i * 0.17, s * 0.56)); body.push(piece(box(2.9, 0.06, 0.07), DK, 0, 1.5, s * 0.57)); }
-    for (const x of [-1.42, 1.42]) body.push(piece(box(0.05, 0.55, 1.15), WD, x, 1.2, 0));
-    for (const x of [-1.2, -0.4, 0.4, 1.2]) for (const s of [-1, 1]) body.push(piece(box(0.07, 0.56, 0.07), DK, x, 1.2, s * 0.59));   // stakes
-    const tilt = new T3.CylinderGeometry(0.62, 0.62, 2.7, 9, 1, true, -Math.PI / 2, Math.PI);  // the canvas tilt, open at the ends
-    body.push(piece(tilt, '#e2dac4', 0, 1.5, 0, 0, 0, Math.PI / 2));
-    for (const x of [-1.25, 0, 1.25]) body.push(piece(new T3.TorusGeometry(0.63, 0.035, 4, 12, Math.PI), DK, x, 1.5, 0, 0, Math.PI / 2, 0));
-    body.push(piece(box(0.12, 0.12, 1.5), IR, -0.95, 0.62, 0), piece(box(0.12, 0.12, 1.5), IR, 1.0, 0.55, 0));   // axles
-    for (const s of [-1, 1]) body.push(piece(box(2.5, 0.09, 0.08), WD, 2.35, 0.95, s * 0.42, 0, 0, 0.04));          // the shafts, forward to the horse
-    body.push(piece(box(0.1, 0.1, 0.9), WD, 3.2, 0.98, 0));
-    const B = new T3.Mesh(merge(body), MAT); B.castShadow = B.receiveShadow = true; G.add(B);
-    const wheel = (r) => { const P = [];
-      for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; P.push(piece(box(0.07, r * 0.48, 0.08), WD, Math.cos(a) * r * 0.93, Math.sin(a) * r * 0.93, 0, 0, 0, a), piece(box(0.035, r * 0.48, 0.085), IR, Math.cos(a) * r, Math.sin(a) * r, 0, 0, 0, a)); }
-      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; P.push(piece(box(0.035, r * 0.86, 0.035), WD, Math.cos(a) * r * 0.46, Math.sin(a) * r * 0.46, 0, 0, 0, a + Math.PI / 2)); }
-      P.push(piece(prism(8, 0.08, 0.08, 0.2), IR, 0, 0, 0, Math.PI / 2, 0, 0)); return merge(P); };
+    const G = new T3.Group(), W3 = window.V3D_BEASTS.wagon({ T3, merge }), wheel = W3.wheel;       // the shapes: beasts3d.js
+    const B = new T3.Mesh(W3.body, MAT); B.castShadow = B.receiveShadow = true; G.add(B);
     const wheels = [];
     for (const [x, r] of [[-0.95, 0.62], [1.0, 0.55]]) for (const s of [-1, 1]) { const w = new T3.Mesh(wheel(r), MAT); w.position.set(x, r, s * 0.72); w.castShadow = true; w.userData.r = r; G.add(w); wheels.push(w); }
     // the horse in the shafts
@@ -2106,20 +2092,34 @@
       g.fillStyle = GOLD; g.font = '700 ' + (roman.length > 4 ? 20 : 28) + 'px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(roman, cx, cy + 1);
       g.beginPath(); g.moveTo(cx - 18, cy - 44); g.lineTo(cx - 12, cy - 60); g.lineTo(cx - 4, cy - 50); g.lineTo(cx, cy - 64); g.lineTo(cx + 4, cy - 50); g.lineTo(cx + 12, cy - 60); g.lineTo(cx + 18, cy - 44); g.closePath(); g.fill();   // the crown
     }) },
-    au: { w: 1.6, h: 1.2, staff: 3.1, tex: () => canvasTex(256, 192, (g, w, h) => {
+    au: { w: 1.6, h: 1.2, staff: 3.1, tex: () => canvasTex(512, 384, (g, w, h) => {
+      g.scale(2, 2); w /= 2; h /= 2;
       g.fillStyle = '#f1c62f'; g.fillRect(0, 0, w, h);
-      const F = ['#1a1a1a', '#f1c62f', '#c8202a', '#f4f1e8'], d = 16; let k = 0;              // the border of flames
-      const flame = (x, y, dx, dy, nx, ny) => { g.fillStyle = F[k++ % 4]; g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y + dy); g.lineTo(x + dx / 2 + nx * d, y + dy / 2 + ny * d); g.closePath(); g.fill(); };
+      const F = ['#1a1a1a', '#f4f1e8', '#c8202a'], d = 16; let k = 0;              // the border of flames
+      const flame = (x, y, dx, dy, nx, ny) => { g.fillStyle = F[k++ % 3]; g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y + dy); g.lineTo(x + dx / 2 + nx * d, y + dy / 2 + ny * d); g.closePath(); g.fill(); };
       for (let x = 0; x < w; x += d) { flame(x, 0, d, 0, 0, 1); flame(x, h, d, 0, 0, -1); }
       for (let y = 0; y < h; y += d) { flame(0, y, 0, d, 1, 0); flame(w, y, 0, d, -1, 0); }
-      const cx = w / 2, cy = h / 2 + 4; g.fillStyle = '#141414';                                // the double eagle
-      g.beginPath(); g.ellipse(cx, cy + 6, 16, 30, 0, 0, 6.3); g.fill();
+      const cx = w / 2, cy = h / 2 + 2, BLK = '#141414', eg = new Path2D();                     // the double eagle, displayed (redrawn 23 December 2026)
+      const feather = (x, y, a, L, z) => { const c = Math.cos(a), n = Math.sin(a); eg.moveTo(x - n * z, y + c * z); eg.quadraticCurveTo(x + c * L * 0.75 - n * z * 1.3, y + n * L * 0.75 + c * z * 1.3, x + c * L, y + n * L); eg.quadraticCurveTo(x + c * L * 0.7 + n * z * 1.2, y + n * L * 0.7 - c * z * 1.2, x + n * z, y - c * z); eg.closePath(); };
+      g.save(); g.translate(cx, cy); g.fillStyle = g.strokeStyle = BLK; g.lineJoin = g.lineCap = 'round';
       for (const sx of [-1, 1]) {
-        g.beginPath(); g.moveTo(cx + sx * 8, cy - 14); g.lineTo(cx + sx * 62, cy - 40); g.lineTo(cx + sx * 56, cy - 20); g.lineTo(cx + sx * 66, cy - 12); g.lineTo(cx + sx * 54, cy + 2); g.lineTo(cx + sx * 60, cy + 14); g.lineTo(cx + sx * 12, cy + 12); g.closePath(); g.fill();
-        g.beginPath(); g.moveTo(cx + sx * 4, cy - 20); g.lineTo(cx + sx * 10, cy - 40); g.lineTo(cx + sx * 22, cy - 46); g.lineTo(cx + sx * 28, cy - 40); g.lineTo(cx + sx * 16, cy - 36); g.lineTo(cx + sx * 12, cy - 20); g.closePath(); g.fill();
+        g.save(); g.scale(sx, 1);
+        // the wing: the arm rises from the shoulder and curls out; seven feathers hang from it, the outer ones longest
+        g.lineWidth = 9; g.beginPath(); g.moveTo(6, -10); g.bezierCurveTo(16, -24, 26, -40, 40, -42); g.stroke();
+        for (const [x, y, a, L] of [[40, -43, -0.42, 30], [38, -40, 0.0, 36], [34, -36, 0.36, 40], [29, -29, 0.68, 42], [24, -21, 0.95, 41], [18, -12, 1.18, 38], [12, -4, 1.36, 34]]) feather(x - Math.cos(a) * 9, y - Math.sin(a) * 9, a, L + 11, 4.6);
+        // the neck and the head, the beak open outwards, the tongue red
+        g.lineWidth = 8; g.beginPath(); g.moveTo(2, -16); g.bezierCurveTo(4, -30, 12, -34, 13, -46); g.stroke();
+        g.beginPath(); g.ellipse(15, -49, 7, 6, 0.2, 0, 6.3); g.fill(); g.beginPath(); g.moveTo(19, -54); g.quadraticCurveTo(29, -53, 30, -44); g.lineTo(20, -46); g.closePath(); g.fill();
+        // the leg: the thigh, the shank and three claws, with the sword and the orb left out at this size
+        g.lineWidth = 7; g.beginPath(); g.moveTo(8, 18); g.lineTo(20, 31); g.stroke(); g.lineWidth = 3; g.beginPath(); for (const [x, y] of [[33, 32], [29, 41], [19, 43]]) { g.moveTo(20, 31); g.lineTo(x, y); } g.stroke();
+        g.restore();
       }
-      g.beginPath(); g.moveTo(cx - 14, cy + 30); g.lineTo(cx, cy + 50); g.lineTo(cx + 14, cy + 30); g.closePath(); g.fill();   // the tail
-      g.fillStyle = GOLD; g.beginPath(); g.moveTo(cx - 12, cy - 52); g.lineTo(cx - 8, cy - 64); g.lineTo(cx, cy - 56); g.lineTo(cx + 8, cy - 64); g.lineTo(cx + 12, cy - 52); g.closePath(); g.fill();   // the crown
+      for (const a of [-0.62, -0.31, 0, 0.31, 0.62]) feather(Math.sin(a) * 4, 22, Math.PI / 2 - a, 34 - Math.abs(a) * 8, 4);   // the tail, five feathers
+      g.fill(eg); g.scale(-1, 1); g.fill(eg);                                                  // (the feathers of one wing, and the same turned over)
+      g.beginPath(); g.ellipse(0, 4, 14, 26, 0, 0, 6.3); g.fill();
+      g.fillStyle = '#f1c62f'; for (const sx of [-1, 1]) { g.beginPath(); g.arc(sx * 17, -50, 1.4, 0, 6.3); g.fill(); }
+      g.restore();
+      g.fillStyle = GOLD; g.beginPath(); g.moveTo(cx - 9, cy - 58); g.lineTo(cx - 11, cy - 70); g.lineTo(cx - 4, cy - 64); g.lineTo(cx, cy - 73); g.lineTo(cx + 4, cy - 64); g.lineTo(cx + 11, cy - 70); g.lineTo(cx + 9, cy - 58); g.closePath(); g.fill(); g.strokeStyle = '#141414'; g.lineWidth = 1.6; g.stroke();   // the crown
       g.fillStyle = '#c8202a'; g.fillRect(cx - 8, cy - 4, 16, 18); g.fillStyle = '#f4f1e8'; g.fillRect(cx - 8, cy + 2, 16, 6);   // the shield
     }) },
     fr: { w: 0.85, h: 0.85, staff: 2.6, tex: (u) => canvasTex(256, 256, (g, w, h) => {
@@ -2492,8 +2492,10 @@
     const SC = 2, sw = Math.round(gcv.width / ppm * SC), sh = Math.round(gcv.height / ppm * SC), sm = document.createElement('canvas');
     sm.width = sw; sm.height = sh; const sg = sm.getContext('2d'); sg.drawImage(gcv, 0, 0, sw, sh);
     const px = sg.getImageData(0, 0, sw, sh).data;
+    const HO = window.V3D_HOUSES, MW = (L.mills || []).filter(m => m.k !== 'water' && m.x > rc.x0 - 6 && m.x < rc.x0 + rc.w + 6 && m.y > rc.y0 - 6 && m.y < rc.y0 + rc.h + 6);
+    const walled = (x, y) => !!(L.world && HO && HO.occupied && HO.occupied(x, y, 0.4)) || MW.some(m => (m.x - x) * (m.x - x) + (m.y - y) * (m.y - y) < 20);   // no plant or stone inside a building's walls (houses3d.js) or under a windmill's trestle
     const grass = (x, y) => { const i = (Math.floor((y - rc.y0) * SC) * sw + Math.floor((x - rc.x0) * SC)) * 4; if (x < rc.x0 || y < rc.y0 || x >= rc.x0 + rc.w || i < 0 || i >= px.length) return false;
-      const r = px[i], g = px[i + 1], b = px[i + 2]; return g > r + gr0 && g > b + 55 && g > 95 && g < 215 && !(L.world && window.V3D_WATER && V3D_WATER.inChannel(x, y)); };   // not in a sunk river channel (water3d.js, when present)
+      const r = px[i], g = px[i + 1], b = px[i + 2]; return g > r + gr0 && g > b + 55 && g > 95 && g < 215 && !walled(x, y) && !(L.world && window.V3D_WATER && V3D_WATER.inChannel(x, y)); };   // not in a sunk river channel (water3d.js, when present)
     const sd = Math.abs(Math.round((rc.x0 + PAD) * 3 + (rc.y0 + PAD) * 5));   // 0 for the whole map, as before; each tile of a large map its own
     const R = seeded(211 + sd), X0 = rc.x0, Y0 = rc.y0, W = rc.w, H = rc.h, area = W * H * dens, M4 = new T3.Matrix4(), Q = new T3.Quaternion(), E = new T3.Euler(), S = new T3.Vector3(), V = new T3.Vector3(), C = new T3.Color();
     const FLO = KIT.flora, rich = gfx.flora !== 'plain' && !!FLO, RZ = seeded(223 + sd), kind = rich ? groundKinds(L, items, trees, X0, Y0, W, H) : () => 'meadow', PL = rich ? FLO.plants() : null;
@@ -2647,10 +2649,14 @@
     g.fillStyle = '#86b052'; g.fillRect(rc.x0, rc.y0, W, H);                                   // clean flat grass: the facets of the ground mesh give the variety
     const BIO = L.world && window.V3D_BIOMES; if (BIO) BIO.paint(g, rc);                        // the open world: each region its own grass, blended (biome.js)
     for (let i = 0; i < W * H / 60 && ppm > 3; i++) {                                           // a few broad, very soft patches
-      const x = rc.x0 + R() * W, y = rc.y0 + R() * H, r = 4 + R() * 8, gr = g.createRadialGradient(x, y, 0, x, y, r), dark = R() < 0.5;
-      gr.addColorStop(0, dark ? 'rgba(90,140,50,.12)' : 'rgba(180,210,110,.12)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+      const x = rc.x0 + R() * W, y = rc.y0 + R() * H, r = 4 + R() * 8, dark = R() < 0.5;
+      // soft stamps, not canvas gradients: the browser dithers a gradient in a fixed pattern, and hundreds of them over
+      // each other drew a fine lattice on the grass (measured 23 December 2026: 1.84 against 0.03 levels)
+      if (window.V3D_FIELDS && V3D_FIELDS.softSpot) V3D_FIELDS.softSpot(g, x, y, r, r, 0, dark ? 'rgba(90,140,50,.12)' : 'rgba(180,210,110,.12)');
     }
+    // the grass itself (23 December 2026): small patches of darker, drier and fresher grass, a few of bare earth
+    const SPOT = ppm > 3 && window.V3D_FIELDS && V3D_FIELDS.softSpot;
+    if (SPOT) for (let i = Math.round(W * H / 9); i > 0; i--) { const u = R(), r = 0.5 + R() * R() * 3.2; SPOT(g, rc.x0 + R() * W, rc.y0 + R() * H, r * 1.5, r * (0.5 + R() * 0.5), R() * 6.3, u < 0.42 ? 'rgba(74,112,44,.17)' : u < 0.72 ? 'rgba(190,188,104,.17)' : u < 0.95 ? 'rgba(140,188,82,.17)' : 'rgba(150,122,78,.2)'); }
     if (KIT.paint) KIT.paint(g, L, items, 'under');                                             // fields, the country round the map, water, the square, camp earth
     if (L.world && window.V3D_RELIEF) V3D_RELIEF.paint(g, rc, ppm);                              // v4 ground: bare rock on the steep faces (terrain.js)
     for (const it of items) {                                                                   // soft darker floor under the woods (contact shade)
@@ -2695,6 +2701,20 @@
         g.beginPath(); line.forEach((p, i) => { const q = line[Math.min(line.length - 1, i + 1)], r = line[Math.max(0, i - 1)], dx = q[0] - r[0], dy = q[1] - r[1], d = Math.hypot(dx, dy) || 1, nx = -dy / d * s * w, ny = dx / d * s * w; i ? g.lineTo(p[0] + nx, p[1] + ny) : g.moveTo(p[0] + nx, p[1] + ny); });
         g.strokeStyle = 'rgba(190,150,95,.35)'; g.lineWidth = 0.35; g.stroke();
       }
+      // worn edges, grass creeping in from the verge and, on a track or a lane, tufts along the middle (23 December 2026)
+      const RE = seeded(503 + Math.abs(Math.round(line[0][0] * 7 + line[0][1] * 3)));
+      for (let i = 0; i + 1 < ext.length && w >= 2; i++) {
+        const p = ext[i], q = ext[i + 1], dx = q[0] - p[0], dy = q[1] - p[1], d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+        for (let n = d * (kind === 'main' ? 5 : 7) + RE(); n >= 1; n--) {
+          const t = RE() * d, u = RE(), mid = kind !== 'main' && u > 0.8, side = RE() < 0.5 ? -1 : 1, o = mid ? (RE() - 0.5) * w * 0.16 : side * (w / 2 + (RE() - 0.45) * 0.6), X = p[0] + ux * t - uy * o, Y = p[1] + uy * t + ux * o, s = 0.1 + RE() * (mid ? 0.16 : 0.3), r = Math.atan2(uy, ux) + (RE() - 0.5) * 1.2;
+          g.fillStyle = mid ? 'rgba(134,164,82,.5)' : u < 0.45 ? 'rgba(132,170,80,.6)' : u < 0.7 ? 'rgba(226,196,140,.7)' : 'rgba(186,152,100,.35)';
+          g.beginPath(); g.ellipse(X, Y, s * 1.8, s * 0.7, r, 0, 6.29); g.fill();
+        }
+      }
+    }
+    if (SPOT && L.world) for (const it of items) if (it._k === 'tent') {                        // the trodden ground of a camp: before, between and behind the tents
+      const [x, y] = it._a, RT = seeded(601 + Math.abs(Math.round(x * 13 + y * 7)));
+      for (let n = 0; n < 7; n++) { const a = RT() * 6.28, d = 1 + RT() * 3.4, r = 1.1 + RT() * 1.9; SPOT(g, x + Math.cos(a) * d, y + Math.sin(a) * d, r * 1.3, r, RT() * 6.3, n % 3 ? 'rgba(170,142,96,.36)' : 'rgba(134,110,72,.26)'); }
     }
     for (const it of items) {                                                                   // trodden earth round the houses
       if (it._k !== 'building') continue; const p = it.poly; if (!p) continue;
@@ -2927,7 +2947,7 @@
     // «Simples» keeps the trunk, single crown and cone of before. Beyond a distance (gfx.treeLod) a tree is drawn as
     // its far shape (layoutTrees). The random draws of before are kept in their order (the same sizes and greens);
     // the new choices take their own sequence.
-    const FLO = KIT.flora, KT = gfx.trees !== 'simple' && FLO ? FLO.kitTrees(!!BIO) : null, rich = !!KT, RV = seeded(97);
+    const FLO = KIT.flora, KT = FLO ? FLO.kitTrees(gfx.trees === 'simple' ? 'low' : gfx.flora === 'rich') : null, rich = !!KT, RV = seeded(97);
     const trunkG = merge([piece(cyl(0.13, 0.2, 2.0, 6), '#7a5638', 0, 1.0, 0)]);
     const CG = {}, VAR = {};
     if (rich) for (const v of KT.variants) { CG[v.key] = v.geo; VAR[v.key] = v; }
@@ -2952,6 +2972,15 @@
     const trunks = new T3.InstancedMesh(trunkG, MAT, Math.max(1, rich ? 1 : trees.length)), crowns = {};
     for (const v of KEYS) crowns[v] = new T3.InstancedMesh(CG[v], rich ? W_TREE : v === 'cone' ? W_CONE : W_CROWN, nOf(v));
     for (const m of [trunks, ...Object.values(crowns)]) { m.castShadow = true; m.receiveShadow = true; m.count = 0; root.add(m); }
+    // (review of 23 December 2026) three shapes of every tree (trees3d.js): the full one close by, the plainer one from
+    // LOD_NEAR on (cmid), and the kind's far shape. The plainer one also casts the shadow of the first two, on the shadow
+    // cameras' own layer (cshad; perf3d.js), so that the leaves are drawn once a frame and not again in every cascade.
+    const cshad = {}, cmid = {};
+    if (rich) for (const { key, geo, shadow } of KT.variants) if (shadow !== geo) {
+      if (!crowns[key]) { shadow.dispose(); continue; }
+      const n = nOf(key), m = cmid[key] = new T3.InstancedMesh(shadow, W_TREE, n), px = window.V3D_PERF && V3D_PERF.proxies; m.count = 0; m.receiveShadow = true; m.castShadow = !px; root.add(m);
+      if (px) { const q = cshad[key] = new T3.InstancedMesh(shadow, MAT, n); q.count = 0; q.castShadow = true; q.receiveShadow = false; q.layers.set(V3D_PERF.SHADOW_LAYER); crowns[key].castShadow = false; root.add(q); }
+    }
     // owner, 4 December 2026 («arbres volant»): a thin trunk casts no shadow the shadow map can hold, so with the sun in
     // front of the camera a crown's shadow lay apart from its tree and the tree looked afloat. A shadow-only trunk, a
     // little thicker, joins the two (drawn neither in colour nor in depth: only the light sees it).
@@ -2961,7 +2990,7 @@
     const RT = seeded(307), RO = seeded(1913);                                  // the open world: trees of every age (visual audit, 3 December 2026); RO: forest3d's own trees
     trees.forEach((t) => {
       const Rk = t.own ? RO : R, s = 0.85 + Rk() * 0.4, rot = Rk() * 6.28, age = BIO ? (0.72 + (t.own ? RO : RT)() * 0.6) * (t.edge ? 0.62 : t.young ? 0.55 : 1) : 1;   // the woodland edge, the young trees of the undergrowth
-      const sy = t.k === 'con' ? 0.7 * s : s * (0.9 + t.r * 0.3), g = hgt(t.x, t.y) - 0.1;
+      const sy = t.k === 'con' ? 0.7 * s : s * (0.9 + t.r * 0.3), g = hgt(t.x, t.y) - 0.1 - (BIO && window.V3D_FOREST && V3D_FOREST.sink ? V3D_FOREST.sink(t.x, t.y) : 0);   // forest3d.js: how far the drawn facets lie below hgt()
       if (rich) {   // the kit's tree, as tall as the tree of before (5.8 m, the pine 6.3 m, for the web's r of 1.2), its
         // crown narrowed where it would be much wider than before (2.3 times r in a wood, 2.8 alone)
         const V0 = VAR[t.v], top = V0.cy + V0.ry, kh = age * t.r / 1.2 * (t.k === 'con' ? 6.3 : 5.8) / top * (0.9 + s * 0.15) * (V0.hk || 1) * (BIO && t.k === 'con' && BIO.at(t.x, t.y) === BIO.IDX.ardennes ? 1.35 : 1);   // the spruces of the Ardennes stand taller
@@ -2998,6 +3027,10 @@
     if (FLO) { const FG = rich ? KT.far : FLO.farTrees(GREENS), FGk = rich ? FG : { broad: FG.broad, con: FG.pine };
       for (const k of Object.keys(FGk)) { const n = trees.filter(t => t.fk === k).length; if (!n) continue;
         const m = far[k] = new T3.InstancedMesh(FGk[k], MAT_TINT, n); m.castShadow = true; m.receiveShadow = true; m.count = 0; root.add(m); } }
+    // the far trees' shadows in meshes of their own, on the shadow cameras' layer, as those of the near ones: they hold only
+    // the trees whose shadow reaches the view (layoutTrees)
+    const fshad = {};
+    if (window.V3D_PERF && V3D_PERF.proxies) for (const k in far) { const m = far[k], q = fshad[k] = new T3.InstancedMesh(m.geometry, MAT, m.instanceMatrix.count); q.count = 0; q.castShadow = true; q.receiveShadow = false; q.layers.set(V3D_PERF.SHADOW_LAYER); m.castShadow = false; root.add(q); }
     const trunkCells = new Map();                                              // 4 m cells -> the trunks the men step round
     for (const t of trees) { const k = Math.floor(t.x / 4) + ',' + Math.floor(t.y / 4); if (!trunkCells.has(k)) trunkCells.set(k, []); trunkCells.get(k).push(t); }
     // the see-through copies: translucent trees drawn instead of the opaque ones, and shadow-only copies so the light stays
@@ -3020,7 +3053,8 @@
         for (let k = 0; k < n; k++) bushes.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
       }
     }
-    if (bushes.length && !L.world) {
+    const HEDGE3 = KIT.flora && KIT.flora.hedgeClump;     // (review of 23 December 2026) every level has the open world's hedge, not only the open world
+    if (bushes.length && !L.world && !HEDGE3) {
       const bm = new T3.InstancedMesh(merge([piece(new T3.IcosahedronGeometry(1, 0), '#ffffff')]), W_BUSH, bushes.length);
       bushes.forEach(([x, y], i) => { const r = 0.75 + R() * 0.3; bm.setMatrixAt(i, _m4.compose(_v.set(x, hgt(x, y) + 0.6, y), _q.setFromEuler(_e.set(R(), R() * 6, R())), _s.set(r, r * 0.95, r))); bm.setColorAt(i, col(['#5a9645', '#4f8a3f', '#66a24d'][Math.floor(R() * 3)])); });
       _s.set(1, 1, 1); bm.castShadow = bm.receiveShadow = true; root.add(bm);
@@ -3031,7 +3065,7 @@
     // streamTick those beyond the drawing distance (one mesh for the whole map before). The random numbers drawn per
     // bush are the same as before (five), so that what follows keeps its layout. Their trees and banks: forest3d.js.
     else if (bushes.length) {
-      const HC = gfx.trees !== 'simple' && KIT.flora && KIT.flora.hedgeClump ? KIT.flora.hedgeClump() : merge([piece(new T3.IcosahedronGeometry(1, 0), '#ffffff')]), CH = gfx.trees === 'simple' ? 1e5 : 640, cells = new Map();
+      const HC = HEDGE3 ? KIT.flora.hedgeClump(gfx.trees !== 'simple' && gfx.flora === 'rich') : merge([piece(new T3.IcosahedronGeometry(1, 0), '#ffffff')]), CH = gfx.trees === 'simple' ? 1e5 : 640, cells = new Map();
       const HG = ['#5a8a3e', '#4f7a3c', '#679343', '#76a049', '#5c8240'], BANK = gfx.trees !== 'simple' && window.V3D_FOREST;   // BANK: the hedge stands on forest3d.js's earth bank
       bushes.forEach(([x, y]) => {
         const r = 0.75 + R() * 0.3, ex = R(), ey = R() * 6, ez = R(), c = HG[Math.floor(R() * 3) + (Math.abs(Math.floor(x * 3.7 + y * 1.3)) % 3 === 0 ? 2 : 0)];
@@ -3040,9 +3074,9 @@
         const k = Math.floor(x / CH) + ',' + Math.floor(y / CH); if (!cells.has(k)) cells.set(k, []);
         cells.get(k).push([_m4.compose(_v.set(x, hgt(x, y) - 0.1 + bz, y), _q.setFromEuler(_e.set((ex - 0.5) * 0.2, ey, (ez - 0.5) * 0.2)), _s.set(w, h, w)).clone(), col(c)]);
       });
-      if (window.V3D_PERF) {                                                     // the shared 96 m cells, rounded capacities, culled at the preset's detail distance (perf3d.js)
+      if (window.V3D_PERF && L.world) {                                          // the shared 96 m cells, rounded capacities, culled at the preset's detail distance (perf3d.js)
         const all = [].concat(...cells.values());
-        root.add(V3D_PERF.chunk.instanced(HC, W_BUSH, all.length, (i, m4, c) => { m4.copy(all[i][0]); c.copy(all[i][1]); return [m4.elements[12], m4.elements[14]]; }, { name: 'hedges', colors: true, kind: 'detail', cell: 192 }));
+        root.add(V3D_PERF.chunk.instanced(HC, W_BUSH, all.length, (i, m4, c) => { m4.copy(all[i][0]); c.copy(all[i][1]); return [m4.elements[12], m4.elements[14]]; }, { name: 'hedges', colors: true, kind: 'detail', cell: 128, far: gfx.trees !== 'simple' && KIT.flora ? KIT.flora.hedgeClump(false) : null, farAt: 20 }));
       } else for (const L0 of cells.values()) {
         const g = new T3.Group(), bm = new T3.InstancedMesh(HC, W_BUSH, L0.length);
         L0.forEach(([m, c], i) => { bm.setMatrixAt(i, m); bm.setColorAt(i, c); });
@@ -3127,7 +3161,6 @@
         const hm = HS.make(o, kind, reg, Lx, Lz);
         hm.position.set(o.x, hgt(o.x, o.y), o.y); hm.rotation.y = -(o.rot || 0) - (along ? 0 : Math.PI / 2);
         root.add(hm); houses3.push(hm);
-        if (!L.world) HS.full(hm, true);                                           // a level's few houses: all in full at once (the open world: tick)
         const c = hm.userData.chimL;
         if (c && L.world) { const a = hm.rotation.y; hm.userData.chim = [o.x + c[0] * Math.cos(a) + c[1] * Math.sin(a), o.y - c[0] * Math.sin(a) + c[1] * Math.cos(a), c[2]]; }
         continue;
@@ -3168,6 +3201,9 @@
       if (!ruin && L.world) { const lx = Lx * 0.28, lz = -Lz * 0.12, a = hm.rotation.y;   // the chimney's top (the open world's smoke, visual audit, 3 December 2026)
         hm.userData.chim = [o.x + lx * Math.cos(a) + lz * Math.sin(a), o.y - lx * Math.sin(a) + lz * Math.cos(a), top + rh * 0.7 + 0.5]; }
     }
+    // a level's few houses: all in full at once (the open world: tick), after link(), so that their gardens and woodpiles
+    // know this level's roads (made before it, they read the free ground of the level opened before: gardens on the road)
+    if (HS && !L.world && houses3.length) { HS.link(); for (const hm of houses3) HS.full(hm, true); }
     if (!L.world) buildClutter(L, gTex.image, root, items, trees);
     buildCountry(L, items, root);
     if (window.V3D_FOREST) try { V3D_FOREST.dress(L, items, root, { trees: gfx.trees, flora: gfx.flora }); } catch (e) { console.warn('forest3d:', e); }   // vegetation v4: tracks, banks, hedge banks
@@ -3183,7 +3219,7 @@
       for (const it of items) if (it._k === 'building' && it.poly) { g.beginPath(); it.poly.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.fill(); g.stroke(); }
       window.V3D_MINI = { cv: mc, pad: PAD, ppm: MPX, L: L0, px: PAD + (LES ? LES.ox : 0), py: PAD + (LES ? LES.oy : 0) };   // a lesson: the depot's ground round its map
     }
-    world = { root, ov, ovCtx: ov.getContext('2d'), ovTex, L, trees, trunkCells, ghost, ghosted: new Set(), tset: { trunks, crowns, far, tshad, lod: -1, at: 0 },
+    world = { root, ov, ovCtx: ov.getContext('2d'), ovTex, L, trees, trunkCells, ghost, ghosted: new Set(), tset: { trunks, crowns, far, tshad, cshad, cmid, fshad, lod: -1, at: 0 },
       tiles, items, houses: houses3, at: null, atm: atmKey(L0) };
     floraBuilt = { trees: gfx.trees, flora: gfx.flora, river: gfx.river, ground: gfx.ground };
     layoutTrees();
@@ -3294,35 +3330,68 @@
   // The trees into their instanced meshes (3 December 2026): a near tree as its trunk and layered crown, a far one as
   // its low shape (flora.js), a see-through one only in the ghost copies. Called when a tree changes over (treeLodTick)
   // or turns see-through (ghostTrees); a few thousand matrices, well under a millisecond.
+  // (23 December 2026, the great forests) An instanced mesh is drawn whole, so the trees behind the camera and beside the
+  // view, two thirds of a forest, cost as much as those in sight. Only the trees within the view are laid out, and only
+  // those whose shadow (their sphere, drawn out away from the sun) can reach it cast one. The view is widened by TV_PAD
+  // metres and TV_ANG of the distance, and laid out again before it has moved or turned by that much (treesMoved).
+  const TV = { P: [], pr: new T3.Matrix4(), fr: new T3.Frustum(), pos: new T3.Vector3(), dir: new T3.Vector3(), sun: new T3.Vector3(), d: new T3.Vector3(), all: false, n: 0, ms: 0, fov: 0, asp: 0, les: null, sh: 0 };
+  const TV_PAD = 7, TV_ANG = 0.07;
+  function treesMoved() {
+    cam3.getWorldDirection(TV.d);
+    return TV.les !== LES || TV.pos.distanceToSquared(cam3.position) > 25 || TV.dir.dot(TV.d) < 0.9991 || TV.sun.dot(SUN_DIR) < 0.9995 || Math.abs(TV.fov - cam3.fov) > 0.02 * TV.fov || Math.abs(TV.asp - cam3.aspect) > 0.02 * TV.asp;
+  }
+  function treeView() {
+    cam3.updateMatrixWorld(); TV.pr.multiplyMatrices(cam3.projectionMatrix, cam3.matrixWorldInverse); TV.fr.setFromProjectionMatrix(TV.pr, cam3.coordinateSystem);
+    TV.pos.copy(cam3.position); cam3.getWorldDirection(TV.dir); TV.sun.copy(SUN_DIR); TV.fov = cam3.fov; TV.asp = cam3.aspect; TV.les = LES; TV.sh = 1.4 / Math.max(0.12, SUN_DIR.y);
+    TV.P = TV.fr.planes.slice(0, 4).map(p => [p.normal.x, p.normal.y, p.normal.z, p.constant - (LES ? p.normal.x * LES.ox + p.normal.y * LES.h0 + p.normal.z * LES.oy : 0)]);   // the four sides, in the trees' own coordinates
+  }
+  // 0: out of the view; 1: only its shadow may be seen; 2: in the view
+  function treeSeen(t) {
+    if (TV.all) return 2;                                                     // the checks (tools/float-audit.js) count every tree
+    const r = t.vr || (t.vr = Math.max(t.rx * 1.2, t.ry * 1.15, t.cy - t.base) + 0.5), c = TV.pos, O = LES;
+    const dx = t.x - (O ? O.ox : 0) - c.x, dz = t.y - (O ? O.oy : 0) - c.z, m = r + TV_PAD + TV_ANG * Math.sqrt(dx * dx + dz * dz), l = Math.min(90, (2 * r + 3) * TV.sh); let v = 2;
+    for (const p of TV.P) {
+      const d = p[0] * t.x + p[1] * t.cy + p[2] * t.y + p[3];
+      if (d < -m) { v = 1; if (d - (p[0] * SUN_DIR.x + p[1] * SUN_DIR.y + p[2] * SUN_DIR.z) * l < -m) return 0; }
+    }
+    return v;
+  }
   function layoutTrees() {
-    const T = world.tset, { trunks, crowns, far, tshad } = T, ghosted = world.ghosted;
+    const T = world.tset, { trunks, crowns, far, tshad, cshad, cmid, fshad } = T, ghosted = world.ghosted, t0 = performance.now();
+    treeView(); for (const k in fshad) fshad[k].count = 0;
     trunks.count = 0; for (const k in crowns) crowns[k].count = 0; for (const k in far) far[k].count = 0; if (tshad) tshad.count = 0;
+    for (const o of [cshad, cmid]) for (const k in o) o[k].count = 0;
     for (const t of world.live || world.trees) {                               // a large map: only the trees within SEE_FAR (streamTick)
       if (ghosted.has(t)) continue;                                              // drawn by the ghost copies only
       if (t.far && t.under) continue;                                           // the undergrowth (forest3d.js) is not drawn far off
+      const see = treeSeen(t); if (!see) continue;
       if (tshad && t.sm && !t.under) tshad.setMatrixAt(tshad.count++, t.sm);     // its trunk's shadow, near or far
-      if (t.far && far[t.fk]) { const m = far[t.fk]; m.setMatrixAt(m.count, t.fm); m.setColorAt(m.count++, t.col); continue; }
+      if (t.far && far[t.fk]) { const m = far[t.fk], q = fshad[t.fk]; if (q) { q.setMatrixAt(q.count++, t.fm); if (see < 2) continue; } m.setMatrixAt(m.count, t.fm); m.setColorAt(m.count++, t.col); continue; }
+      if (see < 2 && cshad[t.v]) { const q = cshad[t.v]; q.setMatrixAt(q.count++, t.cm); continue; }   // only its shadow
       if (t.tm) trunks.setMatrixAt(trunks.count++, t.tm);
-      const c = crowns[t.v]; c.setMatrixAt(c.count, t.cm); c.setColorAt(c.count++, t.col);
+      const cs = cshad[t.v]; if (cs) cs.setMatrixAt(cs.count++, t.cm);
+      const c = (t.mid && cmid[t.v]) || crowns[t.v]; c.setMatrixAt(c.count, t.cm); c.setColorAt(c.count++, t.col);
     }
-    for (const m of [trunks, ...Object.values(crowns), ...Object.values(far), ...(tshad ? [tshad] : [])]) {
+    for (const m of [trunks, ...Object.values(crowns), ...Object.values(far), ...Object.values(cshad), ...Object.values(cmid), ...Object.values(fshad), ...(tshad ? [tshad] : [])]) {
       m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
       if (m.count) m.computeBoundingSphere();                                    // the bounds follow the trees it now holds
     }
+    TV.n++; TV.ms += performance.now() - t0;
   }
   // Far trees (gfx.treeLod: 'far', the change at 95 m, or 'near', at 55 m; as seen through the game's lens, so a wider
   // lens changes over sooner): checked four times a second, with 6 m of slack so a tree does not flicker between the two.
-  const LOD_D = { far: 95, near: 55 };
+  const LOD_D = { far: 95, near: 55 }, LOD_NEAR = 74;                         // LOD_NEAR: the full shape, with every leaf, is drawn nearer than this
   function treeLodTick(now) {
-    const T = world.tset; if (!Object.keys(T.far).length) return;
-    if (now - T.at < 250 && T.lod === gfx.treeLod) return;
+    const T = world.tset, moved = treesMoved(); if (!Object.keys(T.far).length) { if (moved) layoutTrees(); return; }
+    if (now - T.at < 250 && T.lod === gfx.treeLod) { if (moved) layoutTrees(); return; }
     const D = LOD_D[gfx.treeLod] || 0, k = Math.tan(cam3.fov * Math.PI / 360) / Math.tan(FOV0 * Math.PI / 360), c = cam3.position;
     let changed = T.lod !== gfx.treeLod; T.at = now; T.lod = gfx.treeLod;
     for (const t of world.live || world.trees) {
       const d = D ? Math.hypot(t.x - c.x - (LES ? LES.ox : 0), t.cy - c.y - (LES ? LES.h0 : 0), t.y - c.z - (LES ? LES.oy : 0)) * k : 0, f = D > 0 && !world.ghosted.has(t) && (t.far ? d > D - 6 : d > D + 6);
-      if (f !== !!t.far) { t.far = f; changed = true; }
+      const md = !world.ghosted.has(t) && (t.mid ? d > LOD_NEAR - 4 : d > LOD_NEAR + 4);
+      if (f !== !!t.far || md !== !!t.mid) { t.far = f; t.mid = md; changed = true; }
     }
-    if (changed) layoutTrees();
+    if (changed || moved) layoutTrees();
   }
 
   // ---------- 9. Camera: the web camera (cam, zoom, rot) seen from the tilt ----------
@@ -3482,19 +3551,25 @@
     T.step = { rc, its, tex }; TILE_MS.paint = performance.now() - t0;
   }
   function tileLoad2(T) {
-    const L = world.L, { rc, its, tex } = T.step, TW = L.w + 2 * PAD, TH = L.h + 2 * PAD, t0 = performance.now(); T.step = null;
-    tex.repeat.set(TW / rc.w, TH / rc.h); tex.offset.set(-(PAD + rc.x0) / rc.w, 1 - TH / rc.h + (PAD + rc.y0) / rc.h);   // the mesh keeps the whole map's uv
+    const L = world.L, { rc, its, tex } = T.step, t0 = performance.now(); T.step = null;
+    // the drawn mesh has the tile's own uv (0 to 1): the whole map's uv, scaled up to one tile, lacks the precision (23 December 2026: a fine lattice over the grass)
     const mat = new T3.MeshLambertMaterial({ map: tex, vertexColors: true, flatShading: true });
     T.mesh.material = mat;
     const cl = { grass: new T3.Group(), stones: new T3.Group() };
-    buildClutter(L, tex.image, null, its, world.trees.filter(t => t.x > rc.x0 - 12 && t.x < rc.x0 + rc.w + 12 && t.y > rc.y0 - 12 && t.y < rc.y0 + rc.h + 12), rc, TPX, cl, 0.55);
+    buildClutter(L, tex.image, null, its, world.trees.filter(t => t.x > rc.x0 - 12 && t.x < rc.x0 + rc.w + 12 && t.y > rc.y0 - 12 && t.y < rc.y0 + rc.h + 12), rc, TPX, cl, 0.42);
     clutter.grass.add(cl.grass); clutter.stones.add(cl.stones);
     T.hi = { tex, mat, cl };
     if (gfx.ground !== 'plain' && window.V3D_RELIEF && BAKE) {                  // v4 ground: the near tile in smaller facets (terrain.js)
       // its own mesh beside the coarse one, which leaves the drawn layer meanwhile (the renderer keeps each mesh's
       // geometry and material; the coarse mesh keeps the shared ground material, so nothing it holds is disposed)
-      T.hi.fine = V3D_RELIEF.fine(T.mesh.geometry, hgt, { T3, flat: BAKE.flat, pad: PAD, tw: TW, th: TH });
+      T.hi.fine = V3D_RELIEF.fine(T.mesh.geometry, hgt, { T3, flat: BAKE.flat, x0: rc.x0, z0: rc.y0, w: rc.w, h: rc.h });
       const fm = T.hi.fineMesh = new T3.Mesh(T.hi.fine, mat); fm.receiveShadow = true; world.root.add(fm);
+      T.mesh.material = T.gm; T.mesh.layers.set(31);
+    } else {                                                                    // the plain ground: the coarse facets with the tile's own uv
+      const G0 = T.mesh.geometry, p = G0.attributes.position, uv = new Float32Array(p.count * 2);
+      for (let i = 0; i < p.count; i++) { uv[2 * i] = (p.getX(i) - rc.x0) / rc.w; uv[2 * i + 1] = 1 - (p.getZ(i) - rc.y0) / rc.h; }
+      const G = T.hi.fine = new T3.BufferGeometry(); for (const k in G0.attributes) if (k !== 'uv') G.setAttribute(k, G0.attributes[k].clone()); G.setAttribute('uv', new T3.BufferAttribute(uv, 2)); if (G0.index) G.setIndex(G0.index.clone());
+      G.computeBoundingSphere(); const fm = T.hi.fineMesh = new T3.Mesh(G, mat); fm.receiveShadow = true; world.root.add(fm);
       T.mesh.material = T.gm; T.mesh.layers.set(31);
     }
     TILE_MS.clutter = performance.now() - t0; TILE_MS.n++; TILE_MS.peak = Math.max(TILE_MS.peak, TILE_MS.paint, TILE_MS.clutter);
@@ -3564,7 +3639,10 @@
       for (const q of world.cull) q.detail = q.o.parent && q.o.parent.userData.kind === 'detail';   // V3D_PERF chunks of small things: the preset's detail distance
     }
     const DET = window.V3D_PERF ? Math.min(SEE_FAR, V3D_PERF.budget().detail) : SEE_FAR;
-    for (const q of world.cull) q.o.visible = Math.hypot(q.x - tx, q.z - tz) - q.r < (q.detail ? DET : SEE_FAR) + 30;
+    for (const q of world.cull) {
+      const d = Math.hypot(q.x - tx, q.z - tz) - q.r, on = d < (q.detail ? DET : SEE_FAR) + 30, f = q.o.userData.farMesh, nr = !f || d < q.o.userData.farAt;
+      q.o.visible = on && nr; if (f) f.visible = on && !nr;                      // a cell of instances with a plainer far shape (perf3d.js, chunk.instanced)
+    }
   }
 
   // The streamed builders of the open world on the one scheduler of perf3d.js (V3D_PERF.stream): each is given what is
@@ -3576,8 +3654,35 @@
     PS.add('forts', (x, z, ms) => { const F = window.V3D_FORT; if (!F || !world || !world.tiles) return; F.near = V3D_PERF.budget().fortNear; F.budget = ms; F.tick(x, z); }, 1);
   }
 
+  // Which way every unit faces (owner, 23 December 2026): in a lesson or a battle, a flat chevron on the ground ahead of
+  // the front of each unit, always on: gold for ours, blue for our friends, red for the enemy. View only.
+  const FACEM = new WeakMap();
+  function facingMarks(ctx, M) {
+    if (!level || level.world || level.walk || level.interlude || screen !== 'game') return;
+    const fc = fogAt(), fogR = fc && fc.r;
+    const mark = (u, men, h, fill, edge) => {
+      if (men.length < 1 || !Number.isFinite(h)) return;
+      const fx = Math.cos(h), fy = Math.sin(h), rx = -fy, ry = fx; let f1 = -Infinity, l0 = Infinity, l1 = -Infinity;
+      for (const m of men) { const f = m.x * fx + m.y * fy, l = m.x * rx + m.y * ry; if (f > f1) f1 = f; if (l < l0) l0 = l; if (l > l1) l1 = l; }
+      const f = f1 + 1.5, l = (l0 + l1) / 2, x = f * fx + l * rx, y = f * fy + l * ry, w = 1.25;
+      let s = FACEM.get(u); if (!s || Math.hypot(s.x - x, s.y - y) > 25) { s = { x, y, h }; FACEM.set(u, s); }
+      const q = Math.min(1, FRAME_DT * 7); s.x += (x - s.x) * q; s.y += (y - s.y) * q; s.h += Math.atan2(Math.sin(h - s.h), Math.cos(h - s.h)) * q;
+      ctx.save(); ctx.translate(s.x * M, s.y * M); ctx.rotate(s.h); ctx.scale(M, M);
+      ctx.beginPath(); ctx.moveTo(0, -w); ctx.lineTo(1.05, 0); ctx.lineTo(0, w); ctx.lineTo(0, w * 0.5); ctx.lineTo(0.55, 0); ctx.lineTo(0, -w * 0.5); ctx.closePath();
+      ctx.lineJoin = 'round'; ctx.lineWidth = 0.26; ctx.strokeStyle = edge; ctx.stroke(); ctx.fillStyle = fill; ctx.fill(); ctx.restore();
+    };
+    const ownH = u => u === co && u.state === 'auto' && window.V3D_CADRE ? V3D_CADRE.state.h : u.members.length ? u.members[0].h : NaN;
+    if (!co.alignPick) mark(co, co.members, ownH(co), '#f0c75e', 'rgba(31,42,84,.85)');
+    if (typeof SQ !== 'undefined' && SQ && SQ.G && SQ.G.members) mark(SQ.G, SQ.G.members, ownH(SQ.G), '#f0c75e', 'rgba(31,42,84,.85)');
+    const others = (list, fill, edge, fog) => { for (const u of list) {
+      if (u.routed || u.gun || GUNS.some(g => g.crewUnit === u)) continue;
+      const men = u.men.filter(m => m.alive && !m.gone && !m.fl && !(fog && fc && Math.hypot(m.x - fc.x, m.y - fc.y) > fogR)); if (men.length) mark(u, men, u.about ? men[0].h ?? u.h : u.h, fill, edge);
+    } };
+    others(ALLY, '#8fb6ee', 'rgba(20,34,74,.8)', false); others(ENEMY, '#e2584a', 'rgba(70,12,10,.8)', true);
+  }
+
   // ---------- 10. Each frame ----------
-  function armOf(m, u = co) { return u.sk ? (m.rl ? 'charge' : 'apprete') : u.reloading && m.rl ? 'charge' : u.arm === 'volonte' ? ((m.file * 7 + m.rank * 3) % 4 ? 'volonte' : 'portez') : u.arm; }   // at will: most slope it, a few keep it on the left shoulder
+  function armOf(m, u = co) { return u.sk ? (u === co ? skArm(m) : m.rl ? 'charge' : 'apprete') : u.reloading && m.rl ? 'charge' : u.arm === 'volonte' ? ((m.file * 7 + m.rank * 3) % 4 ? 'volonte' : 'portez') : u.arm; }   // at will: most slope it, a few keep it on the left shoulder
   let lastT = performance.now(), lastSim = 0, FARH = null;
   function frame() {
     const now = performance.now(), simT = STAT.t, dSim = simT - lastSim;            // simulation time when it runs, real time when paused
@@ -3589,7 +3694,7 @@
     placeCamera();
     if (window.V3D_RELIEF) {                                                    // v4 ground: the far hills on the horizon (terrain.js)
       if (!FARH) { FARH = V3D_RELIEF.farHills(T3); scene.add(FARH.group); }
-      FARH.update(cam3, scene.fog, VY.y, gfx.ground !== 'plain');
+      FARH.update(cam3, scene.fog, VY.y, gfx.ground !== 'plain', AIR.on.value > 0.5 ? AIR.far.value : null);
     }
     if (world.tiles) {
       const vx = VIEW_T.x + (LES ? LES.ox : 0), vz = VIEW_T.z + (LES ? LES.oy : 0);   // a lesson at its place: the world streams in its own coordinates
@@ -3669,20 +3774,20 @@
     }
     for (const r of (level && level.riders) || []) if (r.on) { const k = r.uni || 'of'; putCav(MEN[k], idx[k], r, r.x, r.y, r.h, anim(r, r.x, r.y), 0); }   // a rider a level puts on the road (the interludes' messenger)
     for (const k in HORSES) { const H = HORSES[k], C = HCOUNT[k]; H.body.count = C.b; H.body.instanceMatrix.needsUpdate = true; for (const L of [...H.up, ...H.lo]) { L.count = C.b * 2; L.instanceMatrix.needsUpdate = true; } C.b = 0; }
-    let gi = 0;                                                                                 // the guns, and the crew the web draws with a gun that has no crew unit
+    const gn = { ga: 0, ba: 0 };                                                                // the guns, and the crew the web draws with a gun that has no crew unit
     for (const g of GUNS) {
-      if (gi >= 16) break;
+      const gk = gunnerUni(g), G3 = GUNS3[gk]; if (gn[gk] >= 16) continue;
       const gy = hgt(g.x, g.y);
       _q.setFromAxisAngle(UPY, -g.h); if (g.down) _q.multiply(_q2.setFromEuler(_e.set(0.35, 0, 0.12)));
-      GUNS3.setMatrixAt(gi, _m4.compose(_v.set(g.x, gy - (g.down ? 0.25 : 0), g.y), _q, _s));
-      GUNS3.setColorAt(gi++, _pc.set(g.down ? '#4a4440' : '#ffffff'));
+      G3.setMatrixAt(gn[gk], _m4.compose(_v.set(g.x, gy - (g.down ? 0.25 : 0), g.y), _q, _s));
+      G3.setColorAt(gn[gk]++, _pc.set(g.down ? '#4a4440' : '#ffffff'));
       if (!g.crewUnit && !g.down) {
         let R = GUN_REFS.get(g); if (!R) { R = GUN_CREW_SPOTS.map(() => ({})); GUN_REFS.set(g, R); }
         const c = Math.cos(g.h), sn = Math.sin(g.h);
         GUN_CREW_SPOTS.forEach(([a, l], i) => put(gunnerUni(g), R[i], g.x + c * a - sn * l, g.y + sn * a + c * l, g.h, null, 0, 1, null));
       }
     }
-    GUNS3.count = gi; GUNS3.instanceMatrix.needsUpdate = true; if (GUNS3.instanceColor) GUNS3.instanceColor.needsUpdate = true;
+    for (const k in GUNS3) { const G3 = GUNS3[k]; G3.count = gn[k]; G3.instanceMatrix.needsUpdate = true; if (G3.instanceColor) G3.instanceColor.needsUpdate = true; }
     let fi = 0;
     if (window.V3D_CADRE) for (const c of V3D_CADRE.list()) {
       put(c.uni, c.ref, c.x, c.y, c.h, c.pose ? POSE[c.pose] : null, 0, 1, c.sabre ? { sabre: true } : c.role === 'gd' || c.role === 'gi' ? { ins: [['sg', 'c2'], ['sg']] } : c.role === 't' ? { ins: [['sgm', 's3'], ['sgm']], lo: true } : null, cadence(co));
@@ -3725,7 +3830,7 @@
       let u;
       if (skOn(c.uni)) { const gm = skDead(c.uni, c); if (gm) MUSKETS.setMatrixAt(shared.m.n++, gm); u = c; } else u = putDead(MEN[c.uni], I, c);
       const lt = c.t - 0.85 * c.dur;
-      if (bi < 400 && lt > 0) { const g = Math.min(1, 0.2 + 0.8 * Math.sqrt(lt / 1.8)), r = Math.max(...c.rad) * g * 1.3; BLOOD.setMatrixAt(bi++, _m4.compose(_v.set(c.x + c.ox, hgt(c.x + c.ox, c.y + c.oy) + 0.06, c.y + c.oy), _q.identity(), _s.set(r, 1, r * 0.8))); }
+      if (bi < 400 && lt > 0 && !(level.sham && screen !== 'title')) { const g = Math.min(1, 0.2 + 0.8 * Math.sqrt(lt / 1.8)), r = Math.max(...c.rad) * g * 1.3; BLOOD.setMatrixAt(bi++, _m4.compose(_v.set(c.x + c.ox, hgt(c.x + c.ox, c.y + c.oy) + 0.06, c.y + c.oy), _q.identity(), _s.set(r, 1, r * 0.8))); }
     }
     _s.set(1, 1, 1);
     for (const k of Object.keys(MEN)) { const S = MEN[k]; S.body.count = idx[k].b; S.leg.count = S.shin.count = idx[k].l; S.arm.count = idx[k].a; S.body.instanceMatrix.needsUpdate = S.leg.instanceMatrix.needsUpdate = S.shin.instanceMatrix.needsUpdate = S.arm.instanceMatrix.needsUpdate = true; }
@@ -3783,6 +3888,7 @@
       const z = level.zone;
       if (z) window.MARK3D.box(ctx, M, z, 'go', { on: true });   // the training levels' formation zone, in the plain style of the marks (owner, 4 December 2026)
       if (typeof SQ !== 'undefined' && SQ) withCo(SQ.G, () => drawCo());
+      facingMarks(ctx, M);
       drawCo();
       if (k && k.near) { ctx.strokeStyle = 'rgba(199,154,43,.6)'; ctx.setLineDash([0.6 * M, 0.6 * M]); ctx.lineWidth = Math.max(1, 0.1 * M); ctx.beginPath(); ctx.arc(k.x * M, k.y * M, TUNE.capita.dist * M, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
     } } finally { ctx = sCtx; M = sM; }
@@ -3815,7 +3921,7 @@
   }
   draw = frame;
 
-  window.V3D_VIEW = { hgt, sunDir: SUN_DIR, tileMs: TILE_MS, get flocks() { return flocks; }, birds: birdBody, cam3, scene, R3, gfx, AIR, dyn: DYN, taps: TAPS, fig: { bodyGeo, legGeo, shinGeo, armGeo, KNEE, musketGeo, UNIFORM, MAT }, get ghosted() { return world ? world.ghosted.size : 0; }, get world() { return world; }, get tilt() { return tilt; }, set tilt(v) { tilt = Math.max(TILT_MIN, Math.min(TILT_MAX, v)); } };   // for checks from the console
+  window.V3D_VIEW = { hgt, sunDir: SUN_DIR, tileMs: TILE_MS, get flocks() { return flocks; }, birds: birdBody, cam3, scene, R3, gfx, AIR, dyn: DYN, taps: TAPS, fig: { bodyGeo, legGeo, shinGeo, armGeo, KNEE, musketGeo, UNIFORM, MAT }, get ghosted() { return world ? world.ghosted.size : 0; }, get world() { return world; }, treeStat: TV, get allTrees() { return TV.all; }, set allTrees(v) { TV.all = !!v; if (world) { layoutTrees(); clearTick(); } }, get tilt() { return tilt; }, set tilt(v) { tilt = Math.max(TILT_MIN, Math.min(TILT_MAX, v)); } };   // for checks from the console
   // Prototype entry: «#nivell6» in the address (or the older «#nivell10») opens the last lesson straight away.
   if (window.DEV_HOST && /nivell(10|6)/.test(location.hash)) setTimeout(() => { try { startLevel(LEVELS.length - 1); } catch (e) { console.error(e); } }, 1200);
 })();

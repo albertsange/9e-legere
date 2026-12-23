@@ -53,7 +53,7 @@
 
   const col = h => new T3.Color(h);
   const EC = {}; for (const k in EARTH) EC[k] = col(EARTH[k]);
-  const WMUD = col(WET_MUD), SC = SETT.map(col), MC = col(MORTAR), GV = col(GRAVEL), GW = col(GRASS_WORN), GG = col(GRASS), DC = col(DITCH), WC = col(WET), BC = col(BANK), HC = HEDGE.map(col);
+  const WMUD = col(WET_MUD), SC = SETT.map(col), MC = col(MORTAR), GV = col(GRAVEL), GW = col(GRASS_WORN), GG = col(GRASS), BANKG = col('#a39f55'), DC = col(DITCH), WC = col(WET), BC = col(BANK), HC = HEDGE.map(col);
   const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
   const vn = s => { const i = Math.floor(s), f = s - i, u = f * f * (3 - 2 * f); return hash(i) * (1 - u) + hash(i + 1) * u; };
   const sn = s => vn(s) * 2 - 1;                                                // value noise in -1..1
@@ -353,7 +353,7 @@
 
     // 2. the meshes, per chunk
     const chunks = new Map();
-    const chunk = (x, y) => { const k = Math.floor(x / CHUNK) * 4096 + Math.floor(y / CHUNK); let c = chunks.get(k); if (!c) chunks.set(k, c = { P: [], C: [], A: [], I: [], sP: [], sC: [], sI: [] }); return c; };
+    const chunk = (x, y) => { const k = Math.floor(x / CHUNK) * 4096 + Math.floor(y / CHUNK); let c = chunks.get(k); if (!c) chunks.set(k, c = { P: [], C: [], A: [], G: [], I: [], sP: [], sC: [], sI: [] }); return c; };
     const earth = (x, y) => {                                                    // the region's earth, blended
       if (!BIO) return (EC[(window.V3D_BIOME && V3D_BIOME(x, y)) || 'country'] || EC.country).clone();
       const c = new T3.Color(0, 0, 0); for (const n of NAMES) { const w = BIO.weight(x, y, n); if (w > 0.01) c.r += EC[n].r * w, c.g += EC[n].g * w, c.b += EC[n].b * w; } return c;
@@ -390,7 +390,7 @@
     function shade(kind, base, x, y, s, side, g, S, gr) {
       const n = (0.86 + 0.26 * vn2(x / 7, y / 7)) * (0.95 + 0.1 * hash(x * 3.1 + y * 7.7)), c = tmp.copy(base);
       switch (kind) {
-        case 'ditch': return c.copy(DC).multiplyScalar(0.9 + 0.2 * vn(s / 6 + side * 9));
+        case 'ditch': return c.copy(DC).lerp(tmp2.copy(gr).multiplyScalar(0.82), 0.6).multiplyScalar(0.9 + 0.2 * vn(s / 6 + side * 9));   // the ground's own grass, a little darker: not a green ribbon
         case 'wet': return c.copy(WC).multiplyScalar(0.9 + 0.2 * vn(s / 4));
         case 'grass': return c.copy(gr);
         case 'fray': return c.multiplyScalar(0.86).lerp(tmp2.copy(gr).multiplyScalar(0.8), 0.5 + 0.3 * vn(s / 5 + side * 7));
@@ -417,12 +417,19 @@
       for (let q = 0; q < 4; q++) { const q1 = (q + 1) % 4; c.sI.push(o + q, o + q1, o + 4 + q1, o + q, o + 4 + q1, o + 4 + q); }
       c.sI.push(o + 4, o + 5, o + 6, o + 4, o + 6, o + 7);
     }
-    // a bush (an icosahedron, its corners jittered and squashed), into the opaque mesh of a chunk
+    // a bush of the lanes' hedges, into the opaque mesh of a chunk: one of five uneven clumps of leaves (trees3d.js, no
+    // more balls: 23 December 2026), turned and stretched; its vertices' light and dark multiply the bush's green
     const ICO = (() => { const g = new T3.IcosahedronGeometry(1, 0), p = g.attributes.position.array, V = [], I = [];
       for (let i = 0; i < p.length; i += 3) { let k = V.findIndex(v => Math.hypot(v[0] - p[i], v[1] - p[i + 1], v[2] - p[i + 2]) < 1e-4); if (k < 0) { k = V.length; V.push([p[i], p[i + 1], p[i + 2]]); } I.push(k); }
       g.dispose(); return { V, I }; })();
+    const CLUMPS = window.V3D_TREES && V3D_TREES.clump ? [1, 2, 3, 4, 5].map(q => { const r = window.LPK.rng(q * 77), B = Array.from({ length: 5 }, (_, i) => ({ c: [(i - 2) * 0.36 + r.range(-0.1, 0.1), r.range(-0.15, 0.35), r.range(-0.22, 0.22)], r: r.range(0.42, 0.62), sy: 0.95 }));
+      return V3D_TREES.clump(B, 700 + q, ['#8f8f8f', '#d8d8d8', '#ffffff'], { cell: 0.56, amp: 0.12, k: 0.14, freq: 2.2 }); }) : null;
     function bush(c, x, y, g0, r, colr) {
       const o = c.sP.length / 3, rot = R() * 6.28, cs = Math.cos(rot), snr = Math.sin(rot);
+      if (CLUMPS) { let u = 0; for (let i = 0; i < 12; i++) u = R();               // (the ball's twelve draws, kept: what follows keeps its layout)
+        const G = CLUMPS[Math.floor(u * 5) % 5], rx = r * 1.12, ry = r * 0.95;
+        for (let i = 0; i < G.p.length; i += 3) { const px = G.p[i] * rx, pz = G.p[i + 2] * rx; c.sP.push(x + px * cs - pz * snr, g0 + r * 0.55 + G.p[i + 1] * ry, y + px * snr + pz * cs); c.sC.push(colr.r * G.c[i] * 1.12, colr.g * G.c[i] * 1.12, colr.b * G.c[i] * 1.12); }
+        for (const i of G.t) c.sI.push(o + i); nBush++; return; }
       for (const [a, b, d] of ICO.V) { const j = 0.82 + R() * 0.36, px = a * r * j, pz = d * r * j, py = b * r * 0.78 * j, k = b > 0.3 ? 1.1 : b < -0.3 ? 0.75 : 0.95;
         c.sP.push(x + px * cs - pz * snr, g0 + r * 0.55 + py, y + px * snr + pz * cs); c.sC.push(colr.r * k, colr.g * k, colr.b * k); }
       for (let i = 0; i < ICO.I.length; i += 3) c.sI.push(o + ICO.I[i], o + ICO.I[i + 1], o + ICO.I[i + 2]);
@@ -500,6 +507,7 @@
         for (const [side, [o0, lift, kind0, al0, how]] of list) {
           let kind = kind0, al = al0;
           const outer = kind0 === 'ditch' || kind0 === 'wet' || kind0 === 'grass';
+          if (how === 'ditch' && kind0 !== 'grass') al *= (0.72 + 0.42 * vn(s / 11 + side * 5)) * (1 - smooth01((town - 0.02) / 0.42));   // uneven along its length, and gone before the town's cross-section begins (it ended in a straight cut)
           if (bk > 0) { if (outer || kind0 === 'fray') al *= 1 - bk; if (how === 'ditch') al *= bD; }
           const E = side ? ED[side < 0 ? 0 : 1] : null;
           let o = o0 * narrow * nb;
@@ -544,13 +552,13 @@
           if (wetk > 0 && !outer) cc.lerp(tmp2.copy(WMUD).multiplyScalar(kind === 'rut' ? 0.8 : 1), wetk * 0.7);
           if (kind === 'mid' && !S.under) al = (1 - 0.88 * g) * keep;            // the track's middle: the field's own grass (and its tufts)
           else if (kind === 'midedge' && !S.under) al = (1 - 0.5 * g) * keep;
-          c.C.push(cc.r, cc.g, cc.b); c.A.push(al * alpha * (grassy && al === 1 ? 1 - grassy * 0.4 : 1));
+          c.C.push(cc.r, cc.g, cc.b); c.A.push(al * alpha * (grassy && al === 1 ? 1 - grassy * 0.4 : 1)); c.G[c.A.length - 1] = (kind === 'ditch' || kind === 'wet' || kind === 'grass' ? 0 : kind === 'rut' ? 0.45 : kind === 'fray' ? 0.3 : 1) * (S.gravel || (S.look === 'path' ? 0.05 : 0.14)) * (1 - town);
         }
         const m = list.length;
         if (prev && prev.c === c && prev.m === m) { for (let j = 0; j < m - 1; j++) { const p0 = prev.row + j, p1 = row + j; quad4(c.I, p0, p1, (k * 31 + j * 17 + ln.seed) % 7 < 3, j < (m - 1) / 2); } nTri += 2 * (m - 1); }
         else if (prev) {                                                         // a new chunk (or a new cross-section): the previous row again here
           const pc = prev.c, r0 = c.P.length / 3;
-          for (let j = 0; j < prev.m; j++) { c.P.push(pc.P[(prev.row + j) * 3], pc.P[(prev.row + j) * 3 + 1], pc.P[(prev.row + j) * 3 + 2]); c.C.push(pc.C[(prev.row + j) * 3], pc.C[(prev.row + j) * 3 + 1], pc.C[(prev.row + j) * 3 + 2]); c.A.push(pc.A[prev.row + j]); }
+          for (let j = 0; j < prev.m; j++) { c.P.push(pc.P[(prev.row + j) * 3], pc.P[(prev.row + j) * 3 + 1], pc.P[(prev.row + j) * 3 + 2]); c.C.push(pc.C[(prev.row + j) * 3], pc.C[(prev.row + j) * 3 + 1], pc.C[(prev.row + j) * 3 + 2]); c.A.push(pc.A[prev.row + j]); c.G[c.A.length - 1] = pc.G[prev.row + j] || 0; }
           if (prev.m === m) for (let j = 0; j < m - 1; j++) { const p0 = r0 + j, p1 = row + j; quad4(c.I, p0, p1, false, j < (m - 1) / 2); }
           else {                                                                 // another cross-section (a town's edge): zipped by the offsets across, so no seam
             const po = prev.off; let i = 0, j = 0;
@@ -576,10 +584,11 @@
             const q = si * 50, gate = smooth01((0.2 - vn(sd + q + 91 + s / 13)) * 8), Hk = 0.95 * sunk * (1 - gate), E = ED[si];
             if (Hk > 0.01 || bankPrev[si]) {
               const OF = [[h + 0.08 + E.eo * 0.5, 0, 'foot'], [h + 0.42 + E.eo * 0.4, 0.55 * Hk, 'face'], [h + 0.8 + E.eo * 0.3, 0.86 * Hk, 'top'], [h + 1.6 + E.eo * 0.2, 0.93 * Hk, 'top'], [h + 2.9, 0.02, 'back']];
-              const ord = side < 0 ? OF.slice().reverse() : OF, gc = ground(x, y), vP = [], vC = [];
+              const ord = side < 0 ? OF.slice().reverse() : OF, rise = smooth01(Hk / 0.42), gc = ground(x, y).lerp(BANKG, 0.4 - 0.15 * sunkRegion(x, y)), vP = [], vC = [];
               for (const [o, hh, part] of ord) {
-                const vx = x + nx * o * side, vy = y + ny * o * side, cc = part === 'foot' || part === 'face' ? tmp.copy(BC).lerp(gc, part === 'face' ? 0.25 + 0.25 * vn(s / 3 + si) : 0.1) : tmp.copy(gc).multiplyScalar(part === 'top' ? 0.82 : 0.95);
-                vP.push(vx, H(vx, vy) + hh + (part === 'back' ? 0 : 0.03), vy); vC.push(cc.r, cc.g, cc.b);
+                const vx = x + nx * o * side, vy = y + ny * o * side, cc = part === 'foot' || part === 'face' ? tmp.copy(BC).lerp(gc, part === 'face' ? 0.25 + 0.25 * vn(s / 3 + si) : 0.1) : tmp.copy(gc).multiplyScalar((part === 'top' ? 0.86 : 0.97) * (0.86 + 0.28 * vn2(vx / 1.7, vy / 1.7)));
+                // the bank rises out of the ground along its length (below it where it is lowest: no straight start), its top uneven
+                vP.push(vx, H(vx, vy) + hh * (part === 'top' ? 0.8 + 0.4 * vn2(vx / 2.3 + 9, vy / 2.3) : 1) + (part === 'back' ? -0.04 : 0.03) - 0.16 * (1 - rise) * (part === 'foot' ? 1.4 : 1), vy); vC.push(cc.r, cc.g, cc.b);
               }
               const bp = bankPrev[si];
               let p0r = bp ? bp.row : -1;
@@ -674,7 +683,7 @@
     for (const j of junctions) {
       if (wet(j.x, j.y)) continue;
       const c = chunk(j.x, j.y), base = earth(j.x, j.y), r0 = c.P.length / 3, N = 16;
-      c.P.push(j.x, H(j.x, j.y) + LIFT + 0.02, j.y); const cc = tmp.copy(base).multiplyScalar(0.88); c.C.push(cc.r, cc.g, cc.b); c.A.push(0.5);
+      c.P.push(j.x, H(j.x, j.y) + LIFT + 0.02, j.y); const cc = tmp.copy(base).multiplyScalar(0.88); c.C.push(cc.r, cc.g, cc.b); c.A.push(0.5); c.G[c.A.length - 1] = 0.4;
       for (let k = 0; k < N; k++) { const a = k / N * Math.PI * 2, r = j.r * (0.7 + 0.45 * hash(j.x + k * 1.7)), x = j.x + Math.cos(a) * r, y = j.y + Math.sin(a) * r; c.P.push(x, H(x, y) + LIFT, y); c.C.push(cc.r, cc.g, cc.b); c.A.push(0); }
       for (let k = 0; k < N; k++) c.I.push(r0, r0 + 1 + (k + 1) % N, r0 + 1 + k);
     }
@@ -802,15 +811,33 @@
     const group = new T3.Group(); group.name = 'roads3d';
     // flat shaded, and each triangle in one colour (that of its first vertex: the low-poly facets of the references)
     // where the build of three.js has flat interpolation; the alpha stays smooth, so that the edges still fade
+    // The metalling (Opus 5.6 review, 23 December 2026; the concept picture of the roads): broken stone of the country set in
+    // the earth, each an irregular facet with a lit and a shaded side, thick on the high roads, thinner in the ruts, scarce
+    // on the lanes. Drawn in the material by the place in the world (no geometry); it melts into its mean colour from 45 m to
+    // 130 m, where stones so small would shimmer. Off with Pedres (Baixa).
+    const metalled = (base) => { const { Fn, vec2, vec3, float, floor, fract, sin, dot, smoothstep, mix, positionWorld, cameraPosition, attribute, select, max } = T3.TSL;
+      const h2 = (c) => fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))).mul(43758.5));
+      return Fn(() => {
+        const g = attribute('grav', 'float'), w = positionWorld.xz.mod(512), q = w.div(0.36), ip = floor(q), f = fract(q), d1 = float(9).toVar(), d2 = float(9).toVar(), id = vec2(0).toVar(), off = vec2(0).toVar();
+        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const o = vec2(i, j), hh = h2(ip.add(o)), r = o.add(hh.mul(0.8).add(0.1)).sub(f), d = dot(r, r).toVar(), near = d.lessThan(d1).toVar();
+          d2.assign(select(near, d1, select(d.lessThan(d2), d, d2))); off.assign(select(near, r, off)); id.assign(select(near, hh, id)); d1.assign(select(near, d, d1)); }
+        const patch = sin(w.x.mul(0.9).add(sin(w.y.mul(0.7)).mul(1.4))).mul(sin(w.y.mul(1.1).add(sin(w.x.mul(0.5)).mul(1.7)))).mul(0.22);
+        const cover = g.mul(0.82).add(patch.mul(smoothstep(0.05, 0.4, g))), there = smoothstep(cover.add(0.03), cover.sub(0.03), id.x.mul(0.93).add(0.07));
+        const body = smoothstep(0.05, 0.16, d2.sqrt().sub(d1.sqrt())).mul(smoothstep(0.62, 0.5, d1.sqrt())).mul(there);
+        const lit = smoothstep(-0.12, 0.12, off.x.mul(0.6).add(off.y.mul(0.8))).mul(0.34).add(0.8).add(id.y.mul(0.22));   // two facets a stone
+        const stone = mix(vec3(0.21, 0.18, 0.14), vec3(0.33, 0.32, 0.285), id.y).mul(lit), far = smoothstep(45, 130, positionWorld.sub(cameraPosition).length());
+        const rim = there.mul(float(1).sub(body)).mul(smoothstep(0.75, 0.45, d1.sqrt())).mul(0.2), near = mix(base.mul(float(1).sub(rim)), stone, body.mul(0.85)), mean = mix(base, vec3(0.27, 0.25, 0.215), max(cover, 0).mul(0.45));
+        return mix(near, mean, far);
+      })(); };
     const RMAT = new T3.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     RMAT.opacityNode = THREE.TSL.attribute('ralpha', 'float');
-    try { const TSL = THREE.TSL, v = TSL.varying(TSL.attribute('color', 'vec3')); if (v.setInterpolation) { v.setInterpolation('flat', 'first'); RMAT.vertexColors = false; RMAT.colorNode = v; } } catch (e) { console.warn('roads3d: no flat colours', e); }
+    try { const TSL = THREE.TSL, v = TSL.varying(TSL.attribute('color', 'vec3')); if (v.setInterpolation) { v.setInterpolation('flat', 'first'); RMAT.vertexColors = false; RMAT.colorNode = RICH ? metalled(v) : v; } } catch (e) { console.warn('roads3d: no flat colours', e); }
     const SMAT = KIT.MAT.clone(); SMAT.side = T3.DoubleSide;
     const PMAT = new T3.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     let nVert = 0;
     for (const c of chunks.values()) {
       if (c.I.length) {
-        const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(c.P, 3)); g.setAttribute('color', new T3.Float32BufferAttribute(c.C, 3)); g.setAttribute('ralpha', new T3.Float32BufferAttribute(c.A, 1));
+        const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(c.P, 3)); g.setAttribute('color', new T3.Float32BufferAttribute(c.C, 3)); g.setAttribute('ralpha', new T3.Float32BufferAttribute(c.A, 1)); g.setAttribute('grav', new T3.Float32BufferAttribute(Float32Array.from(c.A, (_, i) => c.G[i] || 0), 1));
         g.setIndex(c.P.length / 3 > 65535 ? new T3.Uint32BufferAttribute(c.I, 1) : new T3.Uint16BufferAttribute(c.I, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
         const m = new T3.Mesh(g, RMAT); m.receiveShadow = true; m.renderOrder = 2; group.add(m); nVert += c.P.length / 3;
       }

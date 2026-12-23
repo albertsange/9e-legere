@@ -128,7 +128,15 @@
     const avoid = others ? co.members.concat(others) : co.members;
     {
       if (co.state === 'gir' && c.hold) { DRILL.walkCadre(c, c.hold, c.h, co.members, facing(), GUIDE_WALK, dt, avoid); return; }   // while the men turn where they stand, he waits
-      const p = place(c); if (!p) return; c.hold = p;
+      let p = place(c); if (!p) return;
+      // In skirmish order the chain's rear changes with every bound: he stands until his place is well away, walks to it, and
+      // stands again; following each small change he slid (owner, 23 December 2026)
+      if (co.open) {
+        const k = c.sk || (c.sk = { p, go: true }), far = Math.hypot(p.x - k.p.x, p.y - k.p.y);
+        if (k.go || far > 1.3) { k.p = p; k.go = Math.hypot(p.x - c.x, p.y - c.y) > 0.3 || co.state === 'auto' && far > 0.01; }
+        p = k.p;
+      } else c.sk = null;
+      c.hold = p;
       let hT = facing();
       if (R(c) === 'cp' && C.cpMark) hT = C.cpMark.h;
       else if (R(c) === 'cp' && C.ahead) hT += Math.PI;                          // ahead of the new front he faces the platoon (EdP 45a)

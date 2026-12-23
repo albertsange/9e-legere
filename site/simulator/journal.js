@@ -357,11 +357,11 @@
   }
   function findsHtml() {
     const W_ = W(), T = WD().things(), D = window.WALK_OPEN && WALK_OPEN.mon1;
-    const nh = Object.keys(W_.found).filter(k => W_.found[k]).length, tot = D ? D.pois.length + Object.keys(D.chapters || {}).length : nh;
+    const nh = Object.keys(W_.found).filter(k => W_.found[k]).length, rch = id => !WD().reached || WD().reached(id), nst = D ? Object.keys(D.chapters || {}).filter(rch).filter(id => W_.found[id]).length : nh, tot = D ? Object.keys(D.chapters || {}).filter(rch).length : nh;   // only the stories of the campaign so far
     const nl = Object.keys(W_.items).filter(k => k[0] === 'L').length, LT = T.letters.length, nv = Object.keys(W_.views).length, na = Object.keys(W_.items).filter(k => k[0] !== 'L').length;
     const tile = (h, ch, n, mx, p, ex = '') => '<div class="tile"><div class="h"><span style="font-size:18px">' + ch + '</span>' + tr(h) + '</div><div class="n">' + n + (mx ? ' <small>/ ' + mx + '</small>' : '') + '</div>' + (mx ? barH(n, mx, 'var(--ga)') : '') + '<p>' + p + '</p>' + ex + '</div>';
     return '<div style="overflow:auto;flex:1"><div class="grid">' +
-      tile('Històries d\'en Biberon', '◆', nh, tot, tr('Als llocs marcats amb ◆, en Biberon explica què hi va passar. Passa-hi a prop i la història queda aquí.'), '<button type="button" data-jour="1">' + tr('Llegir-les') + ' (J)</button>') +
+      tile('Històries d\'en Biberon', '◆', nst, tot, tr('Als llocs marcats amb ◆, en Biberon explica què hi va passar. Passa-hi a prop i la història queda aquí.'), '<button type="button" data-jour="1">' + tr('Llegir-les') + ' (J)</button>') +
       tile('Cartes dels homes', '✉', nl, LT, tr('Cartes que els homes de la companyia han perdut pels camins. Passa a prop d\'un ✉ i la recolliran.')) +
       tile('Miradors', '?', nv, T.views.length, tr('Molins i campanars. Fes Halte al peu i prem E per pujar-hi. El voltant queda dibuixat al mapa (M), i des d\'allà hi pots anar directament.')) +
       tile('Trofeus', '✪', Object.keys(W_.trophies).length, 10, tr('Després de cada victòria, al camp de batalla queda alguna cosa de l\'enemic per recollir.')) +
@@ -373,7 +373,8 @@
   // ---------- the talk box ----------
   // DLG.run(script): script = { who: { k: { name, role, img | svg } }, start, nodes: { id: { who, t, go, ch: [{ t, go, cls }], on() } } }
   // A node shows its words; with choices it waits for one, else E goes on to `go` ('end' closes). `on` runs when the
-  // node opens and may return another node's id. A choice's `go` may be a function, run when chosen, returning an id.
+  // node opens and may return another node's id. A key in the words is written [N] (shown in gold); hl: what the words
+  // speak of, ringed in red meanwhile (POINT, below). A choice's `go` may be a function, run when chosen, returning an id.
   const DLG = (() => {
     let S = null, node = null, full = '', shown = 0, typeT = 0, hi = -1;
     dlg.innerHTML = '<div class="pt"></div><div class="bd"><div class="nm"><b></b><small></small></div><p class="tx"></p><div class="ch"></div><div class="nx"><kbd>E</kbd>' + tr('continuar') + '</div></div>';
@@ -393,13 +394,16 @@
       $('.pt').innerHTML = w.img ? '<img src="' + w.img + '" alt="">' : (w.svg || '');
       $('.nm b').textContent = tr(w.name || ''); $('.nm small').textContent = tr(w.role || '');
       full = tr(typeof n.t === 'function' ? n.t() : n.t || ''); shown = 0; hi = -1;
+      POINT.set('dlg', n.hl);                                              // the buttons it speaks of, ringed in red while it is read
       $('.ch').innerHTML = ''; $('.nx').style.display = 'none';
       clearInterval(typeT); typeT = setInterval(type, 22); type();
     }
     function type() {
       shown = Math.min(full.length, shown + 2);
-      $('.tx').innerHTML = full.slice(0, shown).replace(/\*(.+?)\*/g, '<i>$1</i>');
-      if (shown >= full.length) { clearInterval(typeT); $('.tx').innerHTML = full.replace(/\*(.+?)\*/g, '<i>$1</i>'); showChoices(); }
+      const cut = full.lastIndexOf('[', shown - 1), end = full.indexOf(']', cut); if (cut >= 0 && end >= shown && end - cut < 11) shown = end + 1;   // a key, [N], comes whole
+      const html = t => POINT.keys(t.replace(/\*(.+?)\*/g, '<i>$1</i>'));
+      $('.tx').innerHTML = html(full.slice(0, shown));
+      if (shown >= full.length) { clearInterval(typeT); $('.tx').innerHTML = html(full); showChoices(); }
     }
     function showChoices() {
       const ch = (node.ch || []).filter(c => !c.if || c.if());
@@ -413,7 +417,7 @@
       if (node._ch) return;
       go(node.go || 'end');
     }
-    function close() { clearInterval(typeT); dlg.classList.remove('in'); dlg.classList.remove('show'); document.body.classList.remove('dlgon'); const f = S && S.done; S = null; node = null; paused = false; if (f) f(); }
+    function close() { clearInterval(typeT); POINT.set('dlg', null); dlg.classList.remove('in'); dlg.classList.remove('show'); document.body.classList.remove('dlgon'); const f = S && S.done; S = null; node = null; paused = false; if (f) f(); }
     dlg.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) pick(+b.dataset.i); else next(); });
     function key(e, k) {
       if (!S) return false;
@@ -459,4 +463,269 @@
     for (const [k] of L) { const b = menu.querySelector('[data-m="' + k + '"]'); if (b) { b.classList.add('nw'); setTimeout(() => b.classList.remove('nw'), 25000); } }
   }
   window.JOURNAL = { wakeNote, quest: q => { QUESTS.push(q); }, notify, tracked, key, open: openBook, close: closeBook, isOpen: bookOn, list: questList, menuSync, portrait, icon };
+})();
+
+// ---------- pointing at things (owner, 23 December 2026: «hauria d'assenyalar els botons de què parla, en vermell, com el
+// tutorial») ----------
+// POINT.set(owner, list): a pulsing red ring, as the tutorial's .hl3 (ui.js), round each thing on the list while it is
+// on the screen: a selector (its first visible element), { g: [x, y] } (the mark over the 3D view at that ground point)
+// or { m: [x, y] } (that point of the open map). The talk box points with the `hl` of its node, the guided first day
+// (below) with the `hl` of its step. The rings lie over every window and take no clicks.
+(() => {
+  'use strict';
+  const css = document.createElement('style');
+  css.textContent = `
+    #wPoint{position:fixed;inset:0;z-index:125;pointer-events:none;overflow:hidden}
+    #wPoint i{position:absolute;left:0;top:0;box-sizing:border-box;border:2.5px solid var(--gred,#c9473a);animation:wpoint 1.3s ease-out infinite}
+    @keyframes wpoint{0%{box-shadow:0 0 0 0 rgba(201,71,58,.65)}100%{box-shadow:0 0 0 10px rgba(201,71,58,0)}}
+    .kn{white-space:nowrap} .ky{display:inline-block;padding:0 7px;margin:0 1px;border-radius:6px;font:700 .9em/1.45 var(--glab);font-style:normal;background:var(--ggold,#e3c172);color:#1b2030;white-space:nowrap}`;
+  document.head.appendChild(css);
+  const box = document.createElement('div'); box.id = 'wPoint'; document.body.appendChild(box);
+  const L = {}, rings = [];
+  const vis = r => r.width > 2 && r.height > 2 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
+  function rectOf(q) {
+    if (typeof q === 'string') {
+      for (const e of document.querySelectorAll(q)) { const r = e.getBoundingClientRect(); if (vis(r) && getComputedStyle(e).visibility !== 'hidden') return { r, br: getComputedStyle(e).borderRadius }; }
+      return null;
+    }
+    if (q.g) {
+      let best = null;
+      for (const e of document.querySelectorAll('#wIcons i[data-gx]')) { const d = Math.hypot(+e.dataset.gx - q.g[0], +e.dataset.gy - q.g[1]); if (d < 4 && (!best || d < best.d)) best = { d, e }; }
+      if (!best) return null;
+      const r = (best.e.querySelector('svg,.th') || best.e).getBoundingClientRect(); return vis(r) ? { r, br: '50%' } : null;
+    }
+    if (q.m && window.WORLD && WORLD.mapOn()) {
+      const c = document.querySelector('#wMap canvas').getBoundingClientRect(), M = WORLD.waypoint.mv, x = c.left + c.width / 2 + (q.m[0] - M.x) * M.s, y = c.top + c.height / 2 + (q.m[1] - M.y) * M.s;
+      return { r: { left: x - 17, top: y - 17, width: 34, height: 34 }, br: '50%' };
+    }
+    return null;
+  }
+  function frame() {
+    const all = Object.values(L).flat();
+    if (!all.length) { for (const e of rings) e.style.display = 'none'; return; }
+    requestAnimationFrame(frame);
+    const R = all.map(rectOf).filter(Boolean);
+    while (rings.length < R.length) { const e = document.createElement('i'); box.appendChild(e); rings.push(e); }
+    rings.forEach((e, k) => {
+      const q = R[k]; if (!q) { e.style.display = 'none'; return; }
+      e.style.display = ''; e.style.width = q.r.width + 8 + 'px'; e.style.height = q.r.height + 8 + 'px'; e.style.borderRadius = q.br === '0px' ? '10px' : q.br;
+      e.style.transform = 'translate(' + (q.r.left - 4) + 'px,' + (q.r.top - 4) + 'px)';
+    });
+  }
+  function set(owner, list) {
+    const was = Object.keys(L).length; if (list && list.length) L[owner] = list; else delete L[owner];
+    if (!was && Object.keys(L).length) requestAnimationFrame(frame);
+  }
+  // the keys in a text, [N], in the gold of the orders
+  const keys = html => String(html).replace(/\[([^\[\]<>]{1,9})\]([.,:;)]?)/g, '<span class="kn"><span class="ky">$1</span>$2</span>');
+  window.POINT = { set, keys };
+})();
+
+// ---------- the guided first day of the open world (owner, 23 December 2026; docs/STORY_MODE.md, «The guided first day») ----------
+// «m'agradaria que fessis una llista de coses que s'han d'explicar i conèixer del món obert i fes una mini missió que sigui
+// la primera del món obert… sense embolics»: on the short road from the start to Sautour, Captain Le Jay shows the open world
+// one thing at a time. Each step waits until the player has really done it and rings in red the button, the place or the
+// line it speaks of. While it lasts FIRST.on() is true and everything else is silent (the finds, Biberon's episodes, the
+// chance announcements, the other stories): world.js, podcast.js, interlude.js, items.js, stories.js ask it. The state is
+// in the world's save (W.first = { step, item, met, done }), so it goes on after a reload; «Saltar» ends it at any moment.
+// Only a new campaign gets it (world.js, reset): a save that is already on the road never does.
+(() => {
+  'use strict';
+  const tr = s => (typeof i18nTr === 'function' ? i18nTr(s) : s);
+  const WD = () => window.WORLD, IL = () => window.INTERLUDE, ST = () => IL().state, D = () => window.WALK_OPEN && WALK_OPEN.mon1;
+  const S = () => WD().state().first;
+  const on = () => !!(WD() && WD().inWorld() && S() && !S().done);
+  const col = () => ST().col || {}, halted = () => col().mode === 'halt' && !(col().v > 0.02);
+  const head = () => WD().head(), dist = p => { const t = head(); return Math.hypot(p.x - t[0], p.y - t[1]); };
+  const menuB = m => '#wMenu [data-m="' + m + '"]', ord = k => '#intl3 [data-o="' + k + '"]';
+  const shown = sel => { const e = document.querySelector(sel); return !!e && e.classList.contains('show'); };
+  const book = t => shown('#jPanel') && !!document.querySelector('#jPanel .qtabs .qt.on[data-q="' + t + '"]');
+  const cross = () => D().pois.find(q => q.id === 'int1:abril');
+  const town = () => D().places.find(p => p.id === 'int1:sautour');
+  const tower = () => WD().things().views.filter(v => v.what === 'church').sort((a, b) => Math.hypot(a.x - town().x, a.y - town().y) - Math.hypot(b.x - town().x, b.y - town().y))[0];
+  const mother = () => window.QUESTS && QUESTS.actors().find(A => A.q && A.q.id === 'nen' && A.key === 'g');
+  const seen = p => [...document.querySelectorAll('#wIcons i[data-gx]')].some(e => Math.hypot(+e.dataset.gx - p.x, +e.dataset.gy - p.y) < 4);   // its mark is on the screen
+  // the company has marched past it: how to turn back
+  const passed = p => { if (!p) return ''; const d = dist(p); near = Math.min(near, d); return d > near + 12 ? ' ' + tr('L\'hem passat de llarg: fes Halte i prem [X], demi-tour.') : ''; };
+  const m10 = d => Math.max(10, Math.round(d / 10) * 10);
+  const LJ = { name: 'Le Jay', role: 'capità de la companyia', img: 'img/av/lp/lejay.webp' }, LEFON = { name: 'Lefon', role: 'chasseur del 9e', img: 'img/av/lp/lefon.webp' };
+  let aside = false, near = 1e9, entered = null, t0 = 0, okT = 0, mark = null, turned = 0, clicked = {}, onEnd = null;
+  const age = () => (performance.now() - t0) / 1000;
+
+  // a step: g (its lesson: the number on the panel), who, t (the words; [K] a key), goal (the line of the Objectives panel),
+  // hl() (what to point at), enter(), ok() (done), next (a «Continuar» button: something only to look at), and need() with
+  // from: when need() no longer holds (the window was closed), the lesson starts again at `from`
+  const STEPS = [
+    { id: 'hello', g: 0, goal: 'Escolta el capità Le Jay.' },
+    { id: 'march', g: 1, t: 'Comencem pel més senzill: marxar. Prem [W] i la companyia es posa en marxa pel camí.', goal: 'Posa la companyia en marxa: W.', hl: () => [ord('march')],
+      enter() { mark = head().slice(); }, ok: () => Math.hypot(head()[0] - mark[0], head()[1] - mark[1]) > 5 },
+    { id: 'turn', g: 2, t: 'Bé. La companyia segueix el camí sola, però pots girar quan vulguis: mantén premuda [A] per anar a l\'esquerra o [D] per anar a la dreta.', goal: 'Gira la companyia: mantén premuda A o D mentre marxa.',
+      hl: () => halted() ? [ord('march')] : [], enter() { turned = ST().byHand || 0; }, ok: () => (ST().byHand || 0) - turned > 0.5 },
+    { id: 'halt', g: 3, t: 'I ara, atura\'ls. [Espai] és Halte, igual que al dipòsit.', goal: 'Atura la companyia: Espai.', hl: () => [ord('halt')], ok: () => halted() && age() > 1 },
+    { id: 'order', g: 4, t: 'Mira, el correu! Porta l\'ordre del batalló. Llegeix-la amb calma.', goal: 'Llegeix l\'ordre del dia.', hl: () => ['#wCard .btn-main'],
+      enter() { if (WD().state().seenOrder !== WD().active()) setTimeout(() => { if (on() && entered === 'order' && !WD().cardOn()) WD().orderCard(); }, 2600); }, ok: () => WD().state().seenOrder === WD().active() && !WD().cardOn() },
+    { id: 'goals', g: 5, t: 'Tenim ordres: presentar-nos a la guàrdia de Philippeville. Aquí dalt hi ha escrit sempre què has de fer ara. Si mai et perds, mira aquí primer.', goal: 'Aquí llegiràs sempre què has de fer ara.', hl: () => ['#goal'], next: true },
+    { id: 'compass', g: 5, t: 'I aquesta és la brúixola. L\'estrella vermella és el lloc de l\'ordre; el llibre daurat, una història d\'en Biberon.', goal: 'Mira la brúixola: l\'estrella vermella és el lloc de l\'ordre.', hl: () => ['#open3 .cmp'], next: true },
+    { id: 'diary', g: 6, t: 'Les ordres queden escrites al diari. Obre\'l: prem [L].', goal: 'Obre el diari: L.', hl: () => [menuB('diary')], ok: () => book('diary') },
+    { id: 'steps', g: 6, from: 'diary', need: () => book('diary'), t: 'Aquí hi ha cada missió i els seus passos, un per un. El que toca ara està marcat: clica\'l.', goal: 'Al diari, clica el pas marcat de l\'ordre.', hl: () => ['#jPanel ol.steps li.now'], enter() { clicked.step = 0; }, ok: () => clicked.step },
+    { id: 'diaryx', g: 6, t: 'Això mateix: marxar fins a la guàrdia i fer Halte al davant. Ja pots tancar el diari amb [L].', goal: 'Tanca el diari: L.', hl: () => ['#jPanel .qx'], ok: () => !shown('#jPanel') },
+    { id: 'map', g: 7, t: 'Per saber on som, el mapa. Obre\'l: prem [M].', goal: 'Obre el mapa: M.', hl: () => [menuB('map')], ok: () => WD().mapOn() },
+    { id: 'mapgo', g: 7, from: 'map', need: () => WD().mapOn() || walking(), t: 'La fletxa blava som nosaltres. Clica el llibre daurat de la creu, i després «Caminar-hi»: la companyia hi anirà sola.', goal: 'Al mapa, clica el llibre daurat i tria «Caminar-hi».',
+      enter() { setTimeout(() => { if (WD().mapOn()) { const c = cross(), t = head(); WD().mapCentre((c.x + t[0]) / 2 - 20, (c.y + t[1]) / 2, 3); } }, 60); },
+      hl: () => shown2('#wMap .mmenu') ? ['#wMap .mmenu [data-mm="walk"]'] : [{ m: [cross().x, cross().y] }], ok: walking },
+    { id: 'biberon', g: 8, t: 'Mentre marxem, en Biberon ens explicarà històries. Escolta\'l: ara ens saluda. Si mai el vols fer callar, prem [N].', goal: 'Escolta en Biberon, o fes-lo callar amb N.',
+      hl: () => ['#pod3 .k'], quiet: () => !(typeof SFX !== 'undefined' && SFX.S && SFX.S.on), ok: () => { const P = window.PODCAST && PODCAST.state(); return !P || (P.welcomed && !P.v && !P.x && age() > 3); } },
+    { id: 'cross', g: 9, t: () => tr('Anem fins a la creu, el llibre daurat ◆. Hi ha històries que només s\'aprenen passant pel lloc on van passar.') + (halted() && age() > 6 ? ' ' + tr('Per seguir, prem [W].') : ''), goal: () => tr('Marxa fins a la creu del camí (◆), a {D} m.').replace('{D}', m10(dist(cross()))),
+      hl: () => [{ g: [cross().x, cross().y] }].concat(halted() ? [ord('march')] : []), ok: () => !!WD().state().found[cross().id] },
+    { id: 'stories', g: 9, t: 'Una història nova! En Biberon te l\'explicarà pel camí, i també la pots llegir. Obre les històries: prem [J].', goal: 'Obre les històries d\'en Biberon: J.', hl: () => [menuB('stories')], ok: () => shown('#jour3') || shown('#chap3') },
+    { id: 'story', g: 9, from: 'stories', need: () => shown('#jour3') || shown('#chap3'), t: 'Cada història queda aquí quan la trobes. Clica la de la creu per llegir-la.', goal: 'Clica la història que has trobat.', hl: () => ['#jour3 .c3[data-c="int1:abril"]'], ok: () => shown('#chap3') },
+    { id: 'storyx', g: 9, t: 'Llegeix-la amb calma. Quan acabis, tanca-la i tornem al camí.', goal: 'Llegeix la història i tanca-la.', hl: () => shown('#chap3') ? ['#chap3 button.btn-main'] : ['#jour3 .jx'], ok: () => !shown('#chap3') && !shown('#jour3') },
+    { id: 'find', g: 10, who: LEFON, t: 'Ei, mireu allà davant, a la vora del camí! Bolets. Si hi passem per sobre, els recollim sense aturar-nos.', goal: 'Marxa fins als bolets i passa-hi per sobre.',
+      enter() { near = 1e9; WD().awaken('items', 'stores'); layFind(); }, hl: () => (S().item ? [{ g: S().item }] : []).concat(halted() ? [ord('march')] : []), ok: () => !!S().got, tick() { if (!S().item) return; const d = Math.hypot(S().item[0] - head()[0], S().item[1] - head()[1]); near = Math.min(near, d); if (d > 75 || d > near + 14) { near = 1e9; layFind(true); } } },
+    { id: 'stores', g: 10, t: 'Tot el que trobem va al magatzem de la companyia. Obre\'l: prem [I].', goal: 'Obre el magatzem: I.', hl: () => [menuB('stores')], ok: () => book('stores') },
+    { id: 'thing', g: 10, from: 'stores', need: () => book('stores'), t: 'Clica els bolets: aquí veuràs què és cada cosa i per a què serveix.', goal: 'Al magatzem, clica els bolets.', hl: () => ['#jPanel [data-it="mushrooms"]'], enter() { clicked.item = 0; }, ok: () => clicked.item },
+    { id: 'storesx', g: 10, t: 'El que no ens calgui, ho vendrem a les botigues de les viles. Tanca el magatzem amb [I].', goal: 'Tanca el magatzem: I.', hl: () => ['#jPanel .qx'], ok: () => !shown('#jPanel') },
+    { id: 'tower', g: 11, t: () => tr('Allà davant tenim Sautour i el seu campanar. Clica\'l quan el vegis, o marxa-hi, fes Halte al peu i prem [E]. Des de dalt es veu tot el país.') + passed(tower()), goal: () => tr('Puja al campanar de Sautour, a {D} m: fes Halte al peu i prem E.').replace('{D}', m10(dist(tower()))),
+      enter() { near = 1e9; WD().awaken('views', 'travel'); }, hl: () => (seen(tower()) ? [{ g: [tower().x, tower().y] }] : dist(tower()) > near + 12 ? [ord(halted() ? 'about' : 'halt')] : halted() ? [ord('march')] : ['#open3 .cmp']).concat(dist(tower()) < 16 ? [menuB('act')] : []), ok: () => !!WD().state().views[tower().id] && !WD().climbing() },
+    { id: 'people', g: 12, t: () => tr('Tot el que hem vist des de dalt ja és al mapa. I ara, la gent: una dona del poble ens fa senyals. Clica-la, o acosta-t\'hi, fes Halte i prem [E].') + passed(mother()), goal: () => { const A = mother(); return tr('Parla amb la Jeanne Martin, la bugadera de Sautour, a {D} m: fes Halte al seu costat i prem E.').replace('{D}', A ? m10(dist(A)) : '?'); },
+      enter() { near = 1e9; WD().awaken('errands'); }, hl: () => { const A = mother(); return A && A.vis ? (seen(A) ? [{ g: [A.x, A.y] }] : dist(A) > near + 12 ? [ord(halted() ? 'about' : 'halt')] : halted() ? [ord('march')] : ['#open3 .cmp']).concat(Math.hypot(A.x - head()[0], A.y - head()[1]) < 10 ? [menuB('act')] : []) : []; },
+      away: () => { const A = mother(); return !(A && A.vis); }, ok: () => !!S().met && !DLG.on() },
+    { id: 'errand', g: 12, t: 'Els favors no són ordres: els fem si volem, i la gent ens ho agraeix amb pa o amb sous. Els que acceptis queden al diari, [L], amb els seus passos.', goal: 'Els encàrrecs acceptats són al diari (L).', hl: () => [menuB('diary')], next: true },
+    { id: 'fast', g: 13, t: 'Philippeville encara és lluny. Quan el camí és llarg, [T] fa passar el temps més de pressa mentre marxem; per tornar al pas normal, [T] un altre cop.', goal: 'Posa la marxa ràpida: T.', hl: () => [ord('fast')], ok: () => !!ST().fast },
+    { id: 'bye', g: 13, goal: 'Escolta el capità Le Jay.' }
+  ];
+  const LAST = 13;
+  const shown2 = sel => { const e = document.querySelector(sel); return !!e && e.classList.contains('on'); };
+  function walking() { const W = WD().waypoint.state, c = cross(); return !!(W.on && W.walk && Math.hypot(W.x - c.x, W.y - c.y) < 12) || !!WD().state().found[c.id]; }
+  const at = id => STEPS.find(s => s.id === id) || STEPS[0];
+  const now = () => at(S().step);
+
+  // the find of Lefon's step: laid on the road to Sautour, some thirty metres ahead of the head (items.js)
+  function layFind(again) {
+    if (!window.ITEMS || !ITEMS.lay) { S().got = 1; return; }
+    if (!S().item || again) {
+      const P = D().post, to = dist(town()) < 45 ? [P[0], P[1]] : [town().x, town().y], R = WD().waypoint.route(head(), to) || []; let left = 30, p = null;
+      for (let i = 1; i < R.length && !p; i++) { const a = R[i - 1], b = R[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L >= left) p = [a[0] + (b[0] - a[0]) * left / L, a[1] + (b[1] - a[1]) * left / L]; else left -= L; }
+      if (!p) p = R.length ? R[R.length - 1].slice() : [town().x, town().y];
+      S().item = [+p[0].toFixed(1), +p[1].toFixed(1)]; WD().save();
+    }
+    ITEMS.lay({ id: 'mushrooms', n: 2, x: S().item[0], y: S().item[1], got() { if (S()) { S().got = 1; WD().save(); } } });
+  }
+
+  // ---------- the panel ----------
+  const css = document.createElement('style');
+  css.textContent = `
+    #wFirst{position:fixed;left:50%;top:calc(max(14px,env(safe-area-inset-top,0px)) + 112px);transform:translateX(-50%);z-index:120;display:none;gap:14px;align-items:flex-start;width:min(600px,calc(100vw - 40px));box-sizing:border-box;padding:12px 16px 12px 14px;border-radius:16px}
+    #wFirst.on{display:flex} #wFirst.low{top:auto;bottom:18px;width:min(720px,calc(100vw - 40px))}
+    #wFirst{pointer-events:none} #wFirst button{pointer-events:auto}
+    /* when what it points at in the country lies under it, it steps aside to the left, below the cards */
+    #wFirst.aside:not(.low){left:20px;top:var(--faside,304px);transform:none;width:330px} #wFirst.aside:not(.low) .pt{width:46px;height:46px} #wFirst.aside:not(.low) .ft{flex-wrap:wrap}
+    #wFirst .pt{width:62px;height:62px;flex:none;border-radius:50%;overflow:hidden;border:2px solid var(--ge);background:var(--gc)} #wFirst .pt img{width:100%;height:100%;object-fit:cover;object-position:50% 22%;display:block}
+    #wFirst .bd{flex:1;min-width:0} #wFirst .nm{display:flex;align-items:baseline;gap:9px} #wFirst .nm b{font:italic 600 20px/1 var(--ghead);color:var(--ga)}
+    #wFirst .nm small{font:700 11px var(--glab);letter-spacing:.09em;text-transform:uppercase;color:var(--gtm)}
+    #wFirst p{margin:5px 0 0;font:500 16.5px/1.45 var(--glab);color:var(--gt)}
+    #wFirst .ft{display:flex;align-items:center;gap:10px;margin-top:9px} #wFirst .bar{flex:1;height:4px;border-radius:2px;background:var(--gtrack,rgba(127,127,127,.25));overflow:hidden} #wFirst .bar i{display:block;height:100%;background:var(--ga);transition:width .4s}
+    #wFirst button{width:auto;margin:0;font:700 12px var(--glab);letter-spacing:.05em;text-transform:uppercase;border-radius:10px;padding:7px 13px;background:var(--gc);border:1px solid var(--gce);color:var(--gtm);cursor:pointer;box-shadow:none}
+    #wFirst button:hover{background:var(--gch);border-color:var(--ga)} #wFirst button.go{background:var(--ga);border-color:var(--ga);color:var(--gai)}
+    #wFirst.in{animation:wfirst .35s ease-out} @keyframes wfirst{from{opacity:.2}}
+    /* a quiet line goes under the panel; a window leaves the foot of the screen to it */
+    body.firston #tmini{display:none!important}
+    body.first1:not(.first1low) #note3{top:calc(var(--fbot,250px) + 10px)}
+    body.first1low #jPanel,body.first1low #jour3,body.first1low #chap3{align-items:flex-start!important}
+    body.first1low #jPanel .jc,body.first1low #jour3 .card,body.first1low #chap3 .card{margin-top:16px;max-height:calc(100vh - 190px)!important}`;
+  document.head.appendChild(css);
+  const el = document.createElement('div'); el.id = 'wFirst'; el.className = 'g3p';
+  el.innerHTML = '<div class="pt"><img alt=""></div><div class="bd"><div class="nm"><b></b><small></small></div><p></p><div class="ft"><div class="bar"><i></i></div><button type="button" class="go"></button><button type="button" class="sk"></button></div></div>';
+  document.body.appendChild(el);
+  const $ = q => el.querySelector(q);
+  $('.go').onclick = () => { if (on()) go(); };
+  $('.sk').onclick = () => { if (on()) finish(true); };
+  let drawn = '';
+  function draw(s) {
+    const w = s.who || LJ, t = POINT.keys(tr(typeof s.t === 'function' ? s.t() : s.t)), cont = !!(s.next || (s.quiet && s.quiet()) || (s.away && s.away() && age() > 6));
+    const k = s.id + t + cont + (typeof I18N !== 'undefined' ? I18N.lang : ''); if (k === drawn) return;
+    const fresh = !drawn.startsWith(s.id + t.slice(0, 20)); drawn = k;
+    $('img').src = w.img; $('.nm b').textContent = tr(w.name); $('.nm small').textContent = tr('El primer dia') + ' · ' + s.g + ' / ' + LAST;
+    $('p').innerHTML = t; $('.bar i').style.width = Math.round((s.g - 1) / LAST * 100) + '%';
+    $('.go').textContent = tr('Continuar'); $('.go').style.display = cont ? '' : 'none'; $('.sk').textContent = tr('Saltar el primer dia');
+    if (fresh) { el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); }
+  }
+  function hide() { el.classList.remove('on'); document.body.classList.remove('first1', 'first1low'); drawn = ''; POINT.set('first', null); }
+
+  // ---------- the course ----------
+  function go(id) {
+    const i = STEPS.indexOf(now()), n = id ? at(id) : STEPS[i + 1]; if (!n) return finish();
+    if (!id && n.g !== now().g && now().g && window.SFX && SFX.ding) SFX.ding();
+    S().step = n.id; okT = 0; WD().save();
+  }
+  function finish(skipped) {
+    const F = S(); if (!F || F.done) return; F.done = true; hide(); entered = null; WD().save();
+    if (window.ITEMS && ITEMS.lay) ITEMS.lay(null);
+    const f = onEnd; onEnd = null;
+    if (skipped && WD().state().seenOrder !== WD().active()) (f || WD().orderCard)();
+  }
+  function enter(fresh, then) {
+    if (fresh && !S()) { WD().state().first = { step: 'hello' }; WD().save(); }
+    if (!on()) return false;
+    if (WD().active() !== 'c1n1') { finish(); return false; }
+    onEnd = then; entered = null; return true;
+  }
+  const talk = (L, ch, done) => {                                           // Le Jay's talk in the talk box: [text, hl]; ch: the answers after the last line
+    const nodes = {}; L.forEach(([t, hl], i) => { nodes['f' + i] = { who: 'b', t, hl, go: i < L.length - 1 ? 'f' + (i + 1) : 'end' }; });
+    if (ch) { const n = nodes['f' + (L.length - 1)]; delete n.go; n.ch = ch; }
+    DLG.run({ who: { b: LJ }, start: 'f0', nodes, done });
+  };
+  const OPEN = {
+    hello() {
+      let skip = false;
+      talk([['Bon dia, chasseurs. De Longwy hem vingut fins a Givet, i d\'allà fins a aquest camí. Això ja no és el dipòsit: som de campanya.'],
+        ['Philippeville és aquí a prop, cap a l\'oest, i tenim tot el dia. Avui anirem amb calma i t\'ensenyaré com es viu pels camins, una cosa cada vegada.']],
+        [{ t: '«A les ordres, mon capitaine.»', go: 'end', cls: 'em' }, { t: '«Ja sé com va, mon capitaine.» (saltar el primer dia)', go: () => { skip = true; return 'end'; }, cls: 'dim' }],
+        () => { if (skip) finish(true); else if (on() && S().step === 'hello') go(); });
+    },
+    bye() {
+      talk([['Ja saps el que cal per viure pels camins, chasseur. La resta l\'anirem trobant: botigues a les viles de mercat, caça als boscos i, quan caigui la tarda, el campament. Quan arribi cada cosa, te l\'explicaré.'],
+        ['Ara, a Philippeville. La guàrdia ens espera a l\'estrella vermella. En marxa!', ['#open3 .cmp']]], null, () => { if (on()) finish(); });
+    }
+  };
+  function loop() {
+    document.body.classList.toggle('firston', on());
+    if (!on() || screen !== 'game' || (window.V3D_LOADSCR && V3D_LOADSCR.on())) { if (el.classList.contains('on')) hide(); return; }
+    if (WD().active() !== 'c1n1') { finish(); return; }
+    if (!onEnd && !entered && !ready) return;
+    const s = now();
+    if (entered !== s.id) {
+      if (OPEN[s.id]) { if (paused || DLG.on() || WD().cardOn() || WD().climbing()) return; entered = s.id; hide(); OPEN[s.id](); return; }
+      entered = s.id; t0 = performance.now(); okT = 0; aside = false; if (s.enter) s.enter();
+    }
+    if (OPEN[s.id]) return;
+    const card = document.getElementById('wCard'), busy = DLG.on() || WD().climbing() || (card && card.classList.contains('show'));
+    if (busy) { el.classList.remove('on'); document.body.classList.remove('first1', 'first1low'); drawn = ''; POINT.set('first', DLG.on() || WD().climbing() ? null : s.hl()); return; }
+    if (s.need && !s.need() && age() > 0.7) { go(s.from); return; }
+    if (s.tick) s.tick();
+    if (s.ok && age() > 0.4 && s.ok()) { if (!okT) okT = performance.now(); if (performance.now() - okT > 350) { go(); return; } } else okT = 0;
+    const low = WD().mapOn() || shown('#jPanel') || shown('#jour3') || shown('#chap3');
+    draw(s); el.classList.add('on'); el.classList.toggle('low', low);
+    document.body.classList.add('first1'); document.body.classList.toggle('first1low', low);
+    if (!low) document.body.style.setProperty('--fbot', aside ? '122px' : Math.round(el.getBoundingClientRect().bottom) + 'px');
+    const H = s.hl ? s.hl() : null;
+    if (!low && !aside && H) {
+      const P = el.getBoundingClientRect(), under = H.some(q => q.g && [...document.querySelectorAll('#wIcons i[data-gx]')].some(e => { if (Math.hypot(+e.dataset.gx - q.g[0], +e.dataset.gy - q.g[1]) > 4) return false; const r = e.getBoundingClientRect(); return r.right > P.left - 6 && r.left < P.right + 6 && r.bottom > P.top - 6 && r.top < P.bottom + 6; }));
+      if (under) { const h = document.getElementById('wHud'); document.body.style.setProperty('--faside', Math.round((h ? h.getBoundingClientRect().bottom : 294) + 10) + 'px'); aside = true; }
+    }
+    el.classList.toggle('aside', aside);
+    POINT.set('first', H);
+    const gt = document.getElementById('goalText'), g = FIRST.goal(); if (gt && g && gt._f !== g) { gt._f = g; gt.textContent = g; }   // a window stops the world, not the line of the Objectives
+  }
+  let ready = false;
+  { const H = window.WORLD_HOOKS, r0 = H.reset; H.reset = function () { ready = false; entered = null; r0.apply(this, arguments); setTimeout(() => { ready = true; }, 1500); }; }
+  setInterval(loop, 120);
+  // what a step waits for: the marked step of the diary, a thing of the store
+  addEventListener('keydown', e => { if (e.key === 'Enter' && el.classList.contains('on') && $('.go').style.display !== 'none') { $('.go').click(); e.preventDefault(); } }, true);
+  document.addEventListener('click', e => { if (!on() || !e.target.closest) return; if (e.target.closest('#jPanel ol.steps li.now')) clicked.step = 1; if (e.target.closest('#jPanel [data-it="mushrooms"]')) clicked.item = 1; }, true);
+
+  window.FIRST = { on, enter, finish: () => finish(true), steps: STEPS, step: () => (on() ? S().step : null), goal: () => { const g = now().goal; return typeof g === 'function' ? g() : g ? tr(g) : null; },
+    voice: () => on() && S().step === 'biberon',                            // podcast.js: Biberon may speak now (his greeting only)
+    poi: id => on() && S().step === 'cross' && id === 'int1:abril',         // interlude.js: the one story that can be found now
+    met: A => { if (on() && A && A.q && A.q.id === 'nen') { S().met = 1; WD().save(); } } };   // quests.js: the talk with Jeanne Martin was opened
 })();

@@ -287,7 +287,7 @@
       m = [x, y, z]; mids.set(e, m); return m;
     };
     const NP = new Float32Array(n * 36), NU = new Float32Array(n * 24), NC = new Float32Array(n * 36); let p = 0;
-    const put = (v, c) => { NP[p * 3] = v[0]; NP[p * 3 + 1] = v[1]; NP[p * 3 + 2] = v[2]; NU[p * 2] = (v[0] + o.pad) / o.tw; NU[p * 2 + 1] = 1 - (v[2] + o.pad) / o.th; NC[p * 3] = c[0]; NC[p * 3 + 1] = c[1]; NC[p * 3 + 2] = c[2]; p++; };
+    const put = (v, c) => { NP[p * 3] = v[0]; NP[p * 3 + 1] = v[1]; NP[p * 3 + 2] = v[2]; NU[p * 2] = (v[0] - o.x0) / o.w; NU[p * 2 + 1] = 1 - (v[2] - o.z0) / o.h; NC[p * 3] = c[0]; NC[p * 3 + 1] = c[1]; NC[p * 3 + 2] = c[2]; p++; };
     for (let t = 0; t < n; t++) {
       const V = [0, 1, 2].map(q => [P[t * 9 + q * 3], P[t * 9 + q * 3 + 1], P[t * 9 + q * 3 + 2]]), K = V.map(v => vk(v[0], v[2]));
       const ab = mid(t, 0, 1, K[0], K[1]), bc = mid(t, 1, 2, K[1], K[2]), ca = mid(t, 2, 0, K[2], K[0]);
@@ -313,29 +313,35 @@
     const group = new T3.Group(); group.name = 'farHills';
     const LAY = [[520, 30, 0.34, 51], [700, 50, 0.5, 52], [900, 78, 0.64, 53]], meshes = [];
     for (const [R, amp, haze, s] of LAY) {
-      const N = 150, P = [], Cc = [];
+      const N = 150, P = [], Cc = [], Mi = [];
       const top = q => { const t = q / N * Math.PI * 2, c = Math.cos(t), sn = Math.sin(t); return -12 + amp * (0.35 + 0.65 * ridged(c * 3.1 + 7, sn * 3.1 + 3, s, 3)) * (0.75 + 0.25 * vn(c * 9, sn * 9, s + 5)); };
       for (let q = 0; q < N; q++) {
         const t0 = q / N * Math.PI * 2, t1 = (q + 1) / N * Math.PI * 2, h0 = top(q), h1 = top(q + 1), m0 = h0 * 0.55 - 20, m1 = h1 * 0.55 - 20;
         const p = (t, r, y) => [Math.cos(t) * r, y, Math.sin(t) * r];
         const A = p(t0, R, h0), B = p(t1, R, h1), A1 = p(t0, R + 30, m0), B1 = p(t1, R + 30, m1), A2 = p(t0, R + 60, -90), B2 = p(t1, R + 60, -90);
         const lit = 0.93 + 0.1 * hs(q, s, 1), dark = 0.84 + 0.06 * hs(q, s, 2);
-        for (const [tri, k] of [[[A, A1, B], lit], [[B, A1, B1], lit * 0.97], [[A1, A2, B1], dark], [[B1, A2, B2], dark]]) for (const v of tri) { P.push(...v); Cc.push(k, k, k); }
+        for (const [tri, k] of [[[A, A1, B], lit], [[B, A1, B1], lit * 0.97], [[A1, A2, B1], dark], [[B1, A2, B2], dark]]) for (const v of tri) { P.push(...v); Cc.push(k, k, k); Mi.push(v === A || v === B ? 0 : v === A2 || v === B2 ? 1 : 0.96); }
       }
-      const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T3.Float32BufferAttribute(Cc, 3)); g.computeVertexNormals();
+      const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T3.Float32BufferAttribute(Cc, 3)); g.setAttribute('mist', new T3.Float32BufferAttribute(Mi, 1)); g.computeVertexNormals();
       g.computeBoundingSphere(); g.boundingSphere.radius = 1e6;            // never culled (it moves with the camera)
-      const m = new T3.Mesh(g, new T3.MeshBasicMaterial({ vertexColors: true, fog: false, side: T3.DoubleSide }));
+      const mat = T3.TSL && T3.MeshBasicNodeMaterial ? new T3.MeshBasicNodeMaterial({ fog: false, side: T3.DoubleSide }) : new T3.MeshBasicMaterial({ vertexColors: true, fog: false, side: T3.DoubleSide });
+      if (mat.isNodeMaterial) {                                            // the foot of each ridge lies in the haze the ground ends in (23 December 2026: a white band stood before the hills)
+        const { attribute, uniform, mix, smoothstep } = T3.TSL; mat.userData.hill = uniform(new T3.Color()); mat.userData.air = uniform(new T3.Color());
+        mat.colorNode = mix(mat.userData.hill.mul(attribute('color', 'vec3')), mat.userData.air, smoothstep(0.12, 1, attribute('mist', 'float')));
+      }
+      const m = new T3.Mesh(g, mat);
       m.renderOrder = -5; m.frustumCulled = false; m.userData.haze = haze; meshes.push(m); group.add(m);
     }
     const HILL = new T3.Color('#4d5f3c'), c = new T3.Color();
-    function update(cam, fog, gy, far) {
+    function update(cam, fog, gy, far, air) {
+      air = air || (fog && fog.color);
       group.position.set(cam.position.x, gy, cam.position.z);
       const thick = fog ? Math.max(0, Math.min(1, 1 - (fog.far - 120) / 300)) : 0;   // a haze that closes before 420 m hides them
       for (const m of meshes) {
         const k = Math.min(1, m.userData.haze + thick * 0.35);
         m.visible = k < 0.985 && far;
-        if (fog) c.copy(HILL).lerp(fog.color, k); else c.copy(HILL);
-        m.material.color.copy(c);
+        if (fog) c.copy(HILL).lerp(air, k); else c.copy(HILL);
+        const U = m.material.userData; if (U.hill) { U.hill.value.copy(c); U.air.value.copy(air || c); } else m.material.color.copy(c);
       }
     }
     return { group, update };
@@ -418,7 +424,15 @@
   // the long side of a field gives the direction of its furrows
   function axis(P) { let best = 0, a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length], d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d > best) { best = d; a = Math.atan2(q[1] - p[1], q[0] - p[0]); } } return a; }
   const polyPath = (g, P) => { g.beginPath(); P.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); };
+  // a patch of colour that fades to nothing at its rim: a stamp per colour, drawn as an image (a gradient per patch is slow)
+  const STAMPS = {};
+  function softSpot(g, x, y, rx, ry, rot, col) {
+    let s = STAMPS[col]; if (!s) { s = STAMPS[col] = document.createElement('canvas'); s.width = s.height = 32; const h = s.getContext('2d'), G = h.createRadialGradient(16, 16, 0, 16, 16, 16); G.addColorStop(0, col); G.addColorStop(0.45, col.replace(/([\d.]+)\)$/, (m, a) => (a * 0.72).toFixed(3) + ')')); G.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); h.fillStyle = G; h.fillRect(0, 0, 32, 32); }
+    const k = g.globalAlpha, c = Math.cos(rot), n = Math.sin(rot); g.save(); g.transform(c * rx, n * rx, -n * ry, c * ry, x, y); g.drawImage(s, -1.15, -1.15, 2.3, 2.3); g.restore(); g.globalAlpha = k;
+  }
   function paintField(g, it, L, ppm) {
+    { const o = it._a[1] || {}, Q = it._a[0]; if (it._look === undefined && o.kind === 'meadow' && !o.look && L) { let a = 0; for (let i = 0; i < Q.length; i++) { const p = Q[i], q = Q[(i + 1) % Q.length]; a += p[0] * q[1] - q[0] * p[1]; }
+      if (Math.abs(a) / 2 > L.w * L.h * 0.7) it._look = null; } }             // the meadow under a whole map is its grass, not a small pasture (23 December 2026)
     const k = look(it); if (!k) return false;
     const S = LOOK[k], P = it._a[0];
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of P) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
@@ -430,7 +444,7 @@
     if (ppm >= 4) {
       const row = (v, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(cx - rr * ca - v * sa, cy - rr * sa + v * ca); g.lineTo(cx + rr * ca - v * sa, cy + rr * sa + v * ca); g.stroke(); };
       if (S.rows) { const [sp, c1, w1, c2] = S.rows; for (let v = -rr; v < rr; v += sp) { row(v, c1, w1); if (c2) row(v + sp / 2, c2, w1 * 0.7); } }
-      if (S.mottle) for (let n = Math.round(rr * rr * 0.5); n > 0; n--) { const x = cx + (R() - 0.5) * 2 * rr, y = cy + (R() - 0.5) * 2 * rr, r = 0.6 + R() * 1.8; g.fillStyle = S.mottle[n % 2]; g.beginPath(); g.ellipse(x, y, r, r * (0.5 + R() * 0.5), R() * 3, 0, 6.29); g.fill(); }
+      if (S.mottle) for (let n = Math.round(rr * rr * 0.22); n > 0; n--) { const x = cx + (R() - 0.5) * 2 * rr, y = cy + (R() - 0.5) * 2 * rr, r = 1.4 + R() * 3.2; softSpot(g, x, y, r, r * (0.45 + R() * 0.5), R() * 3, S.mottle[n % 2]); }   // soft patches, no outlines (23 December 2026)
       if (S.dots) for (let n = Math.round(rr * rr * S.dots[1]); n > 0; n--) { g.fillStyle = S.dots[0]; g.fillRect(cx + (R() - 0.5) * 2 * rr, cy + (R() - 0.5) * 2 * rr, 0.18, 0.18); }
       if (k === 'stubble') for (let n = Math.round(rr * rr * 1.2); n > 0; n--) { g.fillStyle = R() < 0.5 ? 'rgba(226,208,150,.6)' : 'rgba(140,116,66,.35)'; g.fillRect(cx + (R() - 0.5) * 2 * rr, cy + (R() - 0.5) * 2 * rr, 0.3, 0.12); }
       if (k === 'plough') for (let n = Math.round(rr * rr * 0.8); n > 0; n--) { g.fillStyle = R() < 0.5 ? 'rgba(54,38,24,.4)' : 'rgba(176,142,104,.35)'; const s = 0.15 + R() * 0.3; g.fillRect(cx + (R() - 0.5) * 2 * rr, cy + (R() - 0.5) * 2 * rr, s, s * 0.7); }
@@ -441,7 +455,7 @@
         g.globalAlpha = 1;
         g.strokeStyle = 'rgba(196,170,120,.9)'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(cx - rr * ca, cy - rr * sa); g.lineTo(cx + rr * ca, cy + rr * sa); g.stroke();
       }
-      if (k === 'pasture') for (let n = Math.round(rr * rr * 0.35); n > 0; n--) { g.fillStyle = R() < 0.6 ? 'rgba(70,104,42,.5)' : 'rgba(170,186,110,.4)'; g.beginPath(); g.arc(cx + (R() - 0.5) * 2 * rr, cy + (R() - 0.5) * 2 * rr, 0.3 + R() * 0.5, 0, 6.29); g.fill(); }
+      if (k === 'pasture') for (let n = Math.round(rr * rr * 0.35); n > 0; n--) { const r = 0.35 + R() * 0.6; softSpot(g, cx + (R() - 0.5) * 2 * rr, cy + (R() - 0.5) * 2 * rr, r, r * (0.6 + R() * 0.4), R() * 3, R() < 0.6 ? 'rgba(70,104,42,.42)' : 'rgba(170,186,110,.36)'); }
     }
     g.restore();
     return true;
@@ -455,12 +469,13 @@
     if (GEO) return GEO;
     const { T3, piece, merge, cyl } = K;
     const blob = (r, c, y, sx = 1, sy = 0.8) => { const g = new T3.IcosahedronGeometry(r, 0); g.scale(sx, sy, sx); return piece(g, c, 0, y, 0); };
+    const T = window.V3D_TREES, leafy = (B, seed, pal) => window.LPK.geometry([T.clump(B, seed, pal, { cell: 0.24, amp: 0.07, k: 0.07, freq: 3.4 })], { seed });
     GEO = {
       stake: merge([piece(cyl(0.03, 0.035, 1.25, 4), '#7b6145', 0, 0.62, 0)]),
-      vine: merge([blob(0.36, '#55773a', 0.85, 1.1, 0.75), blob(0.26, '#68883f', 0.55, 1.2, 0.7), piece(cyl(0.04, 0.05, 0.5, 4), '#6a4e34', 0, 0.25, 0)]),
+      vine: merge([T && T.clump ? leafy([[0, 0.95, 0.05, 0.26], [0.2, 0.8, -0.08, 0.22], [-0.2, 0.75, 0.06, 0.22], [0.05, 0.55, 0.12, 0.2]].map(([x, y, z, r]) => ({ c: [x, y, z], r })), 31, ['#38522a', '#5b7d3c', '#8aa552']) : blob(0.36, '#55773a', 0.85, 1.1, 0.75), piece(cyl(0.04, 0.05, 0.5, 4), '#6a4e34', 0, 0.25, 0)]),
       cabbage: merge([blob(0.2, '#ffffff', 0.12, 1, 0.75), blob(0.14, '#ffffff', 0.2, 1.3, 0.4)]),
       stook: merge([piece(new T3.ConeGeometry(0.42, 1.05, 6), '#d9c27e', 0, 0.52, 0), piece(new T3.ConeGeometry(0.2, 0.35, 5), '#c4aa63', 0, 1.1, 0)]),
-      pole: merge([-1, 0, 1].map(q => piece(cyl(0.02, 0.025, 1.8, 3), '#8a6c48', Math.cos(q * 2.1) * 0.18, 0.88, Math.sin(q * 2.1) * 0.18, Math.sin(q * 2.1) * 0.12, 0, -Math.cos(q * 2.1) * 0.12)).concat([blob(0.26, '#5f8d3c', 1.0, 1, 2.2)]))
+      pole: merge([-1, 0, 1].map(q => piece(cyl(0.02, 0.025, 1.8, 3), '#8a6c48', Math.cos(q * 2.1) * 0.18, 0.88, Math.sin(q * 2.1) * 0.18, Math.sin(q * 2.1) * 0.12, 0, -Math.cos(q * 2.1) * 0.12)).concat([T && T.clump ? leafy([[0, 0.5, 0.05, 0.2], [0.08, 0.8, -0.05, 0.2], [-0.06, 1.1, 0.04, 0.19], [0.02, 1.4, 0, 0.16]].map(([x, y, z, r]) => ({ c: [x, y, z], r, sy: 1.1 })), 32, ['#3c5c28', '#638f3f', '#93b55c']) : blob(0.26, '#5f8d3c', 1.0, 1, 2.2)]))
     };
     return GEO;
   }
@@ -495,5 +510,5 @@
       }
     }
   }
-  window.V3D_FIELDS = { look, paint: paintField, patch, dress, LOOK };
+  window.V3D_FIELDS = { softSpot, look, paint: paintField, patch, dress, LOOK };
 })();

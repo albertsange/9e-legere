@@ -50,6 +50,9 @@
       border:1px solid rgba(227,193,114,.55);border-radius:8px;padding:.38rem .9rem;font:700 .82rem var(--glab,inherit);letter-spacing:.08em;
       text-transform:uppercase;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);}
     #opening .skip:hover{background:rgba(7,8,11,.78);}
+    #opening .go{position:absolute;left:50%;top:calc(50% + clamp(92px,15vh,150px));transform:translate(-50%,12px);background:rgba(201,71,58,.92);color:#fff;border:1px solid rgba(255,222,190,.6);border-radius:12px;
+      padding:.75rem 1.7rem;font:700 1.1rem var(--glab,inherit);letter-spacing:.04em;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .8s,transform .8s;box-shadow:0 10px 34px rgba(0,0,0,.4);}
+    #opening .go.on{opacity:1;pointer-events:auto;transform:translate(-50%,0);} #opening .go:hover{background:#d8584a;}
     #opening .fade{position:absolute;inset:0;background:#07080b;opacity:1;pointer-events:none;}
     #opening .film{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 1.2s;}
     #opening .film.on{opacity:1;}
@@ -74,10 +77,10 @@
   document.head.appendChild(css);
   const el = document.createElement('div'); el.id = 'opening';
   el.innerHTML = '<div class="bar t"></div><div class="bar b"></div><div class="title"><small></small><b></b><i></i></div>' +
-    '<div class="sub"><span></span></div><button class="skip" type="button"></button><div class="fade"></div>';
+    '<div class="sub"><span></span></div><button class="skip" type="button"></button><button class="go" type="button"></button><div class="fade"></div>';
   document.body.appendChild(el);
   const $ = s => el.querySelector(s), fadeEl = $('.fade'), subEl = $('.sub span'), titleEl = $('.title');
-  $('.skip').onclick = () => skip();
+  $('.skip').onclick = () => skip(); $('.go').onclick = () => finGo();
 
   // ---------- Biberon's words: [file, start (s), English, Catalan] ----------
   const LINES = [
@@ -259,6 +262,7 @@
         const a = R() * Math.PI * 2, d = 58 + R() * 190, x = cen.x + Math.cos(a) * d, z = cen.y + Math.sin(a) * d;
         const sz = 30 + R() * 34; FXS.mist.push({ x, z, y: hg(x, z) - 1.2, s: sz, hh: 8 + R() * 5, a0: 0.16 + R() * 0.12, ph: R() * 6.28 });   // tall and faint: a bank, never a streak
       }
+      if (C.mode === 'fin') { FXS.mist.length = 22; for (let k = 0; k < 22; k++) { const q = finAt(60 + k * 14 + R() * 8), o = (R() < 0.5 ? -1 : 1) * (26 + R() * 40); const x = q.x - Math.sin(q.h) * o, z = q.y + Math.cos(q.h) * o; FXS.mist.push({ x, z, y: hg(x, z) - 1.2, s: 34 + R() * 30, hh: 6 + R() * 4, a0: 0.12 + R() * 0.1, ph: R() * 6.28 }); } }   // and along the road by the Chiers
       // the chimneys: every house3d with one, near the fortress
       FXS.chim = [];
       V.scene.traverse(o => { const c = o.userData && o.userData.chimL; if (!c) return; o.updateMatrixWorld(); const w = o.localToWorld(new THREE.Vector3(c[0], c[2], c[1]));
@@ -277,11 +281,12 @@
   function fxTick(dt) {
     if (!FXS.on || !LY) return;
     const V = window.V3D_VIEW, cam = V.cam3, t = C.t, R = FXS.R, sun = V.sunDir;
-    if (level) level.look = { key: DAWN, k: 1 - 0.7 * smooth(18, END, t) };
+    const FN = C.mode === 'fin';
+    if (level) level.look = { key: DAWN, k: FN ? 0.85 - 0.25 * smooth(20, 46, t) : 1 - 0.7 * smooth(18, END, t) };
     const wind = { x: 0.55, z: -0.18 };                                        // a light breeze from the west
     const cq = cam.quaternion, cp = cam.position;
     // mist: thins as the sun climbs, gone by the place d'armes
-    const mk = 1 - smooth(14, 30, t);
+    const mk = FN ? (t < FT[1] ? 1 : t < FT[3] ? 0 : 0.8) : 1 - smooth(14, 30, t);
     if (mk > 0) for (const m of FXS.mist) {
       const dx = Math.sin(t * 0.07 + m.ph) * 3 + t * wind.x * 0.4;
       const mx = m.x + dx; _q.setFromEuler(_e.set(0, Math.atan2(cp.x - mx, cp.z - m.z), 0));   // upright, turned to the camera
@@ -301,9 +306,10 @@
       const sz = p.s0 + k * 3.2;
       put(LY.smoke, p.x + wind.x * p.t * (0.4 + k), p.y + up, p.z + wind.z * p.t * (0.4 + k), sz, sz, 0.42 * smooth(0, 0.08, k) * (1 - smooth(0.35, 1, k)), k < 0.3 ? '#e2d8cc' : '#d7d3d0', _q);
     }
+    if (FN) finFx(dt);
     done(LY.smoke);
     // the sun's glare: far along the sun's direction, seen while the camera looks towards it
-    const gk = 1 - smooth(16, 22, t);
+    const gk = FN ? (t < FT[1] || t > FT[4] ? 0.8 : 0) : 1 - smooth(16, 22, t);
     if (gk > 0) {
       _p.set(sun.x, Math.max(0.08, sun.y), sun.z).normalize();
       const gx = cp.x + _p.x * 300, gy = cp.y + _p.y * 300, gz = cp.z + _p.z * 300;
@@ -312,7 +318,7 @@
     }
     done(LY.glare);
     // dust in the light and falling leaves, in the close shots
-    const ck = smooth(28.6, 30, t) * (1 - smooth(48.5, 50, t));
+    const ck = FN ? smooth(FT[1], FT[1] + 1, t) * (1 - smooth(FT[5] - 1, FT[5], t)) : smooth(28.6, 30, t) * (1 - smooth(48.5, 50, t));
     if (ck > 0) {
       const fw = new THREE.Vector3(0, 0, -1).applyQuaternion(cq);
       while (FXS.motes.length < 70) { const d = 2 + R() * 9, sx = (R() - 0.5) * d * 1.3, sy = (R() - 0.4) * d * 0.7;
@@ -323,7 +329,7 @@
         m.x += (wind.x * 0.15 + Math.sin(t * 0.7 + m.ph) * 0.05) * dt; m.y += (Math.sin(t * 0.5 + m.ph * 2) * 0.06 + 0.01) * dt; m.z += (wind.z * 0.15 + Math.cos(t * 0.6 + m.ph) * 0.05) * dt;
         put(LY.motes, m.x, m.y, m.z, m.s, m.s, ck * Math.max(0, 0.12 + 0.3 * Math.sin(t * 1.3 + m.ph * 3)), '#ffd49a', cq);
       }
-      while (FXS.leaves.length < 22) { const d = 3 + R() * 14, sx = (R() - 0.5) * d * 1.4;
+      while (!FN && FXS.leaves.length < 22) { const d = 3 + R() * 14, sx = (R() - 0.5) * d * 1.4;
         const rt = new THREE.Vector3(1, 0, 0).applyQuaternion(cq);
         FXS.leaves.push({ x: cp.x + fw.x * d + rt.x * sx - wind.x * 3, y: cp.y + 3 + R() * 5, z: cp.z + fw.z * d + rt.z * sx - wind.z * 3, s: 0.07 + R() * 0.05, ph: R() * 6.28, col: ['#b8742f', '#c99a3c', '#8f5a2a', '#a8803a'][Math.floor(R() * 4)] }); }
       FXS.leaves = FXS.leaves.filter(l => l.y > V.hgt(l.x, l.z) + 0.05 && Math.hypot(l.x - cp.x, l.z - cp.z) < 22);
@@ -346,7 +352,7 @@
     g.putImageData(d, 0, 0); filmEl.querySelector('.grain').style.backgroundImage = 'url(' + c.toDataURL() + ')';
   })();
   function film(on) { filmEl.classList.toggle('on', on); }
-  function filmTick() { const k = 1 - smooth(18, 32, C.t); filmEl.querySelector('.leak').style.opacity = (0.55 * k + 0.15).toFixed(3); }
+  function filmTick() { const k = C.mode === 'fin' ? 0.7 : 1 - smooth(18, 32, C.t); filmEl.querySelector('.leak').style.opacity = (0.55 * k + 0.15).toFixed(3); }
 
   // ---------- start, run, end ----------
   // armed by story.js before it starts lesson 1; it begins once the lesson's world stands and has been drawn
@@ -365,7 +371,7 @@
   function finish() {
     if (!C.on && !C.armed) return;
     const wasOn = C.on;
-    if (C.mode === 'open') fxEnd();
+    if (C.mode === 'open' || C.mode === 'fin') fxEnd();
     C.on = false; C.armed = false; C.cam = null; hush(); setSeen();
     if (wasOn && level && C.mode === 'open') { if (C.tod) level.tod = C.tod; else delete level.tod; }
     if (C.mode === 'int') {                                // the interval: the depot opens the order card (on black after a skip)
@@ -376,13 +382,17 @@
       if (v) { if (!v.seated) { try { v.hooks.seat(); } catch (e) { console.error(e); } } try { v.hooks.done(sk); } catch (e) { console.error(e); } }
       return;
     }
+    if (C.mode === 'fin') {                                // the end of the tutorial: the loading screen is up
+      const F = C.fin; C.fin = null; C.mode = null; if (level && level.walk === 'dep0') { if (C.tod) level.tod = C.tod; for (const u of F.units) { const k = ALLY.indexOf(u); if (k >= 0) ALLY.splice(k, 1); } }
+      $('.go').classList.remove('on'); $('.skip').style.display = '';
+    }
     document.body.classList.remove('opening');
     fadeEl.style.opacity = 0; titleEl.classList.remove('on'); subEl.classList.remove('on');
     if (typeof centreCam === 'function') centreCam();
     reveal.t0 = performance.now();                                            // the lesson's card comes in on a clear view
     if (typeof MUSIC === 'object' && MUSIC.sync) MUSIC.sync();
   }
-  function skip() { if (C.on && !C.ending) C.ending = 1e-6; else if (C.armed) finish(); }
+  function skip() { if (C.on && C.mode === 'fin') return finGo(); if (C.on && !C.ending) C.ending = 1e-6; else if (C.armed) finish(); }
   function tick(now) {
     const dt = Math.max(0, Math.min(0.05, (now - C.last) / 1000)); C.last = now;
     if (C.armed) {                                         // the lesson's world first: its loading screen gone and a few frames drawn
@@ -394,6 +404,7 @@
     }
     if (!C.on) return;
     if (C.mode === 'int') return intTick(dt);
+    if (C.mode === 'fin') return finTick(dt);
     if (typeof screen === 'undefined' || screen !== 'game' || curLevel !== 0) { finish(); return; }
     C.t += dt;
     aim(); texts(); try { fxTick(dt); } catch (e) { console.error(e); fxEnd(); }
@@ -472,18 +483,18 @@
     3: Object.assign([['A new year', 'Un any nou'],
       ['With the new year they gave us real muskets, and powder. Lefon didn\'t know which end to load… and to be honest, neither did I.',
         'Amb l\'any nou ens van donar mosquets de debò, i pólvora. En Lefon no sabia per quina punta es carregava… i jo tampoc, la veritat.'],
-      ['The southern gardens. You will load, and fire at two regiments. The closer you are, the deadlier it is. Fire first.',
-        'Els horts del sud. Carregareu i fareu foc contra dos regiments. Com més a prop, més mortal. Dispareu primer.']], { vox: 5 }),
+      ['The southern gardens. A sham battle: powder, no ball, and our own men in Austrian white. Judge your distance, and fire first.',
+        'Els horts del sud. Una batalla fingida: pólvora sense bala, i companys nostres vestits de blanc austríac. Calculeu bé la distància, i dispareu primer.']], { vox: 5 }),
     4: Object.assign([['A month later', 'Un mes després'],
       ['In February they taught us the true trade of the chasseurs: spread out, take aim, cover your comrades. That was what we had come for.',
         'Al febrer ens van ensenyar l\'ofici de debò dels chasseurs: escampar-se, apuntar, cobrir els companys. Per a això havíem vingut.'],
-      ['The western closes. Open the files and advance firing: the skirmishers cover the column.',
-        'Els closos de l\'oest. Obriu les files i avanceu disparant: els tiradors cobreixen la columna.']], { vox: 7 }),
+      ['The western closes. Open the files and advance firing: the skirmishers cover the line.',
+        'Els closos de l\'oest. Obriu les files i avanceu disparant: els tiradors cobreixen la línia.']], { vox: 7 }),
     5: Object.assign([['Spring', 'La primavera'],
       ['By April we were no longer recruits. We marched, wheeled and fired as one man. Only the last test was left.',
         'A l\'abril ja no érem reclutes. Marxàvem, giràvem i fèiem foc com un sol home. Només faltava l\'última prova.'],
-      ['The manoeuvre ground. You will march beside another company of the 9e, against two regiments.',
-        'El camp de maniobres. Marxareu al costat d\'una altra companyia del 9e, contra dos regiments.']], { vox: 9 })
+      ['The manoeuvre ground: the great sham battle. You will march beside another company of the 9e, against two enemy units.',
+        'El camp de maniobres: la gran batalla fingida. Marxareu al costat d\'una altra companyia del 9e, contra dues unitats enemigues.']], { vox: 9 })
   };
   const IV_A = 4.6, IV_B = 12.4, IV_T = 19.5, IV_DIP = 0.55, IV_BIB = 1.0;
   const ivHead = () => { const I = window.INTERLUDE, T = I && I.state && I.state.trail ? I.state.trail.pts : null; return T ? T[T.length - 1] : null; };
@@ -492,13 +503,44 @@
     const D = window.DEPOT, p = D && D.postOf && D.postOf(i), h = ivHead();
     if (!p || !h || !IV[i] || C.on || C.armed) return false;
     C.mode = 'int'; C.on = true; C.t = 0; C.ending = 0; C.last = performance.now(); C.said = new Set();
-    C.iv = { i, hooks, seated: false, jT: IV_B + 0.4, T: IV_T, h0: { x: h[0], y: h[1] }, hd0: ivHd(), p: { x: p.x, y: p.y }, sm: { x: h[0], y: h[1] } };
+    const off = ivSetOff(p);                                // the company on its way already, in the open and facing it
+    if (off) { h[0] = off[0]; h[1] = off[1]; }
+    C.iv = { i, hooks, seated: false, off: !!off, jT: IV_B + 0.4, T: IV_T, h0: { x: h[0], y: h[1] }, hd0: ivHd(), p: { x: p.x, y: p.y }, sm: { x: h[0], y: h[1] } };
     { const a = ivHd(); C.iv.sA = ivSide(C.iv.h0, V(Math.cos(a), Math.sin(a)), 3, 9); }
     document.body.classList.add('opening'); el.classList.remove('open'); fadeEl.style.transition = ''; fadeEl.style.opacity = 0;
-    $('.skip').textContent = tr('Saltar') + ' ▸'; titleEl.classList.remove('on'); titleEl._k = ''; subEl.classList.remove('on'); subEl._k = '';
-    setTimeout(() => { if (C.mode === 'int' && !C.iv.seated && D.waypoint) D.waypoint.set(p.x, p.y, D.placeName(p), null); }, 300);   // the column marches off
+    $('.skip').textContent = tr('Saltar') + ' ▸'; titleEl.classList.remove('on'); titleEl._k = ''; subEl.classList.remove('on'); subEl._k = ''; fadeEl.style.opacity = 1;
+    setTimeout(() => { if (C.mode === 'int' && C.iv && C.iv.off && !C.iv.seated && D.waypoint) D.waypoint.set(p.x, p.y, D.placeName(p), null); }, 300);   // the column marches off
     if (typeof MUSIC === 'object' && MUSIC.sync) MUSIC.sync();
     return true;
+  }
+  // Shot A begins with the company already on the road to the next post (owner, 23 December 2026: the videos began with
+  // the whole unit facing about, and the men went through a dry-stone wall on the slant): the way there is looked for
+  // (depot.js, route) and the column is set down on the first stretch of it with room for all its files, no wall, hedge
+  // or house within two metres on either side, the head facing along it. Returns its head, or null when there is none
+  // (then the company stands where the lesson left it).
+  function trailOf(P) {                                      // a column's trail (interlude.js) through several points, one every half metre
+    const T = { pts: [], cum: [], len: 0 }, push = q => { const e = T.pts[T.pts.length - 1]; if (e) T.len += Math.hypot(q[0] - e[0], q[1] - e[1]); T.pts.push(q); T.cum.push(T.len); };
+    push([P[0][0], P[0][1]]);
+    for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5)); for (let k = 1; k <= n; k++) push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
+    return T;
+  }
+  function ivSetOff(p) {
+    const I = window.INTERLUDE, D = window.DEPOT, h = ivHead(); if (!I || !I.g || !I.g.grid || !D.route) return null;
+    const R = D.route([h[0], h[1]], [p.x, p.y]); if (!R || R.blind || R.length < 2) return null;
+    const Q = [R[0].slice()]; for (let i = 1; i < R.length; i++) { const a = R[i - 1], b = R[i], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]))); for (let k = 1; k <= n; k++) Q.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
+    const c = I.state.col, need = Math.ceil((c.s.length - 1) * c.gap) + 3, AHEAD = 9;
+    const clear = i => ivFree(Q[i][0], Q[i][1], 2.2);
+    let run = 0;
+    for (let i = 0; i < Q.length; i++) {
+      run = clear(i) ? run + 1 : 0; if (run < need + AHEAD) continue;
+      const e = i - AHEAD, b = Math.max(0, e - need), T = Q.slice(b, e + 1); let turn = 0;
+      const an = (j, w) => Math.atan2(Q[Math.min(Q.length - 1, j + w)][1] - Q[Math.max(0, j - w)][1], Q[Math.min(Q.length - 1, j + w)][0] - Q[Math.max(0, j - w)][0]);
+      for (let j = b; j < i; j += 3) turn = Math.max(turn, Math.abs(wrapA(an(j + 3, 2) - an(j, 2)))); if (turn > 0.7) continue;   // no sharp corner under the column
+      I.seat([T[T.length - 2], T[T.length - 1]]);
+      const TR = trailOf(T); I.state.trail = TR; I.state.hd = an(e, 2); for (let k = 0; k < c.s.length; k++) c.s[k] = TR.len - k * c.gap;
+      return [Q[e][0], Q[e][1]];
+    }
+    return null;
   }
   function ivSeat() {
     const v = C.iv; if (v.seated) return; v.seated = true;
@@ -534,7 +576,7 @@
       if (C.ending >= 0.6) { if (!v.seated) ivSeat(); C.skipped = true; finish(); }
       return;
     }
-    if (t < IV_A) fadeEl.style.opacity = Math.max(0, (t - (IV_A - IV_DIP)) / IV_DIP);
+    if (t < IV_A) fadeEl.style.opacity = Math.max(0, 1 - t / 0.8, (t - (IV_A - IV_DIP)) / IV_DIP);
     else { if (!v.seated) ivSeat(); fadeEl.style.opacity = Math.max(0, 1 - (t - IV_A) / 0.9); }
     if (t < IV_A) {                                        // A: low beside the head of the marching column
       const h = ivHead() || [v.h0.x, v.h0.y];
@@ -576,6 +618,134 @@
     if (t >= v.T) finish();
   }
 
+  // ---------- the end of the tutorial: the march out of Longwy (owner, 23 December 2026: «podem fer el video del final
+  // una mica més èpic?») ----------
+  // About 50 s, in the depot's world, one spring morning: the fortress in the mist; the company on the place d'armes and
+  // Captain Le Jay's words; then, on the road to Luxembourg, the whole battalion on the march, the company at its head
+  // (the platoons march by drill.js as every unit does): from the ditch as the men go by, from ahead of the captain, and
+  // a crane over the column towards the frontier, where the first guns are heard. The title stays with the button «Cap a
+  // la frontera»; the button, or a skip, opens the loading screen of the open world at once (never the walk under it).
+  // Biberon's lines: audio/vox/finale/fin-1..4. Le Jay speaks in subtitles, as in the lessons.
+  const FT = [0, 8.2, 15.6, 23.0, 30.4, 38.0, 50.0];          // the start of each shot, and the end card
+  const FINL = [
+    ['fin-1', 1.0, 'Biberon', 'April, 1792. France was at war… and we were not farm boys any more.', 'Abril del 1792. França era en guerra… i nosaltres ja no érem uns pagesos.'],
+    [null, 9.0, 'Le Jay', 'Chasseurs! For months I have taught you to march, to turn, to load and to fire, here in Longwy.', 'Chasseurs! Fa mesos que us ensenyo a marxar, a girar, a carregar i a fer foc, aquí a Longwy.'],
+    [null, 15.9, 'Le Jay', 'You are recruits no longer. You are chasseurs of the 9e, and the war is waiting on the frontier. Vive le 9e!', 'Ja no sou reclutes. Ara sou chasseurs del 9e, i a la frontera ens espera la guerra. Vive le 9e!'],
+    ['fin-2', 23.6, 'Biberon', 'So one morning the gates of Longwy opened… and the whole battalion marched out.', 'I així, un matí, es van obrir les portes de Longwy… i tot el batalló va marxar.'],
+    ['fin-3', 30.9, 'Biberon', 'The drum, the dust, the road ahead of us… I have never walked so tall in all my life.', 'El tambor, la pols, tot el camí al davant… No he caminat mai tan dret en tota la vida.'],
+    ['fin-4', 40.2, 'Biberon', 'And then, far away, behind the hills… we heard the guns for the first time.', 'I llavors, lluny, darrere dels turons… vam sentir els canons per primera vegada.']
+  ];
+  const FROAD = [[90, 146], [140, 142], [175, 137], [220, 131], [235, 126], [240, 112], [244, 92], [256, 70], [290, 45], [340, 28], [400, 14], [470, -6]];   // campaign/c0-depot.js: the valley road and the road to Luxembourg
+  function finale(hooks) {
+    const D = window.DEPOT, I = window.INTERLUDE; if (!D || !I || !I.seat || C.on || C.armed || !window.DRILL || typeof buildEnemy !== 'function') return false;
+    const F = { hooks, onRoad: false, units: [], guns: [], gunT: 40.6, dust: [], path: DRILL.roadPath(FROAD), carded: false, gone: false };
+    F.L = F.path.len;
+    C.mode = 'fin'; C.on = true; C.t = 0; C.ending = 0; C.last = performance.now(); C.said = new Set(); C.fin = F;
+    C.tod = level.tod || null; level.tod = () => lerp(6.7, 7.9, Math.min(1, C.t / FT[6]));
+    F.wx = level.wx; level.wx = null;
+    document.body.classList.add('opening'); el.classList.remove('open'); fadeEl.style.transition = ''; fadeEl.style.opacity = 1;
+    $('.skip').textContent = tr('Saltar') + ' ▸'; $('.skip').style.display = ''; $('.go').classList.remove('on');
+    titleEl.classList.remove('on'); titleEl._k = ''; subEl.classList.remove('on'); subEl._k = '';
+    for (const L of FINL) if (L[0] && vol() && audio()) load('finale/' + L[0]);
+    if (typeof MUSIC === 'object' && MUSIC.sync) MUSIC.sync();
+    const h = ivHead(); F.h = V(h[0], h[1]); F.hd = ivHd();
+    // the battalion formed behind the company on the place
+    for (const [a, s] of [[-2, 7], [-2, 13.5]]) { const p = V(F.h.x + a, F.h.y - s); if (ivFree(p.x, p.y, 2.5)) finUnit(p.x, p.y, 0, 6); }
+    finCam(); fxBegin();
+    return true;
+  }
+  const ivFree = (x, y, r) => { const g = window.INTERLUDE && INTERLUDE.g; if (!g || !g.grid) return true;
+    for (let j = Math.floor(y - r); j <= Math.floor(y + r); j++) for (let i = Math.floor(x - r); i <= Math.floor(x + r); i++) { if (i < 0 || j < 0 || i >= g.W || j >= g.H) return false; const q = g.grid[j * g.W + i]; if (q && q !== 7) return false; } return true; };
+  function finUnit(x, y, h, n) {
+    const u = Object.assign(buildEnemy({ name: '9e Léger', flag: '9e', cx: x, cy: y, h, nFiles: n }), { script: true, shoots: false, picket: true, rest: false });
+    ALLY.push(u); C.fin.units.push(u); return u;
+  }
+  function finAt(s) {                                        // the road at s metres: point and heading
+    const P = C.fin.path.pts; let L = 0; s = Math.max(0.01, s);
+    for (let i = 1; i < P.length; i++) { const dx = P[i][0] - P[i - 1][0], dy = P[i][1] - P[i - 1][1], l = Math.hypot(dx, dy); if (s <= L + l || i === P.length - 1) { const k = (s - L) / (l || 1); return { x: P[i - 1][0] + dx * k, y: P[i - 1][1] + dy * k, h: Math.atan2(dy, dx) }; } L += l; }
+  }
+  function finS(x, y) {                                       // the road's metre nearest to a point
+    const P = C.fin.path.pts; let L = 0, b = 0, bd = 1e9;
+    for (let i = 1; i < P.length; i++) { const dx = P[i][0] - P[i - 1][0], dy = P[i][1] - P[i - 1][1], l = Math.hypot(dx, dy) || 1, k = Math.max(0, Math.min(1, ((x - P[i - 1][0]) * dx + (y - P[i - 1][1]) * dy) / (l * l))), d = Math.hypot(x - P[i - 1][0] - dx * k, y - P[i - 1][1] - dy * k); if (d < bd) { bd = d; b = L + l * k; } L += l; }
+    return b;
+  }
+  function finRoad() {                                        // under the black: the battalion on the road, the company at its head
+    const F = C.fin; F.onRoad = true;
+    for (const u of F.units) { const k = ALLY.indexOf(u); if (k >= 0) ALLY.splice(k, 1); } F.units = [];
+    const s0 = F.s0 = finS(290, 45), a = finAt(s0 - 24), b = finAt(s0); F.sm = s0;
+    INTERLUDE.seat([[a.x, a.y], [b.x, b.y]]);
+    const trail = []; for (let s = s0 - 24; s <= s0; s += 2) { const p = finAt(s); trail.push([p.x, p.y]); }
+    INTERLUDE.seat(trail.slice(-2)); { const T = trailOf(trail), c = INTERLUDE.state.col; INTERLUDE.state.trail = T; INTERLUDE.state.hd = b.h; for (let i = 0; i < c.s.length; i++) c.s[i] = T.len - i * c.gap; }
+    const g = finAt(finS(400, 14)); DEPOT.waypoint.set(g.x, g.y, '', null);
+    for (let i = 0; i < 6; i++) { const p = finAt(s0 - 30 - i * 11), u = finUnit(p.x, p.y, p.h, 5); u.s = s0 - 30 - i * 11; }
+  }
+  function finMarch(dt) {
+    const F = C.fin; if (!F.onRoad) return;
+    const h = ivHead(); F.sm += (finS(h[0], h[1]) - F.sm) * Math.min(1, dt * 3);
+    F.units.forEach((u, i) => {
+      const s = finS(u.cx, u.cy), t = finAt(s + 5), lead = i ? finS(F.units[i - 1].cx, F.units[i - 1].cy) - 11 : F.sm - 30;
+      DRILL.march(u, t.x, t.y, s < lead - 1.5 ? 'reinforce' : 'advance', dt, 0.25);
+    });
+  }
+  function finCam() {
+    const F = C.fin, t = C.t; let i = 0; while (i < 5 && t >= FT[i + 1]) i++;
+    const k0 = Math.max(0, Math.min(1, (t - FT[i]) / (FT[i + 1] - FT[i]))), k = ease(k0), K = window.V3D_KIT, gh = (x, y) => (K && K.hgt ? K.hgt(x, y) : 0);
+    const P = (o, h, a, b) => V(o.x + Math.cos(h) * a - Math.sin(h) * b, o.y + Math.sin(h) * a + Math.cos(h) * b);
+    let pos, h, at, ah, fov, fn = 70, ff = 520;
+    if (i === 0) { pos = V(lerp(250, 292, k), lerp(404, 384, k)); h = lerp(9, 30, k); at = V(lerp(412, 408, k), 348); ah = lerp(9, 3, k); fov = 38; fn = 90; ff = 760; }
+    else if (i === 1) { pos = P(F.h, F.hd, lerp(-9, 2.5, k), -3.6); h = 1.62; at = P(F.h, F.hd, lerp(-7, -1.5, k), 1.2); ah = 1.35; fov = 40; }
+    else if (i === 2) { const c = window.V3D_CADRE && V3D_CADRE.list ? V3D_CADRE.list().find(e => e.role === 'cp') : null, o = c ? V(c.x, c.y) : F.h, hh = c && c.h != null ? c.h : F.hd; pos = P(o, hh, lerp(3.6, 2.7, k), lerp(1.5, 1.0, k)); h = 1.55; at = o; ah = lerp(1.6, 1.72, k); fov = 30; }
+    else {
+      const s = F.sm || 0;
+      if (i === 3) { const o = finAt((F.s0 || 0) + 5), a = finAt(s - 4); pos = P(o, o.h, 0, 2.9); h = lerp(0.55, 0.9, k); at = V(lerp(a.x, finAt(s - 9).x, k), lerp(a.y, finAt(s - 9).y, k)); ah = 1.15; fov = 50; }
+      else if (i === 4) { const o = finAt(s + lerp(13, 9.5, k)), a = finAt(s - 3); pos = P(o, o.h, 0, lerp(-2.2, -0.9, k)); h = lerp(2.3, 1.7, k); at = V(a.x, a.y); ah = 1.35; fov = 30; }
+      else { const u = Math.max(0, t - FT[6]), o = finAt(s - lerp(74, 104, k) - u * 0.25), a = finAt(s + lerp(-20, 46, k)); pos = P(o, a.h, -lerp(2, 16, k), lerp(4, 9, k)); h = lerp(3, 40, k) + u * 0.12; at = V(a.x, a.y); ah = 0; fov = lerp(40, 46, k); fn = 160; ff = 1100; h = Math.max(h, gh(at.x, at.y) - gh(pos.x, pos.y) + 3); }
+    }
+    C.shot = i; C.cam = { px: pos.x, pz: pos.y, ph: h, ax: at.x, az: at.y, ah, fov, fogN: fn, fogF: ff };
+  }
+  function finFx(dt) {                                        // the dust of the march, and the guns behind the hills
+    const F = C.fin, VW = window.V3D_VIEW, cam = VW.cam3, cp = cam.position, cq = cam.quaternion, R = FXS.R || Math.random, t = C.t;
+    if (F.onRoad) {
+      F.dT = (F.dT || 0) - dt;
+      if (F.dT <= 0) { F.dT = 0.07; const s = F.sm - R() * 95, p = finAt(s); if (F.dust.length < 90) F.dust.push({ x: p.x + (R() - 0.5) * 2.4, y: VW.hgt(p.x, p.y) + 0.15, z: p.y + (R() - 0.5) * 2.4, t: 0, life: 2.4 + R() * 1.6, r: R() * 6.28 }); }
+      F.dust = F.dust.filter(p => (p.t += dt) < p.life);
+      for (const p of F.dust) { const k = p.t / p.life, near = smooth(1.5, 6, Math.hypot(p.x - cp.x, p.z - cp.z)); _q.copy(cq); const sz = 0.7 + k * 2.2;
+        put(LY.smoke, p.x + p.t * 0.35, p.y + 0.25 + p.t * 0.16, p.z - p.t * 0.1, sz, sz * 0.7, 0.2 * near * smooth(0, 0.15, k) * (1 - smooth(0.4, 1, k)), '#d9c7a4', _q); }
+    }
+    if (t >= F.gunT) {                                       // a gun: a flash low on the horizon ahead, its smoke, and the sound after it
+      F.gunT = t + 0.7 + R() * 1.9; const s = finAt(F.L - 2), a = Math.atan2(s.y - cp.z, s.x - cp.x) + (R() - 0.5) * 0.5, d = 420 + R() * 60;
+      const x = cp.x + Math.cos(a) * d, z = cp.z + Math.sin(a) * d; F.guns.push({ x, y: Math.max(cp.y - 34, VW.hgt(Math.max(4, Math.min(700, x)), 6)) + 6, z, t: 0 });
+      if (F.guns.length > 14) F.guns.shift();
+      if (typeof SFX === 'object' && SFX.rumble) { SFX.rumble(0.9, 2.2); }
+    }
+    for (const g of F.guns) { g.t += dt; const fl = Math.max(0, 1 - g.t / 0.28);
+      if (fl > 0) { put(LY.glare, g.x, g.y, g.z, 60, 34, 0.9 * fl, '#ffcf8a', cq); }
+      const k = Math.min(1, g.t / 12); put(LY.smoke, g.x + g.t * 1.2, g.y + 4 + g.t * 0.9, g.z, 16 + 26 * k, 12 + 18 * k, 0.5 * smooth(0, 0.05, k) * (1 - 0.7 * k), '#b9b4ae', cq); }
+  }
+  function finGo() {                                          // the loading screen first, on top of everything, then the world
+    const F = C.fin; if (!F || F.gone) return; F.gone = true; hush();
+    if (window.V3D_LOADSCR) V3D_LOADSCR.show('mon1');
+    setTimeout(() => { try { F.hooks.go(); } catch (e) { console.error(e); } finish(); }, 60);   // the loading screen drawn before the page is busy
+  }
+  function finTick(dt) {
+    const F = C.fin, t = C.t += dt, ca = lang() === 'ca' ? 4 : 3;
+    if (typeof screen === 'undefined' || screen !== 'game' || !level || level.walk !== 'dep0') { if (!F.gone) finish(); return; }
+    if (F.gone) return;
+    if (t >= FT[3] && !F.onRoad) finRoad();
+    finMarch(dt); finCam();
+    try { fxTick(dt); } catch (e) { console.error(e); fxEnd(); }
+    // the cuts: a short dip to black between the three places
+    let f = Math.max(0, 1 - t / 2.2); for (const c of [FT[1], FT[3]]) f = Math.max(f, 1 - Math.abs(t - c) / 0.55); fadeEl.style.opacity = Math.max(0, f).toFixed(3);
+    let L = null; for (const q of FINL) { const dur = q[0] ? 6.4 : 1.4 + q[ca].split(/\s+/).length / 2.7; if (t >= q[1] && t < q[1] + dur) L = q; }
+    ivSub(L ? L[2] : '', L ? L[ca] : '');
+    for (const q of FINL) if (q[0] && t >= q[1] && !C.said.has(q[0])) { C.said.add(q[0]); say('finale/' + q[0]); }
+    if (t > 20.4 && !C.said.has('vive')) { C.said.add('vive'); if (typeof SFX === 'object' && SFX.cry) SFX.cry(22, 0.05); }   // the company answers
+    if (F.onRoad && t > FT[3] + 0.4) { F.bT = (F.bT || 0) - dt; if (F.bT <= 0) { F.bT = 60 / 90; F.b = (F.b || 0) + 1; if (typeof SFX === 'object' && SFX.step) SFX.step(20, F.b % 4 === 1); } }   // the drum and the step
+    const tt = t > 1.2 && t < 7.4 ? ['9e Léger', 'Longwy', tr('Abril de 1792')] : t > 47.2 ? [tr('La instrucció s\'ha acabat'), tr('Cap a la frontera'), '9e Léger · 1792'] : null, key = tt ? tt.join('|') : '';
+    if (titleEl._k !== key) { titleEl._k = key; if (tt) { $('.title small').textContent = tt[0]; $('.title b').textContent = tt[1]; $('.title i').textContent = tt[2]; titleEl.classList.add('on'); if (t > 40 && typeof MUSIC === 'object') MUSIC.sting('victory'); } else titleEl.classList.remove('on'); }
+    if (t > 48.8 && !F.carded) { F.carded = true; const b = $('.go'); b.textContent = tr('Marxar cap a la frontera') + ' ▸'; b.classList.add('on'); $('.skip').style.display = 'none'; }
+  }
+
   // ---------- the depot's tools, one at a time ----------
   // The walk's panel (interlude.js) in the depot shows what the lessons have taught: the march and the orders of the
   // day after lesson 1; the fast march after lesson 2; singing and asking after lesson 3; the arms after lesson 4; the
@@ -603,7 +773,7 @@
   setInterval(() => { try { depotReveal(); } catch (e) { /* not built yet */ } }, 400);
 
   window.OPENING = {
-    interval,
+    interval, finale,
     due: () => !seen() && !(window.STORY && STORY.mode === 'levels'),
     arm, skip, seen,
     get on() { return C.on || C.armed; },

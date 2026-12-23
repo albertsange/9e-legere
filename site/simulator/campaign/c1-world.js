@@ -49,11 +49,27 @@
     { name: 'El Mosa', pts: [[2150, 1830], [2130, 1560], [2160, 1380], [2120, 1180], [2135, 1000], [2100, 880], [2180, 760], [2280, 700]], width: 9 },   // (forts v4) east of Namur, not through it
     { name: 'L\'Escalda', pts: [[1000, 1830], [1010, 1400], [1025, 1200], [1035, 950], [1045, 800], [1070, 700], [1180, 660], [1270, 590], [1300, 420], [1320, 200], [1330, -60]], width: 7 }
   ];
+  // The great forests (owner, 23 December 2026: "al mon obert posis boscos mes grans i amb camins que els creuin"): each is
+  // several ellipses run into one another, so that its edge has bays and headlands, and each is crossed by the forest
+  // roads of FOREST_ROADS below. They stand where the real ones do, on ground that no walk, town or stop uses:
+  //   - Mormal, between Lille and Avesnes; Nieppe, on the plain west of it; the forest of Le Nouvion in the Thierache,
+  //     south of Avesnes; the forest of Rocroi, the western Ardennes from the Escaut to Bouillon's road; the
+  //     Croix-Scaille, between Philippeville's walks, Givet and Bouillon; Marlagne, between the camp of the 9e and Namur;
+  //     Soignes, from Louvain's road to the south-east of Brussels.
   const WOODS = [   // [cx, cy, rx, ry, 'con' for conifers]
-    [540, 870, 80, 44], [470, 940, 50, 30],                                  // the forest of Mormal
-    [1520, 1640, 130, 60, 'con'], [1880, 1300, 70, 40, 'con'], [2140, 1460, 60, 70, 'con'], [1330, 1560, 70, 40, 'con'], [1640, 1290, 40, 26, 'con'],   // the Ardennes
-    [1560, 250, 60, 30], [1420, 180, 40, 24],                                // the forest of Soignes
-    [900, 1300, 70, 34], [1260, 1450, 60, 34], [300, 760, 60, 30], [180, 1100, 90, 50], [620, 1400, 120, 60], [1000, 1560, 90, 50],
+    [545, 868, 98, 62], [452, 912, 82, 56], [592, 922, 44, 34], [385, 868, 58, 42], [482, 818, 66, 34],                 // Mormal
+    [178, 1092, 98, 60], [122, 1150, 74, 48], [250, 1142, 66, 46], [196, 1030, 58, 32],                                  // Nieppe
+    [598, 1398, 122, 66], [478, 1376, 84, 56], [722, 1424, 88, 56], [560, 1478, 88, 40], [694, 1336, 66, 36], [398, 1418, 56, 40],   // Le Nouvion
+    // (Rocroi, the Croix-Scaille and Marlagne are of lobes 60 m wide: terrain.js raises an escarpment of 7 to 13 m in every
+    // wood of the Ardennes 70 by 55 m or larger, on which no tree stands well; the wood by the Meuse keeps its own)
+    [1074, 1584, 28, 37], [1120, 1587, 28, 40], [1155, 1591, 30, 45], [1200, 1597, 30, 51], [1241, 1594, 30, 56], [1281, 1605, 30, 62], [1325, 1598, 30, 67], [1370, 1599, 30, 71],   // Rocroi, from the west
+    [1413, 1619, 29, 61], [1452, 1624, 30, 54], [1499, 1626, 28, 59, 'con'], [1542, 1630, 29, 65, 'con'], [1581, 1622, 31, 58, 'con'], [1619, 1602, 30, 47, 'con'], [1659, 1583, 28, 40, 'con'],   // Rocroi, the east
+    [1262, 1676, 30, 34], [1304, 1686, 30, 36, 'con'], [1346, 1694, 30, 30, 'con'], [1500, 1690, 30, 32, 'con'], [1542, 1698, 30, 28, 'con'], [1584, 1690, 30, 26, 'con'], [1444, 1548, 30, 28], [1240, 1540, 30, 26],   // Rocroi, its southern and northern headlands
+    [1719, 1317, 31, 32, 'con'], [1754, 1333, 28, 45, 'con'], [1798, 1349, 30, 47], [1843, 1346, 30, 59], [1889, 1337, 30, 52, 'con'], [1924, 1340, 30, 54, 'con'], [1976, 1342, 28, 48], [2012, 1346, 31, 39, 'con'], [2053, 1354, 28, 35, 'con'],   // the Croix-Scaille
+    [1926, 1106, 30, 50], [1964, 1112, 30, 48], [2000, 1128, 30, 36], [2026, 1134, 24, 24], [1938, 1056, 30, 26], [1888, 1176, 26, 20],   // Marlagne (south of the citadel's works)
+    [1582, 256, 74, 40], [1602, 408, 76, 54], [1566, 492, 70, 46], [1640, 492, 44, 42], [1622, 332, 40, 40],              // Soignes
+    // the lesser woods between them
+    [2140, 1460, 60, 70, 'con'], [1420, 180, 40, 24], [900, 1300, 70, 34], [1260, 1450, 60, 34], [300, 760, 60, 30], [1000, 1560, 90, 50],
     [1280, 520, 30, 20], [1900, 700, 50, 30], [2050, 600, 40, 26], [1820, 980, 40, 24], [400, 1300, 60, 30], [800, 1560, 50, 30]
   ];
   const HILLS = [[1500, 1580, 60, 6], [1950, 1550, 50, 6.5], [700, 1450, 40, 4], [2000, 1150, 40, 5],
@@ -283,6 +299,7 @@
         r.pts = fillet(r.pts, k === 0 ? 1 : r.pts.length - 2, 1.3 * (RMIN[r.look] || 15));
       }
     }
+    forestRoads(out, riverD);                                                  // the roads through the great forests (before the byways, which keep off them and branch from them)
     naturalWays(out, taken, riverD);
     byways(out, taken, riverD);
     continueRivers(out, taken);
@@ -411,9 +428,41 @@
   // track, from a spring to a pond, crossed by a log footbridge (`footbridge: true`: forest3d.js draws it; genOpen
   // keeps the crossing free and lays no ford stones there).
   const FOREST_WAYS = [   // [wood centre x, y] as in WOODS, the turn of the way off the wood's long axis (rad), its offset across (share of the short radius), a brook?
-    [540, 870, 0.18, -0.12, true], [1520, 1640, -0.1, 0.18, true], [1330, 1560, 0.22, -0.2], [620, 1400, -0.15, 0.15], [180, 1100, 0.12, 0.1],
-    [1000, 1560, -0.2, -0.1], [1880, 1300, 0.15, 0.12], [1560, 250, 0.1, -0.15], [900, 1300, -0.12, 0.2]
+    [900, 1300, -0.12, 0.2, true]
   ];
+  // The forest roads (owner, 23 December 2026): the ways of the great forests, each between two places a column would
+  // march between, so that the forests lie on its way and not beside it. [points, brooks as shares of the length]; an
+  // end within 70 m of another way is set on it. In the drawing they are tracks (forest3d.js's sunken way where they run
+  // under the trees); their kind is 'main', so that they cross a river by a bridge.
+  const FOREST_ROADS = [
+    { name: 'mormal', pts: [[806, 838], [730, 858], [640, 872], [560, 858], [480, 880], [400, 896], [318, 962], [262, 1044], [205, 1098]], brook: 0.36 },   // the Lille road, Mormal, Nieppe
+    { name: 'nieppe', pts: [[205, 1098], [172, 1160], [196, 1240], [280, 1318], [370, 1372], [470, 1384], [560, 1402], [636, 1408], [716, 1386], [782, 1322], [838, 1252]] },   // Nieppe, Le Nouvion, Avesnes
+    { name: 'rides', pts: [[480, 880], [462, 960], [478, 1060], [508, 1170], [560, 1270], [604, 1336], [600, 1405]] },                                       // Mormal to Le Nouvion
+    { name: 'rocroi', pts: [[636, 1408], [700, 1478], [790, 1556], [900, 1560], [1010, 1556], [1120, 1590], [1240, 1572], [1340, 1604], [1440, 1590], [1540, 1622], [1620, 1586], [1680, 1551]], brook: 0.72 },   // Le Nouvion, over the Escaut, Rocroi, Bouillon's road
+    { name: 'chimay', pts: [[1340, 1604], [1322, 1530], [1268, 1452], [1230, 1370], [1216, 1290], [1206, 1190], [1214, 1090], [1236, 992]] },                           // Rocroi north to the Sambre
+    { name: 'croix-scaille', pts: [[1704, 1376], [1762, 1352], [1828, 1346], [1884, 1318], [1930, 1304]] },                                                  // the end of Marceau's road to the road from Givet to Bouillon
+    { name: 'marlagne', pts: [[1868, 1108], [1914, 1098], [1960, 1116], [2010, 1108], [2062, 1114]] },                                                       // the camp of the 9e to the Namur road
+    { name: 'soignes', pts: [[1648, 352], [1616, 404], [1584, 452], [1548, 500], [1470, 540], [1376, 520]] }                                                 // Tirlemont's road to the road from Mons to Brussels
+  ];
+  function forestRoads(out, riverD) {
+    const snap = (p, reach = 70) => { let b = null; for (const r of out.roads) { if (r.town) continue; const Q = r.pts; for (let i = 1; i < Q.length; i++) { const a = Q[i - 1], c = Q[i], dx = c[0] - a[0], dy = c[1] - a[1], k = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))), q = [a[0] + dx * k, a[1] + dy * k], d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (d < reach && (!b || d < b.d)) b = { d, q }; } } return b ? b.q : p; };
+    FOREST_ROADS.forEach((F, n) => {
+      const P0 = F.pts.map(p => p.slice()); P0[0] = snap(P0[0]); P0[P0.length - 1] = snap(P0[P0.length - 1]);
+      // the corners cut twice (Chaikin), then the bends and wobbles of a track; held near the rivers, so that a bridge crosses straight
+      let Q = P0; for (let k = 0; k < 2; k++) { const N = [Q[0]]; for (let i = 0; i < Q.length - 1; i++) { const a = Q[i], b = Q[i + 1]; N.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } N.push(Q[Q.length - 1]); Q = N; }
+      const pts = wander(Q, 2.7 + n * 1.63, 'track', (x, y) => sstep((riverD(x, y) - 10) / 20), 24, 0.95).map(p => [+p[0].toFixed(2), +p[1].toFixed(2)]);
+      out.roads.push({ kind: 'main', look: 'track', pts, forest: true, wood: F.name });
+      if (F.brook == null) return;
+      // the brook: from a spring in the forest, across the road, to a pond on the other side
+      const j = Math.round(pts.length * F.brook), m = pts[j], dx = pts[j + 1][0] - pts[j - 1][0], dy = pts[j + 1][1] - pts[j - 1][1], l = Math.hypot(dx, dy), ux = dx / l, uy = dy / l, bp = [];
+      for (let s = -44; s <= 50; s += 6) bp.push([m[0] - uy * s + ux * Math.sin(s / 9) * 2.5, m[1] + ux * s + uy * Math.sin(s / 9) * 2.5]);
+      const B = bend(bp, 1.6, [[7, 1, n], [3, 0.4, n * 2]], () => 1, 3, 8).map(p => [+p[0].toFixed(2), +p[1].toFixed(2)]);
+      out.waters.push({ pts: B, width: 1.6, forest: true });
+      for (const [e, r0] of [[0, 2.6], [B.length - 1, 4.2]]) { const c = B[e], pond = []; for (let i = 0; i < 12; i++) { const t = i / 12 * 2 * P, k = 0.82 + hash(n * 13 + i + e) * 0.3; pond.push([+(c[0] + Math.cos(t) * r0 * k).toFixed(2), +(c[1] + Math.sin(t) * r0 * k).toFixed(2)]); }
+        out.waters.push({ pts: pond, sea: true, width: 0, spring: true }); }
+    });
+  }
   function forestTracks(out, taken, riverD) {
     const inBlock = (x, y, m) => taken.some(b => inBox(b, x, y, m));
     const townD = (x, y) => Math.min(...TOWNS.map(t => Math.hypot(t.x - x, t.y - y) - (t.fort || t.len * 0.6)));
@@ -520,6 +569,7 @@
     const roadD = (x, y, skip) => { let d = 1e9; for (const r of out.roads) { if (r === skip) continue; const Q = r.pts; for (let i = 1; i < Q.length; i++) { const a = Q[i - 1], b = Q[i]; if (Math.max(a[0], b[0]) < x - 30 || Math.min(a[0], b[0]) > x + 30 || Math.max(a[1], b[1]) < y - 30 || Math.min(a[1], b[1]) > y + 30) continue; const dx = b[0] - a[0], dy = b[1] - a[1], k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); d = Math.min(d, Math.hypot(x - a[0] - dx * k, y - a[1] - dy * k)); } } return d; };
     const townD = (x, y) => Math.min(...TOWNS.map(t => Math.hypot(t.x - x, t.y - y) - (t.fort || t.len * 0.6)));
     const inBlock = (x, y, m = 4) => taken.some(b => inBox(b, x, y, m));
+    const inWoods = (x, y) => out.woods.some(([cx, cy, rx, ry]) => ((x - cx) / (rx * 1.12 + 2)) ** 2 + ((y - cy) / (ry * 1.12 + 2)) ** 2 < 1);   // (no fence or wall among the trees)
     out.roadWalls = []; out.roadFences = []; out.rocks = [];
     let sd = 0;
     for (const r of out.roads) {
@@ -538,7 +588,7 @@
           const flush = () => { if (line.length > 4) (kind === 'wall' ? out.roadWalls : out.roadFences).push(line); line = []; };
           for (let k = i; k < Math.min(S.length, i + run); k++) {
             const [sx, sy, nx, ny] = S[k], px = sx + nx * 5.5 * sg, py = sy + ny * 5.5 * sg;
-            const ok = !inBlock(px, py) && townD(px, py) > 6 && riverD(px, py) > 9 && roadD(px, py, r) > 6.5;
+            const ok = !inWoods(px, py) && !inBlock(px, py) && townD(px, py) > 6 && riverD(px, py) > 9 && roadD(px, py, r) > 6.5;
             if (ok) line.push([+px.toFixed(2), +py.toFixed(2)]); else flush();
           }
           flush();

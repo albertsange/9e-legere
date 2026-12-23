@@ -336,6 +336,7 @@
   const TALK_R = 10;
   WD() && WD().spot({
     near(t) {
+      if (window.FIRST && FIRST.on()) return null;                          // the guided first day (journal.js): one person at a time
       let best = null;
       for (const P of live) if (P.on && P.role !== 'keeper') { const d = Math.hypot(P.x - t[0], P.y - t[1]); if (d < TALK_R && (!best || d < best.d)) best = { k: 'talk', x: P.x, y: P.y, d: d + 0.5, who: P }; }
       return best;

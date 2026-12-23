@@ -611,6 +611,12 @@
   const HELLO = [['hello-01', 'Ah, there you are, chasseur. Welcome back.', 'Ah, ja ets aquí, chasseur. Benvingut de nou.'],
     ['hello-02', 'Back with us, chasseur? Good. Let me tell you where we are.', 'Tornes a ser amb nosaltres, chasseur? Bé. Deixa\'m dir-te on som.'],
     ['hello-03', 'There you are at last. Come, walk with me a moment.', 'Per fi ets aquí. Vine, camina amb mi una estona.']];
+  // the very first words of the campaign (owner, 23 December 2026: «el Biberon et diu "the orders of the day" al principi de
+  // tot, no et diu bon dia ni res»): good morning, who he is and what he does; once a campaign (S.greeted)
+  const FIRST_HELLO = [['hello-first-01', 'Good morning, chasseur! Terry is the name, but you won\'t hear it much: to the whole company I\'m Biberon.',
+      'Bon dia, chasseur! Em dic Terry, però ho sentiràs poc: per a tota la companyia sóc en Biberon.'],
+    ['hello-first-02', 'I\'ve no orders to give you; that\'s the captain\'s trade. I tell stories. It makes the road shorter.',
+      'Jo no et donaré ordres: això és feina del capità. Jo explico històries, i el camí es fa més curt.']];
   const ORDERS = {
     c1n1: ['orders-c1n1', 'This is where it all begins: our first campaign. The orders of the day take us to Philippeville, on the frontier.',
       'Aquí comença tot: la nostra primera campanya. Les ordres del dia ens porten a Philippeville, a la frontera.'],
@@ -638,6 +644,12 @@
 
   // ---------- the saved state ----------
   const PS = () => { const W = WD().state(); if (!W.podcast) W.podcast = { heard: {}, queue: [], stack: [], hooks: {}, n: 0 }; return W.podcast; };
+  // a history or a remark of a later moment of the campaign is not told yet, even if its place is by the road we march now
+  // (owner, 23 December 2026): the place is known by its walk («w9:marceau»), world.js knows which walks are reached
+  const told = E => !E || !E.poi || !WD().reached || WD().reached(E.poi);
+  const early = id => !!(WD().reached && !WD().reached(id));
+  // the guided first day (journal.js, FIRST): silent until Le Jay presents him, and then only his greeting
+  const guided = () => !!(window.FIRST && FIRST.on());
 
   // ---------- the sound ----------
   let ac = null, master = null, an = null, ext = null;
@@ -719,6 +731,7 @@
       if (BACKS.includes(seg) && !playable(top())) return next();          // no way back to a march left behind on the road
       start(seg, kind); return true;
     }
+    if (guided()) return false;                                             // (the guided first day: his greeting only)
     const S = PS(), fr = top(), E = epOf(fr);
     if (E && fr.seg < E.segs.length) {
       if (playable(fr)) { const off = fr.off || 0; fr.off = 0; start(E.segs[fr.seg], 'main', off); return true; }
@@ -741,7 +754,7 @@
     const d = D(), B = d && d.blocks.find(b => b.id === id), t = WD().head();
     return !!B && B.box[0] <= t[0] && B.box[2] >= t[0] && B.box[1] <= t[1] && B.box[3] >= t[1];
   }
-  const playable = fr => { const E = epOf(fr); return !!E && (E.kind !== 'march' || inBlock(E.block)); };
+  const playable = fr => { const E = epOf(fr); return !!E && told(E) && (E.kind !== 'march' || inBlock(E.block)); };
   function choose() {
     const S = PS(), mis = WD().active && WD().active(), d = D();
     for (const id in EP) {                                                  // the march of the order of the day comes first
@@ -749,7 +762,7 @@
       const B = d && d.blocks.find(b => b.id === E.block);
       if (B && B.mission === mis && inBlock(B.id)) return id;
     }
-    while (S.queue.length) { const id = S.queue.shift(); if (EP[id] && !S.heard[id]) return id; }
+    while (S.queue.length) { const id = S.queue.shift(); if (EP[id] && !S.heard[id] && told(EP[id])) return id; }
     return null;
   }
 
@@ -775,6 +788,8 @@
   // (owner, 19 December 2026: one voice at a time, in order) nothing is told before Captain Le Jay has given the order
   // of the day (the first entry's talk, then the order's card): Biberon begins once the company has its orders
   const ready = () => { const W = WD(); if (!W || !W.active) return false; const mis = W.active(); if (W.waking && W.waking()) return false;
+    if (guided() && !(FIRST.voice() || (V && V.kind === 'hello') || X.some(x => x[1] === 'hello'))) return false;
+    if (!V && W.waiting && W.waiting()) return false;                        // an announcement of the captain's or of Lefon's is due: he waits for it
     if (mis && W.state().seenOrder !== mis) return false; const c = document.getElementById('wCard'); return !(c && c.classList.contains('show') && !V); };
   const moving = () => { const c = IL().state.col; return !!(c && c.mode !== 'halt' && c.v > 0.05); };
   const marching = () => still < 1.2;                                       // a slowing at a turn or a gap is no halt
@@ -789,15 +804,18 @@
   }
   function watch() {
     const S = PS(), W = WD().state();
+    if (guided()) return;
+    if (S.queue.some(id => !told(EP[id]))) S.queue = S.queue.filter(id => told(EP[id]));     // (an older save: found before its time)
+    if (S.stack.some(f => !told(EP[f.id]))) S.stack = S.stack.filter(f => told(EP[f.id]));
     for (const id in EP) {
       const E = EP[id];
-      if (E.kind !== 'found' || S.heard[id] || !W.found[E.poi] || S.queue.includes(id) || S.stack.some(f => f.id === id)) continue;
+      if (E.kind !== 'found' || S.heard[id] || !W.found[E.poi] || !told(E) || S.queue.includes(id) || S.stack.some(f => f.id === id)) continue;
       S.queue.unshift(id); WD().save();                                     // taken in at the end of the paragraph playing (tick)
     }
     if (!marching() || !calm() || (V && V.cut != null)) return;
     if ((V && V.kind === 'hello') || X.some(x => x[1] === 'hello')) return;     // the welcome first; a remark passed meanwhile waits
     for (const id in HOOKS) {
-      const H = HOOKS[id]; if (S.hooks[id] || !near(H)) continue;
+      const H = HOOKS[id]; if (S.hooks[id] || early(H.at || H.post) || !near(H)) continue;
       S.hooks[id] = true; WD().save();
       if (V && V.kind === 'main') {                                          // cut in at the end of the sentence being said
         V.cut = sentEnd(V.seg[0], V.pos, V.dur);
@@ -829,14 +847,14 @@
       }
       V.pos = V.src ? ac.currentTime - V.t0 : V.pos + dt;
       myBusy = ST.busy = Math.max(ST.busy, ST.t + 0.6);
-      if (V.kind === 'main' && V.cut == null && !ok) V.cut = sentEnd(V.seg[0], V.pos, V.dur);   // a halt, another speaker: end the sentence first
+      if (V.kind === 'main' && V.cut == null && (!ok || (live && WD().waiting && WD().waiting()))) V.cut = sentEnd(V.seg[0], V.pos, V.dur);   // a halt, another speaker: end the sentence first
       if (V.cut != null && V.cut < V.dur - 0.05 && V.pos >= V.cut) {         // the sentence is said: stop here, go on from the next
         const fr = top(), at = V.cut, after = V.after || [];
         stopVoice(0.12); if (fr) fr.off = at; X.unshift(...after); hold = after.length ? 0.35 : 0;
         if (!after.length) ui(false);
         WD().save(); return;
       }
-      if (V.cut != null && ok && !V.after) V.cut = null;                     // the reason went away before the sentence ended
+      if (V.cut != null && ok && !V.after && !(WD().waiting && WD().waiting())) V.cut = null;                     // the reason went away before the sentence ended
       if (V.pos >= V.dur) {
         const k = V.kind, after = V.after || []; V = null; X.unshift(...after);
         if (k === 'main') {
@@ -864,13 +882,15 @@
     // (owner, 19 December 2026: one voice at a time) the welcome waits until Captain Le Jay's order card is closed
     const card = document.getElementById('wCard'); if (card && (card.classList.contains('show') || card.classList.contains('on'))) return;
     if (window.WORLD && WORLD.waking && WORLD.waking()) return;
+    if (guided() && !FIRST.voice()) return;                                 // (the guided first day: when Le Jay presents him)
     if (W.state().seenOrder !== mis) return;                               // (and until the order of the day has been read)
     welcomed = true;
     const S = PS(), B = d.blocks.find(b => b.mission === mis), o = ORDERS[mis];
     if (!o) return;
-    const old = Object.keys(S.heard).length || S.stack.length || mis !== 'c1n1';
+    const old = S.greeted || Object.keys(S.heard).length || S.stack.length || mis !== 'c1n1';
     const say = [];
     if (old) say.push([HELLO[Math.floor(Math.random() * HELLO.length)], 'hello']);
+    else { for (const h of FIRST_HELLO) say.push([h, 'hello']); S.greeted = true; if (!S.stack.length) S.stack.push({ id: 'int1-march', seg: 1, off: 0 }); WD().save(); }   // (he has said good morning: the first episode starts at its second paragraph)
     say.push([o, 'hello']);
     if (B && !inBlock(B.id)) say.push([AWAY, 'hello']);
     X.unshift(...say);
@@ -878,6 +898,7 @@
   function skip() {
     if (!V) return false;
     const k = V.kind; stopVoice(0.15);
+    if (k === 'hello') X = X.filter(x => x[1] !== 'hello');                 // his greeting is skipped whole
     if (k === 'main') { const fr = top(); if (fr) { fr.seg++; fr.off = 0; WD().save(); } }
     hold = 0.2; return true;
   }
@@ -898,7 +919,7 @@
     #pod3 .h .ti{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:none;letter-spacing:.01em;font:italic 600 12px var(--display,Georgia,serif)}
     #pod3 canvas{position:static!important;display:block;width:100%;height:26px;margin:5px 0 4px;cursor:default}
     #pod3 .cap{margin:0;font:500 15px/1.42 var(--glab,sans-serif)}
-    #pod3 .k{margin-left:auto;font:700 9.5px var(--glab,sans-serif);opacity:.75;white-space:nowrap}`;
+    #pod3 .k{margin-left:auto;font:700 10.5px var(--glab,sans-serif);white-space:nowrap;border-radius:6px} #pod3 .k .ky{font-size:11px;padding:0 6px}`;
   document.head.appendChild(css);
   const el = document.createElement('div'); el.id = 'pod3';
   el.innerHTML = '<img alt=""><div class="b"><div class="h"><b>Biberon</b><span class="ti"></span><span class="k"></span></div><canvas width="380" height="26"></canvas><p class="cap"></p></div>';
@@ -914,7 +935,7 @@
         el.querySelector('.cap').textContent = V.text;
         if (E) el.querySelector('.ti').textContent = '· ' + E.title[lang()];
         else if (V.kind === 'hello') el.querySelector('.ti').textContent = lang() === 'ca' ? '· Benvinguda' : '· Welcome';
-        el.querySelector('.k').textContent = (lang() === 'ca' ? 'N: saltar' : 'N: skip');
+        el.querySelector('.k').innerHTML = '<span class="ky">N</span> ' + (lang() === 'ca' ? 'saltar' : 'skip');
       }
       if (!shown) { el.classList.add('show'); shown = true; draw(); }
     } else if (shown && !on) { el.classList.remove('show'); shown = false; lastSeg = null; }
@@ -944,5 +965,5 @@
   }
   window.PODCAST = { EP, HOOKS, LEADS, BACKS, skip, state: () => ({ v: V && { f: V.seg[0], kind: V.kind, pos: +V.pos.toFixed(1), dur: +V.dur.toFixed(1), audio: !!V.src }, x: X.length, ac: ac && ac.state, hard: hard(), welcomed, ps: PS() }),
     speaking: () => !!V,
-    files: () => [].concat(...Object.values(EP).map(E => E.segs), Object.values(HOOKS).map(h => h.seg), LEADS, BACKS, HELLO, Object.values(ORDERS), [AWAY]) };
+    files: () => [].concat(...Object.values(EP).map(E => E.segs), Object.values(HOOKS).map(h => h.seg), LEADS, BACKS, HELLO, FIRST_HELLO, Object.values(ORDERS), [AWAY]) };
 })();

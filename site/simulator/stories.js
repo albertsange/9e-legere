@@ -94,7 +94,7 @@
     { id: 'campanes', c: { near: 'church', after: 'c1n3' }, L: [['b', 'A França baixen les campanes dels campanars per fondre-les i fer-ne canons. Només en deixen una per parròquia.'],
       ['s', 'Doncs que en facin molts, de canons.'],
       ['b', 'No ho digueu davant la meva mare, sergent-major.']] },
-    { id: 'aspes', c: { near: 'mill', reg: ['fl', 'ly', 'br'] }, L: [['ba', 'Fixa\'t en les aspes del molí. Quan el moliner descansa, les deixa en creu; quan hi ha un dol a la casa, les deixa inclinades. A Flandes, els molins es parlen així.'],
+    { id: 'aspes', c: { near: 'mill', after: 'c1n1', reg: ['fl', 'ly', 'br'] }, L: [['ba', 'Fixa\'t en les aspes del molí. Quan el moliner descansa, les deixa en creu; quan hi ha un dol a la casa, les deixa inclinades. A Flandes, els molins es parlen així.'],
       ['l', 'I quan s\'acosten els anglesos, com les posen?'],
       ['bs', 'De pressa, Lefon.']] },
     { id: 'llumetes', c: { near: 'marsh' }, L: [['b', 'De nit, al pantà, s\'hi veuen llumetes que van i vénen. Els pagesos diuen que són ànimes, i el cirurgià diu que és gas dels joncs podrits.'],
@@ -258,6 +258,8 @@
   }
   function tick(dt) {
     const ST = IL().state, c = ST.col, moving = c && c.mode !== 'halt' && c.v > 0.05;
+    if (window.FIRST && FIRST.on()) return;                                  // the guided first day: one thing at a time (journal.js)
+    if (!play && window.WORLD && WD().waiting && WD().waiting()) return;     // an announcement is due first (world.js)
     if (ST.busy !== lastBusy) { lastBusy = ST.busy; quietT = 0; } else quietT += dt;
     if (play) {
       if (play.busy !== ST.busy) { play = null; return; }                    // somebody else spoke: the story is left there

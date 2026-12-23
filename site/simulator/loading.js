@@ -24,7 +24,7 @@
     ['Les sabates', 'Les sabates es gasten marxant, i amb les sabates rebentades els homes es cansen abans. El magatzem (I) diu on és el sabater més a prop.'],
     ['El bivac', 'Al vespre, acampa (K): els homes munten les tendes, encenen els focs, mengen i dormen. Cada nit es menja una ració de pa; sense pa, la moral cau.'],
     ['Els miradors', 'Els molins i els campanars són miradors: fes Halte al peu i prem E per pujar-hi. Des de dalt es dibuixa el mapa dels voltants, i després hi pots tornar de pressa des del mapa.'],
-    ['Les històries', 'Els rombes daurats ◆ són històries d\'en Biberon: passa-hi a prop i t\'explicarà què hi va passar el 1792, el 1793 o el 1794.'],
+    ['Les històries', 'Els llibres daurats són històries d\'en Biberon: passa-hi a prop i t\'explicarà què hi va passar el 1792, el 1793 o el 1794.'],
     ['Pels pobles', 'Els carrers dels pobles són estrets: la companyia hi passa amb les files serrades. Si les duies obertes (Q), fora del poble les torna a obrir.'],
     ['Marxa ràpida', 'Amb la marxa ràpida (T), el temps passa tres vegades més de pressa i els homes es cansen molt més.'],
     ['El minimapa', 'La roda del ratolí sobre el minimapa l\'apropa o l\'allunya; si l\'arrossegues, la càmera s\'hi desplaça. Doble clic la torna a la companyia.'],

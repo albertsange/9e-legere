@@ -16,6 +16,7 @@
 
   // ---------- geometry helpers ----------
   const _up = new T3.Vector3(0, 1, 0), _d = new T3.Vector3(), _qq = new T3.Quaternion();
+  const leafy = (B, seed, pal, o) => window.LPK.geometry([window.V3D_TREES.clump(B, seed, pal, o)], { seed });   // a clump of leaves (trees3d.js, loaded after this file)
   function rod(r, hex, a, b, seg = 5) {                                     // a cylinder from point a to point b (local [x, y, z])
     _d.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const len = _d.length() || 1e-3;
     const g = cyl(r, r, len, seg); _qq.setFromUnitVectors(_up, _d.normalize()); g.applyQuaternion(_qq);
@@ -204,8 +205,27 @@
 
   // ---------- painting on the ground texture ----------
   const poly = (g, pts, close = true) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); if (close) g.closePath(); };
-  function softRect(g, x, y, w, h, colour, a, edge) {                        // earth with a soft edge into the grass
-    const n = 6; for (let i = 0; i < n; i++) { const e = edge * (1 - i / n); g.fillStyle = colour.replace('A', (a / n * 1.4).toFixed(3)); g.fillRect(x - e + edge * 0.3, y - e + edge * 0.3, w + 2 * e - edge * 0.6, h + 2 * e - edge * 0.6); }
+  // Trodden earth: a rectangle worn unevenly into the grass (Opus 5.6 review, 23 December 2026; before, nested hard
+  // rectangles that read as paper strips). Nested wobbly outlines with rounded corners share one noise, so the edge fades
+  // over about 1 m; scuffs, straw and tufts that survived break up the middle.
+  function softRect(g, x, y, w, h, colour, a, edge) {
+    const R = seeded(1 + Math.abs(Math.round(x * 31 + y * 57 + w * 7 + 900))), pts = [], rc = Math.min(w, h) * 0.38, per = 2 * (w + h), N = Math.max(16, Math.round(per / 0.8));
+    const p1 = R() * 6.3, p2 = R() * 6.3, p3 = R() * 6.3;
+    for (let i = 0; i < N; i++) {
+      let d = i / N * per, px, py; if (d < w) { px = d; py = 0; } else if ((d -= w) < h) { px = w; py = d; } else if ((d -= h) < w) { px = w - d; py = h; } else { px = 0; py = h - (d - w); }
+      const cx = Math.max(rc, Math.min(w - rc, px)), cy = Math.max(rc, Math.min(h - rc, py)), dx = px - cx, dy = py - cy, l = Math.hypot(dx, dy) || 1, t = i / N * 6.283;
+      const k = Math.sin(t * Math.round(per / 9) + p1) * 0.45 + Math.sin(t * Math.round(per / 4.3) + p2) * 0.35 + Math.sin(t * Math.round(per / 2.1) + p3) * 0.2 + (R() - 0.5) * 0.3;
+      pts.push([x + cx + dx / l * rc, y + cy + dy / l * rc, dx / l, dy / l, k]);
+    }
+    const n = 7; for (let i = 0; i < n; i++) {
+      const e = edge * (1 - 2 * i / (n - 1)) * 0.75; g.fillStyle = colour.replace('A', (a / n * 1.35).toFixed(3));
+      poly(g, pts.map(([X, Y, nx, ny, k]) => { const o = e + k * edge * 0.7; return [X + nx * o, Y + ny * o]; })); g.fill();
+    }
+    for (let i = Math.round(w * h * 1.6 * a); i > 0; i--) {
+      const px = x + R() * w, py = y + R() * h, q = R(); g.save(); g.translate(px, py); g.rotate(R() * 6.3);
+      g.fillStyle = q < 0.4 ? 'rgba(126,102,64,.22)' : q < 0.75 ? 'rgba(222,202,150,.24)' : 'rgba(112,140,66,.34)';
+      const s = 0.12 + R() * (q < 0.75 ? 0.42 : 0.24); poly(g, [[-s, -s * 0.3], [0, -s * 0.5], [s, 0], [s * 0.2, s * 0.45], [-s * 0.7, s * 0.3]]); g.fill(); g.restore();
+    }
   }
   function offsetLine(line, d) { return line.map((p, i) => { const q = line[Math.min(line.length - 1, i + 1)], r = line[Math.max(0, i - 1)], dx = q[0] - r[0], dy = q[1] - r[1], l = Math.hypot(dx, dy) || 1; return [p[0] - dy / l * d, p[1] + dx / l * d]; }); }
   function band(g, line, w) { const L = offsetLine(line, -w / 2), R = offsetLine(line, w / 2); poly(g, L.concat(R.reverse())); }
@@ -330,13 +350,13 @@
       for (let i = 0; i < 4; i++) parts.push(piece(new T3.ConeGeometry(0.06, 0.5, 3), '#94985a', x + (R() - 0.5) * 0.5, hgt(x, y) + 0.3, y + (R() - 0.5) * 0.5, (R() - 0.5) * 0.7, 0, (R() - 0.5) * 0.7)); }
     for (const [x, y, s, fringe] of M.willows) {                                // a pollard willow: a thick trunk, a knuckle and limbs; in the open world most are alive, with a crown of shoots
       const live = WIDE && (fringe || s < 0.7);
-      const gy = hgt(x, y), h = 2.2 + s * 1.2, out = [];
+      const gy = hgt(x, y), h = 2.2 + s * 1.2, out = [], shoots = [];
       out.push(piece(cyl(0.2, 0.32, h, 6), '#5f5446', 0, h / 2, 0), piece(new T3.IcosahedronGeometry(0.36, 0), '#564b3e', 0, h, 0));
       for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + s * 3, l = 1.2 + R() * 1.4, el = 0.6 + R() * 0.5, tip = [Math.cos(a) * Math.cos(el) * l, h + Math.sin(el) * l, Math.sin(a) * Math.cos(el) * l];
         out.push(rod(0.06, '#665a4a', [0, h + 0.1, 0], tip, 4));
         out.push(rod(0.03, '#6d6151', tip, [tip[0] + Math.cos(a + 0.8) * 0.6, tip[1] + 0.4, tip[2] + Math.sin(a + 0.8) * 0.6], 3));
-        if (live) { const cg = new T3.IcosahedronGeometry(0.75 + R() * 0.35, 0); cg.scale(1, 0.75, 1); out.push(piece(cg, R() < 0.5 ? '#8a9a52' : '#7a8c4a', tip[0] * 0.85, tip[1] + 0.15, tip[2] * 0.85)); } }
-      if (live) { const cg = new T3.IcosahedronGeometry(1.05, 0); cg.scale(1.2, 0.8, 1.2); out.push(piece(cg, '#8d9d56', 0, h + 0.9, 0)); }
+        if (live) { shoots.push({ c: [tip[0] * 0.85, tip[1] + 0.15, tip[2] * 0.85], r: 0.6 + R() * 0.3, sy: 0.85 }); R(); } }
+      if (live) { shoots.push({ c: [0, h + 0.9, 0], r: 0.95, sy: 0.85 }); out.push(leafy(shoots, Math.round(s * 1e4), ['#59683a', '#7f8f4b', '#a3b066'], { cell: 0.5, amp: 0.2, k: 0.12, freq: 1.7 })); }
       at(out, parts, x, y, s * TAU);
     }
   }
@@ -358,16 +378,24 @@
       return;
     }
     // the country round the map: a patchwork of fields in the margin (the texture's 40 m)
+    // (Opus 5.6 review, 23 December 2026: the parcels share their corners, each within its grassy baulk, and none is cut by
+    // the map's edge: the ones beside it stop at a headland a few metres out. Before, squares that lay over each other.)
     const COLS = ['#93b85a', '#a7bd62', '#b9b56a', '#8fae55', '#c2ae6e', '#9db45c', '#a9a35f'];
-    const cell = 22;
+    const cell = 22, N0 = -3, NI = Math.ceil((L.w + 60) / cell) + 1, NJ = Math.ceil((L.h + 60) / cell) + 1, V = {};
+    for (let j = N0; j <= NJ; j++) for (let i = N0; i <= NI; i++) V[i + ',' + j] = [i * cell + (R() - 0.5) * 11, j * cell + (R() - 0.5) * 11];
+    const HL = 2.5, out = (x, y) => Math.max(-x, x - L.w, -y, y - L.h) - HL;   // metres outside the headland (negative: on the map)
     g.save(); g.beginPath(); g.rect(-60, -60, L.w + 120, L.h + 120); g.rect(L.w, 0, -L.w, L.h); g.clip('evenodd');   // only outside the map
-    for (let y = -40; y < L.h + 40; y += cell) for (let x = -40; x < L.w + 40; x += cell) {
-      const cx = x + cell / 2, cy = y + cell / 2; if (cx > -2 && cx < L.w + 2 && cy > -2 && cy < L.h + 2) { R(); R(); continue; }
-      const c = COLS[Math.floor(R() * COLS.length)], j = () => (R() - 0.5) * 6, q = [[x + j(), y + j()], [x + cell + j(), y + j()], [x + cell + j(), y + cell + j()], [x + j(), y + cell + j()]];
-      g.save(); poly(g, q); g.globalAlpha = 0.55; g.fillStyle = c; g.fill(); g.clip(); g.globalAlpha = 0.12; g.strokeStyle = '#6b6a3a'; g.lineWidth = 0.18;
-      const a = R() * Math.PI; for (let k = -cell; k < cell * 2; k += 1.2) { g.beginPath(); g.moveTo(x + k * Math.cos(a) - cell * Math.sin(a), y + k * Math.sin(a) + cell * Math.cos(a)); g.lineTo(x + k * Math.cos(a) + cell * 2 * Math.sin(a), y + k * Math.sin(a) - cell * 2 * Math.cos(a)); g.stroke(); }
+    for (let j = N0; j < NJ; j++) for (let i = N0; i < NI; i++) {
+      const C = [V[i + ',' + j], V[(i + 1) + ',' + j], V[(i + 1) + ',' + (j + 1)], V[i + ',' + (j + 1)]], c = COLS[Math.floor(R() * COLS.length)], a = R() * Math.PI, sd = R() * 9;
+      const mx = (C[0][0] + C[1][0] + C[2][0] + C[3][0]) / 4, my = (C[0][1] + C[1][1] + C[2][1] + C[3][1]) / 4;
+      if (out(mx, my) < 0) continue;                                          // mostly on the map: left as grass
+      const q = []; for (let e = 0; e < 4; e++) { const A0 = C[e], B0 = C[(e + 1) % 4]; for (let k = 0; k < 6; k++) {   // the outline, wandering a little, drawn in from its baulk and off the map
+        const t = k / 6, w = Math.sin(t * 9 + sd + e) * 0.5; let x = A0[0] + (B0[0] - A0[0]) * t, y = A0[1] + (B0[1] - A0[1]) * t; const dx = mx - x, dy = my - y, l = Math.hypot(dx, dy) || 1; x += dx / l * (1.1 + w); y += dy / l * (1.1 + w);
+        for (let s = 0; s < 14 && out(x, y) < w; s++) { x += (mx - x) * 0.14; y += (my - y) * 0.14; } q.push([x, y]); } }
+      g.save(); g.lineJoin = 'round'; g.fillStyle = g.strokeStyle = c; for (const [w, al] of [[1.8, 0.14], [0.8, 0.2]]) { g.globalAlpha = al; g.lineWidth = w; poly(g, q); g.stroke(); }
+      g.globalAlpha = 0.5; poly(g, q); g.fill(); g.clip(); g.globalAlpha = 0.1; g.strokeStyle = '#6b6a3a'; g.lineWidth = 0.22;
+      const ca = Math.cos(a), sa = Math.sin(a); for (let k = -cell; k < cell; k += 1.2) { g.beginPath(); for (let t = -cell; t <= cell; t += 4) { const o = k + Math.sin(t * 0.16 + sd) * 0.7, X = mx + t * ca - o * sa, Y = my + t * sa + o * ca; t === -cell ? g.moveTo(X, Y) : g.lineTo(X, Y); } g.stroke(); }
       g.restore();
-      g.globalAlpha = 0.35; g.strokeStyle = '#5f7f3c'; g.lineWidth = 0.35; poly(g, q); g.stroke(); g.globalAlpha = 1;
     }
     g.restore();
     // fields of the map
@@ -426,7 +454,7 @@
   // On a river ('flow', metres downstream; -1 on still water) pale streaks of current drift downstream, broken by the
   // triangles, and where the water falls (a weir, a ford: 'foam' > 0) it turns white with foam.
   // Off (uWater 0) the water is still; off (uRefl 0) it is the plain depth colour.
-  const WCOL = { deep: new T3.Color('#2c5e6c'), mid: new T3.Color('#467c7d'), shallow: new T3.Color('#6f9274'), edge: new T3.Color('#8a9a74') };
+  const WCOL = { deep: new T3.Color('#37545e'), mid: new T3.Color('#54737a'), shallow: new T3.Color('#7d8c74'), edge: new T3.Color('#948f6c') };   // slate blue-grey (23 December 2026; the teal of before read as a swimming pool)
   K.WCOL = WCOL;
   function waterMat(opaque) {
     const m = new T3.MeshPhongNodeMaterial({ color: '#5d8c8a', specular: '#3a3934', shininess: 34, flatShading: true, transparent: !opaque, opacity: 0.94, side: T3.DoubleSide });
@@ -435,7 +463,8 @@
       cameraPosition, reflect, dot, max, min, abs, pow, mix, attribute, uniform, clamp, mod, If } = T3.TSL;
     const { uTime, uWater, uRefl } = K.ANIM;
     const wCell = Fn(() => {                                                // triangles of a grid turned 30 degrees, about 1.6 m a side
-      const q = positionWorld.xz.div(1.6), p = vec2(q.x.mul(0.866).add(q.y.mul(0.5)), q.x.mul(-0.5).add(q.y.mul(0.866))), f = fract(p);
+      // the grid is bent by two slow waves, so the facets differ in size and slant and no chequer shows from above (23 December 2026)
+      const q0 = positionWorld.xz.div(1.6), q = q0.add(vec2(sin(q0.y.mul(0.83).add(sin(q0.x.mul(0.31)).mul(1.9))), sin(q0.x.mul(0.71).add(sin(q0.y.mul(0.37)).mul(2.3)))).mul(0.62)), p = vec2(q.x.mul(0.866).add(q.y.mul(0.5)), q.x.mul(-0.5).add(q.y.mul(0.866))), f = fract(p);
       return floor(p).add(step(f.x, f.y).mul(vec2(0.5, 0.37)));
     });
     const wWave = (c, k) => sin(c.x.mul(2.1).add(c.y.mul(1.3)).add(uTime.mul(1.1)).add(k)).add(sin(c.x.mul(-1.4).add(c.y.mul(2.3)).add(uTime.mul(0.7)).add(2 + k)));
@@ -482,7 +511,10 @@
     m.colorNode = Fn(() => {
       const L = look(), wv = L.w1;
       const hc = fract(sin(dot(wCell(), vec2(12.9898, 78.233))).mul(43758.5)).sub(0.5);   // each facet its own shade: no regular lattice on the sea
-      const c = body().mul(uWater.mul(0.045).mul(wv).add(hc.mul(0.05)).add(1)).add(vec3(0.035, 0.04, 0.035).mul(current()));   // facets a shade lighter or darker, and the current
+      // facets quieter from afar, and broad patches of wind and depth some 9 to 25 m across that drift slowly
+      const w = positionWorld.xz, calm = smoothstep(190, 45, positionWorld.sub(cameraPosition).length()).mul(0.75).add(0.25);
+      const broad = sin(w.x.mul(0.31).add(sin(w.y.mul(0.17)).mul(2.2)).add(uTime.mul(0.12))).mul(sin(w.y.mul(0.26).sub(sin(w.x.mul(0.13)).mul(1.8)))).add(sin(w.x.mul(0.11).add(w.y.mul(0.14))).mul(0.6));
+      const c = body().mul(uWater.mul(0.04).mul(wv).add(hc.mul(0.07)).mul(calm).add(broad.mul(0.06)).add(1)).add(vec3(0.035, 0.04, 0.035).mul(current()));   // facets a shade lighter or darker, and the current
       return mix(c, vec3(0.86, 0.89, 0.86), froth()).mul(float(1).sub(L.fres.mul(0.55).mul(uRefl)));
     })();
     m.emissiveNode = Fn(() => {
@@ -1274,11 +1306,10 @@
     // the place's furniture (17 December 2026; target 9e_tut-barracks-yard): a lime tree clipped to a round crown, an
     // arms rack, a stone trough, a bench, a cooking tripod over the fire
     lime() {
-      const crown = new T3.IcosahedronGeometry(1.7, 1).toNonIndexed(); crown.scale(1, 0.92, 1);
-      const p = piece(crown, '#8fa95c', 0, 4.0, 0), c = p.attributes.color.array, rnd = seeded(77 + (casLimeN++) * 131);
-      const G = ['#8fa95c', '#86a154', '#98b266', '#7f9a4f', '#a0b86e'].map(h => linC(h));
-      for (let i = 0; i < c.length; i += 9) { const g = G[Math.floor(rnd() * G.length)], y = p.attributes.position.array[i + 1], m = y < 3.6 ? 0.86 : 1; for (let j = 0; j < 9; j += 3) { c[i + j] = g[0] * m; c[i + j + 1] = g[1] * m; c[i + j + 2] = g[2] * m; } }
-      return [p, piece(cyl(0.13, 0.19, 2.6, 7), '#6a5844', 0, 1.3, 0), piece(cyl(0.07, 0.09, 0.9, 5), '#6a5844', 0.25, 2.8, 0.1, 0, 0, -0.45)];
+      const k = casLimeN % 3, B = [{ c: [0, 4.0, 0], r: 1.45, sy: 0.9 }]; for (let i = 0; i < 11; i++) { const a = i * 2.4 + k, y = -0.75 + 1.6 * i / 10, d = 1.05 * Math.sqrt(1 - y * y * 0.55); B.push({ c: [Math.cos(a) * d, 4.0 + y, Math.sin(a) * d], r: 0.55, sy: 0.9 }); }   // clipped round, but of leaves
+      const crown = leafy(B, 610 + k, ['#5d7a3c', '#8fa95c', '#b4c47e'], { cell: 0.42, amp: 0.12, k: 0.2, freq: 1.9, leaves: 90, size: 0.24 });
+      casLimeN++;
+      return [crown, piece(cyl(0.13, 0.19, 2.6, 7), '#6a5844', 0, 1.3, 0), piece(cyl(0.07, 0.09, 0.9, 5), '#6a5844', 0.25, 2.8, 0.1, 0, 0, -0.45)];
     },
     armsRack() {                                                             // two trestles, a rail and a sill; (fifth round) eight muskets on the front, all at one angle
       const out = [];
@@ -1523,25 +1554,10 @@
   // country-props instead of making cells (and draw calls) of its own; each piece is listed in K.PLACED for the checks
   // and its ground is claimed (V3D_KIT.clear) so that no tree or bush of the scenery stands in it.
   const TL_CROP = [['#5d8a3f', '#6f9a48'], ['#6a8f80', '#79a090'], ['#7a8f4a', '#8da455'], ['#557a36', '#68904a'], ['#86613f', '#93714d']];
-  function townBeast(k, rnd) {
-    const o = [];
-    if (k === 'horse') {                                                      // a draught horse at rest, its head forward (+x)
-      const C = '#7a4f30', D = '#3f2a1a';
-      const b = new T3.CylinderGeometry(0.36, 0.38, 1.5, 7); b.rotateZ(Math.PI / 2); b.scale(1, 1, 0.82); o.push(piece(b, C, 0, 1.22, 0));
-      o.push(rod(0.17, C, [0.62, 1.32, 0], [1.02, 1.86, 0], 6), piece(box(0.56, 0.24, 0.22), C, 1.22, 1.86, 0, 0, 0, -0.75), piece(box(0.18, 0.18, 0.2), D, 1.38, 1.66, 0, 0, 0, -0.75));
-      o.push(piece(box(0.5, 0.16, 0.1), D, 0.78, 1.72, 0, 0, 0, 0.85), rod(0.05, D, [-0.74, 1.3, 0], [-0.88, 0.78, 0], 4));
-      for (const [x, z] of [[0.52, 0.2], [0.52, -0.2], [-0.52, 0.2], [-0.52, -0.2]]) o.push(rod(0.075, C, [x, 1.0, z], [x + 0.02, 0.18, z], 5), piece(box(0.16, 0.18, 0.15), D, x + 0.03, 0.09, z));
-      o.push(piece(new T3.TorusGeometry(0.3, 0.07, 4, 8), '#4a3626', 0.66, 1.42, 0, 0, Math.PI / 2, 0.5));   // the collar
-    } else if (k === 'dog') {
-      const C = '#8a6a48';
-      o.push(piece(box(0.62, 0.24, 0.22), C, 0, 0.42, 0), piece(box(0.26, 0.22, 0.2), C, 0.36, 0.6, 0), piece(box(0.14, 0.1, 0.12), '#5e4630', 0.52, 0.56, 0), rod(0.03, C, [-0.3, 0.48, 0], [-0.46, 0.66, 0], 3));
-      for (const [x, z] of [[0.22, 0.08], [0.22, -0.08], [-0.22, 0.08], [-0.22, -0.08]]) o.push(rod(0.035, C, [x, 0.36, z], [x, 0, z], 4));
-    } else {                                                                  // a hen
-      const C = rnd() < 0.5 ? '#efe6d2' : '#9a5a32', b = new T3.IcosahedronGeometry(0.15, 0); b.scale(1.25, 0.9, 0.9);
-      o.push(piece(b, C, 0, 0.2, 0), piece(new T3.IcosahedronGeometry(0.075, 0), C, 0.15, 0.34, 0), piece(box(0.05, 0.05, 0.02), '#c23a28', 0.16, 0.42, 0), piece(new T3.ConeGeometry(0.03, 0.07, 3), '#d9a63a', 0.24, 0.33, 0, 0, 0, -Math.PI / 2));
-      for (const z of [-0.05, 0.05]) o.push(rod(0.012, '#d9a63a', [0, 0.1, z], [0, 0, z], 3));
-    }
-    return o;
+  function townBeast(k, rnd) {                                                // (beasts3d.js; the hen draws its coat as before)
+    const B = window.V3D_BEASTS; if (k === 'horse') return B.horse(K); if (k === 'dog') return B.dog(K, '#8a6a48');
+    const h = B.farm.hen(K, rnd() < 0.5 ? '#efe6d2' : '#9a5a32'); for (const g of h.head) g.translate(0.17, 0.42, 0);
+    return [...h.body, ...h.head];
   }
   // a shed (local +x its door): plank walls on a stone footing, a lean-to roof of tiles falling to the back; or the
   // stables (kind 'stable'): a long low building of rubble, stable doors and small windows, a tiled roof, hay hatches
@@ -1759,6 +1775,14 @@
       if (o.wagon != null) { const wg = P.fourgon(o.wagon); at(wg, parts, x, y, (o.rot || 0) + Math.PI); placed('wagon', wg, x, y); continue; }
       const tg = HS && HS.tentGeo ? [HS.tentGeo(1.82 * w, w, 1.75, Math.round(x * 13 + y * 7))] : P.troopTent(1.82 * w, w, 1.75);
       at(o.tight ? tg.map(g => noSideGuys(g, w / 2, 0.91 * w)) : tg, parts, x, y, (o.rot || 0) + Math.PI); }
+    // (23 December 2026: the hedge of a field ran through the tents of the first camp) the open world's tents claim their
+    // ground; the lessons' own trees are the web game's obstacles and are left where they stand
+    if (window.V3D_KIT && V3D_KIT.clear) {
+      const TG = new Map(), key = (x, y) => Math.floor(x / 6) * 65536 + Math.floor(y / 6);
+      if (L.world) for (const it of items) if (it._k === 'tent') { const [x, y, o = {}] = it._a, w = o.w || 2.5, r = o.rot || 0, t = [x, y, Math.cos(r), Math.sin(r), 0.91 * w + 0.35, w / 2 + 0.35]; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = key(x + i * 6, y + j * 6); if (!TG.has(k)) TG.set(k, []); TG.get(k).push(t); } }
+      V3D_KIT.clear.remove('tents');
+      if (TG.size) V3D_KIT.clear.add('tents', (x, z) => (TG.get(key(x, z)) || []).some(([a, b, c, s, u, v]) => { const dx = x - a, dz = z - b; return Math.abs(dx * c + dz * s) < u && Math.abs(-dx * s + dz * c) < v; }));
+    }
     // level 1: the camp
     if (camp) for (const [k, x, y, door] of campProps()) at(P[k](), k === 'flame' ? glow : parts, x, y, door);
     // any level may list props of its own (level.props: [kind, x, y, heading]), e.g. the first interlude's camp and cart
@@ -1910,29 +1934,12 @@
     const S = new T3.Group(); S.position.set(0, 1.25, 0); S.add(mesh(wheel)); G.add(S);
     return { G, spin: S, rate: -0.9, axis: 'z' };
   }
+  // the shapes are beasts3d.js's (body and head apart: the head turns about the neck); the draws keep their order
   const BEAST = {
-    cow(R) {
-      const c = R() < 0.5 ? '#6b4426' : R() < 0.5 ? '#d9d2c3' : '#3c2a1e', p = R() < 0.5 ? '#efe9dc' : '#5a3a22', body = [];
-      body.push(piece(box(1.55, 0.72, 0.72), c, 0, 1.0, 0), piece(box(0.7, 0.5, 0.74), p, -0.2, 1.08, 0), piece(box(0.4, 0.2, 0.3), '#e8b8a8', -0.25, 0.58, 0));
-      for (const [lx, lz] of [[0.6, 0.24], [0.6, -0.24], [-0.6, 0.24], [-0.6, -0.24]]) body.push(piece(box(0.16, 0.7, 0.16), c, lx, 0.35, lz), piece(box(0.17, 0.1, 0.17), '#2a2420', lx, 0.05, lz));
-      body.push(rod(0.03, c, [-0.78, 1.25, 0], [-0.86, 0.55, 0], 4));
-      const head = [piece(box(0.5, 0.4, 0.36), c, 0.28, 0, 0), piece(box(0.16, 0.24, 0.3), '#d8b0a0', 0.55, -0.08, 0), rod(0.025, '#e9e2cf', [0.18, 0.18, 0.16], [0.24, 0.32, 0.3], 3), rod(0.025, '#e9e2cf', [0.18, 0.18, -0.16], [0.24, 0.32, -0.3], 3)];
-      return { body, head, neck: [0.72, 1.2, 0], speed: 0.35, key: c + p };
-    },
-    sheep(R) {
-      const wool = R() < 0.85 ? '#ece6d6' : '#3b3430', body = [], g = new T3.IcosahedronGeometry(0.5, 0); g.scale(1.25, 0.8, 0.85);
-      body.push(piece(g, wool, 0, 0.66, 0));
-      for (const [lx, lz] of [[0.32, 0.17], [0.32, -0.17], [-0.32, 0.17], [-0.32, -0.17]]) body.push(piece(box(0.09, 0.45, 0.09), '#2e2a28', lx, 0.22, lz));
-      const head = [piece(box(0.3, 0.24, 0.2), '#2e2a28', 0.14, 0, 0), piece(box(0.06, 0.1, 0.16), '#2e2a28', 0.02, 0.08, 0.13), piece(box(0.06, 0.1, 0.16), '#2e2a28', 0.02, 0.08, -0.13)];
-      return { body, head, neck: [0.55, 0.78, 0], speed: 0.4, key: wool };
-    },
-    hen(R) {
-      const c = R() < 0.5 ? '#f1ece0' : R() < 0.5 ? '#a8602c' : '#3a2a22', body = [], g = new T3.IcosahedronGeometry(0.17, 0); g.scale(1.25, 1, 0.9);
-      body.push(piece(g, c, 0, 0.3, 0), piece(box(0.1, 0.14, 0.12), c, -0.2, 0.4, 0, 0, 0, 0.6));
-      for (const lz of [0.06, -0.06]) body.push(rod(0.012, '#d9a032', [0, 0.18, lz], [0, 0, lz], 3));
-      const head = [piece(box(0.12, 0.13, 0.1), c, 0.05, 0, 0), piece(box(0.07, 0.07, 0.03), '#c8282a', 0.04, 0.09, 0), piece(box(0.06, 0.03, 0.04), '#d9a032', 0.13, -0.01, 0)];
-      return { body, head, neck: [0.17, 0.42, 0], speed: 0.5, key: c };
-    }
+    cow(R) { const c = R() < 0.5 ? '#6b4426' : R() < 0.5 ? '#d9d2c3' : '#3c2a1e', p = R() < 0.5 ? '#efe9dc' : '#5a3a22';
+      return { make: () => window.V3D_BEASTS.farm.cow(K, c, p), neck: [0.72, 1.2, 0], speed: 0.35, key: c + p }; },
+    sheep(R) { const c = R() < 0.85 ? '#ece6d6' : '#3b3430'; return { make: () => window.V3D_BEASTS.farm.sheep(K, c), neck: [0.55, 0.78, 0], speed: 0.4, key: c }; },
+    hen(R) { const c = R() < 0.5 ? '#f1ece0' : R() < 0.5 ? '#a8602c' : '#3a2a22'; return { make: () => window.V3D_BEASTS.farm.hen(K, c), neck: [0.17, 0.42, 0], speed: 0.5, key: c }; }
   };
   K.live = function (L, root) {
     LIVE.mills = []; LIVE.beasts = []; LIVE.coats = [];
@@ -1957,15 +1964,25 @@
       Object.assign(a, { x0: a.x0 ?? a.x, y0: a.y0 ?? a.y, tx: null, wait: R() * 6, gr: R() * 3 });
       LIVE.beasts.push({ a, V, i: V.n++, neck: b.neck, sp: b.speed, R });
     }
+    // no beast stands in another (23 December 2026): those of a herd are set apart once, and K.tick stops a beast short of
+    // its neighbours (B.nb: the beasts whose grounds meet)
+    const ROOM = { cow: 1.25, sheep: 0.72, hen: 0.2 }, LB = LIVE.beasts; for (const B of LB) { B.rm = ROOM[B.a.k]; B.nb = []; }
+    for (let i = 0; i < LB.length; i++) for (let j = i + 1; j < LB.length; j++) { const p = LB[i], q = LB[j]; if (Math.hypot(p.a.x0 - q.a.x0, p.a.y0 - q.a.y0) < p.rm + q.rm + (p.a.r || 3) + (q.a.r || 3)) { p.nb.push(q); q.nb.push(p); } }
+    for (let k = 0; k < 12; k++) for (const p of LB) for (const q of p.nb) { const dx = p.a.x - q.a.x, dy = p.a.y - q.a.y, d = Math.hypot(dx, dy) || 0.01, o = p.rm + q.rm - d; if (o > 0) { p.a.x += dx / d * o * 0.5; p.a.y += dy / d * o * 0.5; q.a.x -= dx / d * o * 0.5; q.a.y -= dy / d * o * 0.5; } }
     for (const V of coats.values()) {
       // the head turns about the neck, so its instances stand at the neck and not on the ground ('beasts-head')
       const mk = (parts, nm) => { const m = new T3.InstancedMesh(merge(parts), MAT, V.n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(T3.DynamicDrawUsage); m.name = nm; root.add(m); return m; };
-      V.body = mk(V.b.body, 'beasts'); V.head = mk(V.b.head, 'beasts-head'); V.b = null;
+      const g = V.b.make(); V.body = mk(g.body, 'beasts'); V.head = mk(g.head, 'beasts-head'); V.b = null;
     }
     LIVE.coats = [...coats.values()];
   };
   const _bm = new T3.Matrix4(), _hm = new T3.Matrix4(), _bq = new T3.Quaternion(), _be = new T3.Euler(), _bv = new T3.Vector3(), _bs = new T3.Vector3(1, 1, 1);
+  // Only the beasts in sight are drawn (the open world has some 900 of them): within BEAST_FAR of the camera, and inside
+  // its view with 14 m to spare, so that a long shadow does not appear from nowhere.
+  const BEAST_FAR = 420, _fr = new T3.Frustum(), _pm = new T3.Matrix4(), _sp = new T3.Sphere(new T3.Vector3(), 14);
   K.tick = function (dt, t) {
+    const cam = window.V3D_VIEW && V3D_VIEW.cam3; for (const V of LIVE.coats || []) V.k = 0;
+    if (cam) { cam.updateMatrixWorld(); _fr.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth); }
     for (const o of LIVE.mills) { if (o.axis === 'z') o.spin.rotation.z += o.rate * dt; else o.spin.rotation.x += o.rate * dt;
       if (o.foam) for (const q of o.foam) { const k = (t * q.sp * 0.25 + q.ph) % 1; q.f.scale.setScalar(0.5 + k * 0.9); q.f.position.y = -0.55 + 0.08 * Math.sin(t * q.sp + q.ph); q.f.material.opacity = 0.85; } }
     const W = K.watch;                                                       // the column's centre (web3d.js): a beast near it stops grazing and looks
@@ -1976,10 +1993,15 @@
         if (a.tx === null) { const ang = R() * TAU, d = R() * (a.r || 3); a.tx = a.x0 + Math.cos(ang) * d; a.ty = a.y0 + Math.sin(ang) * d; }
         const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy), want = Math.atan2(dy, dx), turn = Math.atan2(Math.sin(want - a.h), Math.cos(want - a.h));
         a.h += Math.max(-dt * 1.5, Math.min(dt * 1.5, turn));                 // it turns before it walks: no beast walks sideways
-        if (Math.abs(turn) < 0.4) { const st = Math.min(d, B.sp * dt); a.x += Math.cos(a.h) * st; a.y += Math.sin(a.h) * st; }
-        if (d < 0.05) { a.tx = null; a.wait = 3 + R() * 9; }
+        let shut = false;
+        if (Math.abs(turn) < 0.4) { const st = Math.min(d, B.sp * dt), x = a.x + Math.cos(a.h) * st, y = a.y + Math.sin(a.h) * st;
+          for (const q of B.nb) { const e = Math.hypot(q.a.x - x, q.a.y - y); if (e < B.rm + q.rm && e < Math.hypot(q.a.x - a.x, q.a.y - a.y)) { shut = true; break; } }
+          if (!shut) { a.x = x; a.y = y; } }
+        if (d < 0.05 || shut) { a.tx = null; a.wait = 3 + R() * 9; }
       }
-      _bm.compose(_bv.set(a.x, hgt(a.x, a.y), a.y), _bq.setFromAxisAngle(_up, -a.h), _bs); B.V.body.setMatrixAt(B.i, _bm);
+      const seen = !cam || (Math.hypot(cam.position.x - a.x, cam.position.z - a.y) < (a.k === 'hen' ? 0.4 : 1) * BEAST_FAR && _fr.intersectsSphere((_sp.center.set(a.x, hgt(a.x, a.y), a.y), _sp)));
+      if (!seen) { B.lk = 0; continue; }
+      const bi = B.V.k++; _bm.compose(_bv.set(a.x, hgt(a.x, a.y), a.y), _bq.setFromAxisAngle(_up, -a.h), _bs); B.V.body.setMatrixAt(bi, _bm);
       // phase 2 (3 December 2026): when the column passes within 26 m, a cow or a sheep standing still raises its head
       // and turns it towards the men (as far as the neck allows), and goes back to grazing once they have gone by
       const dw = W ? Math.hypot(W.x - a.x, W.y - a.y) : 1e9, look = a.k !== 'hen' && a.wait > 0 && dw < 26;
@@ -1988,9 +2010,9 @@
       B.yaw = (B.yaw || 0) + (want - (B.yaw || 0)) * Math.min(1, dt * 2.5);
       const graze = (a.wait > 0 ? 0.5 + 0.5 * Math.sin(a.gr * (a.k === 'hen' ? 5 : 0.7)) : 0) * (1 - B.lk);   // grazing (pecking): the head goes down while it stands
       _hm.compose(_bv.set(B.neck[0], B.neck[1], B.neck[2]), _bq.setFromEuler(_be.set(0, -B.yaw, -graze * (a.k === 'hen' ? 1.0 : 0.95) + B.lk * 0.15)), _bs);
-      B.V.head.setMatrixAt(B.i, _hm.premultiply(_bm));
+      B.V.head.setMatrixAt(bi, _hm.premultiply(_bm));
     }
-    for (const V of LIVE.coats || []) { V.body.instanceMatrix.needsUpdate = V.head.instanceMatrix.needsUpdate = true; }
+    for (const V of LIVE.coats || []) { V.body.count = V.head.count = V.k; V.body.instanceMatrix.needsUpdate = V.head.instanceMatrix.needsUpdate = true; }
   };
 
   // ---------- copses and woods out in the country ----------

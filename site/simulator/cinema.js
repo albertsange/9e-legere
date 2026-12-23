@@ -63,14 +63,14 @@
     Object.assign(C, { on: true, t: 0, pt: 0, phase: 0, st: 0, shot: -1, ending: 0, skip: 0, open: 0, beat: 'adv', used: new Set(), gunAt: 0, volAt: 0, c: unitCentre(), last: performance.now(), sub: null });
     document.body.classList.add('cine');
     fade.style.opacity = 1;
-    C.warm = true; for (let i = 0; i < 3000 && (C.phase < 3 || level.column.cx < 31.5); i++) step(1 / 30); C.warm = false;   // the deployment and most of the advance, unseen (at most 100 s)
+    C.warm = true; for (let i = 0; i < 3000 && (C.phase < 3 || level.line.cx < 31.5); i++) step(1 / 30); C.warm = false;   // the deployment and most of the advance, unseen (at most 100 s)
     C.t = 0; C.c = unitCentre(); cut('estab');
   }
   function stop() { C.on = false; C.cam = null; document.body.classList.remove('cine'); fade.style.opacity = 0; }
   const order = (id, arg) => { const o = id ? ORDER_BY_ID[id] : HALTE; if (o.avail && o.avail(arg) !== true) return false; runOrder(o, arg, null); return true; };
   const next = () => { C.phase++; C.pt = 0; };
-  const col = () => level.column;
-  const clearOf = () => co.members.every(m => Math.abs(m.y - col().cy) >= 3);
+  const col = () => level.line;   // the volunteers' line (23 December 2026; until then a drawn column)
+  const clearOf = () => co.members.every(m => Math.abs(m.y - col().cy) >= 3.2);
   function orders(dt) {
     C.t += dt; C.pt += dt;
     const k = col();
@@ -79,7 +79,7 @@
     else if (C.phase === 2) { if (C.pt > 0.6 && order('SK-07')) next(); }                               // Feu en avançant
     else if (C.phase === 3) {
       if (co.sk && !co.sk.end) co.sk.go = true;                                                        // Avancez! each time a rank is ready
-      if (k.cx >= k.goal - 0.01 && order('SK-RL')) { next(); if (!C.warm) C.skip = 1e-6; }                      // the column is within range: Roulement (and a cut in time)
+      if (k.cx >= k.goal - 0.5 && order('SK-RL')) { next(); if (!C.warm) C.skip = 1e-6; }                      // the column is within range: Roulement (and a cut in time)
     } else if (C.phase === 4) { if (!co.sk && co.state === 'parat' && !busy() && order('SK-04', 1)) next(); }   // close the files to the right flank
     else if (C.phase === 5) { if (clearOf() && co.state === 'parat' && !busy()) { cut('volley'); next(); } }
     else if (C.phase === 6) { if (C.pt > 1.1) { TUT.step = 9; C.volAt = C.t; C.beat = 'volley'; next(); } }   // the column's volley

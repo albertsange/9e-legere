@@ -126,7 +126,7 @@
         list: { title: 'L\'exèrcit de 1793', mark: 1, items: ['Infanteria de línia: soldats de carrera, casaca blanca', 'Infanteria lleugera: els chasseurs, casaca verda', 'Voluntaris nacionals: casaca blava', 'Cavalleria i artilleria'] } },
       cavalleria: { title: 'La cavalleria que ens segueix', when: 'des del turó dels molins', pose: 'biberon_assenyala',
         paras: ['Mira la plana que deixem enrere. Per allà vénen els hússars i els chevau-légers austríacs: cavalleria lleugera, ràpida, que cau sobre qui es queda enrere.',
-          'Una columna pel camí no pot fer foc: només les primeres files veuen l\'enemic. Si la cavalleria ens hi agafa, ens trinxa.',
+          'En fila pel camí no podem fer foc: només els primers homes veuen l\'enemic. Si la cavalleria ens hi agafa, ens trinxa.',
           'Per això la rereguarda marxa sempre en ordre i a punt. A la primera ordre formem en línia i rebem la cavalleria amb foc i baioneta.'],
         list: { title: 'Com es fa una rereguarda', mark: -1, items: ['Marxar en ordre, sense deixar ningú enrere', 'Els tiradors vigilen els flancs', 'Si ve la cavalleria: aturar-se i formar en línia', 'Foc a pocs passos, baionetes calades', 'Tornar a marxar quan s\'aturen'] } },
       lovaina: { title: 'Cap a Louvain', when: '22 de març de 1793', pose: 'biberon',

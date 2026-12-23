@@ -20,9 +20,9 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 })();
 </script>
 <script>try { document.documentElement.dataset.theme = localStorage.getItem('web3d.theme') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }</script>   <!-- the theme, before the boot check is drawn (ui.js sets it again) -->
-<script src="fail.js?v=1.11.64"></script>
-<script src="credits.js?v=1.11.64"></script>   <!-- the opening credits, before the title screen (owner, 22 December 2026) -->
-<script src="account.js?v=1.11.64"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
+<script src="fail.js?v=1.11.65"></script>
+<script src="credits.js?v=1.11.65"></script>   <!-- the opening credits, before the title screen (owner, 22 December 2026) -->
+<script src="account.js?v=1.11.65"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>9e Simulator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -251,6 +251,11 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
   .ucord .bar{flex:1;height:7px;background:var(--quote-bg);border-radius:4px;overflow:hidden;}
   .ucord .bar i{display:block;height:100%;width:100%;border-radius:4px;transition:width .3s;}
   .ucord b{color:var(--ink);font-weight:700;min-width:36px;text-align:right;}
+  body.barhl #ucard{z-index:96!important;overflow:visible!important}
+  .ucord.barhl{position:relative}
+  .ucord.barhl::after{content:"";position:absolute;inset:-6px -10px;border-radius:9px;border:2px solid var(--gred,#c9473a);background:rgba(201,71,58,.14);pointer-events:none;animation:hl3 1.3s ease-out infinite}
+  .ucord.barhl::before{content:"";position:absolute;left:calc(100% + 26px);top:50%;width:26px;height:24px;margin-top:-12px;background:var(--gred,#c9473a);clip-path:polygon(0 50%,50% 0,50% 30%,100% 30%,100% 70%,50% 70%,50% 100%);animation:barpt 1s ease-in-out infinite;pointer-events:none}
+  @keyframes barpt{0%,100%{transform:translateX(0)}50%{transform:translateX(9px)}}
   #famrow{display:flex;gap:10px;align-items:stretch;justify-content:center;flex-wrap:wrap;}
   .fam{position:relative;}
   #controls .famBtn{position:relative;flex-direction:column;justify-content:center;gap:3px;min-width:96px;height:100%;padding:8px 12px;font-size:14.5px;
@@ -627,7 +632,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.11.64';
+const GAME_VERSION = '1.11.65';
 // The checks' shortcuts in the address (#nivell10, #mon, ?campok, ?awake=…) and the open levels work only on a local
 // copy (owner, 2026-12-16, before the public beta); the published game ignores them.
 window.DEV_HOST = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
@@ -1171,6 +1176,7 @@ function i18nTr(s) {                                   // text en català -> tex
 function i18nTrHtml(v) {                               // innerHTML: s'intenta primer el literal sencer (amb les seves etiquetes)
   if (I18N.lang === 'ca' || !I18N.ready || typeof v !== 'string' || v.indexOf('<') < 0) return null;
   const core = i18nWs(v); if (I18N.map.has(core)) return I18N.map.get(core);
+  { const nums = core.match(/\d+/g), nk = nums && core.replace(/\d+/g, '#'); if (nk && I18N.map.has(nk)) { let i = 0; return I18N.map.get(nk).replace(/#/g, () => nums[i++] ?? '#'); } }   // a live text with its numbers, as in i18nTr
   if (core.length < 20) return null;
   const m = I18N.hmemo.get(core); if (m !== undefined) return m;
   let t = core, ch = false;                            // literals de trossos (concatenats): se'n tradueix cada tros conegut
@@ -1482,7 +1488,7 @@ let pinch = null;
 function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 
 canvas.addEventListener('pointerdown', e => {
-  if (co && co.alignPick) { const rc = canvas.getBoundingClientRect(), ang = alignPickAt(e.clientX - rc.left, e.clientY - rc.top); if (ang !== null) { alignPickSet(ang); return; } }
+  if (alignPickDown(e)) return;
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   canvas.setPointerCapture(e.pointerId);
   if (pointers.size === 1) {
@@ -1495,7 +1501,7 @@ canvas.addEventListener('pointerdown', e => {
   }
 });
 canvas.addEventListener('pointermove', e => {
-  if (co && co.alignPick) { const rc = canvas.getBoundingClientRect(); co.alignPick.hov = alignPickAt(e.clientX - rc.left, e.clientY - rc.top); }
+  if (alignPickMove(e)) return;
   if (!pointers.has(e.pointerId)) return;
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size === 2 && pinch) {
@@ -1509,13 +1515,18 @@ canvas.addEventListener('pointermove', e => {
       drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y };
     }
     if (follow) return;
+    // Owner, 23 December 2026: step by step from the last pointer position. Measured from where the drag began, a drag
+    // while the wheel's zoom was still easing put the camera back in the old scale at every move, and the whole
+    // battlefield (and the regiments on it) jumped about.
     const ddx = e.clientX - drag.x, ddy = e.clientY - drag.y, c = Math.cos(rot), s = Math.sin(rot);
-    cam.x = drag.cx - (ddx * c + ddy * s);
-    cam.y = drag.cy - (-ddx * s + ddy * c);
+    cam.x -= ddx * c + ddy * s;
+    cam.y -= -ddx * s + ddy * c;
+    drag.x = e.clientX; drag.y = e.clientY;
     clampCam();
   }
 });
 function endPointer(e) {
+  if (alignPickUp(e)) return;
   pointers.delete(e.pointerId);
   pinch = null;
   if (pointers.size === 1) {
@@ -1949,7 +1960,7 @@ function reset() {
   co.arm = 'portez'; co.loaded = false; co.reloading = false; co.serrez = null; FX.length = 0;
   CORPSES.length = 0; BALLS.length = 0; GUNS.length = 0; for (const g of (level && level.guns) || []) GUNS.push(Object.assign({ reload: 3, aimT: 0 }, g)); ENEMY.length = 0; ALLY.length = 0; co.ldBoost = 1; for (const d of (level && level.enemies) || []) ENEMY.push(buildEnemy(d));
   for (const g of GUNS) if (g.crew) { const c = Math.cos(g.h), sn = Math.sin(g.h), men = GUN_CREW.slice(0, g.crew).map(([a, l]) => ({ x: g.x + c * a - sn * l, y: g.y + sn * a + c * l, alive: true, t: 0, rank: 0 })); const u = { name: 'Servidors del canó', flag: 'aut', cx: g.x - c * 1.5, cy: g.y - sn * 1.5, h: g.h, nf: 2, men, reload: 0, aimT: 0, volleys: 0, routed: false, shoots: false, gun: g }; g.crewUnit = u; ENEMY.push(u); }
-  HOVER = null; if (level && level.onReset) level.onReset();
+  HOVER = null; if (level) delete level.shamT; if (level && level.onReset) level.onReset();
   objReset();
   tutOnReset();
 }
@@ -2135,6 +2146,10 @@ function buildEnemy(d) {
   }
   return Object.assign({}, d, { men, nf, reload: TUNE.mosquet.enInici, aimT: 0, volleys: 0, routed: false });
 }
+// Owner, 23 December 2026: the tutorial's fights are sham battles (level.sham): men of the 9e in old white coats play the
+// Austrians, everybody loads powder without ball, and who is «hit» lies down until the end. No blood (web3d.js); when it is
+// won the fallen get up.
+function shamUp() { for (const c of CORPSES) c.up = true; }
 const enAlive = e => e.men.filter(m => m.alive).length;
 const OWN_UNIT = { name: '9e Régiment d\'Infanterie Légère «L\'Incomparable»', flag: '9e', col: '#1f3a78' };
 function unitRect(pts, h, pad) {                // rectangle orientat que envolta una unitat (coordenades de món)
@@ -2397,6 +2412,8 @@ function updateGlide(dt) {                       // els qui cobreixen un buit hi
 const SKCFG = { open: 4, adv: 6, ret: 6 };         // passos: separació entre fileres en obrir, salt en avançar i salt en recular (2…20, independents)
 try { const q = JSON.parse(localStorage.getItem('9eSkCfg') || '{}'); for (const k of ['open', 'adv', 'ret']) if (q[k] >= 2 && q[k] <= 20) SKCFG[k] = q[k] | 0; } catch (e) {}
 const skSave = () => { try { localStorage.setItem('9eSkCfg', JSON.stringify(SKCFG)); } catch (e) {} };
+// Owner, 23 December 2026: every order of the skirmishers is walked at the pas accéléré.
+const SK_SPEED = () => STEP * PACES.accelerat.cad / 60;
 const skFrame = () => { const h = co.members[0].h; return { h, fx: Math.cos(h), fy: Math.sin(h), rx: -Math.sin(h), ry: Math.cos(h) }; };
 function skRespace(anchor, gap) {                // anchor: 'first' (filera de la dreta) | 'last' (la de l'esquerra) | 'centre'
   const F = skFrame(), c = unitCentre();
@@ -2413,7 +2430,7 @@ function skRespace(anchor, gap) {                // anchor: 'first' (filera de l
     list.push({ m, tasks: [{ rot: F.h + Math.sign(d) * Math.PI / 2 }, { path: [{ x: m.x + F.rx * d, y: m.y + F.ry * d }], i: 0, keep: true }, { rot: F.h }] });
   }
   co.open = gap > FRONT + 0.01 ? gap : null;
-  if (list.length) startAuto([{ list }], false, gap <= FRONT + 0.01 ? STEP * PACES.carrega.cad / 60 : ORD_SPEED, true);       // «Serrez les files» es fa al pas de charge
+  if (list.length) startAuto([{ list }], false, SK_SPEED(), true);
 }
 function rlPickOpen() { if (ORDER_BY_ID['SK-RL'].avail() !== true && ORDER_BY_ID['SK-RC'].avail() !== true) return; openMenu(null); document.getElementById('rlPick').classList.add('open'); }
 function skChien() {                              // «Le chien au repos»: armes a l'espatlla a l'instant; els que no havien carregat ho acaben fent (rellotge)
@@ -2460,7 +2477,7 @@ function skCloseRanks(dir) {                      // «Serrez les files»: en av
     }
   }
   co.vp = {};
-  if (list.length) startAuto([{ list }], false, ORD_SPEED, true);
+  if (list.length) startAuto([{ list }], false, SK_SPEED(), true);
 }
 function skAlign(dir) {                           // alineació en tiradors: tothom a la mateixa línia, mantenint la distància entre fileres; no cal Fixe
   say(dir > 0 ? 'À droite, alignement!' : 'À gauche, alignement!');
@@ -2525,7 +2542,7 @@ function skBound(R, dist) {                       // salt d'un rengle (endavant 
   if (!R.ms.length) { co.vp[R.r] += dist; co.sk.moving = true; return; }       // rengle sense homes: només es mou el seu lloc imaginari
   const F = skFrame(), lx = -F.rx * TUNE.tirailleurs.pas, ly = -F.ry * TUNE.tirailleurs.pas, k = dist > 0 ? 1 : -1;
   const list = R.ms.map(m => ({ m, tasks: [{ path: [{ x: m.x + lx + F.fx * 0.5 * k, y: m.y + ly + F.fy * 0.5 * k }, { x: m.x + lx + F.fx * (dist - 0.5 * k), y: m.y + ly + F.fy * (dist - 0.5 * k) }, { x: m.x + F.fx * dist, y: m.y + F.fy * dist }], i: 0, keep: true }] }));
-  co.sk.moving = true; startAuto([{ list }], false, ORD_SPEED, true);
+  co.sk.moving = true; co.sk.mv = R.r; startAuto([{ list }], false, SK_SPEED(), true);
 }
 const SKPICK = { o: null, arg: undefined, n: 4, upd: null };
 const SKPICK_T = { open: 'Passos entre fileres', adv: 'Passos de cada salt endavant', ret: 'Passos de cada salt enrere' };
@@ -2534,13 +2551,31 @@ function skPickOpen(o, arg) {                     // l'ordre no s'executa fins q
   openMenu(null); SKPICK.o = o; SKPICK.arg = arg; SKPICK.n = SKCFG[o.pk];
   const pk = document.getElementById('skPick'); pk.querySelector('.t').textContent = SKPICK_T[o.pk]; SKPICK.upd(); pk.classList.add('open');
 }
-function skGo() { const sk = co.sk; if (sk && (sk.mode === 'avant' || sk.mode === 'arriere') && !sk.end && !sk.go && co.state !== 'auto' && !tutLocked()) { sk.go = true; return true; } return false; }
+function skGo() { const sk = co.sk; if (sk && (sk.mode === 'avant' || sk.mode === 'arriere') && !sk.end && !sk.go && !sk.aim && sk.fireR === undefined && co.state !== 'auto' && !tutLocked()) { sk.go = true; return true; } return false; }
+// How each skirmisher carries his arm (owner, 23 December 2026). Feu en avançant: those who advance walk at Portez vos armes,
+// and on their place Apprêtez, Joue and fire; who does not fire at once stays at Portez. Feu en reculant: they fire,
+// shoulder arms, walk back, face the front, and only then load again.
+const SK_AIM = { apprete: 0.7, joue: 0.9 };                                        // s
+function skArm(m) {
+  const sk = co.sk; if (!sk) return co.arm;
+  if (m.rl) return 'charge';
+  if (!m.sh || (co.state === 'auto' && m.rank === sk.mv)) return 'portez';
+  if (sk.aim && m.rank === sk.aim.r) return sk.aim.t < SK_AIM.apprete ? 'apprete' : 'joue';
+  if (sk.mode === 'place') { const q = sk.cur; return !q || m.rank !== q.r ? 'portez' : q.list[q.i] === m && q.t < 0.55 ? 'joue' : 'apprete'; }
+  return 'portez';
+}
+function skAim(R, dt, then) {                     // Apprêtez, Joue and the volley of one rank; true while it lasts
+  const sk = co.sk; if (!sk.aim) sk.aim = { r: R.r, t: 0 };
+  sk.aim.t += dt; if (sk.aim.t < SK_AIM.apprete + SK_AIM.joue) return;
+  sk.aim = null; skVolley(R); then();
+}
 function skVolley(R) { co.lastShot = performance.now(); for (const g of GUNS) if (!g.adv) g.mute = 7; let i = 0; for (const m of R.ms) if (m.sh && manShot(m, i * 0.05 + Math.random() * 0.35, true)) i++; if (i) SFX.rumble(0.05, 1.2); }   // cadascú apunta al seu enemic; qui no en té cap a l'abast, no dispara
 function updateSkirm(dt) {
   if (!co.sk) return;
   const sk = co.sk;
   for (const m of co.members) if (m.rl) { m.ld = Math.min(1, m.ld + dt * (co.ldBoost || 1) / m.ldDur); if (m.ld >= 1) { m.rl = false; m.sh = true; m.okT = 1.4; } }
   if (screen !== 'game' || paused || co.state === 'auto') return;
+  if (sk.stage !== 'retire') for (const m of co.members) if (!m.sh && !m.rl) { m.rl = true; m.ld = 0; m.ldDur = m.ldDur || loadDur(); }   // en reculant: on their place and facing the front, they load
   if (sk.moving) { sk.moving = false; if (sk.mode === 'avant') sk.fireR = sk.lastR; }
   if (sk.wait > 0) { sk.wait -= dt; return; }
   if (sk.end) {                                   // Roulement: acaben de carregar, ajunten els rengles i armes a l'espatlla
@@ -2568,7 +2603,10 @@ function updateSkirm(dt) {
     return;
   }
   const D = (sk.mode === 'avant' ? SKCFG.adv : SKCFG.ret) * STEP, Rs = skRanks().sort((p, q) => q.p - p.p);           // Rs[0] = el rengle de davant
-  if (sk.fireR !== undefined) { const R = Rs.find(o => o.r === sk.fireR); sk.fireR = undefined; if (R) skVolley(R); sk.wait = 0.9; sk.step++; return; }
+  if (sk.fireR !== undefined) {
+    const R = Rs.find(o => o.r === sk.fireR), done = () => { sk.fireR = undefined; sk.wait = 0.6; sk.step++; };
+    if (R && R.ms.length) skAim(R, dt, done); else done(); return;
+  }
   if (sk.mode === 'avant') {
     if (!sk.go) return;                                                                            // espera el botó «Avancez!»
     const mover = sk.step === 0 || Rs.length === 1 ? Rs[0] : Rs[Rs.length - 1];
@@ -2578,7 +2616,10 @@ function updateSkirm(dt) {
     sk.lastR = mover.r; skBound(mover, target - mover.p);
   } else {                                                                                         // reculant: dispara el de davant i es retira
     const front = Rs[0];
-    if (sk.stage === 'fire') { if (!sk.go || front.ms.some(m => !m.sh)) return; sk.go = false; skVolley(front); sk.stage = 'retire'; sk.wait = 1.0; return; }
+    if (sk.stage === 'fire') {
+      if (!sk.aim && (!sk.go || front.ms.some(m => !m.sh))) return;
+      sk.go = false; skAim(front, dt, () => { for (const m of front.ms) if (!m.sh) { m.rl = false; m.ld = 0; } sk.stage = 'retire'; sk.wait = 1.0; }); return;
+    }
     const rear = Rs[Rs.length - 1], target = (Rs.length === 1 ? front.p : rear.p) - D;
     sk.stage = 'fire'; sk.step++; skBound(front, target - front.p);
   }
@@ -2835,11 +2876,11 @@ function updateEnemies(dt) {                     // els regiments enemics es gir
     const live = e.men.filter(v => v.alive); if (!live.length) continue;
     if (e.reload > 0) e.reload -= dt;
     e.supp = Math.max(0, (e.supp || 0) - T.supDecau * dt);
-    if (e.supp > T.supMax && !e.suppMsg) { e.suppMsg = true; reac('aprova', '<b>Louis:</b> El <b>' + e.name + '</b> està clavat a terra: <b>ja no gosa disparar</b>!', 4000); }
+    if (e.supp > T.supMax && !e.suppMsg) { e.suppMsg = true; reac('aprova', '<b>Louis:</b> <b>' + e.name + '</b>: ajupits a terra, <b>ja no gosen disparar</b>!', 4000); }
     e.calmT = (e.calmT || 0) + dt;
     const seen = !losBlocked(e.cx, e.cy, c.x, c.y);
     if (!e.alert && (e.volleys > 0 || (!e.stealth && seen && Math.hypot(c.x - e.cx, c.y - e.cy) <= T.enAlerta))) {
-      e.alert = true; reac('louis', '<b>Louis:</b> Ens han vist! El <b>' + e.name + '</b> gira cap a nosaltres.', 4500);
+      e.alert = true; reac('louis', '<b>Louis:</b> Ens han vist! <b>' + e.name + '</b> es gira cap a nosaltres.', 4500);
     }
     if (e.alert && (seen || e.about)) {                                     // owner 2026-12-01 (drill.js, every regiment): demi-tour or a conversion on the wing, never about the centre
       const h0 = e.h; DRILL.turnTo(e, Math.atan2(c.y - e.cy, c.x - e.cx), dt, T.enGir);
@@ -2865,7 +2906,27 @@ function aiWheel(u, st) {                       // conversió com la nostra: gir
   const sp = aiSpan(u), q = st > 0 ? sp.hi : sp.lo, px = u.cx - Math.sin(u.h) * q, py = u.cy + Math.cos(u.h) * q;
   const cs = Math.cos(st), sn = Math.sin(st), R = (x, y) => [px + (x - px) * cs - (y - py) * sn, py + (x - px) * sn + (y - py) * cs];
   for (const v of u.men) { const r = R(v.x, v.y); v.x = r[0]; v.y = r[1]; }
-  const c = R(u.cx, u.cy); u.cx = c[0]; u.cy = c[1]; u.h += st;
+  const c = R(u.cx, u.cy); u.cx = c[0]; u.cy = c[1]; u.h += st; u.rWheel = 0; u.whA = (u.whA || 0) + Math.abs(st);
+}
+// Halte between two movements (22 December 2026): in a conversion the second rank's men at the pivot step aside a little, as
+// in the manual, and so do the men who dress or close; one straight after the other became one long slide. So the
+// regiment stands AI_HALT s between a conversion and a closing or dressing (either way round), and once in a conversion
+// longer than AI_WHEEL rad. rWheel, rWalk: s since the last wheel, the last man's step; whA: rad wheeled without a halt.
+const AI_HALT = 0.4, AI_WHEEL = 1.4;
+function aiRest(u, k, dt) { u[k] = (u[k] ?? AI_HALT) + dt; return u[k] >= AI_HALT; }
+// Owner rule (nobody slides): the men still turned the way they were walking when a dressing was broken off face the
+// regiment's front again, where they stand. True once they all do.
+function aiFaced(u, dt) {
+  let all = true;
+  for (const v of u.men) if (v.alive && v.h !== undefined) { const e = wrapA(u.h - v.h), q = TURN_TURN * dt; if (Math.abs(e) <= q) delete v.h; else { v.h += Math.sign(e) * q; all = false; } }
+  return all;
+}
+// May the regiment wheel, face about or march? Not while its men close their files, nor while they still face their own
+// way, nor before the halt above (the conversion carried them sideways or backwards).
+function aiReady(u, dt) {
+  if (u.closing || !aiFaced(u, dt) || !aiRest(u, 'rWalk', dt)) return false;
+  if (u.whA > AI_WHEEL) { if (!aiRest(u, 'rWheel', dt)) return false; u.whA = 0; }
+  return true;
 }
 function aiWheelRate(u) { const sp = aiSpan(u); return STEP * PACES.accelerat.cad / 60 / Math.max(1, sp.hi - sp.lo); }   // rad/s: l'ala de fora va al pas accéléré
 function clearShooters(men, a, d) {             // al bosc o darrere una casa, només disparen els qui tenen la línia lliure davant seu
@@ -2881,12 +2942,13 @@ function aiAboutOrWheel(u, want, rate, dt) {
     if (k >= 1) { u.about = null; u.h = wrapA(a.h0 + Math.PI); for (const v of u.men) delete v.h; DRILL.relayout(u); u.sinceAbout = 0; u.inv = u.inv > 0 ? 0 : COMBAT.RULES.aiSettle; }
     return false;
   }
+  if (!aiReady(u, dt)) return false;
   const df = wrapA(want - u.h), R = DRILL.RULES; u.sinceAbout = (u.sinceAbout ?? 1e9) + dt;
   if (Math.abs(df) > Math.PI / 2 + (u.sinceAbout < R.aboutRest ? R.aboutAgain : R.aboutMargin)) { u.about = { t: 0, h0: u.h }; return false; }   // owner 2 December 2026: no endless demi-tours (drill.js)
   aiWheel(u, Math.max(-rate * dt, Math.min(rate * dt, df)));
   return Math.abs(df) < 0.02;
 }
-function aiMove(u, dx, dy) { for (const v of u.men) { v.x += dx; v.y += dy; } u.cx += dx; u.cy += dy; }
+function aiMove(u, dx, dy) { u.whA = 0; for (const v of u.men) { v.x += dx; v.y += dy; } u.cx += dx; u.cy += dy; }
 function aiSlots(u, nf) {                        // col·loca els homes en nf files (columna: 5 files × 4 rengles; línia: 10 × 2)
   const c = Math.cos(u.h), sn = Math.sin(u.h); let i = 0;
   for (const m of u.men) { const rk = Math.floor(i / nf), f = i % nf, a = -rk * RANK_GAP, l = (nf / 2 - 0.5 - f) * FRONT; m.x = u.cx + c * a - sn * l; m.y = u.cy + sn * a + c * l; m.rank = Math.min(rk, 1); i++; }
@@ -2954,7 +3016,10 @@ const AI_WAIT = 1.5;                             // s a man waits for the way to
 function aiWalkMen(u, tg, sp, dt) {
   let all = true; const live = [], swaps = [];
   for (const v of u.men) if (v.alive) live.push(v);
+  if (u.rWalk >= AI_HALT) for (const v of live) v.sd = v.sdT = 0;              // they have stood since the last dressing
   u.men.forEach((v, i) => { if (!v.alive || !tg[i]) return; if (v.h === undefined) v.h = u.h;
+    // no more than a dressing step (WALK.side) aside in one go: given another file meanwhile, he stands AI_HALT s first
+    if ((v.sd || 0) + Math.min(sp * dt, Math.hypot(tg[i].x - v.x, tg[i].y - v.y)) > WALK.side) { v.sdT = (v.sdT || 0) + dt; if (v.sdT < AI_HALT) { all = false; return; } v.sd = v.sdT = 0; }
     const x0 = v.x, y0 = v.y, there = walkRound(v, tg[i].x, tg[i].y, sp * dt, TURN_TURN, dt, u.h, live);
     // he waits while the next step would take him into a man (who may still be turning)
     const into = live.find(w => w !== v && Math.hypot(v.x - w.x, v.y - w.y) < WALK.gap + 0.03 && Math.hypot(v.x - w.x, v.y - w.y) < Math.hypot(x0 - w.x, y0 - w.y));
@@ -2973,6 +3038,8 @@ function aiWalkMen(u, tg, sp, dt) {
       const sl = Math.hypot(sx, sy), a = Math.atan2(sy, sx);                       // he faces the way he steps round
       if (sl > 1e-6) { const e = wrapA(a - v.h); v.h += Math.sign(e) * Math.min(Math.abs(e), TURN_TURN * dt); const q = WALK.ahead(wrapA(a - v.h)); sx *= q; sy *= q; }
       v.x = x0 + sx; v.y = y0 + sy; }
+    const mx = v.x - x0, my = v.y - y0, md = Math.hypot(mx, my);
+    if (md > 1e-4) { u.rWalk = 0; v.sd = mx * Math.cos(v.h) + my * Math.sin(v.h) >= 0.6 * md ? 0 : (v.sd || 0) + md; }
     if (there) delete v.h; else all = false; });
   const D = (m, t) => Math.hypot(t.x - m.x, t.y - m.y);
   for (const [i, j] of swaps) { const a = u.men[i], b = u.men[j];
@@ -2998,7 +3065,7 @@ function aiClose(u, live, dt) {                  // «Serrez les files»: quan c
     slot.forEach((v, j) => { v.rank = j < u.nf ? 0 : 1; });
     u.closing = true; u.closeT = 0;
   }
-  if (!u.closing) return;
+  if (!u.closing || !aiRest(u, 'rWheel', dt)) return;
   // owner, 21 December 2026: a man who cannot reach his file (a house, a dead-end between two others) no longer holds the
   // whole regiment for ever; after 12 s the regiment goes on as it stands, like the dressing (alT) and the deploying
   u.closeT = (u.closeT || 0) + dt;
@@ -3009,6 +3076,7 @@ function aiMergeStep(u, dt) {                  // reserva que va cap al regiment
   const t = u.mergeTo, live = u.men.filter(v => v.alive);
   if (!live.length) { u.mergeTo = null; return; }
   if (!t || t.routed || enAlive(t) === 0) { u.mergeTo = null; u.stay = false; return; }              // el regiment ja no existeix: la reserva lluita pel seu compte
+  if (u.closing && !u.about) aiClose(u, live, dt);                           // it finishes closing its files first, or DRILL.march would wait for ever (22 December 2026)
   if (DRILL.march(u, t.cx, t.cy, 'reinforce', dt, 3.5) > 3.5 || u.about) return;   // drill.js: conversion or demi-tour, then the pas accéléré
   const n1 = enAlive(t);
   for (const v of live) { t.men.push(v); }
@@ -3022,7 +3090,7 @@ function aiUnitTick(u, side, dt) {
   if (u.reload > 0) u.reload -= dt;
   if (u.gap > 0) u.gap -= dt;
   if (u.about) { aiAboutOrWheel(u, u.h, 0, dt); return; }                 // drill.js: a demi-tour, once begun, is finished before anything else
-  if (!u.colRef && !u.reforming && !u.jager && !u.gun && u.state !== 'retreat') aiClose(u, live, dt);
+  if (!u.colRef && !u.reforming && !u.jager && !u.gun && (u.state !== 'retreat' || u.closing)) aiClose(u, live, dt);   // a closing already begun is finished before the retreat: DRILL.march waits for it, and the regiment stood for ever (22 December 2026)
   if (u.state === 'retreat') {                                              // drill.js (owner 2026-12-01): demi-tour à droite in place, then back in order at the retreat pace (the web: a fast spin about the centre)
     u.ph = 'move';
     DRILL.march(u, u.cx + Math.cos(u.awayH) * 100, u.cy + Math.sin(u.awayH) * 100, 'retreat', dt);
@@ -3064,8 +3132,9 @@ function aiUnitTick(u, side, dt) {
   // instead of going back to manoeuvre each time the target moves; it aims in half the time.
   const trk = !!(u.track && u.stay && best && d <= A.abast && Math.abs(diff) < Math.PI / 2);
   if (ph !== 'move' && !trk && (!best || d > hold + 2 || Math.abs(diff) > 0.25)) { ph = u.ph = 'move'; u.aimT = 0; u.gap = GAP; }   // l'objectiu s'ha mogut: torna a maniobrar
+  const ready = ph !== 'align' && aiReady(u, dt);                           // owner rule (nobody slides): see aiReady
   if (ph === 'move') {                                                       // maniobra: gira sobre un extrem (o contramarxa si ha de fer mitja volta) i avança, i s'hi va desordenant
-    if (u.gap > 0) return;
+    if (u.gap > 0 || !ready) return;
     if (Math.abs(diff) > Math.PI / 2 + DRILL.RULES.aboutMargin) { DRILL.turnTo(u, want, dt); return; }   // drill.js: demi-tour à droite, each man where he stands (the web: a spin about the centre)
     const rate = Math.min(d > hold ? A.girMarxa : T.enGir * A.girParat, aiWheelRate(u)) * dt, st = Math.max(-rate, Math.min(rate, diff));
     const av = d > hold && !u.stay && !(u.ign > 0) ? aiAvoid(u) : null;
@@ -3073,12 +3142,11 @@ function aiUnitTick(u, side, dt) {
     if (av) {                                                                // casa o arbre al davant: gira per esquivar-lo
       u.stk = (u.stk || 0) + dt; if (u.stk > A.evita.encallat) { u.ign = A.evita.ignora; u.stk = 0; }
       aiWheel(u, av.turn * Math.min(A.evita.girar, aiWheelRate(u)) * dt);
-      if (!av.stop && !u.closing) { const sp = aiSp(dt) * A.evita.vel; aiMove(u, Math.cos(u.h) * sp, Math.sin(u.h) * sp); aiDis(u, Math.min(0.6, (u.dis || 0) + sp * 0.025)); }
+      if (!av.stop) { const sp = aiSp(dt) * A.evita.vel; aiMove(u, Math.cos(u.h) * sp, Math.sin(u.h) * sp); aiDis(u, Math.min(0.6, (u.dis || 0) + sp * 0.025)); }
     } else {
       u.stk = Math.max(0, (u.stk || 0) - dt);
       if (Math.abs(st) > 1e-5) aiWheel(u, st);
-      // owner 2026-12-01: a regiment closes its files before it marches on (!u.closing)
-      if (d > hold && !u.stay && !u.closing && Math.abs(diff) < A.tolMarxa) { const sp = aiSp(dt); aiMove(u, Math.cos(u.h) * sp, Math.sin(u.h) * sp); aiDis(u, Math.min(0.6, (u.dis || 0) + sp * 0.025)); }
+      if (d > hold && !u.stay && Math.abs(diff) < A.tolMarxa) { const sp = aiSp(dt); aiMove(u, Math.cos(u.h) * sp, Math.sin(u.h) * sp); aiDis(u, Math.min(0.6, (u.dis || 0) + sp * 0.025)); }
     }
     if (best && d <= hold && Math.abs(diff) < (u.track ? 0.25 : 0.08) && !av) { u.ph = 'stop'; u.gap = GAP; }   // ja és al lloc: s'atura i espera abans de la següent ordre
     return;
@@ -3086,11 +3154,13 @@ function aiUnitTick(u, side, dt) {
   if (u.gap > 0) return;
   if (ph === 'stop') { if ((u.dis || 0) > 0.02) { u.ph = 'align'; u.alT = 0; u.alS = u.men.map(v => ({ x: v.x, y: v.y })); } else { u.ph = 'load'; u.gap = GAP; } return; }
   if (ph === 'align') {                                                      // alineament: cada home torna al seu lloc de la línia
+    if (u.closing) return;                                                   // the closing already walks them to their places (both together: twice the pace)
+    if (!aiRest(u, 'rWheel', dt)) return;
     u.alT += dt;                                                             // owner 2026-12-01: each man dresses to his place at the pas ordinaire (the web: all slide in 1.4 s)
     if (aiWalkMen(u, aiLayout(u), DRILL.speed('advance'), dt) || u.alT > 6) { u.dis = 0; u.disA = 0; u.ph = 'load'; u.gap = GAP; }
     return;
   }
-  if (ph === 'load') { if (trk && Math.abs(diff) > 0.03) { const r = Math.min(0.7, aiWheelRate(u)) * dt; aiWheel(u, Math.max(-r, Math.min(r, diff))); } if (u.reload > 0) return; u.ph = 'aim'; u.gap = GAP; u.aimT = 0; return; }   // carrega (el rellotge es veu damunt la unitat) i espera abans d'apuntar
+  if (ph === 'load') { if (trk && ready && Math.abs(diff) > 0.03) { const r = Math.min(0.7, aiWheelRate(u)) * dt; aiWheel(u, Math.max(-r, Math.min(r, diff))); } if (u.reload > 0) return; u.ph = 'aim'; u.gap = GAP; u.aimT = 0; return; }   // carrega (el rellotge es veu damunt la unitat) i espera abans d'apuntar
   let ok = false, soft = false;
   if (best && d <= A.abast && (u.supp || 0) <= T.supMax) {                   // té prou homes enemics dins la franja?
     const S = makeStrip(live, u.h, u.h, T.obertura), inside = best.men.filter(m => inStrip(S, m.x, m.y) >= 0 && !losBlocked(S.ox, S.oy, m.x, m.y)).length;
@@ -3098,7 +3168,7 @@ function aiUnitTick(u, side, dt) {
   }
   u.aimD = d;
   if (ph === 'aim') {
-    if (best && d <= A.abast && Math.abs(diff) > 0.03) { const r = Math.min(0.7, aiWheelRate(u)) * dt; aiWheel(u, Math.max(-r, Math.min(r, diff))); }   // corregeix la punteria cap a l'objectiu (drill.js: on the wing)
+    if (best && ready && d <= A.abast && Math.abs(diff) > 0.03) { const r = Math.min(0.7, aiWheelRate(u)) * dt; aiWheel(u, Math.max(-r, Math.min(r, diff))); }   // corregeix la punteria cap a l'objectiu (drill.js: on the wing)
     if (soft) { u.aimT = (u.aimT || 0) + dt; const apT = A.apunta * (u.track ? 0.5 : 1); if (u.aimT >= apT && (ok || u.aimT >= apT + 1)) { u.ph = 'fire'; u.gap = GAP; } } else u.aimT = Math.max(0, (u.aimT || 0) - dt * 0.5);
     // owner, 2 December 2026: a regiment never stands idle in front of the enemy. Unable to fire for 6 s while not pinned
     // by fire (the target out of its strip or masked), it closes in by 10 m; pinned (u.idleAim long), a level may send it back.
@@ -3208,7 +3278,7 @@ function drawCaptain() {                        // el capità Le Jay: una bola d
 function updateMusket(dt) {
   if (SWAPPED) { updateGlide(dt); if (co.arm === 'charge') { let done = 0; for (const m of co.members) { if (m.ld < 1) { m.ld = Math.min(1, m.ld + dt / m.ldDur); if (m.ld >= 1) m.okT = 1.4; } else { done++; if (m.okT > 0) m.okT -= dt; } } if (done === co.members.length) { co.arm = 'portez'; co.loaded = true; say('Portez vos armes!'); } } else for (const m of co.members) if (m.okT > 0) m.okT -= dt; return; }
   if (level && level.tick) level.tick(dt);
-  COMBAT.tick(dt); updateBayonet(); updateEnemies(dt); updateGlide(dt); updateSkirm(dt); updateReload(dt); updateGuns(dt); for (const c of CORPSES) c.t += dt;
+  COMBAT.tick(dt); updateBayonet(); updateEnemies(dt); updateGlide(dt); updateSkirm(dt); updateReload(dt); updateGuns(dt); for (const c of CORPSES) c.t = c.up ? Math.max(0, Math.min(c.t, c.dur || 2.2) - dt * 0.9) : c.t + dt;
   for (const e of ENEMY) for (const v of e.men) if (v.fl && !v.gone) { v.fl.t += dt; if (v.fl.t > 0) { v.x += v.fl.vx * dt; v.y += v.fl.vy * dt; } if (v.fl.t > 4) v.gone = true; }
   if (co.arm === 'charge' && !co.ldSnd) { co.ldSnd = true; SFX.loadStart(() => co.arm === 'charge' ? 0.4 + 0.6 * co.members.filter(m => m.ld < 1).length / co.members.length : 0); }
   else if (co.arm !== 'charge' && co.ldSnd) { co.ldSnd = false; SFX.loadStop(); }
@@ -3243,7 +3313,7 @@ function drawMusket(m, px, py, a, rS) {        // l'arma, vista des de dalt
   const wood = '#5a3a1e', steel = '#c9ccd1', w = Math.max(1.2, 0.07 * M);
   L(px, py, px + c * 0.32 * M, py + s * 0.32 * M, T.tick, Math.max(1, 0.05 * M));     // cap on miren (curta)
   const sx = px + lx * rS * 0.9, sy = py + ly * rS * 0.9, rx = px - lx * rS * 0.9, ry = py - ly * rS * 0.9;
-  const arm = co.sk ? (m.rl ? 'charge' : 'apprete') : co.reloading && m.rl ? 'charge' : co.arm;
+  const arm = co.sk ? skArm(m) : co.reloading && m.rl ? 'charge' : co.arm;
   switch (arm) {
     case 'portez': L(sx, sy, sx - c * 0.45 * M, sy - s * 0.45 * M, wood, w); break;                    // espatlla esquerra, cap enrere
     case 'repose': ctx.fillStyle = wood; ctx.beginPath(); ctx.arc(rx + c * 0.12 * M, ry + s * 0.12 * M, Math.max(1.4, 0.07 * M), 0, Math.PI * 2); ctx.fill(); break;   // a terra, al peu dret
@@ -3506,6 +3576,10 @@ function breakSquare() {
 // sideways or back, as the manual's alignments. `gap`: two men never come closer than this.
 const WALK = { side: 0.7, gap: 0.27, ahead: e => { const c = Math.cos(e); return c <= 0.6 ? 0 : Math.pow((c - 0.6) / 0.4, 2); } };   // ahead: no step until within 53° of the way
 function walkTo(m, tx, ty, budget, rate, dt, finalH) {            // one frame of a man walking to (tx, ty); true when there and facing finalH
+  const x0 = m.x, y0 = m.y, there = walkToFree(m, tx, ty, budget, rate, dt, finalH);
+  return obSlide(m, x0, y0, dt) ? there : m.obT > 2.5;                       // held by a wall for good: he stays where he is and the manoeuvre goes on
+}
+function walkToFree(m, tx, ty, budget, rate, dt, finalH) {
   const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy);
   const face = h => { const e = wrapA(h - m.h); m.h += Math.sign(e) * Math.min(Math.abs(e), rate * dt); };
   if (d <= budget) { m.x = tx; m.y = ty; if (finalH !== undefined) face(finalH); return finalH === undefined || Math.abs(wrapA(finalH - m.h)) < 1e-3; }
@@ -3521,7 +3595,8 @@ function walkRound(m, tx, ty, budget, rate, dt, finalH, others) {
   for (const o of [0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5]) { const k = a0 + o * sd; if (DRILL.clearWay(m, k, others, Math.min(0.7, d), 0.25)) { a = k; if (o) m.dev = Math.sign(o * sd); break; } }
   if (a === null) { if (finalH !== undefined) { const e = wrapA(finalH - m.h); m.h += Math.sign(e) * Math.min(Math.abs(e), rate * dt); } return false; }   // waits facing the front
   const e = wrapA(a - m.h); m.h += Math.sign(e) * Math.min(Math.abs(e), rate * dt);
-  const s = Math.min(d, budget * WALK.ahead(wrapA(a - m.h))); m.x += Math.cos(a) * s; m.y += Math.sin(a) * s;
+  const s = Math.min(d, budget * WALK.ahead(wrapA(a - m.h))), x0 = m.x, y0 = m.y; m.x += Math.cos(a) * s; m.y += Math.sin(a) * s;
+  obSlide(m, x0, y0, dt);
   return false;
 }
 function keepApart(men, gap, maxStep) {                                     // the men never stand inside each other: a pair too close steps apart, gently (at most 1.2 cm a frame each)
@@ -3629,10 +3704,9 @@ function parLeFlanc(dir) {
 
 // CD-03 À droite (gauche) – alignement!  (animat en temps real)
 // 1) el guia (home d'ala del costat indicat) fa mig pas endavant;
-// 2) apareix un selector d'angles en ventall des del guia, en l'eix de la línia: l'angle és el gir de la LÍNIA (0° = com està; ±2°, ±5°, ±10° per als retocs); la tropa mirarà perpendicular a la línia nova;
+// 2) apareix el quadrant al davant de la línia (drawAlignPick): la fletxa marca cap a on mirarà la línia (0° = com està), i si no es toca, la línia s'alinea tal com està;
 // 3) un a un, des del guia cap a l'altre extrem, els homes del primer rengle es posen sobre la línia nova, amb el cap girat cap al guia;
 // 4) el segon rengle es posa exactament al darrere del primer; en acabar, «Fixe!» automàtic: tothom torna el cap al front.
-const ALIGN_ANGLES = [-90, -60, -40, -20, -10, -5, -2, 0, 2, 5, 10, 20, 40, 60, 90];   // gir de la LÍNIA respecte a com està (0° = la deixa igual); els petits serveixen per als retocs
 function alignement(dir) {
   if (co.state !== 'parat' || !co.atencio || busy() || formationName() !== 'línia' || co.hdT !== 0) return;
   say(dir > 0 ? 'À droite, alignement!' : 'À gauche, alignement!');
@@ -3648,10 +3722,10 @@ function alignement(dir) {
   const guide = front[0], G = P(D(guide) + STEP / 2, L(guide));
   co.hdT = dir * 0.26;
   for (const m of co.members) m.ht = (front.includes(m) && m !== guide) ? dir * 0.26 : 0;
-  const pick = { dir, guide, h, ang: null, x: G.x, y: G.y };
+  const pick = { dir, guide, h, ang: null, cur: 0, n: front.length, x: G.x, y: G.y, grab: null, touched: false, left: 1 };
   const axes = () => { const h2 = h + pick.ang * Math.PI / 180; return { h2, f: [Math.cos(h2), Math.sin(h2)], r: [-Math.sin(h2), Math.cos(h2)] }; };
   const at = (A, j, back) => ({ x: G.x - dir * j * FRONT * A.r[0] - back * A.f[0], y: G.y - dir * j * FRONT * A.r[1] - back * A.f[1] });
-  const ph1 = { list: [{ m: guide, tasks: [{ path: [G], i: 0, keep: true }, { wait: () => { if (!co.alignPick && pick.ang === null) { co.alignPick = pick; lastKey = ''; showMsg('Tria l\'angle de la línia nova', 3000); } return pick.ang !== null; } }] }] };
+  const ph1 = { list: [{ m: guide, tasks: [{ path: [G], i: 0, keep: true }, { wait: () => { if (!co.alignPick && pick.ang === null) { co.alignPick = pick; lastKey = ''; alignPickOpen(pick); } if (pick.ang === null) alignPickTick(pick); return pick.ang !== null; } }] }] };
   const ph2 = { build: () => { const A = axes(); co.alignPick = null; return { list: [{ m: guide, tasks: [{ rot: A.h2 }] }].concat(front.slice(1).map((m, j) => ({ m, tasks: [
     { wait: () => co.auto.t >= 0.35 * j },
     { path: [at(A, j + 1, 0)], i: 0, keep: true }, { rot: A.h2 }] }))) }; } };
@@ -3660,35 +3734,111 @@ function alignement(dir) {
   startAuto([ph1, ph2, ph3], true, ORD_SPEED);
   co.auto.onEnd = () => { say('Fixe!'); co.hdT = 0; for (const m of co.members) m.ht = 0; lastKey = ''; };
 }
-function alignPickAt(sx, sy) {                   // clic sobre el selector d'angles: retorna l'angle triat o null
-  const p = co && co.alignPick; if (!p) return null;
-  for (const o of alignPickButtons(p)) if (Math.hypot(sx - o.x, sy - o.y) <= o.r + 4) return o.ang;
-  return null;
+// The dial of the alignement (owner, 23 December 2026: «una versió tope de guapa i intuïtiva»). It lies on the ground in
+// front of the line, in perspective, and turns with it: an arrow from the middle of the line to an arc shows where the men
+// will look, and the outlines of the men, where they will stand (the line turns on its guide). Left alone it is a faint
+// arrow whose ring runs out, and the line is dressed as it stands; the arrow is dragged (or A / D, one degree at a time;
+// Enter confirms, Esc is 0°). It catches at 0° and at the angle that faces the nearest enemy. In lesson 1 it is red and waits.
+const ALIGN_WAIT = 4.5, ALIGN_MAX = 90;
+function alignR() { return Math.max(5.2, 118 / M); }
+function alignTeach() { return !!(tutOn() && (level.tutorial.steps[TUT.step] || {}).alignTeach); }
+function alignPickOpen(p) {
+  const n = co.members.length; p.cx = co.members.reduce((a, m) => a + m.x, 0) / n; p.cy = co.members.reduce((a, m) => a + m.y, 0) / n;
+  p.t0 = co.auto.t; p.last = co.auto.t; p.shown = performance.now(); p.k = 0; p.keys = {}; p.foe = null; let bd = 140;
+  for (const u of ENEMY) { if (u.gone || u.dead || u.cx == null) continue; const d = Math.hypot(u.cx - p.cx, u.cy - p.cy), a = wrapA(Math.atan2(u.cy - p.cy, u.cx - p.cx) - p.h) * 180 / Math.PI; if (d < bd && Math.abs(a) <= ALIGN_MAX) { bd = d; p.foe = Math.round(a); } }
+  try { p.uses = +localStorage.getItem('9e_align_uses') || 0; } catch (e) { p.uses = 0; }
+  if (alignTeach()) reac('assenyala', 'La <b>fletxa vermella</b> marca cap a on mirarà la línia. <b>Arrossega-la</b>, o prem <b>A</b> i <b>D</b>, i deixa-la anar quan t\'agradi.', -1, true);
 }
-function alignPickButtons(p) {                  // botons en ventall al voltant de la línia actual, començant al seu extrem: l'angle és el gir de la línia
-  const c = toScreen(p.x * M, p.y * M), R = Math.max(110, (FILES * FRONT + 1.5) * M), n = ALIGN_ANGLES.length, mid = (n - 1) / 2, base = p.h - p.dir * Math.PI / 2 + rot;
-  return ALIGN_ANGLES.map((ang, i) => { const a = base + (i - mid) * 0.235; return { ang, x: c.x + Math.cos(a) * R, y: c.y + Math.sin(a) * R, r: 9, cx: c.x, cy: c.y, near: Math.abs(ang) <= 10 }; });
+function alignPickTick(p) {                      // simulation time, so that the pause holds it
+  const t = co.auto.t, dt = Math.max(0, Math.min(0.1, t - p.last)); p.last = t;
+  const d = (p.keys.d ? 1 : 0) - (p.keys.a ? 1 : 0);
+  if (d) { p.held = (p.held || 0) + dt; if (p.held > 0.3) { p.f = (p.f || 0) + d * dt * Math.min(50, 14 + 30 * (p.held - 0.3)); const n = Math.trunc(p.f); if (n) { p.f -= n; alignPickTurn(p, p.cur + n, false); } } p.t0 = t; } else { p.held = 0; p.f = 0; }
+  if (p.grab) { p.t0 = t; return; }
+  const wait = p.touched ? 1.3 : alignTeach() ? Infinity : ALIGN_WAIT; p.left = wait === Infinity ? 1 : 1 - (t - p.t0) / wait;
+  if (p.left <= 0) alignPickSet(p.cur);
 }
+function alignPickTurn(p, a, snap) {
+  a = Math.max(-ALIGN_MAX, Math.min(ALIGN_MAX, Math.round(a)));
+  if (snap) { if (Math.abs(a) <= 2) a = 0; else if (p.foe !== null && Math.abs(a - p.foe) <= 3) a = p.foe; }
+  if (a !== p.cur) { if ((a === 0 || a === p.foe) && snap) SFX.click(); p.cur = a; }
+  p.touched = true; p.t0 = co.auto.t;
+}
+function alignPt(p, a, r) { const h = p.h + a * Math.PI / 180; return toScreen((p.cx + Math.cos(h) * r) * M, (p.cy + Math.sin(h) * r) * M); }
+function alignAngleAt(p, sx, sy) { const w = toWorldPx(sx, sy), dx = w.x / M - p.cx, dy = w.y / M - p.cy; return { a: wrapA(Math.atan2(dy, dx) - p.h) * 180 / Math.PI, d: Math.hypot(dx, dy) }; }
+function alignPickAt(sx, sy, touch) {            // over the arrow's handle, or over the arc once the dial is open
+  const p = co && co.alignPick; if (!p || !co.auto) return false;
+  const R = alignR(), h = alignPt(p, p.cur, R); if (Math.hypot(sx - h.x, sy - h.y) <= (touch ? 38 : 26)) return 'grab';
+  const q = alignAngleAt(p, sx, sy); return Math.abs(q.a) <= ALIGN_MAX + 3 && q.d > R * 0.82 && q.d < R * 1.18 ? 'arc' : false;
+}
+function alignPickDown(e) {
+  const p = co && co.alignPick; if (!p) return false;
+  const rc = canvas.getBoundingClientRect(), x = e.clientX - rc.left, y = e.clientY - rc.top, on = alignPickAt(x, y, e.pointerType === 'touch'); if (!on) return false;
+  p.grab = e.pointerId; p.gx = x; p.gy = y; p.moved = false; p.off = 0;
+  if (on === 'arc') { alignPickTurn(p, alignAngleAt(p, x, y).a, true); p.moved = true; } else p.off = p.cur - alignAngleAt(p, x, y).a;
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* a pointer already gone */ }
+  canvas.style.cursor = 'grabbing'; return true;
+}
+function alignPickMove(e) {
+  const p = co && co.alignPick; if (!p) { if (canvas._al) { canvas._al = false; canvas.style.cursor = ''; } return false; }
+  const rc = canvas.getBoundingClientRect(), x = e.clientX - rc.left, y = e.clientY - rc.top;
+  if (p.grab === e.pointerId) { if (p.moved || Math.hypot(x - p.gx, y - p.gy) > 3) { p.moved = true; const q = alignAngleAt(p, x, y); if (q.d > 0.6 && Math.abs(q.a) < 150) alignPickTurn(p, q.a + p.off, true); } return true; }
+  if (!pointers.size) { p.hov = !!alignPickAt(x, y); canvas._al = true; canvas.style.cursor = p.hov ? 'grab' : ''; }
+  return false;
+}
+function alignPickUp(e) {                        // a plain click on the arrow accepts it as it is
+  const p = co && co.alignPick; if (!p || p.grab !== e.pointerId) return false;
+  p.grab = null; canvas.style.cursor = ''; p.t0 = co.auto ? co.auto.t : 0; if (!p.moved && e.type !== 'pointercancel' && !(alignTeach() && !p.touched)) alignPickSet(p.cur); return true;
+}
+addEventListener('keydown', e => {
+  const p = co && co.alignPick; if (!p || !co.auto || paused || screen !== 'game' || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return;
+  const k = e.key.toLowerCase();
+  if (k === 'a' || k === 'd') { if (!e.repeat) { p.keys[k] = true; alignPickTurn(p, p.cur + (k === 'd' ? 1 : -1), false); } }
+  else if (k === 'enter' || k === ' ') alignPickSet(p.cur);
+  else if (k === 'escape') alignPickSet(0);
+  else return;
+  e.preventDefault(); e.stopImmediatePropagation();
+}, true);
+addEventListener('keyup', e => { const p = co && co.alignPick; if (p) p.keys[e.key.toLowerCase()] = false; }, true);
 function drawAlignPick() {
-  const p = co && co.alignPick; if (!p) return;
-  const bs = alignPickButtons(p), c = toScreen(p.x * M, p.y * M);
-  ctx.save(); ctx.font = '700 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  if (p.hov !== undefined && p.hov !== null) {                                     // previsualització: la línia que sortiria
-    const a = p.h - p.dir * Math.PI / 2 + rot + p.hov * Math.PI / 180, L = (FILES - 1) * FRONT * M;
-    ctx.strokeStyle = 'rgba(179,38,30,.85)'; ctx.lineWidth = 3; ctx.setLineDash([]);
-    ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(c.x + Math.cos(a) * L, c.y + Math.sin(a) * L); ctx.stroke();
+  const p = co && co.alignPick; if (!p) return; if (!co.auto) { co.alignPick = null; return; }
+  const now = performance.now(), teach = alignTeach(), act = teach || p.grab != null || p.touched || p.hov, R = alignR(), D = Math.PI / 180;
+  p.k += ((act ? 1 : 0) - p.k) * 0.16; const k = p.k, fade = Math.min(1, (now - p.shown) / 450), pulse = teach && !p.touched ? 0.5 + 0.5 * Math.sin(now / 260) : 0;
+  const col = teach ? '226,62,48' : '240,205,120', C = a => 'rgba(' + col + ',' + (a * fade).toFixed(3) + ')', INK = a => 'rgba(18,20,16,' + (a * fade).toFixed(3) + ')';
+  const o = toScreen(p.cx * M, p.cy * M), tip = alignPt(p, p.cur, R), arc = (a0, a1, r) => { const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / 3)); for (let i = 0; i <= n; i++) { const q = alignPt(p, a0 + (a1 - a0) * i / n, r); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); } };
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]);
+  if (k > 0.02) {                                // the open dial: a soft floor, the arc and its degrees
+    ctx.beginPath(); ctx.moveTo(o.x, o.y); arc(-ALIGN_MAX, ALIGN_MAX, R); ctx.closePath(); ctx.fillStyle = INK(0.16 * k); ctx.fill();
+    if (p.cur) { ctx.beginPath(); ctx.moveTo(o.x, o.y); arc(0, p.cur, R); ctx.closePath(); ctx.fillStyle = C(0.26 * k); ctx.fill(); }
+    ctx.beginPath(); arc(-ALIGN_MAX, ALIGN_MAX, R); ctx.strokeStyle = INK(0.45 * k); ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,' + 0.85 * k * fade + ')'; ctx.lineWidth = 2; ctx.stroke();
+    for (let a = -ALIGN_MAX; a <= ALIGN_MAX; a += 5) { const big = a % 30 === 0, mid = a % 10 === 0, u = alignPt(p, a, R), v = alignPt(p, a, R * (big ? 0.9 : mid ? 0.94 : 0.97)); ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(v.x, v.y); ctx.strokeStyle = 'rgba(255,255,255,' + (big ? 0.9 : 0.5) * k * fade + ')'; ctx.lineWidth = big ? 2.2 : 1.2; ctx.stroke(); }
+    { const a = alignPt(p, 0, R * 0.2), b = alignPt(p, 0, R * 0.98); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.setLineDash([4, 6]); ctx.strokeStyle = 'rgba(255,255,255,' + 0.55 * k * fade + ')'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]); }
+    if (p.foe !== null) { const q = alignPt(p, p.foe, R * 1.1); ctx.beginPath(); ctx.arc(q.x, q.y, 6, 0, 7); ctx.fillStyle = 'rgba(201,71,58,' + k * fade + ')'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke(); }
+    // the new line: where each man will stand, turning on the guide
+    const h2 = p.h + p.cur * D, r = [-Math.sin(h2), Math.cos(h2)], f = [Math.cos(h2), Math.sin(h2)], w = Math.max(3, 0.2 * M);
+    for (let j = 0; j < p.n; j++) for (const b of [0, RANK_GAP]) { const q = toScreen((p.x - p.dir * j * FRONT * r[0] - b * f[0]) * M, (p.y - p.dir * j * FRONT * r[1] - b * f[1]) * M); ctx.beginPath(); ctx.ellipse(q.x, q.y, w, w * 0.62, 0, 0, 7); ctx.fillStyle = C((b ? 0.35 : 0.6) * k); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,' + 0.7 * k * fade + ')'; ctx.lineWidth = 1; ctx.stroke(); }
   }
-  for (const o of bs) {
-    ctx.strokeStyle = o.ang === 0 ? 'rgba(179,38,30,.55)' : 'rgba(31,58,120,.4)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]);
-    ctx.beginPath(); ctx.moveTo(o.cx, o.cy); ctx.lineTo(o.x, o.y); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = o.ang === 0 ? '#b3261e' : o.near ? '#2f6b3a' : '#1f3a78'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  // the arrow: always there, faint until it is wanted
+  const from = alignPt(p, p.cur, R * 0.16), al = 0.55 + 0.45 * k;
+  ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(tip.x, tip.y); ctx.strokeStyle = INK(0.45 * al); ctx.lineWidth = 6 + 2 * k; ctx.stroke(); ctx.strokeStyle = C(al); ctx.lineWidth = 3 + 1.5 * k; ctx.stroke();
+  const hr = 9 + 5 * k + 2 * pulse, tv = alignPt(p, p.cur, R * 1.08), ta = Math.atan2(tv.y - tip.y, tv.x - tip.x);
+  if (pulse || p.hov) { ctx.beginPath(); ctx.arc(tip.x, tip.y, hr + 9 + 5 * pulse, 0, 7); ctx.fillStyle = C(0.22 + 0.2 * pulse); ctx.fill(); }
+  ctx.beginPath(); ctx.arc(tip.x, tip.y, hr, 0, 7); ctx.fillStyle = C(0.75 + 0.25 * k); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,' + 0.9 * fade + ')'; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.save(); ctx.translate(tip.x, tip.y); ctx.rotate(ta); ctx.beginPath(); ctx.moveTo(hr * 0.55, 0); ctx.lineTo(-hr * 0.32, -hr * 0.5); ctx.lineTo(-hr * 0.08, 0); ctx.lineTo(-hr * 0.32, hr * 0.5); ctx.closePath(); ctx.fillStyle = teach ? '#fff' : INK(0.95); ctx.fill(); ctx.restore();
+  if (p.grab == null && p.left < 1) { ctx.beginPath(); ctx.arc(tip.x, tip.y, hr + 4.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, p.left)); ctx.strokeStyle = 'rgba(255,255,255,' + 0.95 * fade + ')'; ctx.lineWidth = 2.5; ctx.stroke(); }
+  if (k > 0.05 || p.uses < 3) {                  // the angle, and how to use it the first times
+    const T = i18nTr, main = p.cur === 0 ? T('Recte') : p.cur === p.foe ? T('Cap a l\'enemic') + ' · ' + Math.abs(p.cur) + '°' : Math.abs(p.cur) + '° ' + (p.cur > 0 ? T('a la dreta') : T('a l\'esquerra')), hint = teach || p.uses < 3 ? T('Arrossega la fletxa · A i D · Retorn') : '';
+    ctx.font = '700 15px "Barlow Semi Condensed", "Barlow", sans-serif'; const w1 = ctx.measureText(main).width; ctx.font = '600 12px "Barlow Semi Condensed", "Barlow", sans-serif'; const w2 = hint ? ctx.measureText(hint).width : 0;
+    const w = Math.max(w1, w2) + 26, hh = hint ? 44 : 28, low = tip.y >= o.y - 4; let x = Math.max(10, Math.min(canvas.width - w - 10, tip.x - w / 2)), y = low ? tip.y + 26 : tip.y - hh - 26; if (y < 70) y = Math.max(tip.y, o.y) + 30; if (y + hh > canvas.height - 10) y = tip.y - hh - 26;   // beyond the arrow, off the men
+    const a = fade * Math.max(k, p.uses < 3 ? 0.85 : 0); ctx.globalAlpha = a; ctx.beginPath(); ctx.roundRect(x, y, w, hh, 11); ctx.fillStyle = 'rgba(30,35,29,.86)'; ctx.fill(); ctx.strokeStyle = teach ? 'rgba(226,62,48,.95)' : 'rgba(255,255,255,.22)'; ctx.lineWidth = teach ? 1.8 : 1; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 15px "Barlow Semi Condensed", "Barlow", sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(main, x + w / 2, y + 15); if (hint) { ctx.font = '600 12px "Barlow Semi Condensed", "Barlow", sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.72)'; ctx.fillText(hint, x + w / 2, y + 32); }
   }
   ctx.restore();
 }
 function alignPickSet(ang) {
-  const p = co.alignPick; if (!p) return;
-  p.ang = ang; lastKey = '';
+  const p = co.alignPick; if (!p || p.ang !== null) return;
+  p.ang = ang; p.grab = null; lastKey = ''; canvas.style.cursor = '';
+  if (p.touched) try { localStorage.setItem('9e_align_uses', String((p.uses || 0) + 1)); } catch (e) { /* private window */ }
+  if (alignTeach()) document.getElementById('reac').classList.remove('show');
 }
 
 // CD-05 Sur la droite (gauche) par file en bataille – marche!: de columna en marxa a línia
@@ -3881,7 +4031,12 @@ function parPelotonEnLigne() {
 }
 function convHalte() {
   if (co.state !== 'conv') return;
+  const lg = co.conv && co.conv.kind === 'ligne' ? co.conv : null;
+  if (lg && lg.tH !== undefined) return;                  // already closing up
   say('Peloton, halte!'); SFX.stomp();
+  // owner 2026-12-23: the man at the head halts, and the files still behind walk on by themselves to their places beside him:
+  // the line is always formed (it used to be left broken where every man stood)
+  if (lg && lg.items.some(it => !it.locked)) { lg.tH = lg.t; lastKey = ''; return; }
   co.conv = null; co.state = 'parat'; co.pace = 'ordinari'; co.mode = 'direct'; co.stepT = 0; lastKey = '';
 }
 function convEnAvant() {          // WH-02: «En avant – marche!» acaba la conversió i continua endavant
@@ -3902,19 +4057,21 @@ function updateConv(dt) {
   if (stepped) { c.stepT -= per; co.stepIdx++; SFX.step(co.members.length, co.stepIdx % 2 === 0); }
   if (c.kind === 'ligne') {
     c.t += dt;
-    const g = c.g, ax = c.A0.x + g.fx * c.v * c.t, ay = c.A0.y + g.fy * c.v * c.t, cap = c.v + 0.9;
+    const halted = c.tH !== undefined, tA = halted ? c.tH : c.t;
+    const g = c.g, ax = c.A0.x + g.fx * c.v * tA, ay = c.A0.y + g.fy * c.v * tA, cap = c.v + (halted ? 0 : 0.9);
     let all = true;
     for (const it of c.items) {
       const m = it.m, tx = ax + g.fx * it.du + g.rx * it.dv, ty = ay + g.fy * it.du + g.rx * 0 + g.ry * it.dv;
       if (it.locked) { m.x = tx; m.y = ty; continue; }
       all = false;
-      if (c.t < it.k * LIGNE_DELAY) { m.x += g.fx * c.v * dt; m.y += g.fy * c.v * dt; continue; }
+      if (!halted && c.t < it.k * LIGNE_DELAY) { m.x += g.fx * c.v * dt; m.y += g.fy * c.v * dt; continue; }
       if (walkTo(m, tx, ty, cap * dt, TURN_TURN, dt, c.h0)) { m.h = c.h0; it.locked = true; }   // owner 2026-12-01: facing the way, then the front
     }
     keepApart(co.members);
     if (all) {
       for (const it of c.items) { it.m.dx = 0; it.m.dy = 0; it.m.rank = it.rank; it.m.file = it.fileNo; }
-      endConv(); co.pace = co.pace;
+      endConv();
+      if (halted) { co.state = 'parat'; co.pace = 'ordinari'; for (const it of c.items) it.m.h = c.h0; }
     }
   } else if (c.kind === 'cm') {
     updateCm(c, dt); if (!co.conv) return;
@@ -3995,7 +4152,38 @@ const FG = (() => {
   const colPairs = (x, y0, n, hm, dy) => { let o = ''; for (let i = 0; i < n; i++) o += pair(x, y0 + i * dy, hm); return o; };
   const rowPairs = (y, x0, n, hm, dx) => { let o = ''; for (let i = 0; i < n; i++) o += pair(x0 + i * dx, y, hm); return o; };
   const key = (k, cap) => `<figure class="big"><span class="kbd">${k}</span><figcaption>${cap}</figcaption></figure>`;
-  return [null, 
+  // Owner, 23 December 2026: the bars and the front explained with drawings that move. The first rank in gold and the second
+  // in grey, the colours of the indicator «Front» (combat.js); foe: the enemy, in white coats.
+  const AU = '#e3c172', GR = '#8f98a8', gx = f => (f - 2) * 9;
+  const man = (x, y, c) => `<circle cx="${x}" cy="${y}" r="3.1" fill="${c}" stroke="rgba(10,14,26,.55)" stroke-width=".6"/>`;
+  const two = (cx, cy, up, a = AU, b = GR) => [0, 1, 2, 3, 4].map(f => man(cx + gx(f), cy - (up ? 4 : -4), a) + man(cx + gx(f), cy + (up ? 4 : -4), b)).join('');
+  const chev = (x, y, a, c, anim = '') => `<path d="M0 -5 L4.6 2 L0 0 L-4.6 2Z" transform="translate(${x} ${y}) rotate(${a})" fill="${c}">${anim}</path>`;
+  const foe = (x, y, side) => [0, 1, 2, 3].map(i => side ? man(x, y + (i - 1.5) * 8, '#f4f1e6') : man(x + (i - 1.5) * 8, y, '#f4f1e6')).join('');
+  const pulse = '<animate attributeName="opacity" values="1;.25;1" dur="1.4s" repeatCount="indefinite"/>';
+  const anim = (svg, cap, col) => `<figure${col ? ' style="border-bottom:3px solid ' + col + '"' : ''}><svg viewBox="0 0 120 78" width="100%" role="img" aria-label="${cap}">${svg}</svg><figcaption>${cap}</figcaption></figure>`;
+  const OKc = '#4fa673', WNc = '#d9a92f', BDc = '#d8584a';
+  const ordFig = (j, pc, c, cap) => anim([0, 1, 2, 3, 4].map(f => { const q = [[.4, -.9], [-.7, .8], [.2, -.3], [.9, 1], [-.5, -.8]][f]; return man(60 + gx(f) * 1.3 + q[0] * j, 26 + q[1] * j, AU) + man(60 + gx(f) * 1.3 - q[1] * j, 36 + q[0] * j, GR); }).join('') +
+    `<rect x="22" y="58" width="76" height="7" rx="3.5" fill="rgba(140,150,170,.35)"/><rect x="22" y="58" width="${(76 * pc).toFixed(0)}" height="7" rx="3.5" fill="${c}"/>`, cap, c);
+  // the demi-tour: every man turns where he stands, the ranks change places; the countermarch: the files walk round the wing
+  const T = '4.2s';
+  const demiFig = cap => anim(foe(60, 10) + `<g opacity="1"><animate attributeName="opacity" values="1;1;.15;.15;1" keyTimes="0;.35;.5;.95;1" dur="${T}" repeatCount="indefinite"/></g>` + two(60, 40, true) +
+    `<g><animateTransform attributeName="transform" type="rotate" values="0 60 40;0 60 40;180 60 40;180 60 40" keyTimes="0;.3;.5;1" dur="${T}" repeatCount="indefinite"/><path d="M60 21 L65 29 L60 27 L55 29Z" fill="${R}"/></g>`, cap, BDc);
+  const cmFig = cap => { const P = f => { const x = 60 + gx(f), L = 60 + gx(4 - f); return `M${x} 52 H102 V30 H${L}`; };
+    return anim(foe(60, 72) + [0, 1, 2, 3, 4].map(f => [[AU, 0], [GR, 7]].map(([c, d]) => `<circle r="3.1" fill="${c}" stroke="rgba(10,14,26,.55)" stroke-width=".6"><animateMotion dur="5s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;.14;.72;1" path="${d ? P(f).replace(' 52', ' 59').replace('H102', 'H109').replace('V30', 'V23') : P(f)}"/></circle>`).join('')).join('') +
+      `<path d="M60 34 L65 26 L60 28 L55 26Z" transform="translate(0 14)" fill="${OKc}"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;.72;.76;.97;1" dur="5s" repeatCount="indefinite"/></path>` +
+      `<path d="M60 38 L65 46 L60 44 L55 46Z" fill="${R}"><animate attributeName="opacity" values="1;1;0;0;1" keyTimes="0;.12;.16;.97;1" dur="5s" repeatCount="indefinite"/></path>`, cap, OKc); };
+  const NEW = {
+    order: () => ordFig(0, .95, OKc, 'Verda: ben alineats') + ordFig(2.6, .55, WNc, 'Groga: es comença a desfer') + ordFig(6.5, .18, BDc, 'Vermella: un desastre'),
+    energy: () => ico('pace3', 'Com més de pressa, més cansa') + ico('halt', 'Aturats: fins al 80 %') + ico('rest', 'Repos: fins al 100 %'),
+    front1: () => anim(foe(60, 10) + chev(60, 24, 0, AU, pulse) + [0, 1, 2, 3, 4].map(f => man(60 + gx(f) * 1.5, 40, AU) + man(60 + gx(f) * 1.5, 52, GR)).join('') + `<rect x="27" y="34" width="66" height="12" rx="6" fill="none" stroke="${AU}" stroke-width="1.6">${pulse}</rect>`, 'En daurat, el primer rengle: de cara a l\'enemic'),
+    front2: () => anim(foe(60, 12) + chev(60, 27, 0, OKc) + two(60, 46, true), 'Verd: el front al davant', OKc) + anim(foe(105, 44, true) + chev(60, 27, 0, WNc) + two(60, 46, true), 'Groc: l\'enemic, de costat', WNc) + anim(foe(60, 12) + chev(60, 27, 0, BDc) + two(60, 46, false), 'Vermell: el front, al revés', BDc),
+    demi: () => demiFig('Demi-tour: tothom es gira al lloc i els daurats queden darrere'),
+    inv: () => anim(foe(60, 10) + two(60, 52, false) + [0, 2, 4].map(f => `<line x1="${60 + gx(f)}" y1="42" x2="${60 + gx(f)}" y2="18" stroke="${AU}" stroke-width="1.6" stroke-dasharray="3 3"/>`).join('') + [1, 3].map(f => `<path d="M${60 + gx(f) - 3} 27l6 6m0-6l-6 6" stroke="${BDc}" stroke-width="1.8"/>`).join(''), 'La meitat dels trets', BDc) +
+      anim('<circle cx="60" cy="38" r="21" fill="none" stroke="' + GR + '" stroke-width="3"/><path d="M60 38V23M60 38l10 7" stroke="' + AU + '" stroke-width="3" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" values="0 60 38;360 60 38" dur="6s" repeatCount="indefinite"/></path>', 'Més lents a carregar', BDc) +
+      anim('<path d="M28 60L82 18" stroke="' + AU + '" stroke-width="4" stroke-linecap="round"/><path d="M82 18l13-10" stroke="#dfe5ef" stroke-width="2.4" stroke-linecap="round"/><path d="M42 20l38 38m0-38l-38 38" stroke="' + BDc + '" stroke-width="3.4" stroke-linecap="round"/>', 'Sense baioneta', BDc),
+    counter: () => demiFig('Demi-tour: els caporals, al darrere') + cmFig('Contremarche: el primer rengle, al davant')
+  };
+  return Object.assign([null, 
     null,
     null,
     () => ico('rest', 'En repòs') + ico('attention', 'Garde à vous: en atenció'),
@@ -4011,7 +4199,7 @@ const FG = (() => {
     () => fig(unit(60, 36, Math.PI / 2, Math.PI / 2, 5, { jit: (r, f) => [[1.6, -2.2, 1.0, -1.4, 2.0][f] + (r ? .8 : 0), [2.4, -1.8, 1.2, -2.6, .6][f] + (r ? -1.4 : 1.2)] }), 'Desalineats') +
           fig(unit(60, 36, Math.PI / 2, Math.PI / 2, 5, { head: (r, f) => (!r && f > 0) ? Math.PI / 2 + 0.7 : Math.PI / 2 }) + arrow(78, 18, 78, 30, R), 'À droite – alignement') +
           fig(unit(60, 36, Math.PI / 2, Math.PI / 2), 'Fixe!')
-  ];
+  ], { NEW });
 })();
 const POSES = ['saluda', 'assenyala', 'serios', 'assenyala', 'serios', 'crida', 'assenyala', 'pensa', 'mapa', 'alerta'];
 (function () { const set = (id, k) => { const t = document.getElementById(id); if (t) t.src = AV[k]; }; set('avJay', 'saluda'); set('avLefon', 'lefon'); set('avLouis', 'louis'); })();
@@ -4020,7 +4208,7 @@ function reac(pose, text, ms, guide) {         // ms = -1: es queda fins que es 
   if (SWAPPED) return;                                  // missatges de la Deuxième escouade (nivell 5): no són per al jugador
   const el = document.getElementById('reac');
   const sp = /^\s*<b>(Louis|Lefon|Biberon|Capità Le Jay):<\/b>\s*/.exec(text);          // qui parla ho diu el retrat (no un nom al text): el rètol s'esborra
-  if (sp) { text = text.slice(sp[0].length); if (sp[1] === 'Louis') pose = 'louis'; else if (sp[1] === 'Lefon') pose = 'lefon'; else if (sp[1] === 'Biberon' && !/^biberon/.test(pose)) pose = 'biberon'; }
+  if (sp) { text = (i18nTrHtml(text) || text).replace(/^\s*<b>[^<]*<\/b>\s*/, ''); if (sp[1] === 'Louis') pose = 'louis'; else if (sp[1] === 'Lefon') pose = 'lefon'; else if (sp[1] === 'Biberon' && !/^biberon/.test(pose)) pose = 'biberon'; }
   el.querySelector('img').src = AV[pose]; el.querySelector('.t').innerHTML = text;
   el.classList.toggle('guide', !!guide); el.classList.add('show'); clearTimeout(reacT);
   if (ms !== -1) reacT = setTimeout(() => el.classList.remove('show'), ms || 2200);
@@ -4071,13 +4259,22 @@ function tutShow() {
   const last = TUT.page >= pages.length - 1;
   document.getElementById('tutOk').textContent = last ? (s.btn || 'Entesos') : 'Següent';
   el.querySelector('p').innerHTML = pages[TUT.page];
-  el.querySelector('.n').textContent += pages.length > 1 ? '  ·  ' + (TUT.page + 1) + '/' + pages.length : '';
+  if (pages.length > 1) { const n = el.querySelector('.n'); n.textContent = i18nTr(s.tag || n.textContent) + '  ·  ' + (TUT.page + 1) + '/' + pages.length; }
   const figs = level.tutorial.figs || FG;
-  el.querySelector('.figs').innerHTML = last && figs[TUT.step] ? figs[TUT.step]() : '';
+  const own = s.fig && (Array.isArray(s.fig) ? s.fig[TUT.page] : last ? s.fig : null);   // a step's own drawings, page by page (FG.NEW)
+  el.querySelector('.figs').innerHTML = own ? FG.NEW[own]() : last && figs[TUT.step] ? figs[TUT.step]() : '';
   el.classList.add('show');
   const ok = document.getElementById('tutOk'); if (ok) ok.focus({ preventScroll: true });
 }
 function tutStart() { TUT.snap = null; TUT.hinted = -1; TUT.idleSince = 0; TUT.soon = 0; TUT.gStep = -1; TUT.g = 0; TUT.gNext = 0; document.getElementById('reac').classList.remove('show'); TUT.page = 0; TUT.pageStep = -1; TUT.cued = -1; TUT.pending = false; TUT.step = 0; TUT.reached = 0; TUT.intro = false; TUT.dismissed = false; tutShow(); }
+// The rows of the unit card pointed at while they are explained (owner, 23 December 2026: «que ho puguin veure bé»): they pulse
+// in red with an arrow beside them, over the dialogue's veil. A step names them with «bar» (one name, or one per page).
+function barHL() {
+  const s = tutOn() && !paused ? level.tutorial.steps[TUT.step] : null, on = s && s.bar && !TUT.pending && (tutOpen() || s.mini);
+  const b = !on ? '' : Array.isArray(s.bar) ? s.bar[tutOpen() ? TUT.page : 0] || '' : s.bar;
+  for (const id of ['ucFrRow', 'ucOrdRow', 'ucEnRow']) { const e = document.getElementById(id); if (e) e.classList.toggle('barhl', id === b); }
+  document.body.classList.toggle('barhl', !!b);
+}
 function tutUpdate() {
   { const mb = document.querySelector('#controls .mmb.mic'), cs = level && level.tutorial && level.tutorial.steps[TUT.step], m3 = document.getElementById('micBtn3'), h = !!(tutOn() && cs && cs.hlMic && !VOICE.on); if (mb) mb.classList.toggle('hl', h); if (m3) m3.classList.toggle('hl3', h); }
   if (!tutOn() || paused) return;
@@ -4417,9 +4614,9 @@ const ORDERS = [
     avail: () => { const r = aturatLinia(); return r !== true ? r : true; }, run: sd => skRespace(sd > 0 ? 'last' : 'first', SKCFG.open * STEP) },
   { id: 'SK-02', ctrOf: true, pk: 'open', des: 0.3, fam: 'tir', k: 'skirm', lvl: 'skirm', sec: 'Formació', fr: 'En tirailleurs (centre)', full: 'Déployez en tirailleurs, sur le centre – marche!', gl: 'obrir les files (tries els passos) a banda i banda del centre', icon: 'fan', cmds: ['skC'],
     avail: () => { const r = aturatLinia(); return r !== true ? r : true; }, run: () => skRespace('centre', SKCFG.open * STEP) },
-  { id: 'SK-04', ctr: 'SK-05', des: 0.3, fam: 'tir', k: 'skirm', lvl: 'skirm', sec: 'Formació', fr: 'Serrez les files', full: 'Par le flanc {s}, serrez les files – marche!', gl: 'tornar a ajuntar les files cap a la filera d\'un flanc, al pas de charge', sides: true, icons: ['left', 'right'], cmdsS: { '-1': ['serG'], '1': ['serD'] },
+  { id: 'SK-04', ctr: 'SK-05', des: 0.3, fam: 'tir', k: 'skirm', lvl: 'skirm', sec: 'Formació', fr: 'Serrez les files', full: 'Par le flanc {s}, serrez les files – marche!', gl: 'tornar a ajuntar les files cap a la filera d\'un flanc, al pas accéléré', sides: true, icons: ['left', 'right'], cmdsS: { '-1': ['serG'], '1': ['serD'] },
     avail: () => skSideCloseAvail(), run: sd => skRespace(sd > 0 ? 'first' : 'last', FRONT) },
-  { id: 'SK-05', ctrOf: true, des: 0.3, fam: 'tir', k: 'skirm', lvl: 'skirm', sec: 'Formació', fr: 'Serrez (centre)', full: 'Sur le centre, serrez les files – marche!', gl: 'tornar a ajuntar les files cap al centre, al pas de charge', icon: 'align', cmds: ['serC'],
+  { id: 'SK-05', ctrOf: true, des: 0.3, fam: 'tir', k: 'skirm', lvl: 'skirm', sec: 'Formació', fr: 'Serrez (centre)', full: 'Sur le centre, serrez les files – marche!', gl: 'tornar a ajuntar les files cap al centre, al pas accéléré', icon: 'align', cmds: ['serC'],
     avail: () => skSideCloseAvail(), run: () => skRespace('centre', FRONT) },
   { id: 'SK-11', des: 0.2, fam: 'tir', k: 'skirm', lvl: 'skirm', sec: 'Formació', fr: 'Serrez les files', fullS: { '1': 'Serrez les files – en avant!', '-1': 'Serrez les files – en arrière!' }, gl: 'ajuntar els dos rengles: en avant, el de darrere avança; en arrière, el de davant fa mitja volta i recula', sides: true, sideLbl: ['en arrière', 'en avant'], icons: ['back', 'forward'], cmdsS: { '-1': ['serArr'], '1': ['serAv'] },
     avail: () => { const r = aturat(); return r !== true ? r : !co.open ? 'no estan en tiradors' : co.sk ? 'primer, Roulement' : skTogether() ? 'els rengles ja estan junts' : true; }, run: sd => skCloseRanks(sd) },
@@ -4732,7 +4929,7 @@ function buildUnitCard() {
   c.innerHTML = '<div class="section" id="ucTitle">Unitat · 20 homes</div><div class="ucbody"><canvas id="ucGlyph" width="76" height="76"></canvas>' +
     '<dl><dt>Forma</dt><dd id="ucForm"></dd><dt>Posició</dt><dd id="ucPos"></dd><dt>Estat</dt><dd id="ucEst"></dd><dt id="ucPasL">Pas</dt><dd id="ucPas"></dd></dl></div>' +
     '<div class="ucord" id="ucFrRow" style="display:none"><span>Front</span><b></b></div>' +   // combat.js: which rank leads, and where the enemy stands
-    '<div class="ucord"><span id="ucOrdLbl">Ordre</span><div class="bar"><i id="ucBar"></i></div><b id="ucPct"></b></div>' +
+    '<div class="ucord" id="ucOrdRow"><span id="ucOrdLbl">Ordre</span><div class="bar"><i id="ucBar"></i></div><b id="ucPct"></b></div>' +
     '<div class="ucord" id="ucEnRow" style="display:none"><span>Energia</span><div class="bar"><i id="ucEnBar"></i></div><b id="ucEnPct"></b></div>';
 }
 function updateInfo() {
@@ -4987,13 +5184,52 @@ function drawLevel(ctx, M, mini) {
   ctx.fillStyle = T.ecarlate; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   if (e && !mini) ctx.fillText('ENEMIC', e.x * M, (e.y + 2) * M);
 }
+// Owner, 23 December 2026: running into a wall, a house or a tree no longer starts the level again. Nobody ever goes through
+// it: the company stands where it touched, Louis says his piece, and the next order takes it elsewhere. A man walking by
+// himself in a manoeuvre goes along the wall (obSlide). obDepth: how far a point stands inside what stops the men (m).
+function obDepth(x, y) {
+  let d = 0; const M0 = TUNE.mort;
+  if (level && level.obstacles) for (const o of level.obstacles) { const q = Math.min(x - o.x0, o.x1 - x, y - o.y0, o.y1 - y) + M0.obstacle; if (q > d) d = q; }
+  for (const t of trees) { const dx = x - t.x, dy = y - t.y, r = t.r + M0.arbre; if (dx < r && dx > -r && dy < r && dy > -r) { const q = r - Math.hypot(dx, dy); if (q > d) d = q; } }
+  return d;
+}
+function obSlide(m, x0, y0, dt) {                 // the step just taken goes no deeper into an obstacle than before; false when he could not step at all
+  const d1 = obDepth(m.x, m.y); if (d1 <= 0) { m.obT = 0; return true; }
+  const d0 = obDepth(x0, y0) + 1e-6; if (d1 <= d0) return true;
+  const x1 = m.x, y1 = m.y;
+  if (Math.abs(x1 - x0) > 1e-5 && obDepth(x1, y0) <= d0) { m.y = y0; return true; }
+  if (Math.abs(y1 - y0) > 1e-5 && obDepth(x0, y1) <= d0) { m.x = x0; return true; }
+  const s = Math.hypot(x1 - x0, y1 - y0);                                         // square against a trunk or a wall's end: round it by the free side
+  for (const k of [1, -1]) { const a = Math.atan2(y1 - y0, x1 - x0) + k * Math.PI / 2, x = x0 + Math.cos(a) * s, y = y0 + Math.sin(a) * s; if (obDepth(x, y) <= d0) { m.x = x; m.y = y; m.obT = (m.obT || 0) + dt * 0.25; return true; } }
+  m.x = x0; m.y = y0; m.obT = (m.obT || 0) + dt; return false;
+}
+const BUMP = ['Halte! Que no mireu per on aneu? Gireu i busqueu un altre camí.', 'Halte! Això no s\'apartarà per nosaltres, chasseurs. Enrere, i torneu-hi.',
+  'Quiets! Algú ja hi ha deixat el nas. Doneu una altra ordre.', 'Halte! Per aquí no es passa. Mireu el terreny abans de manar.'];
+let bumpT = 0, bumpN = 0;
+function checkBump() {
+  if (!level || paused || SWAPPED) return;
+  let hit = false;
+  for (const m of co.members) { m.obN = obDepth(m.x, m.y); if (m.obN > 0 && m.obX !== undefined && m.obN > (m.obD || 0) + 1e-6 && Math.hypot(m.x - m.obX, m.y - m.obY) < 1) hit = true; }
+  if (hit) {
+    const alone = co.state === 'auto' || (co.state === 'conv' && ['ligne', 'cm', 'turn'].includes(co.conv.kind)) || co.sk;
+    for (const m of co.members) if (m.obX !== undefined && (!alone || m.obN > (m.obD || 0) + 1e-6)) { m.x = m.obX; m.y = m.obY; m.obN = m.obD || 0; }
+    if (!alone) {
+      if (co.conv) co.conv = null;
+      stopCo(); if (co.flank) { for (const m of co.members) m.h = m.fh0 + co.flank.dir * Math.PI / 2; co.flank = null; } pendingCmd = null; lastKey = '';
+      const t = performance.now(); if (t - bumpT > 1500) { SFX.hit(); reac('louis', '<b>Louis:</b> ' + BUMP[bumpN++ % BUMP.length], 4200); } bumpT = t;
+    }
+  }
+  for (const m of co.members) { m.obX = m.x; m.obY = m.y; m.obD = m.obN; }
+}
 function checkLevel() {
   if (!level || paused) return;
-  for (const o of level.obstacles) for (const m of co.members)
-    if (m.x > o.x0 - TUNE.mort.obstacle && m.x < o.x1 + TUNE.mort.obstacle && m.y > o.y0 - TUNE.mort.obstacle && m.y < o.y1 + TUNE.mort.obstacle) {
-      SFX.hit(); deathRetry(o.msg); return;
-    }
-  if (level.win) { if (!level.win()) return; }
+  checkBump();
+  if (level.win) {
+    if (level.shamT === undefined) {
+      if (!level.win()) return;
+      if (level.sham && CORPSES.length) { level.shamT = performance.now(); shamUp(); reac('louis', '<b>Louis:</b> Els morts, amunt! S\'ha acabat la batalla.', 4200); return; }
+    } else if (performance.now() - level.shamT < 3000) return;
+  }
   else {
   if (!level.zone || co.state !== 'parat' || formationName() !== 'línia') return;
   const c = unitCentre(), z = level.zone;
@@ -5017,13 +5253,6 @@ function checkLevel() {
   document.querySelector('#endmsg .av2').src = AV.saluda;
   document.getElementById('reac').classList.remove('show');
   document.getElementById('endmsg').classList.add('show');
-}
-function checkTrees() {
-  for (const t of trees) for (const m of co.members)
-    if (Math.hypot(m.x - t.x, m.y - t.y) < t.r + TUNE.mort.arbre) {
-      SFX.hit(); deathRetry('La unitat ha topat amb un arbre.');
-      return;
-    }
 }
 
 function drawTerrain() { const pd = (level && level.pad) || 0; if (pd) { ctx.save(); ctx.translate(-pd * M, -pd * M); MapKit.paper(ctx, M, MAP_W + 2 * pd, MAP_H + 2 * pd); ctx.restore(); } else MapKit.paper(ctx, M, MAP_W, MAP_H); }
@@ -5873,11 +6102,11 @@ function loopFrame(now) {
   if (screen === 'game') {
     if (!paused && !tutOpen() && !vtestOpen()) {
       STAT.t += dt; STAT.oSum += orderPct() * dt;
-      updateCo(dt); sqTick(dt); serrezTick(dt); checkTrees(); checkLevel(); objUpdate(); tutUpdate();
+      updateCo(dt); sqTick(dt); serrezTick(dt); checkLevel(); objUpdate(); tutUpdate();
       if (co.state === 'auto') { autoStepT += dt; if (autoStepT >= 60 / 76) { autoStepT = 0; SFX.step(co.members.length, false); } } else autoStepT = 0;
     }
     stepZoom(dt);
-    updateRot(dt); syncMapHL();
+    updateRot(dt); syncMapHL(); barHL();
     if (follow) followCam();
     draw();
     drawMini();
@@ -5970,23 +6199,23 @@ function buildLevel1() {
       text: ['Mentre la unitat camina, pots canviar la <b>cadència</b>. L\'<b>École du soldat</b> en té tres: <b>pas ordinaire</b> (76 passos per minut), <b>pas accéléré</b> (100) i <b>pas de charge</b> (120). Com més passos per minut, més de pressa avança.',
         'Passa el ratolí per la <b>vora de la rosa</b> i tria <b>Accéléré</b> (o prem la tecla <b>2</b>). Compte: com més de pressa va la unitat, menys temps tens per donar l\'ordre següent.'],
       done: () => (co.state === 'marxa' && co.pace !== 'ordinari') || lastPast() },      // si ja han passat els carros sense accelerar, no es bloqueja: passa directament al Par file
-    { title: 'Girar la columna en marxa', unlock: ['parfile'],
+    { title: 'Girar la fila en marxa', unlock: ['parfile'],
       when: () => maxY() > 25.2,      // el diàleg surt quan el davanter és a l'alçada del carro del mig
       get hl() { return lastPast() ? ['pfG'] : []; },
       cue: () => lastPast() ? 'Ara! Par file à gauche!' : '',
       get text() {
-        const base = 'Al final del corredor cal girar cap a l\'est sense aturar-se. Amb <b>Par file à gauche / droite</b> la columna canvia de direcció: la primera filera gira just allà on dones l\'ordre, i les altres giren quan arriben al mateix punt.';
+        const base = 'Al final del corredor cal girar cap a l\'est sense aturar-se. Amb <b>Par file à gauche / droite</b> la fila canvia de direcció: la primera filera gira just allà on dones l\'ordre, i les altres giren quan arriben al mateix punt.';
         return lastPast() ? [base, 'L\'últim home ja ha passat l\'últim carro (si no has accelerat, no passa res: el pas accéléré no era obligatori). <b>Ara</b>, sense aturar-te, prem <b>Par file</b> a l\'esquerra de la rosa (tecla <b>A</b>).']
           : [base, 'Continua pel corredor. Quan l\'<b>últim home</b> hagi passat l\'<b>últim carro</b>, t\'avisaré: llavors prem <b>Par file</b> a l\'esquerra de la rosa (tecla <b>A</b>).'];
       },
       done: () => co.state === 'marxa' && !co.pf && Math.abs(wrapA(co.members[0].h)) < 0.1 && maxY() > 29 },
     { title: 'Tornar a formar', hl: ['bat'], unlock: ['bataille'],
-      text: 'Ara torna a posar la columna en línia amb <b>Sur la droite, par file en bataille</b>: cada filera es col·loca a la dreta de la primera, i la línia queda mirant a la dreta de la marxa. Com que la unitat va cap a l\'est, quedarà <b>de cara al sud</b>, dins la placeta.',
+      text: 'Ara torna a posar la fila en línia amb <b>Sur la droite, par file en bataille</b>: cada filera es col·loca a la dreta de la primera, i la línia queda mirant a la dreta de la marxa. Com que la unitat va cap a l\'est, quedarà <b>de cara al sud</b>, dins la placeta.',
       done: () => co.state === 'parat' && formationName() === 'línia' && Math.abs(wrapA(co.members[0].h - Math.PI / 2)) < 0.35 },
-    { title: 'Alinear la línia', hl: ['align', 'alignD'], unlock: ['align'],
+    { title: 'Alinear la línia', hl: ['align', 'alignD'], unlock: ['align'], alignTeach: true,
       enter: () => { if (disorderRms() < 0.05) for (const m of co.members) { const ax = (Math.random() - .5) * 0.16, ay = (Math.random() - .5) * 0.16; m.x += ax; m.y += ay; m.dx += ax; m.dy += ay; } },
       text: ['Amb tant de caminar, els homes s\'han <b>desalineat</b> (ho veus a la barra <b>Ordre</b> de la carta de la unitat, a dalt a l\'esquerra). Per arreglar-ho, obre <b>Formacions</b> i, a <b>Alignement</b>, tria <b>droite</b>.',
-        'L\'home de la dreta fa <b>mig pas</b> endavant i els altres s\'hi arrengleren d\'un en un; després ho fa el segon rengle. Quan surti el guia, tria al selector del seu costat l\'<b>angle</b> de la línia, és a dir, quant vols que giri respecte d\'ara (0° la deixa igual; els valors en verd són petits retocs). En acabar, els homes diuen <b>Fixe!</b> sols. Quan la línia estigui ben alineada dins la placeta, s\'haurà acabat el nivell.'] }
+        'L\'home de la dreta fa <b>mig pas</b> endavant i els altres s\'hi arrengleren d\'un en un; després ho fa el segon rengle. Quan surti el guia, davant de la línia hi haurà una <b>fletxa vermella</b>: marca cap a on miraran els homes. <b>Arrossega-la</b> per afinar la direcció, o deixa-la recta. Si un altre dia no la toques, la línia s\'alinea tal com està. En acabar, els homes diuen <b>Fixe!</b> sols.'] }
   ];
   return {
     w: 44, h: 48, start: { x: 10, y: 12 }, tents, obstacles: obs, scene: MapKit.scene(decorSc(sc, 44, 48, { seed: 1, hamlets: 0, trees: 5, roads: [[[9.85, 30], [10, 34], [18, 34.5]]], boxes: [[17.5, 26, 40.5, 43], [22, 3, 42, 21], [0, 43, 44, 46], [4, 18, 17, 34]], pts: [[10, 30, 10]] })),
@@ -6038,7 +6267,7 @@ function buildLevel2() {
     { title: 'Tournez en marxa', pose: 'mapa', unlock: ['tournez'],
       get hl() { return corner1() ? ['wh03R'] : []; },
       cue: () => corner1() ? 'Ara! Tournez à droite!' : '',
-      text: ['Més endavant, el camí tomba cap al sud. Un <b>Par le flanc</b> faria de la línia una columna; el <b>Tournez</b> la manté en línia. L\'home de la dreta (el pivot, marcat amb un cercle vermell) fa un quart de volta al lloc, i tots els altres <b>corren</b> a posar-se al seu costat. La unitat no s\'atura: continua caminant.',
+      text: ['Més endavant, el camí tomba cap al sud. Un <b>Par le flanc</b> posaria la línia en fila; el <b>Tournez</b> la manté en línia. L\'home de la dreta (el pivot, marcat amb un cercle vermell) fa un quart de volta al lloc, i tots els altres <b>corren</b> a posar-se al seu costat. La unitat no s\'atura: continua caminant.',
         'Continua pel camí. Quan el pivot arribi on el camí tomba cap al sud, t\'avisaré: llavors prem el <b>Tournez</b> de la dreta, a la rosa (tecla <b>X</b>). Després no cal fer res més: la unitat continua sola.'],
       done: () => co.state === 'marxa' && Math.abs(wrapA(head() - Math.PI / 2)) < 0.1 && maxY() > 25 },
     { title: 'Conversió des d\'aturat', pose: 'pensa', unlock: ['conv'],
@@ -6048,23 +6277,23 @@ function buildLevel2() {
       text: ['La unitat ja és al final del camí. Ara cal fer front a l\'est, cap a l\'enemic, dins la zona vermella. Quan t\'avisi, atura-la amb <b>Halte</b>.',
         '<b>Par peloton à gauche – marche!</b> (a la rosa, tecla <b>Q</b>) és una conversió des d\'aturat: el pivot gira al lloc i l\'extrem dret de la línia fa la volta al <b>pas accéléré</b>. Quan la línia miri a l\'est, digues <b>Halte</b>: la conversió no s\'atura sola.'],
       done: () => co.state === 'parat' && Math.abs(wrapA(head())) < 0.35 && formationName() === 'línia' },
-    { title: 'El sergent-major Louis', pose: 'louis', tag: 'Ordre', hl: [], unlock: [], btn: 'Entesos', ack: true,
+    { title: 'El sergent-major Louis', pose: 'louis', tag: 'Ordre', hl: [], bar: ['', 'ucOrdRow'], fig: ['', 'order'], unlock: [], btn: 'Entesos', ack: true,
       text: ['Sóc el <b>sergent-major Louis</b>, i la formació em toca a mi. Només t\'ho diré un cop: <b>no suporto el desordre</b>. Si la tropa es desordena, <b>em veuràs aparèixer</b>, i si no es posa en ordre de seguida, <b>ja la hi posaré jo, a cops</b>.',
-        'La barra <b>Ordre</b>, a dalt a l\'esquerra, diu com està d\'alineada la línia: <b>verda</b>, bé; <b>groga</b>, es comença a desfer; <b>vermella</b>, un desastre. Tot moviment desordena, però <b>no tot igual</b>:<br>• <b>Poc</b>: estar aturat, marxar en <b>columna</b> i el pas <b>ordinaire</b>.<br>• <b>Més</b>: el pas <b>accéléré</b> i el <b>de charge</b>, la marxa <b>oblíqua</b>, el <b>Par file</b>, les <b>conversions</b> i el <b>Tournez</b>.<br>Per arreglar-ho: atura\'t, <b>Garde à vous</b> i, a <b>Formacions</b>, <b>Alignement</b> i <b>Fixe!</b>'],
+        'La barra <b>Ordre</b>, a dalt a l\'esquerra, diu com està d\'alineada la línia: <b>verda</b>, bé; <b>groga</b>, es comença a desfer; <b>vermella</b>, un desastre. Tot moviment desordena, però <b>no tot igual</b>:<br>• <b>Poc</b>: estar aturat, marxar en <b>fila</b> i el pas <b>ordinaire</b>.<br>• <b>Més</b>: el pas <b>accéléré</b> i el <b>de charge</b>, la marxa <b>oblíqua</b>, el <b>Par file</b>, les <b>conversions</b> i el <b>Tournez</b>.<br>Per arreglar-ho: atura\'t, <b>Garde à vous</b> i, a <b>Formacions</b>, <b>Alignement</b> i <b>Fixe!</b>'],
       done() { return !!this.acked; } },
-    { title: 'Posa ordre', pose: 'louis', unlock: [], get hl() { return !co.atencio ? ['garde'] : co.hdT !== 0 ? ['fixe'] : orderPct() < 85 ? ['align', 'alignD'] : []; },
-      mini: () => !co.atencio ? 'Primer, <b>Garde à vous!</b>' : co.hdT !== 0 ? 'Ara, <b>Fixe!</b>, perquè tornin el cap al front.' : 'La conversió els ha desalineat: ordre <b>' + orderPct() + ' %</b>. Obre <b>Formacions</b>, fes <b>Alignement</b> cap a un costat i tria <b>0°</b> al selector d\'angle.',
+    { title: 'Posa ordre', pose: 'louis', bar: 'ucOrdRow', unlock: [], get hl() { return !co.atencio ? ['garde'] : co.hdT !== 0 ? ['fixe'] : orderPct() < 85 ? ['align', 'alignD'] : []; },
+      mini: () => !co.atencio ? 'Primer, <b>Garde à vous!</b>' : co.hdT !== 0 ? 'Ara, <b>Fixe!</b>, perquè tornin el cap al front.' : 'La conversió els ha desalineat: ordre <b>' + orderPct() + ' %</b>. Obre <b>Formacions</b>, fes <b>Alignement</b> cap a un costat i, si cal, afina la direcció amb la fletxa.',
       done: () => co.state === 'parat' && co.hdT === 0 && !co.fix && orderPct() >= 85 },
-    { title: 'El chasseur Lefon', pose: 'lefon', tag: 'Energia', hl: [], unlock: ['repos'], btn: 'Entesos', ack: true,
+    { title: 'El chasseur Lefon', pose: 'lefon', tag: 'Energia', hl: [], bar: ['', 'ucEnRow'], fig: ['', 'energy'], unlock: ['repos'], btn: 'Entesos', ack: true,
       enter() { co.cansament = Math.min(co.cansament, 45); },
       text: ['<i>(rondinant)</i> Sí, sóc el <b>Lefon</b>. Què vols ara? Porto <b>tres hores caminant</b> i ja no sento les cames. Jo rondino sempre, però quan rondino de debò és que la tropa està <b>cansada</b>: fes-me cas.',
-        'La barra <b>Energia</b> baixa quan <b>caminem</b>, i com més ràpid és el pas, més baixa (en columna, menys). Aturats, recuperem una mica (fins al <b>80 %</b>), però si estem drets massa estona ens tornem a cansar. Per omplir-la de debò: <b>Repos</b>, al centre de la rosa (tecla <b>R</b>).<br>Per sota del <b>25 %</b> em sentiràs rondinar; a <b>zero</b>, la unitat s\'atura <b>esgotada</b> i no es mourà fins que descansi. I una tropa cansada <b>es desordena més</b>, <b>carrega més lent</b> i <b>dispara pitjor</b>.'],
+        'La barra <b>Energia</b> baixa quan <b>caminem</b>, i com més ràpid és el pas, més baixa (en fila, menys). Aturats, recuperem una mica (fins al <b>80 %</b>), però si estem drets massa estona ens tornem a cansar. Per omplir-la de debò: <b>Repos</b>, al centre de la rosa (tecla <b>R</b>).<br>Per sota del <b>25 %</b> em sentiràs rondinar; a <b>zero</b>, la unitat s\'atura <b>esgotada</b> i no es mourà fins que descansi. I una tropa cansada <b>es desordena més</b>, <b>carrega més lent</b> i <b>dispara pitjor</b>.'],
       done() { return !!this.acked; } },
-    { title: 'Que descansin', pose: 'lefon', unlock: [], get hl() { return co.atencio && co.cansament < 90 ? ['repos'] : []; },
+    { title: 'Que descansin', pose: 'lefon', bar: 'ucEnRow', unlock: [], get hl() { return co.atencio && co.cansament < 90 ? ['repos'] : []; },
       mini: () => co.atencio ? '<b>Repos</b> (centre de la rosa, tecla <b>R</b>) perquè recuperin forces: energia <b>' + Math.round(co.cansament) + ' %</b>.' : 'Descansant… energia <b>' + Math.round(co.cansament) + ' %</b> (cal arribar al 90 %).',
       done: () => co.cansament >= 90 },
     { title: 'A punt', pose: 'aprova', unlock: [], get hl() { return !co.atencio ? ['garde'] : co.hdT !== 0 ? ['fixe'] : orderPct() < 85 ? ['align', 'alignD'] : []; },
-      mini: () => !co.atencio ? 'Ja han descansat: <b>Garde à vous!</b> i hem acabat.' : 'Ordre <b>' + orderPct() + ' %</b>: <b>Formacions → Alignement</b> (0°), dins la zona i de cara a l\'est.',
+      mini: () => !co.atencio ? 'Ja han descansat: <b>Garde à vous!</b> i hem acabat.' : 'Ordre <b>' + orderPct() + ' %</b>: <b>Formacions → Alignement</b>, dins la zona i de cara a l\'est.',
       done: () => false }
   ];
   return {
@@ -6102,8 +6331,8 @@ function buildFree() {
   for (let k = 0; k < 4; k++) sc.push(A.tent(18 + k * 4.2, 22, { w: 2.5, rot: 0 }), A.tent(18 + k * 4.2, 28, { w: 2.5, rot: Math.PI }));
   return {
     w: W, h: H, start: { x: 55, y: 66 }, obstacles: [], scene: MapKit.scene(sc), zone: null, free: true, musket: true, skirm: true,
-    enemies: [{ name: 'Regiment austríac', flag: 'aut', cx: 136, cy: 44, h: Math.PI, shoots: true }], guns: [{ x: 141, y: 31, h: Math.PI, name: 'Bateria austríaca', crew: 4 }], advanced: true, warnDisorder: true, driftScale: 1, goalHeading: 0,
-    goalText: 'Un camp obert per provar totes les ordres del joc. A l\'est, al camp de proves, hi ha un regiment austríac i una bateria: si t\'hi acostes, et dispararan.', endText: ''
+    enemies: [{ name: 'Unitat austríaca', flag: 'aut', cx: 136, cy: 44, h: Math.PI, shoots: true }], guns: [{ x: 141, y: 31, h: Math.PI, name: 'Bateria austríaca', crew: 4 }], advanced: true, warnDisorder: true, driftScale: 1, goalHeading: 0,
+    goalText: 'Un camp obert per provar totes les ordres del joc. A l\'est, al camp de proves, hi ha una unitat enemiga i una bateria: si t\'hi acostes, et dispararan.', endText: ''
   };
 }
 
@@ -6134,7 +6363,7 @@ function buildLevel3() {
   const ligneWin = () => co.state === 'marxa' && Math.abs(wrapA(head())) < 0.1 && formationName() === 'columna' && maxX() >= 44 && maxX() < 56;
   const steps = [
     { title: 'Camí estret i clariana', pose: 'serios', hl: [], unlock: ['gir', 'mov', 'pace', 'parfile', 'bataille', 'align', 'obl', 'conv', 'tournez', 'repos'], tag: 'Nivell 3', intro: true, btn: 'Comencem',
-      text: ['<b>Chasseur</b>, avui la unitat baixa per un <b>camí estret</b> fins a una clariana. Pel camí només hi passa en columna; a la clariana s\'ha de tornar a formar la línia de pressa, <b>sense aturar-se</b>, amb <b>Par peloton en ligne</b>.',
+      text: ['<b>Chasseur</b>, avui la unitat baixa per un <b>camí estret</b> fins a una clariana. Pel camí només hi passa en fila; a la clariana s\'ha de tornar a formar la línia de pressa, <b>sense aturar-se</b>, amb <b>Par peloton en ligne</b>.',
         'Un cop allà, aprendràs per què el <b>primer rengle</b> ha d\'anar sempre al davant, i què fer quan l\'enemic ataca per darrere: la <b>Contremarche</b>. També faràs servir el que ja saps: <b>Par le flanc</b>, <b>En avant</b>, <b>Halte</b> i <b>Par file</b>.'],
       done: () => TUT.intro },
     { title: 'Fins a l\'entrada del camí', pose: 'assenyala', unlock: [],
@@ -6142,10 +6371,10 @@ function buildLevel3() {
       cue: () => co.state === 'marxa' && cx() >= 14.9 && cx() < 16.6 ? 'Ara! Halte!' : '',
       mini: '<b>En avant</b> fins a l\'entrada del camí (la marca) i <b>Halte</b> quan t\'avisi.',
       done: () => co.state === 'parat' && Math.abs(cx() - CX) < 1.0 && formationName() === 'línia' && Math.abs(wrapA(head())) < 0.1 && maxY() < 14 },
-    { title: 'Posar-se en columna', pose: 'pensa', hl: ['flancD'], unlock: [],
-      mini: '<b>Par le flanc droite</b>, per posar la unitat en columna cap al sud.',
+    { title: 'Posar-se en fila', pose: 'pensa', hl: ['flancD'], unlock: [],
+      mini: '<b>Par le flanc droite</b>, per posar la unitat en fila cap al sud.',
       done: () => co.state === 'parat' && formationName() === 'columna' && Math.abs(wrapA(head() - Math.PI / 2)) < 0.1 },
-    { title: 'El camí en columna', pose: 'mapa', unlock: [],
+    { title: 'El camí, en fila', pose: 'mapa', unlock: [],
       get hl() { if (co.state === 'parat') return ['avant']; return cornerWin() ? ['pfG'] : []; },
       cue: () => cornerWin() ? 'Ara! Par file à gauche!' : '',
       mini: '<b>En avant</b> pel camí; al revolt, <b>Par file à gauche</b> quan t\'avisi. No toquis els murs.',
@@ -6154,33 +6383,33 @@ function buildLevel3() {
       when: () => maxX() > 41,
       get hl() { return ligneWin() ? ['ligne'] : []; },
       cue: () => ligneWin() ? 'Ara! Par peloton en ligne!' : '',
-      text: ['Quan tota la columna sigui a la clariana, cal tornar a formar sense aturar-se. A <b>Formacions</b> hi ha <b>Par peloton en ligne – marche!</b>: el primer home continua caminant i cada filera allarga el pas fins a posar-se al seu costat, a l\'esquerra, i així es forma la línia.',
+      text: ['Quan tota la fila sigui a la clariana, cal tornar a formar sense aturar-se. A <b>Formacions</b> hi ha <b>Par peloton en ligne – marche!</b>: el primer home continua caminant i cada filera allarga el pas fins a posar-se al seu costat, a l\'esquerra, i així es forma la línia.',
         'Continua caminant cap a l\'est. T\'avisaré quan sigui el moment: si ho fas massa aviat, les fileres de darrere toparien amb els murs del camí.'],
       done: () => co.state === 'marxa' && formationName() === 'línia' && Math.abs(wrapA(head())) < 0.1 },
     { title: 'Halte', pose: 'assenyala', unlock: [], get hl() { return co.state === 'marxa' ? ['halte'] : co.state === 'parat' && !inLevelZone() ? ['avant'] : []; },
       mini: () => co.state === 'marxa' ? 'Atura la línia amb <b>Halte</b>, dins la zona vermella.' : inLevelZone() ? 'Bé.' : 'Encara no són tots a la zona vermella: <b>En avant</b> i <b>Halte</b>.',
       done: () => co.state === 'parat' && formationName() === 'línia' && inLevelZone() },
-    { title: 'El front', pose: 'serios', tag: 'El front', hl: [], unlock: [], btn: 'Entesos', ack: true,
+    { title: 'El front', pose: 'serios', tag: 'El front', hl: [], bar: ['', 'ucFrRow', 'ucFrRow'], fig: ['front1', 'front2', 'demi'], unlock: [], btn: 'Entesos', ack: true,
       text: ['Mira la companyia: al <b>primer rengle</b> hi ha els <b>caporals</b> i els millors tiradors. Per això el primer rengle ha d\'anar <b>sempre al davant</b>, de cara a l\'enemic. Això és el <b>front</b>.',
-        'A dalt a l\'esquerra, sota l\'<b>Ordre</b>, hi tens l\'indicador <b>Front</b>. <b>Verd</b>: el primer rengle és al davant i mira cap on toca. <b>Groc</b>: tens l\'enemic de costat. <b>Vermell</b>: el front és <b>al revés</b>, estàs en fila o l\'enemic és darrere teu.',
+        'Això és l\'indicador <b>Front</b>. <b>Verd</b>, bé. <b>Groc</b>: tens l\'enemic de costat. <b>Vermell</b>: el front és <b>al revés</b>, estàs en fila o l\'enemic és darrere teu.',
         'Ara ho veuràs. Fes un <b>Demi-tour</b> i mira què diu l\'indicador.'],
       done() { return !!this.acked; } },
-    { title: 'Prova el Demi-tour', pose: 'assenyala', unlock: [], get hl() { return co.state === 'parat' && !COMBAT.inv() ? ['demi'] : []; },
+    { title: 'Prova el Demi-tour', pose: 'assenyala', bar: 'ucFrRow', unlock: [], get hl() { return co.state === 'parat' && !COMBAT.inv() ? ['demi'] : []; },
       mini: 'Dóna <b>Demi-tour à droite</b>, amb la línia aturada, i mira l\'indicador <b>Front</b>, a dalt a l\'esquerra.',
       done: () => co.state === 'parat' && COMBAT.inv() },
-    { title: 'El front al revés', pose: 'serios', tag: 'El front', hl: [], unlock: [], btn: 'Entesos', ack: true,
+    { title: 'El front al revés', pose: 'serios', tag: 'El front', hl: [], bar: ['ucFrRow', '', ''], fig: ['front2', 'inv', ''], unlock: [], btn: 'Entesos', ack: true,
       text: ['Ho veus? Ara mirem enrere, però el <b>segon rengle</b> és al davant i els <b>caporals</b> han quedat al darrere. L\'indicador és <b>vermell</b>.',
         'Amb el front al revés:<br>• <b>Només toquen la meitat</b> dels trets.<br>• Triguem <b>més a carregar</b>.<br>• <b>No podem</b> creuar la baioneta, ni disparar en oblic, ni desplegar-nos en tiradors.<br>El Demi-tour serveix per <b>retirar-se</b> uns metres de pressa, no per combatre.',
         'Per desfer-ho, un altre <b>Demi-tour</b>.'],
       done() { return !!this.acked; } },
-    { title: 'Torna el front al seu lloc', pose: 'assenyala', unlock: [], get hl() { return co.state === 'parat' && COMBAT.inv() ? ['demi'] : []; },
+    { title: 'Torna el front al seu lloc', pose: 'assenyala', bar: 'ucFrRow', unlock: [], get hl() { return co.state === 'parat' && COMBAT.inv() ? ['demi'] : []; },
       mini: 'Un altre <b>Demi-tour à droite</b>: el primer rengle torna al davant i l\'indicador, a <b>verd</b>.',
       done: () => co.state === 'parat' && COMBAT.side() === 'ok' && Math.abs(wrapA(head())) < 0.2 },
-    { title: 'La contremarche', pose: 'alerta', unlock: ['form'],
+    { title: 'La contremarche', pose: 'alerta', fig: ['', 'counter'], unlock: ['form'],
       get hl() { if (co.state === 'marxa') return inLevelZone() ? ['halte'] : []; if (co.state !== 'parat' || formationName() !== 'línia') return []; return Math.abs(wrapA(head())) < 0.2 ? ['counter'] : COMBAT.side() === 'ok' && !inLevelZone() ? ['avant'] : []; },
       cue: () => Math.abs(wrapA(head() - Math.PI)) > 0.2 || formationName() !== 'línia' || COMBAT.side() !== 'ok' ? '' : co.state === 'parat' && !inLevelZone() ? 'Fora de la zona: En avant!' : co.state === 'marxa' && inLevelZone() ? 'Ara! Halte!' : '',
-      text: ['<b>Alerta!</b> L\'enemic ataca per darrere, des de l\'oest. Un Demi-tour ens deixaria amb els caporals al darrere. Per girar la companyia <b>amb el primer rengle al davant</b> hi ha la <b>Contremarche</b>.',
-        'Obre <b>Formacions</b> i dóna <b>Contremarche</b>. És una sola ordre, i la unitat fa sola tota la seqüència: tothom gira a la dreta menys l\'home de l\'ala esquerra, que fa mitja volta i s\'hi queda; la columna fa dos <b>Par file à gauche</b> seguits i torna pel costat; després <b>Halte</b>, <b>Front</b>, <b>À droite – alignement</b> sobre aquell home i, per acabar, <b>Fixe</b>, i ell torna a l\'altre extrem de la línia. Triga més que un Demi-tour: dóna-la <b>abans</b> que l\'enemic arribi.'],
+      text: ['<b>Alerta!</b> L\'enemic ataca per darrere, des de l\'oest. La manera correcta de girar la tropa és amb una <b>Contremarche</b>: el <b>primer rengle</b> continua al davant.',
+        'Obre <b>Formacions</b> i dóna <b>Contremarche</b>. Triga més que un Demi-tour: dóna-la <b>abans</b> que l\'enemic arribi.'],
       done: () => false }
   ];
   return {
@@ -6189,15 +6418,15 @@ function buildLevel3() {
     finishOk: () => TUT.step >= 10 && COMBAT.side() === 'ok',      // a demi-tour also faces west: only the first rank ahead counts
     tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 1 },
     objectives: [
-      { t: 'Posar la línia sobre l\'entrada del camí i posar-la en columna', ok: () => co.state === 'parat' && formationName() === 'columna' && Math.abs(cx() - CX) < 1.1 },
-      { t: 'Baixar pel camí en columna', ok: () => maxY() > 30.2 },
+      { t: 'Posar la línia sobre l\'entrada del camí i posar-la en fila', ok: () => co.state === 'parat' && formationName() === 'columna' && Math.abs(cx() - CX) < 1.1 },
+      { t: 'Baixar pel camí en fila', ok: () => maxY() > 30.2 },
       { t: 'Girar cap a l\'est amb el Par file', ok: () => co.state === 'marxa' && !co.pf && Math.abs(wrapA(head())) < 0.1 && maxY() > 29 && minX() > 14 },
       { t: 'Formar la línia a la clariana amb Par peloton en ligne', ok: () => formationName() === 'línia' && Math.abs(wrapA(head())) < 0.1 && minX() > EX + 0.5 },
       { t: 'Aturar la línia dins la zona marcada', ok: () => co.state === 'parat' && formationName() === 'línia' && inLevelZone() },
       { t: 'El front: un Demi-tour, i un altre per desfer-lo', ok: () => TUT.step >= 10 },
       { t: 'Contremarche: línia alineada i de cara a l\'oest', ok: () => OBJ.complete }
     ],
-    goalText: 'Baixa pel camí estret en columna, forma la línia a la clariana sense aturar-te, prova el front i fes contremarche dins la zona marcada.',
+    goalText: 'Baixa pel camí estret en fila, forma la línia a la clariana sense aturar-te, prova el front i fes contremarche dins la zona marcada.',
     endText: 'Si mai us ataquen per l\'esquena en un camí estret, ja sabeu com girar-vos.'
   };
 }
@@ -6232,18 +6461,18 @@ function buildLevel4() {
   const placeHint = i => {
     const d = dist(i);
     if (i === 0) {
-      if (aimed(0)) return co.state === 'marxa' ? 'Ja tens el primer regiment a l\'oblic (' + d + ' m): <b>Halte!</b>' : 'El primer regiment queda a l\'oblic (' + d + ' m). <b>Apprêtez</b>, <b>Joue</b> (amb <b>oblique à gauche</b>) i <b>Feu!</b>';
-      return rel(0) < OB ? 'Encara no hi ets: continua <b>En avant</b> fins que el primer regiment quedi a 45° (' + d + ' m).' : 'T\'has passat: <b>En arrière</b> un parell de metres.';
+      if (aimed(0)) return co.state === 'marxa' ? 'Ja tens la unitat del nord a l\'oblic (' + d + ' m): <b>Halte!</b>' : 'La unitat del nord queda a l\'oblic (' + d + ' m). <b>Apprêtez</b>, <b>Joue</b> (amb <b>oblique à gauche</b>) i <b>Feu!</b>';
+      return rel(0) < OB ? 'Encara no hi ets: continua <b>En avant</b> fins que la unitat del nord quedi a 45° (' + d + ' m).' : 'T\'has passat: <b>En arrière</b> un parell de metres.';
     }
-    if (aimed(1) && d <= R) return co.state === 'marxa' ? 'El segon regiment és a tret i de cara (' + d + ' m): <b>Halte!</b>' : 'El segon regiment és de cara (' + d + ' m' + (d > 30 ? ', encara a la zona verda: millor si t\'acostes' : '') + '): <b>Apprêtez</b>, <b>Joue</b> (<b>En avant</b>) i <b>Feu!</b>';
-    return d > R ? 'Avança pel camí: el segon regiment és a ' + d + ' m, encara fora de tret.' : 'El segon regiment no és ben bé al davant: corregeix amb un <b>oblic</b> i atura\'t de cara a ell.';
+    if (aimed(1) && d <= R) return co.state === 'marxa' ? 'La unitat del camí és a tret i de cara (' + d + ' m): <b>Halte!</b>' : 'La unitat del camí és de cara (' + d + ' m' + (d > 30 ? ', encara a la zona verda: millor si t\'acostes' : '') + '): <b>Apprêtez</b>, <b>Joue</b> (<b>En avant</b>) i <b>Feu!</b>';
+    return d > R ? 'Avança pel camí: la segona unitat és a ' + d + ' m, encara fora de tret.' : 'La unitat del camí no és ben bé al davant: corregeix amb un <b>oblic</b> i atura\'t de cara a ella.';
   };
   const fireHint = i => {
     if (co.chaos) return '…';
     if (COMBAT.inv()) return 'El front és al revés: <b>Demi-tour</b> abans de disparar.';
     if (!co.loaded) return co.arm === 'charge' ? 'Carregant… espera que els rellotges es posin en <b>verd</b>.' : 'Estan descarregats: <b>Mosquet → Chargez</b>.';
     if (co.state !== 'parat' || co.arm === 'portez') return placeHint(i);
-    if (co.arm === 'apprete') return i === 0 ? 'Obre <b>Joue</b> i tria <b>oblique à gauche</b>: la franja pintada ha de tocar el primer regiment.' : 'Obre <b>Joue</b> i tria <b>En avant</b>: foc recte contra el segon regiment.';
+    if (co.arm === 'apprete') return i === 0 ? 'Obre <b>Joue</b> i tria <b>oblique à gauche</b>: la franja pintada ha de tocar la unitat del nord.' : 'Obre <b>Joue</b> i tria <b>En avant</b>: foc recte contra la unitat del camí.';
     if (co.arm === 'joue') return aimed(i) ? 'La franja toca l\'enemic: <b>Feu!</b> (o la tecla <b>F</b>).' : 'La franja no toca l\'enemic (o hi ha arbres pel mig): <b>Redressez</b>, mou-te una mica i torna-ho a provar.';
     return '…';
   };
@@ -6262,48 +6491,49 @@ function buildLevel4() {
   };
   const steps = [
     { title: 'Primer foc', pose: 'serios', hl: [], unlock: ALL, tag: 'Nivell 4', intro: true, btn: 'Som-hi',
-      text: ['Prou exercicis, <b>chasseur</b>: avui la companyia <b>dispara</b>. Dos regiments <b>austríacs</b> (van de blanc) ens barren el pas: un vigila des del nord, a tocar del <b>bosc</b>; l\'altre ens espera al <b>final del camí</b>. Passa el ratolí per sobre d\'una unitat i et dirà <b>qui és</b> i <b>quants homes</b> té.',
-        'Si ens veuen, <b>es giraran cap a nosaltres</b> i ens dispararan. <b>Dispara primer</b>, i aprofita els <b>arbres</b> per cobrir-te, que les bales no travessen els troncs.'],
+      text: ['Ja teniu mosquet, <b>chasseur</b>: avui la companyia <b>dispara</b>. Tranquil, és una <b>batalla fingida</b>: tothom carrega amb pólvora però <b>sense bala</b>, i els «austríacs» de blanc són companys nostres del dipòsit amb casaques velles.',
+        'Els sergents ho jutgen tot com si fos de debò: la distància, la punteria i els arbres. A qui li criden «<b>tocat!</b>», s\'estira a terra i fa el mort fins al final. En Lefon diu que és l\'exercici que li surt millor.',
+        'Tenim <b>dues unitats enemigues</b>: una vigila des del nord, a tocar del <b>bosc</b>; l\'altra ens espera al <b>final del camí</b>. Si ens veuen, es giraran i ens dispararan. <b>Dispara primer</b>, i cobreix-te amb els <b>arbres</b>. Passa el ratolí per sobre d\'una unitat i et dirà <b>qui és</b> i <b>quants homes</b> té.'],
       done: () => TUT.intro },
-    { title: 'Carregar', pose: 'assenyala', tag: 'Mosquet', hl: [], unlock: ['musket'], btn: 'Entesos', ack: true,
+    { title: 'Carregar', pose: 'assenyala', tag: 'Mosquet', hl: [], show: ['chargez'], unlock: ['musket'], btn: 'Entesos', ack: true,
       text: ['Un mosquet descarregat no serveix de res. Obre <b>Mosquet → Chargez</b>: cada home carrega al seu ritme (un bon chasseur fa <b>3 trets per minut</b>, però quan està <b>cansat</b> triga més) i el seu <b>rellotge</b> es posa en <b>verd</b> quan acaba.',
         'Quan tots hagin acabat, la barra de sobre les ordres dirà <b>Carregats</b>. Per moure\'s, els homes han de dur l\'arma a l\'espatlla (<b>Portez</b>); s\'hi posen sols quan acaben de carregar.'],
       done() { return !!this.acked; } },
     { title: 'Carrega', pose: 'assenyala', unlock: [], mini: 'Dóna <b>Mosquet → Chargez</b> i espera que tots els rellotges es posin en verd.',
       get hl() { return co.loaded ? [] : ['chargez']; }, cue: () => co.loaded || co.arm === 'charge' ? '' : 'Mosquet → Chargez!', done: () => co.loaded },
     { title: 'La distància ho és tot', pose: 'serios', tag: 'Distància', hl: [], unlock: [], btn: 'Entesos', ack: true,
-      text: ['Quan apuntis, veuràs a terra la franja on aniran les bales, de tres colors:<br>• <b>Vermell</b>, fins a 15 m: <b>mortal</b>. A 10 m, més de la meitat dels trets fan caure un home, i un regiment es pot trencar de cop.<br>• <b>Groc</b>, fins a 30 m: <b>eficaç</b>.<br>• <b>Verd</b>, fins a ' + R + ' m: <b>poc eficaç</b>. Gairebé llences la pólvora.<br>I ells et disparen amb les <b>mateixes regles</b>.',
+      text: ['Quan apuntis, veuràs a terra la franja on anirien les bales, de tres colors:<br>• <b>Vermell</b>, fins a 15 m: <b>mortal</b>. A 10 m, més de la meitat dels trets fan caure un home, i una unitat es pot trencar de cop.<br>• <b>Groc</b>, fins a 30 m: <b>eficaç</b>.<br>• <b>Verd</b>, fins a ' + R + ' m: <b>poc eficaç</b>. Gairebé llences la pólvora.<br>I ells et disparen amb les <b>mateixes regles</b>.',
         'Mentre apuntes, el tauler <b>Descàrrega</b>, a l\'esquerra, et diu a quina distància són, <b>quants homes poden caure</b> i què et fa perdre trets: el <b>front al revés</b>, el <b>desordre</b> o el <b>cansament</b>.',
         'Tres consells: la <b>primera descàrrega</b>, carregada amb calma, és la millor; després de <b>Joue</b>, dona\'ls <b>un moment per apuntar</b>, però no massa, que se\'ls cansen els braços; i si agafes l\'enemic <b>de flanc</b> o <b>per l\'esquena</b>, fa molt més mal.'],
       done() { return !!this.acked; } },
-    { title: 'Joue: tres opcions', pose: 'assenyala', tag: 'Foc oblic', hl: [], unlock: [], btn: 'Som-hi', ack: true,
+    { title: 'Joue: tres opcions', pose: 'assenyala', tag: 'Foc oblic', hl: [], show: ['appretez', 'joue', 'feu'], unlock: [], btn: 'Som-hi', ack: true,
       text: ['La seqüència de foc: <b>Apprêtez</b> (preparar l\'arma), <b>Joue</b> (apuntar) i <b>Feu!</b> (disparar). Les tens al grup <b>Mosquet</b>, i la tecla <b>F</b> les dóna una darrere l\'altra. Després de la descàrrega, els homes queden amb l\'arma buida.',
         'Quan donis <b>Joue</b>, triaràs: <b>En avant</b> (foc recte), <b>Oblique à gauche</b> o <b>Oblique à droite</b> (a 45°).',
-        'El <b>primer regiment</b> és al nord: avança pel camí fins que quedi a <b>45° a l\'esquerra</b> i fes-li foc en <b>oblique à gauche</b>.'],
+        'La <b>primera unitat</b> és al nord: avança pel camí fins que quedi a <b>45° a l\'esquerra</b> i fes-li foc en <b>oblique à gauche</b>.'],
       done() { return !!this.acked; } },
-    { title: 'El 1r regiment', pose: 'assenyala', unlock: [], get hl() { return hlFire(0); }, mini: () => fireHint(0), resetStep: () => 5, done: () => shot(0) },
+    { title: 'La unitat del nord', pose: 'assenyala', unlock: [], get hl() { return hlFire(0); }, mini: () => fireHint(0), resetStep: () => 5, done: () => shot(0) },
     { title: 'Zona segura', pose: 'serios', tag: 'Cobertura', hl: [], unlock: [], btn: 'Entesos', ack: true,
-      text: ['<b>Bona descàrrega!</b> Ara el primer regiment es girarà i ens contestarà. No et quedis a camp obert: <b>ves de pressa a la zona segura</b>, marcada en vermell al mapa, entre el <b>bosc nord</b> i el <b>bosc sud</b>.',
-        'Allà, els arbres ens tapen: <b>cap dels dos regiments ens pot veure ni disparar</b>. Corre: fins que hi siguem, a camp obert ens poden tocar.'],
+      text: ['<b>Bona descàrrega!</b> Ara la unitat del nord es girarà i ens contestarà. No et quedis a camp obert: <b>ves de pressa a la zona segura</b>, marcada en vermell al mapa, entre el <b>bosc nord</b> i el <b>bosc sud</b>.',
+        'Allà, els arbres ens tapen: <b>cap de les dues unitats ens pot veure ni disparar</b>. Corre: fins que hi siguem, a camp obert ens poden tocar.'],
       done() { return !!this.acked; } },
     { title: 'Cap a la zona segura', pose: 'assenyala', unlock: [], get hl() { return co.state === 'marxa' ? (inZone() ? ['halte'] : []) : inZone() ? [] : ['avant']; },
       mini: () => inZone() ? (co.state === 'marxa' ? 'Ja hi ets: <b>Halte!</b>' : 'A cobert!') : 'Entra a la <b>zona segura</b> (marcada en vermell, entre els dos boscos) i fes <b>Halte</b>.', resetStep: () => 5, done: () => co.state === 'parat' && inZone() },
-    { title: 'El 2n regiment', pose: 'serios', tag: 'Foc recte', hl: [], unlock: [], btn: 'Endavant', ack: true,
-      text: ['Aquí no ens veuen. <b>Recarrega</b> tranquil·lament i, quan estiguis a punt, surt a camp obert: el <b>segon regiment</b> és al final del camí, <b>de cara</b>.',
-        'Avança fins a tenir-lo a tret, atura\'t de cara a ell i fes-li <b>foc recte</b> (<b>Joue → En avant</b>). Mira els colors: com més a prop, millor, però ells també disparen.'],
+    { title: 'La unitat del camí', pose: 'serios', tag: 'Foc recte', hl: [], unlock: [], btn: 'Endavant', ack: true,
+      text: ['Aquí no ens veuen. <b>Recarrega</b> tranquil·lament i, quan estiguis a punt, surt a camp obert: la <b>segona unitat</b> és al final del camí, <b>de cara</b>.',
+        'Avança fins a tenir-la a tret, atura\'t de cara a ella i fes-li <b>foc recte</b> (<b>Joue → En avant</b>). Mira els colors: com més a prop, millor, però ells també disparen.'],
       done() { return !!this.acked; } },
     { title: 'Foc recte', pose: 'assenyala', unlock: [], get hl() { return hlFire(1); }, mini: () => fireHint(1), resetStep: () => 5, done: () => shot(1) },
     { title: 'A la baioneta', pose: 'serios', tag: 'Baioneta', hl: [], unlock: [], btn: 'Endavant!', ack: true,
-      text: ['El primer regiment ha perdut el coratge i fuig. El segon <b>trontolla</b> i té els mosquets <b>buits</b>: ara, a la baioneta!',
+      text: ['La unitat del nord ha perdut el coratge i fuig. La del camí <b>trontolla</b> i té els mosquets <b>buits</b>: ara, a la baioneta! No pateixis per ells: avui les baionetes duen la <b>beina</b> posada.',
         'Dóna <b>Mosquet → Portez vos armes</b> i després <b>Croisez la baïonnette</b>, i avança (<b>En avant</b>, millor al <b>pas de charge</b>) fins que les baionetes els toquin. Abans de la baioneta, sempre una descàrrega; i amb el <b>front</b> al seu lloc.'],
       done() { return !!this.acked; } },
-    { title: 'Carrega!', pose: 'assenyala', unlock: [], get hl() { return co.arm === 'croise' ? (co.state === 'parat' && !co.stab ? ['avant'] : []) : co.arm === 'portez' ? ['croisez'] : co.arm !== 'charge' ? ['portez'] : []; },
+    { title: 'Carregueu!', pose: 'assenyala', unlock: [], get hl() { return co.arm === 'croise' ? (co.state === 'parat' && !co.stab ? ['avant'] : []) : co.arm === 'portez' ? ['croisez'] : co.arm !== 'charge' ? ['portez'] : []; },
       mini: chargeHint, resetStep: () => 5, done: () => false }
   ];
   return {
     w: W, h: H, start: { x: 6, y: 44 }, obstacles: obs, scene: MapKit.scene(decorSc(sc, W, H, { seed: 7, hamlets: 1, trees: 6, name: 'Les Maisons', roads: [[[0, 44], [40, 44], [52, 37], [66, 40]]], boxes: [[36, 28, 48, 41], [52, 43, 63, 54], [2, 3, 22, 18], [50, 49, 82, 55], [41, 49, 51, 54.5], [22, 37, 32, 39], [9, 30, 19, 54]], pts: [[34, 24, 12], [72, 40, 12], [56, 30, 4], [60, 34, 4]] })), get zone() { return TUT.step === 6 || TUT.step === 7 ? ZONE : null; }, musket: true, driftScale: 0.5, goalHeading: 0, minMen: 8, advanced: true, cover,
-    enemies: [{ name: '1r Regiment austríac', flag: 'aut', cx: RA.x, cy: RA.y, h: Math.PI / 2, shoots: true }, { name: '2n Regiment austríac', flag: 'aut', cx: RB.x, cy: RB.y, h: Math.PI, shoots: true }],
-    tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 5 },
+    enemies: [{ name: 'Unitat del nord', flag: 'aut', cx: RA.x, cy: RA.y, h: Math.PI / 2, shoots: true }, { name: 'Unitat del camí', flag: 'aut', cx: RB.x, cy: RB.y, h: Math.PI, shoots: true }],
+    sham: true, tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 5 },
     onReset() { st.pin = false; },
     onVolley() {                                                              // both fired at: the 1st flees, the 2nd stands with empty muskets (the bayonet's turn)
       if (st.pin || !ENEMY.every(e => e.volleys > 0)) return;
@@ -6313,14 +6543,14 @@ function buildLevel4() {
     win: () => ENEMY.length > 0 && !!co.stab && performance.now() - co.stab.t > 3200,
     objectives: [
       { t: 'Carregar els mosquets', ok: () => co.loaded || shot(0) || shot(1) || OBJ.done[0] },
-      { t: 'Foc oblic contra el 1r regiment', ok: () => shot(0) },
+      { t: 'Foc oblic contra la unitat del nord', ok: () => shot(0) },
       { t: 'Anar a la zona segura', ok: () => shot(1) || TUT.step >= 8 },
-      { t: 'Foc recte contra el 2n regiment', ok: () => shot(1) },
-      { t: 'Acabar amb ell a la baioneta', ok: () => !!co.stab },
+      { t: 'Foc recte contra la unitat del camí', ok: () => shot(1) },
+      { t: 'Acabar la batalla a la baioneta', ok: () => !!co.stab },
       { t: 'Aguantar amb almenys 8 homes', ok: () => co.members.length >= 8 && !!co.stab }
     ],
-    goalText: 'Dispara en oblic al 1r regiment, amaga\'t a la zona segura, dispara de cara al 2n i acaba-ho a la baioneta. No baixis de 8 homes.',
-    endText: 'Avui heu aprofitat el bosc millor que molts veterans. Ara netegeu els mosquets, abans que la pólvora s\'hi enganxi.'
+    goalText: 'Dispara en oblic a la unitat del nord, amaga\'t a la zona segura, dispara de cara a la unitat del camí i acaba-ho a la baioneta. No baixis de 8 homes.',
+    endText: 'Avui heu aprofitat el bosc millor que molts veterans. I el dia que hi hagi bala, ja sabreu què fer. Ara netegeu els mosquets, abans que la pólvora s\'hi enganxi.'
   };
 }
 
@@ -6336,108 +6566,107 @@ function buildLevel5() {
     A.building({ x: 5, y: 22.5, w: 8, h: 5 }), A.building({ x: 11, y: 24, w: 6, h: 3.5, rot: 0.1 }), A.building({ x: 6, y: 37.5, w: 9, h: 4 }), A.building({ x: 13, y: 36, w: 5, h: 3.5, rot: -0.1 }), A.fence([[0, 33], [16, 33]]),
     A.label('Les Granges', 9, 41, { kind: 'place', scale: 0.5 }), A.label('Cresta austríaca', 92, 10, { kind: 'town', scale: 0.5 })
   );
-  const col = { name: 'Columna', cx: 8, cy: 30, h: 0, rows: 8, cols: 6, goal: 35, home: 8 };
-  const st = { cvol: false, gun: false, t: 0 };
+  // The friends we cover (owner, 23 December 2026: a line in place of the drawn column and its label on the ground): the
+  // Volontaires de la Meuse in two ranks with their colour, a unit like any other, moved only by drill.js
+  const GOAL = 35, HOME = 8, LY = 30, GUN = { x0: 101, x: 90, y: 21 };
+  let col = null;
+  const st = {};
   const ex = () => ENEMY[0];
   const ux = () => unitCentre().x;
-  const moveEnemy = (e, dx) => { for (const v of e.men) v.x += dx; e.cx += dx; };
-  const advDone = () => col.cx >= col.goal - 0.01, retDone = () => st.gun && col.cx <= col.home + 1 && ux() <= 36;
+  const advDone = () => !!col && col.cx >= GOAL - 0.5, retDone = () => !!col && st.gun && col.cx <= HOME + 1.5 && ux() <= 36;
   const enDist = () => { const e = ex(); const xs = e ? e.men.filter(v => v.alive).map(v => v.x) : []; return xs.length ? Math.round(Math.min(...xs) - col.cx - 1) : 0; };
-  col.label = () => 'Columna' + (TUT.step >= 5 && TUT.step < 9 ? ' · a ' + enDist() + ' m dels austríacs' : '');
-  const clear = () => co.members.every(m => Math.abs(m.y - col.cy) >= 3);
+  const clear = () => co.members.every(m => Math.abs(m.y - LY) >= 3.2);
   const ALL = ['gir', 'mov', 'pace', 'parfile', 'bataille', 'align', 'obl', 'conv', 'tournez', 'ligne', 'form', 'repos'];
   const steps = [
     { title: 'Els tiradors', pose: 'serios', hl: [], unlock: ALL, tag: 'Nivell 5', intro: true, btn: 'Som-hi',
-      text: ['<b>Chasseur</b>, la columna ha de creuar el camp i un <b>regiment austríac</b> de 40 homes li barra el pas. Si els deixem apuntar tranquils, la faran miques.',
-        'Nosaltres som els tiradors: ens escamparem, avançarem disparant i els farem abaixar el cap. La columna vindrà darrere nostre.'],
+      text: ['<b>Chasseur</b>, avui, una altra <b>batalla fingida</b>, i amb convidats: els <b>Volontaires de la Meuse</b>, de pantalons a ratlles. La seva línia ha de creuar el camp i una <b>unitat enemiga</b> de 40 homes li barra el pas. Si els deixem apuntar tranquils, la faran miques.',
+        'Nosaltres som els tiradors: ens escamparem, avançarem disparant i els farem abaixar el cap. La línia vindrà darrere nostre.'],
       done: () => TUT.intro },
     { title: 'Carregar', pose: 'assenyala', unlock: ['musket'], mini: 'Dóna <b>Mosquet → Chargez</b> i espera que tots els rellotges es posin en verd.',
       get hl() { return co.loaded ? [] : ['chargez']; }, cue: () => co.loaded || co.arm === 'charge' ? '' : 'Mosquet → Chargez!', done: () => co.loaded },
-    { title: 'Escampar-se', pose: 'assenyala', tag: 'Tiradors', hl: [], unlock: ['skirm'], btn: 'Entesos', ack: true,
+    { title: 'Escampar-se', pose: 'assenyala', tag: 'Tiradors', hl: [], show: ['skC'], unlock: ['skirm'], btn: 'Entesos', ack: true,
       text: ['Primer, cal que ens escampem. Grup <b>Tiradors</b> → <b>En tirailleurs</b>, la part del <b>mig</b>: tria <b>3 passos o més</b> i prem <b>Executar</b>.',
         'Un home sol és difícil d\'encertar; una línia atapeïda, no.'],
       done() { return !!this.acked; } },
-    { title: 'En tirailleurs', pose: 'assenyala', unlock: ['skirm'], hl: [], mini: () => co.state !== 'parat' || busy() ? 'Espera que acabin de moure\'s…' : 'Tiradors → <b>En tirailleurs → centre</b>, amb 3 passos o més, i <b>Executar</b>.',
+    { title: 'En tirailleurs', pose: 'assenyala', unlock: ['skirm'], hl: ['skC'], mini: () => co.state !== 'parat' || busy() ? 'Espera que acabin de moure\'s…' : 'Tiradors → <b>En tirailleurs → centre</b>, amb 3 passos o més, i <b>Executar</b>.',
       done: () => !!co.open && co.open >= 3 * STEP - 0.01 && co.state === 'parat' && !busy() },
-    { title: 'Avançar disparant', pose: 'serios', tag: 'Foc en avançant', hl: [], unlock: ['skirm'], btn: 'Endavant', ack: true,
-      text: ['Ara, la feina de debò: <b>Tiradors → Feu en avançant</b>, amb <b>4 o 5 passos</b> per salt. Cada cop que premis <b>Avancez!</b> (o F), un rengle surt corrent endavant, s\'ajup i dispara, mentre l\'altre el cobreix.',
-        'Mentre els tinguem sota el nostre foc, els austríacs no gosaran apuntar. Continua fins que la columna sigui a <b>uns 45 m</b> d\'ells: llavors ja els podrà disparar.'],
+    { title: 'Avançar disparant', pose: 'serios', tag: 'Foc en avançant', hl: [], show: ['skAv', 'avancez'], unlock: ['skirm'], btn: 'Endavant', ack: true,
+      text: ['Ara, la feina de debò: <b>Tiradors → Feu en avançant</b>, amb <b>4 o 5 passos</b> per salt. Cada cop que premis <b>Avancez!</b> (o F), un rengle avança al <b>pas accéléré</b> amb l\'arma a l\'espatlla, s\'atura, apunta i dispara, mentre l\'altre el cobreix.',
+        'Mentre els tinguem sota el nostre foc, els austríacs no gosaran apuntar. Continua fins que la línia dels voluntaris sigui a <b>uns 45 m</b> d\'ells: llavors ja els podrà disparar.'],
       done() { return !!this.acked; } },
-    { title: 'Cobreix l\'avanç', pose: 'assenyala', unlock: ['skirm'], hl: [],
-      mini: () => !co.sk ? 'Tiradors → <b>Feu en avançant</b>, i prem <b>Avancez!</b> per fer saltar els rengles.' : 'Continua amb <b>Avancez!</b>. La columna és a <b>' + enDist() + ' m</b> dels austríacs: cal arribar a uns <b>45 m</b>.',
+    { title: 'Cobreix l\'avanç', pose: 'assenyala', unlock: ['skirm'], get hl() { return co.sk ? ['avancez'] : ['skAv']; },
+      mini: () => !co.sk ? 'Tiradors → <b>Feu en avançant</b>, i prem <b>Avancez!</b> per fer saltar els rengles.' : 'Continua amb <b>Avancez!</b>. La línia és a <b>' + enDist() + ' m</b> de l\'enemic: cal arribar a uns <b>45 m</b>.',
       resetStep: () => 1, done: () => advDone() },
-    { title: 'Deixa pas a la columna', pose: 'serios', tag: 'Serrez les files', hl: [], unlock: ['skirm'], btn: 'Entesos', ack: true,
-      text: ['La columna ja és a tret! Però som al mig, i no pot disparar sense tocar-nos.',
+    { title: 'Deixa pas a la línia', pose: 'serios', tag: 'Serrez les files', hl: [], show: ['roulement', 'serG', 'serD'], unlock: ['skirm'], btn: 'Entesos', ack: true,
+      text: ['La línia ja és a tret! Però som al mig, i no pot disparar sense tocar-nos.',
         'Acaba amb <b>Roulement</b> i dóna <b>Tiradors → Serrez les files</b> a <b>gauche</b> o a <b>droite</b>: ens apartem cap a un costat i li deixem el camí lliure.'],
       done() { return !!this.acked; } },
-    { title: 'Aparta la línia', pose: 'assenyala', unlock: ['skirm'], hl: [], tag: 'Serrez les files',
+    { title: 'Apartem-nos', pose: 'assenyala', unlock: ['skirm'], get hl() { return co.sk ? ['roulement'] : !co.open ? [] : skTogether() ? ['serG', 'serD'] : ['serAv']; }, tag: 'Serrez les files',
       mini: () => co.sk ? 'Primer, <b>Roulement</b> per acabar el foc.' : co.open && !skTogether() ? 'Els rengles estan separats: Tiradors → <b>Serrez les files – en avant</b>.' : co.open ? 'Tiradors → <b>Serrez les files</b> a <b>gauche</b> o <b>droite</b>.' : 'Espera que acabin de moure\'s…',
       resetStep: () => 1, done: () => !co.open && !co.sk && co.state === 'parat' && !busy() && clear() },
-    { title: 'La columna dispara', pose: 'serios', tag: 'Foc de la columna', hl: [], unlock: ['skirm'], btn: 'Foc!', ack: true,
-      text: ['Ja té el camí lliure. <b>Columna, foc!</b>'], done() { return !!this.acked; } },
-    { title: 'Mira…', pose: 'assenyala', unlock: ['skirm'], hl: [], mini: 'Els austríacs reben la descàrrega i es retiren…',
+    { title: 'La línia dispara', pose: 'serios', tag: 'Foc de la línia', hl: [], unlock: ['skirm'], btn: 'Foc!', ack: true,
+      text: ['Ja té el camí lliure. <b>Voluntaris, foc!</b>'], done() { return !!this.acked; } },
+    { title: 'Mira…', pose: 'assenyala', unlock: ['skirm'], hl: [], mini: 'L\'enemic rep la descàrrega i es retira…',
       resetStep: () => 1, done: () => st.gun },
-    { title: 'Arriben els canons', pose: 'serios', tag: 'Foc en reculant', hl: [], unlock: ['skirm'], btn: 'Entesos', ack: true,
-      text: ['<b>Atenció!</b> S\'han refet a l\'extrem del camp i han col·locat <b>canons</b> davant la seva línia. Ens toca desplegar-nos de nou, a <b>gauche</b> o a <b>droite</b>, i cobrir la retirada de la columna amb <b>Feu en reculant</b>.',
-        'Mentre disparem, els artillers no treuen el cap i <b>els canons callen</b>. Si parem de disparar, hi tornen.'],
+    { title: 'Arriben els canons', pose: 'serios', tag: 'Foc en reculant', hl: [], show: ['skG', 'skD', 'skRe'], unlock: ['skirm'], btn: 'Entesos', ack: true,
+      text: ['<b>Atenció!</b> Han posat un <b>canó</b> en bateria al costat de la seva línia. Ens toca desplegar-nos de nou, a <b>gauche</b> o a <b>droite</b>, i cobrir la retirada dels voluntaris amb <b>Feu en reculant</b>: el rengle de davant dispara, recula amb l\'arma a l\'espatlla i, quan torna a mirar al front, recarrega.',
+        'Mentre disparem, els artillers no treuen el cap i <b>el canó calla</b>. Si parem de disparar, hi torna.'],
       done() { return !!this.acked; } },
-    { title: 'Tornar a desplegar', pose: 'assenyala', unlock: ['skirm'], hl: [], tag: 'Tiradors',
+    { title: 'Tornar a desplegar', pose: 'assenyala', unlock: ['skirm'], hl: ['skG', 'skD'], tag: 'Tiradors',
       mini: () => co.state !== 'parat' || busy() ? 'Espera que acabin de moure\'s…' : 'Tiradors → <b>En tirailleurs</b> a <b>gauche</b> o <b>droite</b>, i <b>Executar</b>.',
       resetStep: () => 1, done: () => !!co.open && co.state === 'parat' && !busy() },
-    { title: 'Cobreix la retirada', pose: 'assenyala', unlock: ['skirm'], hl: [], tag: 'Retirada',
-      mini: () => !co.sk ? 'Tiradors → <b>Feu en reculant</b>, i prem <b>Reculez!</b>.' : 'Dispara amb <b>Reculez!</b> perquè els canons callin: la columna es retira fins a les cases. Tu recula fins a l\'altura de les <b>tanques</b>.',
+    { title: 'Cobreix la retirada', pose: 'assenyala', unlock: ['skirm'], get hl() { return co.sk ? ['reculez'] : ['skRe']; }, tag: 'Retirada',
+      mini: () => !co.sk ? 'Tiradors → <b>Feu en reculant</b>, i prem <b>Reculez!</b>.' : 'Dispara amb <b>Reculez!</b> perquè el canó calli: la línia es retira fins a les cases. Tu recula fins a l\'altura de les <b>tanques</b>.',
       resetStep: () => 1, done: () => retDone() },
-    { title: 'Retirada ben coberta', pose: 'aprova', unlock: ['skirm'], hl: [], mini: 'La columna és a recer, chasseur!', done: () => false }
+    { title: 'Retirada ben coberta', pose: 'aprova', unlock: ['skirm'], hl: [], mini: 'La línia és a recer, chasseur!', done: () => false }
   ];
   const build = {
-    w: W, h: H, start: { x: 18, y: 30 }, obstacles: [], scene: MapKit.scene(decorSc(sc, W, H, { seed: 8, hamlets: 1, trees: 12, hedges: 1, name: 'Les Granges', roads: [[[0, 30], [40, 30], [75, 28], [110, 28]]], boxes: [[2, 3, 26, 20], [4, 43, 28, 58], [0, 20, 110, 40], [29, 7, 31, 19], [29, 39, 31, 51]], pts: [] })), get zone() { return null; }, musket: true, skirm: true, driftScale: 0.5, goalHeading: 0, minMen: 6, advanced: true, cover: [], keepMin: 24,
-    column: col,
-    enemies: [{ name: 'Regiment austríac', flag: 'aut', cx: 80, cy: 30, h: Math.PI, shoots: true, alert: true, nFiles: 20 }],
+    w: W, h: H, start: { x: 18, y: 30 }, obstacles: [[5, 22.5, 8, 5], [11, 24, 6, 3.5], [6, 37.5, 9, 4], [13, 36, 5, 3.5]].map(b => ({ x0: b[0] - b[2] / 2, y0: b[1] - b[3] / 2, x1: b[0] + b[2] / 2, y1: b[1] + b[3] / 2 })), scene: MapKit.scene(decorSc(sc, W, H, { seed: 8, hamlets: 1, trees: 12, hedges: 1, name: 'Les Granges', roads: [[[0, 30], [40, 30], [75, 28], [110, 28]]], boxes: [[2, 3, 26, 20], [4, 43, 28, 58], [0, 20, 110, 40], [29, 7, 31, 19], [29, 39, 31, 51]], pts: [] })), get zone() { return null; }, musket: true, skirm: true, driftScale: 0.5, goalHeading: 0, minMen: 6, advanced: true, cover: [], keepMin: 24,
+    get line() { return col; }, sham: true,
+    enemies: [{ name: 'Unitat austríaca', flag: 'aut', cx: 80, cy: 30, h: Math.PI, shoots: true, alert: true, nFiles: 20 }],
     guns: [],
     tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 1 },
-    onReset() { col.cx = 8; st.cvol = false; st.gun = false; st.an = null; st.t = 0; if (ex()) { ex().supp = 0.6; } },
+    onReset() {
+      col = Object.assign(buildEnemy({ name: 'Volontaires de la Meuse', flag: 'frl', uni: 'vb', cx: HOME, cy: LY, h: 0, nFiles: 10 }), { shoots: false, goal: GOAL, home: HOME });
+      ALLY.push(col); Object.assign(st, { cvol: false, gun: false, g: null, t: 0, fired: false, go: false, far: false, mv: false, back: false }); if (ex()) { ex().supp = 0.6; }
+    },
     tick(dt) {
-      if (screen !== 'game' || paused || tutOpen() || co.lost) return;
+      if (screen !== 'game' || paused || co.lost || !col) return;
       const e = ex(), recent = performance.now() - (co.lastShot || 0) < 12000;
-      if (e && !e.routed) e.supp = Math.max(e.supp || 0, 0.6);                                                               // el regiment és immobilitzat pel foc: no dispara
-      if (TUT.step >= 5 && TUT.step < 8 && col.cx < Math.min(col.goal, ux() - 10)) col.cx = Math.min(col.goal, Math.min(ux() - 10, col.cx + 0.8 * dt));   // la columna segueix la línia, al pas normal
-      if (TUT.step >= 9 && !st.cvol) {                                                                                           // la columna dispara
-        st.cvol = true; st.t = 0;
-        const live = e.men.filter(v => v.alive); let i = 0;
-        for (let r = 0; r < col.rows; r++) for (let f = 0; f < col.cols; f++) if (r === 0) { const d = (i++) * 0.06 + Math.random() * 0.3; FX.push({ k: 'shot', x: col.cx + 1.25, y: col.cy + (col.cols / 2 - 0.5 - f) * FRONT, a: 0, t: -d }); SFX.shot(d); }
-        SFX.rumble(0.08, 1.2);
-        for (let k = 0; k < 16 && live.length; k++) { const v = live.splice(Math.floor(Math.random() * live.length), 1)[0]; setTimeout(() => { if (v.alive) killEnemy(v, e); }, 300 + k * 90); }
-      }
-      if (TUT.step >= 9 && st.cvol && !st.gun && e) {
+      if (e && !e.routed) { e.supp = Math.max(e.supp || 0, 0.6); e.suppMsg = true; }                                                               // our fire pins them: they do not shoot
+      if (st.cvol && e) {                                                                                                       // also under a card: what has begun goes on
         st.t += dt;
-        if (st.t > 2.2 && !st.an) {                                                                                           // demi-tour i es retiren al pas accéléré; al final, demi-tour per tornar a fer-nos front
-          const men = e.men.filter(v => v.alive).map(v => ({ v, x0: v.x }));
-          st.an = { t: 0, men, X0: e.cx, XE: 96, v: DRILL.speed('retreat'), turn: DRILL.ABOUT_T };   // drill.js: demi-tour, the retreat pace
-          reac('louis', '<b>Louis:</b> Mireu-los com corren!', 3500);
+        if (!st.fired && st.t > 1.4) {                                                                                         // the volunteers' front rank, one volley
+          st.fired = true; col.aimT = 0;
+          const live = e.men.filter(v => v.alive);
+          for (const v of col.men) if (v.alive && v.rank === 0) { const d = Math.random() * 0.35; FX.push({ k: 'shot', x: v.x + 0.9, y: v.y, a: 0, t: -d }); SFX.shot(d); }
+          SFX.rumble(0.08, 1.2);
+          for (let k = 0; k < 16 && live.length; k++) { const v = live.splice(Math.floor(Math.random() * live.length), 1)[0]; setTimeout(() => { if (v.alive) killEnemy(v, e); }, 200 + k * 60); }
         }
-        const an = st.an;
-        if (an) {
-          an.t += dt;
-          const T1 = an.turn, T2 = T1 + (an.XE - an.X0) / an.v, T3 = T2 + an.turn, dx = Math.min(an.XE - an.X0, Math.max(0, an.t - T1) * an.v);
-          const h = an.t < T1 ? Math.PI + Math.PI * (an.t / T1) : an.t < T2 ? 0 : Math.PI * Math.min(1, (an.t - T2) / an.turn);   // mitja volta per la dreta, i a l'arribar una altra
-          for (const m of an.men) { m.v.x = m.x0 + dx; m.v.h = h; }
-          e.cx = an.X0 + dx;
-          if (an.t >= T3) { for (const m of an.men) m.v.h = undefined; e.h = Math.PI; st.gun = true; GUNS.push({ x: an.XE - 8, y: 30, h: Math.PI, name: 'Bateria austríaca', rt: 16, reload: 3, aimT: 0 }); FX.push({ k: 'shot', x: an.XE - 10, y: 30, a: Math.PI, t: -0.001, big: true }); SFX.cannon(); }
-        }
+        if (st.t > 3 && !st.go) { st.go = true; e.shoots = false; reac('louis', '<b>Louis:</b> Mireu-los com corren!', 3500); }
+        if (st.go) { if (!st.far) st.far = DRILL.march(e, 97, LY, 'retreat', dt, 0.4) <= 0.4; else DRILL.turnTo(e, Math.PI, dt); }   // drill.js: demi-tour, the retreat's pace, and at the end they face us again
+        if (!st.g) { st.g = { x: GUN.x0, y: GUN.y, h: Math.PI, name: 'Bateria austríaca', rt: 16, reload: 3, aimT: 0, mute: 99 }; GUNS.push(st.g); }   // the crew brings the gun up by hand while they fall back
+        if (!st.gun) { st.g.mute = 99; if (st.t > 1.4) st.g.x = Math.max(GUN.x, st.g.x - DRILL.speed('charge') * dt); if (st.g.x <= GUN.x && st.go) { st.gun = true; st.g.mute = 6; FX.push({ k: 'shot', x: GUN.x - 1.9, y: GUN.y, a: Math.PI, t: -0.001, big: true }); SFX.cannon(); } }
       }
-      if (TUT.step >= 12 && co.sk && co.sk.mode === 'arriere' && recent && col.cx > col.home + 1) col.cx = Math.max(col.home + 1, col.cx - 0.8 * dt);   // la columna es retira mentre els canons callen
+      if (tutOpen()) return;
+      if (TUT.step >= 5 && TUT.step < 8) { const tx = Math.min(GOAL, ux() - 10); if (tx > col.cx + (st.mv ? 0.42 : 1)) { st.mv = true; DRILL.march(col, tx, LY, 'advance', dt, 0.4); } else st.mv = false; }   // the line follows us
+      if (TUT.step >= 9 && !st.cvol) { st.cvol = true; st.t = 0; col.aimT = 1; }                                               // Joue
+      if (TUT.step >= 12) {                                                                                                     // it falls back while the gun is silent, and faces the front again at the houses
+        if (!st.back) { if (col.about || (co.sk && co.sk.mode === 'arriere' && recent)) st.back = DRILL.march(col, HOME, LY, 'retreat', dt, 0.6) <= 0.6; }
+        else DRILL.turnTo(col, 0, dt);
+      }
     },
     win: () => TUT.step >= 12 && retDone(),
     objectives: [
       { t: 'Carregar els mosquets', ok: () => co.loaded || TUT.step >= 3 },
       { t: 'Escampar-se en tiradors', ok: () => TUT.step >= 4 },
-      { t: 'Avançar disparant fins que la columna sigui a tret', ok: () => TUT.step >= 6 },
-      { t: 'Deixar pas a la columna', ok: () => TUT.step >= 9 },
-      { t: 'Cobrir la retirada de la columna fins a les cases', ok: () => retDone() },
+      { t: 'Avançar disparant fins que la línia sigui a tret', ok: () => TUT.step >= 6 },
+      { t: 'Deixar pas a la línia', ok: () => TUT.step >= 9 },
+      { t: 'Cobrir la retirada de la línia fins a les cases', ok: () => retDone() },
       { t: 'Aguantar amb almenys 6 homes', ok: () => co.members.length >= 6 && retDone() }
     ],
-    goalText: 'Avança disparant fins que la columna sigui a tret, deixa-li pas i cobreix-ne la retirada fins a les cases.',
-    endText: 'L\'oficial de la columna m\'ha preguntat de quina companyia éreu. Li he dit: del 9e.'
+    goalText: 'Avança disparant fins que la línia dels voluntaris sigui a tret, deixa-li pas i cobreix-ne la retirada fins a les cases.',
+    endText: 'L\'oficial dels voluntaris m\'ha preguntat de quina companyia éreu. Li he dit: del 9e.'
   };
   return build;
 }
@@ -6475,9 +6704,9 @@ function buildLevel6() {
   const auLeft = () => ENEMY.reduce((n, e) => n + (e.ai ? enAlive(e) : 0), 0);
   const UN = ['gir', 'mov', 'pace', 'parfile', 'bataille', 'align', 'obl', 'conv', 'tournez', 'ligne', 'form', 'repos', 'musket', 'skirm'];
   const steps = [
-    { title: 'Marxant a la guerra', pose: 'serios', hl: [], unlock: UN, tag: 'Nivell 6', intro: true, btn: 'Endavant',
-      text: ['<b>Chasseur</b>, avui no es tracta d\'uns quants austríacs: ens han ordenat avançar contra la seva línia.',
-        'No anem sols: a la nostra dreta marxa una altra companyia del 9e, que <b>lluita pel seu compte</b>, sense esperar les nostres ordres. Davant tenim <b>dos regiments austríacs</b> de la nostra mida, i ells tampoc no s\'estaran quiets.'],
+    { title: 'La gran batalla fingida', pose: 'serios', hl: [], unlock: UN, tag: 'Nivell 6', intro: true, btn: 'Endavant',
+      text: ['<b>Chasseur</b>, l\'última prova: la <b>gran batalla fingida</b> de la primavera. Torna a ser pólvora sense bala, però aprofita-la, perquè la pròxima potser ja serà de debò.',
+        'No anem sols: a la nostra dreta marxa una altra companyia del 9e, que <b>lluita pel seu compte</b>, sense esperar les nostres ordres. Davant tenim <b>dues unitats enemigues</b> de la nostra mida, i elles tampoc no s\'estaran quietes.'],
       done: () => TUT.intro },
     { title: 'Ordres de viva veu', pose: 'assenyala', tag: 'Opcional', hl: [], unlock: UN, btn: 'Ara no', ack: true,
       text: ['Abans de sortir, una cosa nova: <b>pots donar les ordres de viva veu</b>, com es fa al camp de batalla. Són tres ordres de prova. Si ara no et va bé, ho pots activar quan vulguis amb el botó <b>Veu</b>, a sobre del mapa.<br><button type="button" class="btn-main" style="margin-top:8px" onclick="L9try()">Provar la veu</button>'],
@@ -6501,7 +6730,7 @@ function buildLevel6() {
         'Compta també amb el <b>cansament</b> i l\'<b>ordre</b>: una tropa esgotada s\'atura i carrega més a poc a poc. Vigila les barres d\'<b>energia</b> i d\'<b>ordre</b>, i el <b>front</b>: ells també t\'agafaran de flanc si els deixes.',
         'Entre nosaltres i els austríacs hi ha <b>bosc i cases</b>. Ens <b>tapen la vista</b>, però també a ells: qui és darrere una casa no pot ser vist ni disparat. Aprofita-ho per sorprendre\'ls. Quan hagin perdut <b>la meitat dels homes</b>, es retiraran.'],
       done() { return !!this.acked; } },
-    { title: 'A la guerra', pose: 'serios', hl: [], unlock: UN,
+    { title: 'A la batalla', pose: 'serios', hl: [], unlock: UN,
       mini: () => 'Austríacs abatuts: <b>' + (st.au0 - auLeft()) + ' / ' + st.au0 / 2 + '</b>. Quan n\'hagin perdut la meitat, es retiraran.', resetStep: () => GO, done: () => st.ret },
     { title: 'Es retiren!', pose: 'aprova', hl: [], unlock: UN, mini: 'Els austríacs es retiren, chasseur!', done: () => false }
   ];
@@ -6510,10 +6739,10 @@ function buildLevel6() {
     advanced: true, warnDisorder: true, fatigueScale: 0.8, exhaust: true,
     cover, walls, captain: cap,
     enemies: [
-      { name: '1r Regiment austríac', flag: 'aut', cx: 120, cy: 38, h: Math.PI, shoots: true, ai: true, hold: 33, off: 0.3 },
-      { name: '2n Regiment austríac', flag: 'aut', cx: 120, cy: 56, h: Math.PI, shoots: true, ai: true, hold: 35, off: -0.3 }
+      { name: 'Unitat del nord', flag: 'aut', cx: 120, cy: 38, h: Math.PI, shoots: true, ai: true, hold: 33, off: 0.3 },
+      { name: 'Unitat del sud', flag: 'aut', cx: 120, cy: 56, h: Math.PI, shoots: true, ai: true, hold: 35, off: -0.3 }
     ],
-    tutorial: { steps, figs: [], startAtencio: true, resetStep: () => GO },
+    sham: true, tutorial: { steps, figs: [], startAtencio: true, resetStep: () => GO },
     onReset() {
       st.ret = false; st.fired = false; st.au0 = 0;
       // a gentle first battle (owner, 22 December 2026: «fem-la suau la 6»): they aim worse (acc) and never close to the red
@@ -6538,7 +6767,7 @@ function buildLevel6() {
       }
       if (st.ret) aiTickAll(dt);
     },
-    win: () => st.ret && performance.now() - st.retAt > 7000,
+    win: () => st.ret && performance.now() - st.retAt > 5000,
     objectives: [
       { t: 'Carregar els mosquets', ok: () => co.loaded || st.fired || st.ret },
       { t: 'Fer foc contra els austríacs', ok: () => st.fired || st.ret },
@@ -7460,10 +7689,10 @@ Object.assign(CAMP_IMG, {
 // reference scores and the pictures, so that nothing saved before the change is lost or mixed
 const LEVELS = [{ n: 1, k: 1, title: 'Sortir de la plaça', desc: 'Primers passos: treu la unitat d\'una plaça tancada, passa un corredor de carros i torna a formar.', build: buildLevel1 },
   { n: 2, k: 5, img: 2, title: 'La porta i la cantonada', desc: 'Oblics, Tournez i Par peloton: passa una porta en diagonal i gira una cantonada sense trencar la línia. Al final, el Louis i el Lefon t\'ensenyen a vigilar l\'ordre i l\'energia.', build: buildLevel2 },
-  { n: 3, k: 4, title: 'La clariana', desc: 'Baixa per un camí estret en columna, forma la línia en marxa i aprèn què és el front: per què el primer rengle ha d\'anar sempre al davant, i com girar-se amb la contremarche.', build: buildLevel3 },
-  { n: 4, k: 7, title: 'Foc i baioneta', desc: 'Carrega, acosta\'t i dispara primer: com més a prop, més mortal. Foc oblic, foc recte, a cobert entre els arbres i, per acabar, a la baioneta.', build: buildLevel4 },
-  { n: 5, k: 8, title: 'Els tiradors', desc: 'Escampa\'t en tiradors i avança disparant per cobrir una columna francesa davant d\'un regiment austríac.', build: buildLevel5 },
-  { n: 6, k: 10, title: 'Dues companyies', desc: 'Marxa amb la companyia, al costat d\'una altra del 9e, contra dos regiments austríacs. Si vols, dóna les ordres de viva veu.', build: buildLevel6 }];
+  { n: 3, k: 4, title: 'La clariana', desc: 'Baixa per un camí estret en fila, forma la línia en marxa i aprèn què és el front: per què el primer rengle ha d\'anar sempre al davant, i com girar-se amb la contremarche.', build: buildLevel3 },
+  { n: 4, k: 7, title: 'Foc i baioneta', desc: 'La primera batalla fingida: carrega, acosta\'t i dispara primer. Com més a prop, més mortal. Foc oblic, foc recte, a cobert entre els arbres i, per acabar, a la baioneta.', build: buildLevel4 },
+  { n: 5, k: 8, title: 'Els tiradors', desc: 'Escampa\'t en tiradors i avança disparant per cobrir la línia dels voluntaris davant d\'una unitat enemiga.', build: buildLevel5 },
+  { n: 6, k: 10, title: 'Dues companyies', desc: 'Marxa amb la companyia, al costat d\'una altra del 9e, contra dues unitats enemigues. Si vols, dóna les ordres de viva veu.', build: buildLevel6 }];
 
 const FREE = { build: buildFree };
 const NEWS_KEY = '9eNews_1.10.0';   // 3D port: the 1.10 notice (owner, 4 December 2026)
@@ -7534,7 +7763,8 @@ const MUSIC = (() => {
   // re-enactment group's song arranged for quartet; the camp's is the same song, slower and muted; the other pieces are
   // period-style quartets generated with Suno under the owner's direction (README, "Music").
   // One state at a time, chosen by pick(), in this order:
-  //   menu    every screen outside a level, the start-up screen and the open world's loading screen (loading.js)
+  //   (none)  the start-up screen and the opening credits (credits.js): the music starts once they have ended
+  //   menu    every screen outside a level and the open world's loading screen (loading.js)
   //   cinema  a cinematic in a level (the campaign's flyover V3D_CTX, the tutorial's closing scene V3D_STORY, a viewpoint V3D_VISTA)
   //   camp    while the company bivouacs (bivouac.js) or stands at ease (Repos, interlude.js)
   //   battle  in a level with enemies, from the first volley (ours or theirs) until no enemy fights any more (owner,
@@ -7585,9 +7815,11 @@ const MUSIC = (() => {
   const ramp = (g, to, sec) => { const n = ac.currentTime; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(to, n + sec); };
   const rnd = ([a, b]) => a + Math.random() * (b - a);
   const enemiesFighting = () => { try { return ENEMY.some(e => !e.routed && e.state !== 'retreat' && enAlive(e)); } catch (e) { return false; } };
+  const opening = () => !!document.getElementById('boot') || !!(window.CREDITS && CREDITS.on);
   const pick = () => {
     if (!SFX.S.on || SFX.S.music === false) return null;
-    if (screen !== 'game' || document.getElementById('boot') || (window.V3D_LOADSCR && V3D_LOADSCR.on())) return 'menu';
+    if (opening()) return null;                                            // the start-up check and the opening credits are silent (owner, 23 December 2026)
+    if (screen !== 'game' || (window.V3D_LOADSCR && V3D_LOADSCR.on())) return 'menu';
     if (!level) return null;
     if ([window.V3D_STORY, window.V3D_CTX, window.V3D_VISTA, window.V3D_OPEN].some(c => c && c.on)) return 'cinema';
     if ((window.BIVOUAC && BIVOUAC.active()) || (window.INTERLUDE && INTERLUDE.state && INTERLUDE.state.rest)) return 'camp';
@@ -7661,7 +7893,8 @@ const MUSIC = (() => {
   function fire() { enFire = performance.now(); if (want !== 'battle' && pick() === 'battle') sync(); }
   function lost() { battleLv = null; lostT = performance.now(); sting('defeat'); }
   function setVol(v) { SFX.S.musicVol = v; SFX.save(); if (out) out.gain.setTargetAtTime(v, ac.currentTime, 0.05); }
-  for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => { if (want || pick()) sync(); }, true);
+  for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => { if (opening()) { if (SFX.S.on && SFX.S.music !== false && ensure() && ac.state === 'suspended') ac.resume().catch(() => {}); }   // a click on the credits skips them and lets the browser play sound: the music starts after them
+    else if (want || pick()) sync(); }, true);
   setInterval(() => {                                                    // several states send no event: look four times a second
     if (ac && pick() !== want) sync();
     duckNow();
@@ -7901,7 +8134,6 @@ const i18nP = I18N.lang === 'ca' ? Promise.resolve() : (I18N.ready ? (i18nApply(
 // ---- Pantalla d'inici de càrrega: comprova la versió, carrega el motor local i el diccionari abans de mostrar el joc ----
 async function bootGame(dicP) {
   const el = document.getElementById('boot'), bar = el.querySelector('.bbar i'), btns = el.querySelector('.bbtns'), t0 = performance.now();
-  MUSIC.sync();                                           // the menu's music starts on the start-up screen (or at the first click, if the browser waits for one)
   await i18nP;
   updVer();
   const row = (id, cls, txt) => { const li = document.getElementById(id); li.className = cls; li.querySelector('span').textContent = txt; };
@@ -7992,16 +8224,16 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.11.64"></script>
-<script src="combat.js?v=1.11.64"></script>   <!-- the rules of fire and of the front (owner, 22 December 2026) -->
-<script src="cadre.js?v=1.11.64"></script>
-<script src="voicetpl.js?v=1.11.64"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
+<script src="drill.js?v=1.11.65"></script>
+<script src="combat.js?v=1.11.65"></script>   <!-- the rules of fire and of the front (owner, 22 December 2026) -->
+<script src="cadre.js?v=1.11.65"></script>
+<script src="voicetpl.js?v=1.11.65"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.11.64"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.11.65"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.

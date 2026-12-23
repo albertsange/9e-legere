@@ -42,7 +42,7 @@
     shoes: { n: 'Sabates de recanvi', cat: 'kit', v: 6, d: 'Un parell de sabates de soldat, de vaqueta, amb sivella. Iguals per a tots dos peus.', h: 'Les sabates no tenien dreta ni esquerra: es canviaven de peu cada dia perquè es gastessin igual.', use: 'shoes' },
     socks: { n: 'Mitjons de llana', cat: 'kit', v: 2, d: 'Mitjons gruixuts de llana crua, teixits a mà.', h: 'Amb els peus mullats surten nafres, i un home amb nafres no pot marxar.', use: 'socks' },
     gaiters: { n: 'Polaines', cat: 'kit', v: 3, d: 'Polaines negres de drap, botonades al costat, fins al genoll.', h: 'Protegeixen les calces i les sabates del fang. Botonar-les cada matí costa un quart d\'hora.', use: 'gaiters' },
-    greatcoat: { n: 'Capot', cat: 'kit', v: 10, d: 'Un capot de llana grisa, llarg fins als genolls. Abriga de nit i a la pluja.', h: 'L\'exèrcit del 1793 no en tenia per a tothom: els homes es tapaven amb mantes requisades.', use: 'coat' },
+    greatcoat: { n: 'Capot', cat: 'kit', v: 10, d: 'Un capot de llana grisa, llarg fins als genolls. Abriga de nit i a la pluja.', h: 'L\'exèrcit no en tenia per a tothom: molts homes es tapaven amb una manta.', use: 'coat' },
     shirt: { n: 'Camisa de lli', cat: 'kit', v: 3, d: 'Una camisa blanca de lli, neta. Un luxe.', h: 'Cada soldat n\'havia de tenir dues. La majoria en tenia una, i bruta.', use: 'shirt' },
     flints: { n: 'Pedres de foguer', cat: 'kit', v: 1, d: 'Pedres rosses de Meusnes, tallades per al pany del fusell. Una dura una cinquantena de trets.', h: 'Els talladors de pedra de Meusnes, al Berry, en feien milions l\'any per als exèrcits.', use: 'flints' },
     cartridges: { n: 'Cartutxos', cat: 'kit', v: 2, d: 'Un paquet de cartutxos de paper: pólvora i bala, lligats amb fil.', h: 'Es mossega el paper, una mica de pólvora a la cassoleta, la resta al canó, i la bala a dins.', use: 'cartridges' },
@@ -59,11 +59,11 @@
     spyglass: { n: 'Ullera de llarga vista', cat: 'cur', v: 12, d: 'Una ullera de llautó i cuir. Des dels miradors, es veu el doble de lluny.', h: 'Les ulleres de Dollond, de Londres, eren les millors.', use: 'passive' },
     pipe: { n: 'Pipa de terrissa', cat: 'cur', v: 1, d: 'Una pipa llarga de terra blanca, de les de Gouda.', h: 'Es trenquen tant que a les tavernes es venien per dotzenes, com les espelmes.', use: 'gift' },
     rosary: { n: 'Rosari', cat: 'cur', v: 2, d: 'Un rosari de fusta d\'olivera amb una creu.', h: 'Molts soldats en duien un dins de la casaca, ben amagat.', use: 'gift' },
-    cards: { n: 'Baralla de cartes', cat: 'cur', v: 1, d: 'Una baralla gastada. Els reis i les reines ja no es poden dir així: són «genis» i «llibertats».', h: 'Els valets també van canviar de nom: ara són «igualtats».', use: 'gift' },
-    buttons: { n: 'Botons de l\'enemic', cat: 'cur', v: 2, d: 'Botons de llautó d\'uniformes austríacs, anglesos i holandesos. La cantinera els compra.', h: 'Recollits als camps de batalla guanyats. Fondre\'ls dona llautó per a les sivelles.', use: 'sell' },
+    cards: { n: 'Baralla de cartes', cat: 'cur', v: 1, d: 'Una baralla gastada, amb una punta doblegada al rei de piques. En Lefon jura que no ha estat ell.', h: 'Les cartes eren el passatemps de cada campament. La República en va canviar els reis per «genis» i les reines per «llibertats».', use: 'gift' },
+    buttons: { n: 'Botons de l\'enemic', cat: 'cur', v: 2, d: 'Botons de llautó d\'uniformes de l\'enemic. La cantinera els compra.', h: 'Recollits als camps de batalla guanyats. Fondre\'ls dona llautó per a les sivelles.', use: 'sell' },
     medal: { n: 'Medalla', cat: 'cur', v: 10, d: 'Una medalla de bronze amb una cinta vermella, d\'algun regiment del rei.', h: 'Les condecoracions del rei es van abolir el 1791.', use: 'gift' },
     tusk: { n: 'Ullal de senglar', cat: 'cur', v: 3, d: 'Un ullal llarg i corbat d\'un senglar de les Ardenes.', h: 'Els caçadors de les Ardenes els penjaven a la porta per guardar la casa.', use: 'sell' },
-    assignat: { n: 'Assignat', cat: 'cur', v: 2, d: 'Un bitllet de la República, garantit pels béns nacionals. Val el que se\'n vulgui donar.', h: 'El 1793 un assignat de cent lliures en valia trenta en plata. El 1795, tres.', use: 'cash' },
+    assignat: { n: 'Assignat', cat: 'cur', v: 2, d: 'Un bitllet de l\'Assemblea, garantit pels béns nacionals. Val el que se\'n vulgui donar.', h: 'El 1792 un assignat de cent lliures en valia unes seixanta en plata, i cada mes en valia menys.', use: 'cash' },
     letter: { n: 'Carta', cat: 'quest', v: 0, d: 'Una carta tancada amb lacre, per lliurar.', h: '', use: 'keep' },
     quinine: { n: 'Escorça de quina', cat: 'quest', v: 2, d: 'Un paquet d\'escorça de quina en pols, el remei per a les febres.', h: 'Ve del Perú i val el seu pes en plata. Els jesuïtes la van portar a Europa.', use: 'keep' },
     cowbell: { n: 'Esquella', cat: 'quest', v: 2, d: 'Una esquella de llautó amb el collar de cuir.', h: '', use: 'sell' }
@@ -175,8 +175,13 @@
   }
   const PICK_R = 6.5, RENEW = 4;
   const free = p => { const g = W().picked || {}; return !(p.k in g) || W().day - g[p.k] >= RENEW && !I[p.id].once; };
+  // the one thing laid for the guided first day (journal.js, FIRST): while it lasts it is the only one there is
+  let laid = null;
+  const firstOn = () => !!(window.FIRST && FIRST.on());
   const awake = () => !WD().feat || WD().feat('items');                    // the awakening of the world (world.js, piece C)
   function tick(dt, h) {
+    if (laid && Math.hypot(laid.x - h[0], laid.y - h[1]) < PICK_R + 1) { const p = laid; laid = null; add(p.id, p.n); window.SFX && SFX.ding && SFX.ding(); toastItem(p.id, p.n); W().pickTold = 1; p.got(); }
+    if (firstOn()) return;
     if (!awake()) return;                                                   // the things by the road still sleep: nobody picks them up
     for (const p of spots()) {
       if (Math.abs(p.x - h[0]) > PICK_R || Math.abs(p.y - h[1]) > PICK_R || !free(p) || Math.hypot(p.x - h[0], p.y - h[1]) > PICK_R) continue;
@@ -197,11 +202,12 @@
     wake(t) { for (const p of spots()) if (free(p) && Math.abs(p.x - t[0]) < 24 && Math.abs(p.y - t[1]) < 24 && Math.hypot(p.x - t[0], p.y - t[1]) < 24) { W().pickTold = 1; return { names: ['items', 'stores'], item: p.id }; } return null; },
     near: () => null,
     icons(t) {
+      if (firstOn()) return laid ? [[laid.x, laid.y, 0.9, 'item:' + laid.id, '']] : [];
       const out = [], r = count('compass') ? 60 : 35;
       for (const p of spots()) if (free(p) && Math.abs(p.x - t[0]) < r && Math.abs(p.y - t[1]) < r) out.push([p.x, p.y, 0.9, 'item:' + p.id, '']);
       return out;
     },
-    map(ico, seenAt) { if (!count('compass')) return; const t = WD().head(); for (const p of spots()) if (free(p) && seenAt(p.x, p.y) && Math.hypot(p.x - t[0], p.y - t[1]) < 400) ico(p.x, p.y, 'pickup', null, 16); }
+    map(ico, seenAt) { if (firstOn()) return; if (!count('compass')) return; const t = WD().head(); for (const p of spots()) if (free(p) && seenAt(p.x, p.y) && Math.hypot(p.x - t[0], p.y - t[1]) < 400) ico(p.x, p.y, 'pickup', null, 16); }
   });
 
   // ---------- the inventory (journal.js, tab «Magatzem») ----------
@@ -258,5 +264,5 @@
   }
   const H = window.WORLD_HOOKS;
   if (H) { const t0 = H.tick; H.tick = function (dt, h) { t0.apply(this, arguments); if (WD().inWorld() && !WD().cardOn()) tick(dt, h); }; }
-  window.ITEMS = { I, CATS, thumb, count, add, take, use: useIt, html, click, spots, toast: toastItem, select: id => { sel = id; res = ''; } };
+  window.ITEMS = { I, CATS, thumb, count, add, take, use: useIt, html, click, spots, lay: p => { laid = p; }, toast: toastItem, select: id => { sel = id; res = ''; } };
 })();

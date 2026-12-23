@@ -516,11 +516,11 @@
     pts.push([Z, P.top], [0, P.top + P.rh], [-Z, P.top]); return pts;
   }
   // a flat polygon on a face; rects: rectangular holes [u0, u1, v0, v1] (the recessed openings, villages v4)
-  function polyFace(A, F, poly, d, col, rects) {
+  function polyFace(A, F, poly, d, col, rects, back) {                    // back: the face looks into the house (a parapet's inner side)
     const hs = (rects || []).map((h) => Array.isArray(h[0]) ? h.slice().reverse() : [[h[0], h[2]], [h[0], h[3]], [h[1], h[3]], [h[1], h[2]]]);
     const all = poly.concat(...hs);
     const tris = THREE.ShapeUtils.triangulateShape(poly.map(p => new THREE.Vector2(p[0], p[1])), hs.map(h => h.map(p => new THREE.Vector2(p[0], p[1]))));
-    for (const t of tris) A.tri(FP(F, all[t[0]][0], all[t[0]][1], d), FP(F, all[t[1]][0], all[t[1]][1], d), FP(F, all[t[2]][0], all[t[2]][1], d), col, d < 0 ? [-F.nx, 0, -F.nz] : [F.nx, 0, F.nz]);
+    for (const t of tris) A.tri(FP(F, all[t[0]][0], all[t[0]][1], d), FP(F, all[t[1]][0], all[t[1]][1], d), FP(F, all[t[2]][0], all[t[2]][1], d), col, back ? [-F.nx, 0, -F.nz] : [F.nx, 0, F.nz]);
   }
   // a rectangle less the holes that overlap it, as rectangles (wash cells, timber panels, boards round the recesses)
   function rectLess(u0, u1, v0, v1, holes) {
@@ -1082,7 +1082,8 @@
     if (P.kind === 'ruin') { if (lod) { const F = faces(P); for (const f of F) fquad(A, f, -f.w / 2, -1.2, f.w / 2, 1.4, 0, lin(P.stone.m)); return A.geometry(); } ruin(A, P, r); return A.geometry(); }
     if (P.church) { church(A, P, r, lod); return A.geometry(); }
     body(A, P, r, lod);
-    if (G && G.lvl && P.kind !== 'ruin') grounds(A, P, G.lvl, G.ok);
+    if (G && G.lvl && P.kind !== 'ruin') { const n0 = A.p.length; grounds(A, P, G.lvl, G.ok);
+      if (G.dy) for (let i = n0; i < A.p.length; i += 3) A.p[i + 1] += G.dy(A.p[i], A.p[i + 2]); }   // the garden follows the slope of its ground (no bed buried, no wall in the air)
     return A.geometry();
   }
   // a house's body (walls, openings, roof, chimney, lean-to, stairs) into the accumulator A
@@ -1127,7 +1128,7 @@
       }
       if (fi >= 2 && P.parapet) {                                           // the parapet's back and its top edge
           const top = gablePoly(P, P.top - 0.3);
-          polyFace(A, f, top, -0.34, mul(avg(mats[0]), lod ? 1 : 0.85));
+          polyFace(A, f, top, -0.34, mul(avg(mats[0]), lod ? 1 : 0.85), null, true);
           for (let i = 2; i < top.length - 1; i++) { const a = top[i], b = top[i + 1];
             A.quad(FP(f, a[0], a[1], 0.05), FP(f, b[0], b[1], 0.05), FP(f, b[0], b[1], -0.36), FP(f, a[0], a[1], -0.36), lod ? lin(P.quoin) : vary(lin(P.quoin), r, 0.04), [f.ux * (b[1] - a[1]), -(b[0] - a[0]), f.uz * (b[1] - a[1])]); }
           if (!lod) parapetCoping(A, f, P, top, r);
@@ -1189,6 +1190,8 @@
     leanTo(A, P, r, 0);
     stair(A, P, r, 0);
     if (P.civic) civic(A, P, 0);
+    for (const C of P.chimneys || []) chimney(A, Object.assign({}, P, { chimney: C }), r, 0);   // a great house has more than one
+    if (P.extra) P.extra(A, r, P, { lin, mul, vary, face, fbox, courses, boxL, capAlong, fquad, polyFace });
   }
   function parapetCoping(A, f, P, top, r) {
     // a coping stone on every tread and riser of a stepped gable; a band along the bell's outline
@@ -1744,7 +1747,7 @@
   // ---------- 9. Public: make, stream, nest ----------
   const live = [];                                                          // every house made since the last begin()
   let MATR = null, NEAR = 190, budgetMs = 5, lastScan = 0, queue = [], linked = false, STATS = { made: 0, full: 0, msFar: 0, msFull: 0, trisFull: 0, trisFar: 0 };
-  function begin(mat, L) { MATR = mat; LV = L || null; live.length = 0; NESTG = null; queue = []; lastScan = 0; linked = false; STATS = { made: 0, full: 0, msFar: 0, msFull: 0, trisFull: 0, trisFar: 0 }; PLANS.clear(); }
+  function begin(mat, L) { MATR = mat; LV = L || null; live.length = 0; NESTG = null; queue = []; lastScan = 0; linked = false; FREE = OCC = null; STATS = { made: 0, full: 0, msFar: 0, msFull: 0, trisFull: 0, trisFar: 0 }; PLANS.clear(); }
   // the house's object: a group with its far mesh at once; the full mesh is added by stream() or full()
   function make(o, kind, region, Lx, Lz, opts) {
     const t0 = performance.now();
@@ -1766,7 +1769,8 @@
       const t0 = performance.now();
       const lvl = H.lvl = groundLvl();
       const ry = g.rotation.y, c = Math.cos(ry), sn = Math.sin(ry), px = g.position.x, pz = g.position.z;
-      const G = FREE && lvl && H.kind !== 'church' ? { lvl, ok: (lx, lz, mm) => FREE(px + lx * c + lz * sn, pz - lx * sn + lz * c, mm, g) } : null;
+      const G = FREE && lvl && H.kind !== 'church' ? { lvl, ok: (lx, lz, mm) => FREE(px + lx * c + lz * sn, pz - lx * sn + lz * c, mm, g),
+        dy: window.V3D_KIT ? (lx, lz) => clamp(V3D_KIT.hgt(px + lx * c + lz * sn, pz - lx * sn + lz * c) - g.position.y, -1, 1) : null } : null;
       const m = new THREE.Mesh(buildGeometry(H.P, 0, G), H.far.material); m.castShadow = m.receiveShadow = true;
       g.add(m); H.full = m; H.far.visible = false; if (window.V3D_PERF) V3D_PERF.shadowProxy(m, H.far); STATS.full++; STATS.builds = (STATS.builds || 0) + 1; if (H.P.terrace) STATS.buildsTown = (STATS.buildsTown || 0) + 1; STATS.trisFull += m.geometry.userData.triangles; STATS.msFull += performance.now() - t0;
     } else if (!on && H.full) {
@@ -1895,8 +1899,12 @@
     }
     const PG = new Map(); for (const p of pts) for (let gx = Math.floor((p[0] - p[2]) / 16); gx <= Math.floor((p[0] + p[2]) / 16); gx++) for (let gy = Math.floor((p[1] - p[2]) / 16); gy <= Math.floor((p[1] + p[2]) / 16); gy++) { const k = gx * 8192 + gy; if (!PG.has(k)) PG.set(k, []); PG.get(k).push(p); }
     const hasForts = forts && forts.length && window.V3D_FORT;
+    // outside the open world a ploughed field may begin behind a house: no garden wall across its furrows
+    const FL = LV && !LV.world ? items.filter(it => it._k === 'field' && Array.isArray(it._a[0]) && (it._a[1] || {}).kind !== 'meadow').map(it => it._a[0]) : [];
+    const inPoly = (P, x, y) => { let q = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) q = !q; return q; };
     return (x, y, m = 0, self) => {
       if (seg(x, y, m)) return false;
+      for (const P of FL) if (inPoly(P, x, y)) return false;
       for (const p of PG.get(Math.floor(x / 16) * 8192 + Math.floor(y / 16)) || []) if (Math.hypot(x - p[0], y - p[1]) < p[2] + m) return false;
       const i0 = Math.floor(x / cell), j0 = Math.floor(y / cell);
       for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (const u of grid.get(i * 100003 + j) || []) if (u !== self && u.g !== self && inside(u, x, y, 0.4 + m)) return false;
@@ -2163,5 +2171,19 @@
     const G = A.geometry(); DRY.set(key, G); return G.clone();
   }
 
-  window.V3D_HOUSES = { tentGeo, drystoneGeo, begin, make, full, all, link, tick, nest, plan, millParts, mills: () => MILLS.map(m => Object.assign({}, m)), free: (x, y, m, self) => FREE ? FREE(x, y, m, self) : true, occupied: (x, y, m) => OCC ? OCC(x, y, m) : false, buildGeometry, rng, seedOf, MIX, get stats() { return Object.assign({ live: live.length, queue: queue.length }, STATS); }, set near(v) { NEAR = v; }, set budget(v) { budgetMs = v; } };
+  // ---------- A building of its own (review of the 3D elements, 23 December 2026) ----------
+  // The plan written by hand instead of drawn from the region's mix: the governor's house, a powder magazine, a chapel, a
+  // toll-keeper's hut (buildings3d.js). spec: X, Z (half sizes; the ridge along x, the front +z), top (the eaves), pitch or
+  // rh, wall, cover, shape, openings [front, back, +x, -x], dormers, chimneys, bands, cornice; the rest has defaults.
+  function custom(spec) {
+    const reg = STONE[spec.region] ? spec.region : 'valley', r = rng((spec.seed || 1) >>> 0), { X, Z, top } = spec, cover = spec.cover || 'slate', wall = spec.wall || 'rubble';
+    const rh = spec.rh || Z * Math.tan((spec.pitch || 50) * Math.PI / 180), k = rh / Z, shape = spec.shape || 'gable', hk = shape === 'half' ? 0.55 : shape === 'hip' ? 0 : 1;
+    const P = Object.assign({ kind: 'house', region: reg, seed: 1, town: false, Lx: 2 * X, Lz: 2 * Z, stone: STONE[reg], quoin: QUOIN[reg], wall, upper: wall, storeys: 1, cover, shape, pitch: 50, rh, k,
+      ov: 0.4, ovg: 0.3, ys: top + rh * hk, k2: shape === 'half' ? k * 1.15 : k, parapet: false, lean: null, stair: null, barn: false, big: false, split: top, coverPal: COVER[cover], coverBase: lin(pick(r, COVER[cover])),
+      white: WHITE[0], frame: '#e6e0d0', shutter: null, door: '#5b3a22', timber: TIMBER[0], plaster: PLASTER[0], tar: false, dormers: [], chimney: null, street: 0 }, spec, { body: { cx: 0, cz: 0, X, Z } });
+    P.openings = [0, 1, 2, 3].map(i => ((spec.openings || [])[i] || []).map(q => Object.assign({}, q)));
+    P.ridge = top + rh; P.xr = ridgeEnd(P); return buildGeometry(P, 0);
+  }
+
+  window.V3D_HOUSES = { custom, tentGeo, drystoneGeo, begin, make, full, all, link, tick, nest, plan, millParts, mills: () => MILLS.map(m => Object.assign({}, m)), free: (x, y, m, self) => FREE ? FREE(x, y, m, self) : true, occupied: (x, y, m) => OCC ? OCC(x, y, m) : false, buildGeometry, rng, seedOf, MIX, get stats() { return Object.assign({ live: live.length, queue: queue.length }, STATS); }, set near(v) { NEAR = v; }, set budget(v) { budgetMs = v; } };
 })();

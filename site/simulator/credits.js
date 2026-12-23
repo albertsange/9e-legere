@@ -2,14 +2,15 @@
 // menu, com a crèdits inicials … 9e Légère presents (amb el logo), based on the original work by Terry Crowdy …
 // Incomparable (el llibre), 9e Simulator»).
 //
-// Three cards on black, as at the start of a film, between the start-up check (bootGame in index.html, which calls
-// CREDITS.play) and the title screen: the group and its badge, the book, the game's name; about 10 s in all. They come
+// Four cards on black, as at the start of a film, between the start-up check (bootGame in index.html, which calls
+// CREDITS.play) and the title screen: the group and its badge, the author («a Game by Caporal Toilette», owner, 23
+// December 2026), the book, the game's name; about 13 s in all. The music starts when they have ended. They come
 // after the check, so a reload for a new version never shows them twice. A click or any key skips them. They are in
 // English in both languages, as the owner wrote them. Not shown when the address opens a level (any «#…»), with
 // «?nocredits», or when the 3D view could not start (fail.js).
 (() => {
   'use strict';
-  const CARDS = [['credit1', 3200], ['credit2', 3800], ['credit3', 2800]], FADE = 700, OUT = 1100;   // each card's time on screen, its fades included (ms)
+  const CARDS = [['credit1', 3200], ['creditA', 2900], ['credit2', 3800], ['credit3', 2800]], FADE = 700, OUT = 1100;   // each card's time on screen, its fades included (ms)
   const css = document.createElement('style');
   css.textContent = `
     #credits{position:fixed;inset:0;z-index:400;background:#07080b;color:#f4eedf;opacity:0;transition:opacity .5s ease;cursor:default;
@@ -23,12 +24,13 @@
     #credits b sup{font-size:.55em;}
     #credits .credit3 b{font-size:clamp(3rem,8vw,6rem);color:#e3c172;}
     #credits small{display:block;font-size:clamp(.9rem,1.5vw,1.15rem);font-weight:600;letter-spacing:.26em;text-transform:uppercase;color:#e3c172;}
-    #credits .credit1 small{margin-top:1.4vh;} #credits .credit2 small{line-height:1.7;margin-bottom:2.4vh;}
+    #credits .credit1 small{margin-top:1.4vh;} #credits .creditA small{margin-bottom:1.6vh;} #credits .credit2 small{line-height:1.7;margin-bottom:2.4vh;}
     #credits i{display:block;margin-top:1.2vh;font:italic 600 clamp(1.05rem,1.9vw,1.45rem)/1.3 "Cormorant Garamond","Hoefler Text",Georgia,serif;color:#d9d2bf;}
     @media (prefers-reduced-motion:reduce){#credits .creditCard,#credits .creditCard.on{transform:none;}}`;
   document.head.appendChild(css);
   const el = document.createElement('div'); el.id = 'credits'; el.setAttribute('data-noi18n', '');
   el.innerHTML = '<div class="creditCard credit1"><img src="img/logo-white.png" alt=""><b>9<sup>e</sup> Légère</b><small>presents</small></div>' +
+    '<div class="creditCard creditA"><small>a Game by</small><b>Caporal Toilette</b></div>' +
     '<div class="creditCard credit2"><small>Based on the original work<br>by T. E. Crowdy</small><b>Incomparable</b><i>Napoleon’s 9th Light Infantry Regiment</i></div>' +
     '<div class="creditCard credit3"><b>9<sup>e</sup> Simulator</b></div>';
 
@@ -41,6 +43,7 @@
   // Resolves when the start-up check may go: the picture is black and the title screen is about to appear under it.
   async function play() {
     if (location.hash.length > 1 || /[?&]nocredits\b/.test(location.search) || document.getElementById('gfail') || !inTitle()) return;
+    CREDITS.on = true;
     document.body.appendChild(el); void el.offsetWidth; el.classList.add('on');
     // on document, in the capture phase: the game does not see the key, and the music (index.html, MUSIC) still wakes with it
     document.addEventListener('pointerdown', skip, true); document.addEventListener('keydown', skip, true);
@@ -52,7 +55,7 @@
       card.classList.remove('on'); await wait(FADE);
     }
     el.classList.add('out');
-    pause(OUT + 50).then(() => { el.remove(); document.removeEventListener('pointerdown', skip, true); document.removeEventListener('keydown', skip, true); });
+    pause(OUT + 50).then(() => { CREDITS.on = false; el.remove(); if (typeof MUSIC === 'object') MUSIC.sync(); document.removeEventListener('pointerdown', skip, true); document.removeEventListener('keydown', skip, true); });
   }
-  window.CREDITS = { play };
+  window.CREDITS = { play, on: false };
 })();

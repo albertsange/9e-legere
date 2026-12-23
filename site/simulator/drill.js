@@ -91,11 +91,11 @@
   // unit does not step while it faces more than TUNE.ia.tolMarxa away. Returns the distance left.
   function march(u, tx, ty, purpose, dt, stopAt = 0) {
     const dx = tx - u.cx, dy = ty - u.cy, d = Math.hypot(dx, dy);
-    if (d <= stopAt) return d;
+    if (d <= stopAt + 1e-6) return Math.min(d, stopAt);                         // arrived; rounding left it a hair short, and who waited for stopAt waited for ever (22 December 2026)
     if (u.closing) return d;                                                     // it closes its files first, standing
     const want = Math.atan2(dy, dx);
     turnTo(u, want, dt);
-    if (!u.about && Math.abs(wrapA(want - u.h)) < TUNE.ia.tolMarxa) { const sp = Math.min(speed(purpose) * dt, d - stopAt); aiMove(u, Math.cos(u.h) * sp, Math.sin(u.h) * sp); }
+    if (!u.about && aiReady(u, 0) && Math.abs(wrapA(want - u.h)) < TUNE.ia.tolMarxa) { const sp = Math.min(speed(purpose) * dt, d - stopAt); aiMove(u, Math.cos(u.h) * sp, Math.sin(u.h) * sp); }
     return d;
   }
 

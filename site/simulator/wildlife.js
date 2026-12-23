@@ -100,11 +100,11 @@
   // game: [chance, yields]; flee: the distance at which it runs from the column (moving; 0.6 of it when halted).
   const SP = {
     roe: { name: 'Cabirol', game: [0.5, [['venison', 2], ['deerhide', 1]]], flee: 26, walk: 0.8, run: 7.5, cap: 5, grp: [1, 3], h: 1.4, stalk: 24,
-      reg: { ardennes: 1.2, bocage: 1, valley: 1, flanders: 0.5, brabant: 0.5, marsh: 0.15 }, legs: [[0.33, 0.1], [0.33, -0.1], [-0.33, 0.1], [-0.33, -0.1]], hip: 0.66, len: 0.66, lw: 0.055, lc: '#7a5232' },
+      reg: { ardennes: 1.2, bocage: 1, valley: 1, flanders: 0.5, brabant: 0.5, marsh: 0.15 }, legs: [[0.33, 0.1], [0.33, -0.1], [-0.33, 0.1], [-0.33, -0.1]], hip: 0.66, len: 0.66, lw: 0.055, lc: '#9a6a40' },
     red: { name: 'Cérvol', game: [0.35, [['venison', 4], ['deerhide', 1]]], flee: 32, walk: 0.9, run: 8, cap: 3, grp: [1, 3], h: 2.1, stalk: 26,
-      reg: { ardennes: 1, valley: 0.35, bocage: 0.15 }, legs: [[0.46, 0.14], [0.46, -0.14], [-0.46, 0.14], [-0.46, -0.14]], hip: 0.92, len: 0.92, lw: 0.075, lc: '#5e3f27' },
+      reg: { ardennes: 1, valley: 0.35, bocage: 0.15 }, legs: [[0.46, 0.14], [0.46, -0.14], [-0.46, 0.14], [-0.46, -0.14]], hip: 0.92, len: 0.92, lw: 0.075, lc: '#7b5334' },
     boar: { name: 'Senglar', game: [0.35, [['venison', 3], ['tusk', 1]]], flee: 18, walk: 0.7, run: 5.5, cap: 5, grp: [1, 4], h: 1.1, stalk: 18, night: 1.6,
-      reg: { ardennes: 1.3, valley: 0.4, bocage: 0.2 }, legs: [[0.33, 0.13], [0.33, -0.13], [-0.33, 0.13], [-0.33, -0.13]], hip: 0.42, len: 0.42, lw: 0.085, lc: '#2a221c' },
+      reg: { ardennes: 1.3, valley: 0.4, bocage: 0.2 }, legs: [[0.33, 0.13], [0.33, -0.13], [-0.33, 0.13], [-0.33, -0.13]], hip: 0.42, len: 0.42, lw: 0.085, lc: '#4a3c31' },
     hare: { name: 'Llebre', game: [0.55, [['hare', 1], ['pelts', 1]]], flee: 15, walk: 0.6, run: 8.5, cap: 5, grp: [1, 1], h: 0.7, stalk: 14, hop: 1,
       reg: { brabant: 1.3, flanders: 1, bocage: 0.7, valley: 0.6, ardennes: 0.25, marsh: 0.3 } },
     fox: { name: 'Guineu', flee: 22, walk: 0.9, run: 6.5, cap: 2, grp: [1, 1], h: 0.8, night: 1.8,
@@ -118,7 +118,7 @@
     stork: { name: 'Cigonya', flee: 16, walk: 0.35, run: 5, cap: 3, grp: [1, 2], h: 1.6, bird: 1, day: 1, wing: [0.95, '#f2f0ea'], flap: 4, alt: 10,
       reg: { marsh: 1.3, flanders: 1, brabant: 0.2 } },
     pig: { name: 'Porc', walk: 0.4, cap: 5, grp: [1, 3], h: 1.0, farm: 1,
-      reg: { bocage: 1, ardennes: 1, valley: 1, flanders: 0.8, brabant: 0.7, marsh: 0.5 }, legs: [[0.28, 0.14], [0.28, -0.14], [-0.28, 0.14], [-0.28, -0.14]], hip: 0.32, len: 0.32, lw: 0.08, lc: '#c98f80' },
+      reg: { bocage: 1, ardennes: 1, valley: 1, flanders: 0.8, brabant: 0.7, marsh: 0.5 }, legs: [[0.28, 0.14], [0.28, -0.14], [-0.28, 0.14], [-0.28, -0.14]], hip: 0.32, len: 0.32, lw: 0.08, lc: '#dca695' },
     goat: { name: 'Cabra', walk: 0.5, cap: 5, grp: [2, 3], h: 1.2, farm: 1,
       reg: { ardennes: 1.3, valley: 1, bocage: 0.8, flanders: 0.3, brabant: 0.3, marsh: 0.2 }, legs: [[0.25, 0.09], [0.25, -0.09], [-0.25, 0.09], [-0.25, -0.09]], hip: 0.5, len: 0.5, lw: 0.05, lc: '#d6cfbf' },
     dog: { name: 'Gos', walk: 1.1, run: 3.2, cap: 4, grp: [1, 1], h: 0.9, dog: 1,
@@ -135,64 +135,6 @@
     boar: 'Fallat! El senglar ha fugit entre les mates. Almenys els homes tornen sencers.', hare: 'La llebre ja és a l\'altra punta del camp. Tornen amb les mans buides.',
     duck: 'Res. Els ànecs han alçat el vol tots alhora.' };
 
-  function bodies(T3, piece, merge, box, cyl) {
-    const ico = (r, sx = 1, sy = 1, sz = 1) => { const g = new T3.IcosahedronGeometry(r, 0); g.scale(sx, sy, sz); return g; };
-    const cone = (r, h, s = 5) => new T3.ConeGeometry(r, h, s);
-    const R = (...a) => rod(T3, piece, cyl, ...a);
-    const fw = (g) => { g.rotateZ(-Math.PI / 2); return g; };                      // a cone pointing to +x
-    const bw = (g) => { g.rotateZ(Math.PI / 2); return g; };                       // a cone pointing to -x
-    const deer = (s, c, rump, belly, ant) => {
-      const p = [piece(box(0.9 * s, 0.36 * s, 0.3 * s), c, 0, 0.8 * s, 0), piece(ico(0.21 * s, 1.1, 1, 0.8), c, 0.34 * s, 0.82 * s, 0), piece(box(0.7 * s, 0.07 * s, 0.24 * s), belly, 0, 0.63 * s, 0),
-        piece(box(0.09 * s, 0.26 * s, 0.25 * s), rump, -0.45 * s, 0.82 * s, 0), R(0.075 * s, c, [0.36 * s, 0.86 * s, 0], [0.56 * s, 1.16 * s, 0], 5),
-        piece(box(0.28 * s, 0.15 * s, 0.14 * s), c, 0.64 * s, 1.17 * s, 0, 0, 0, -0.35), piece(box(0.06 * s, 0.07 * s, 0.08 * s), '#2a2420', 0.79 * s, 1.11 * s, 0),
-        piece(box(0.04 * s, 0.15 * s, 0.08 * s), c, 0.56 * s, 1.3 * s, 0.08 * s, 0.4, 0, 0.3), piece(box(0.04 * s, 0.15 * s, 0.08 * s), c, 0.56 * s, 1.3 * s, -0.08 * s, -0.4, 0, 0.3),
-        piece(box(0.06 * s, 0.1 * s, 0.06 * s), c, -0.47 * s, 0.94 * s, 0)];
-      if (ant) for (const z of [1, -1]) {
-        const b = [0.6 * s, 1.27 * s, 0.05 * s * z], t = [0.52 * s, 1.27 * s + ant * s, 0.2 * s * z];
-        p.push(R(0.018 * s, '#d9ccb0', b, t, 3), R(0.014 * s, '#d9ccb0', [b[0] * 0.5 + t[0] * 0.5, b[1] * 0.5 + t[1] * 0.5, b[2] * 0.5 + t[2] * 0.5], [0.7 * s, b[1] * 0.4 + t[1] * 0.6, 0.15 * s * z], 3));
-        if (ant > 0.4) p.push(R(0.013 * s, '#d9ccb0', [t[0] * 0.8 + b[0] * 0.2, t[1] * 0.8 + b[1] * 0.2, t[2]], [0.62 * s, t[1] + 0.08 * s, 0.32 * s * z], 3), R(0.012 * s, '#d9ccb0', t, [0.4 * s, t[1] + 0.12 * s, 0.26 * s * z], 3));
-      }
-      return merge(p);
-    };
-    const B = {
-      roe: deer(1, '#9b6a3f', '#efe6d6', '#c9a27a', 0.22),
-      red: deer(1.38, '#7b5131', '#d9c39a', '#a98a62', 0.62),
-      boar: merge([piece(box(0.85, 0.46, 0.4), '#3d322a', -0.05, 0.62, 0), piece(ico(0.3, 1.2, 1.05, 0.85), '#352b24', 0.22, 0.68, 0), piece(box(0.75, 0.1, 0.1), '#241d18', 0.02, 0.9, 0),
-        piece(fw(cone(0.2, 0.46, 5)), '#3d322a', 0.56, 0.55, 0), piece(cyl(0.075, 0.075, 0.05, 6), '#6b5a50', 0.8, 0.52, 0, 0, 0, Math.PI / 2),
-        R(0.014, '#efe8d8', [0.72, 0.5, 0.07], [0.78, 0.6, 0.11], 3), R(0.014, '#efe8d8', [0.72, 0.5, -0.07], [0.78, 0.6, -0.11], 3),
-        piece(box(0.04, 0.1, 0.08), '#241d18', 0.42, 0.78, 0.1, 0.4, 0, 0.3), piece(box(0.04, 0.1, 0.08), '#241d18', 0.42, 0.78, -0.1, -0.4, 0, 0.3), R(0.015, '#241d18', [-0.47, 0.72, 0], [-0.55, 0.52, 0], 3)]),
-      hare: merge([piece(ico(0.18, 1.45, 1, 0.9), '#a08260', 0, 0.21, 0), piece(ico(0.13, 1.1, 1, 1), '#94775a', -0.12, 0.17, 0.07), piece(ico(0.13, 1.1, 1, 1), '#94775a', -0.12, 0.17, -0.07),
-        piece(ico(0.09, 1.35, 1, 0.9), '#a08260', 0.21, 0.31, 0), piece(box(0.03, 0.22, 0.05), '#8a6c4c', 0.14, 0.47, 0.04, 0.15, 0, 0.4), piece(box(0.03, 0.22, 0.05), '#8a6c4c', 0.14, 0.47, -0.04, -0.15, 0, 0.4),
-        piece(ico(0.05), '#f2eee4', -0.27, 0.25, 0), piece(box(0.035, 0.13, 0.035), '#94775a', 0.13, 0.06, 0.05), piece(box(0.035, 0.13, 0.035), '#94775a', 0.13, 0.06, -0.05),
-        piece(box(0.2, 0.05, 0.05), '#94775a', -0.08, 0.03, 0.09), piece(box(0.2, 0.05, 0.05), '#94775a', -0.08, 0.03, -0.09)]),
-      fox: merge([piece(box(0.55, 0.2, 0.18), '#c4642b', 0, 0.39, 0), piece(box(0.12, 0.15, 0.15), '#efe8dc', 0.24, 0.35, 0), piece(box(0.17, 0.15, 0.15), '#c4642b', 0.35, 0.48, 0),
-        piece(fw(cone(0.055, 0.17, 4)), '#c4642b', 0.5, 0.45, 0), piece(box(0.03, 0.03, 0.03), '#1d1714', 0.585, 0.45, 0),
-        piece(cone(0.045, 0.11, 3), '#3a2a22', 0.33, 0.6, 0.05), piece(cone(0.045, 0.11, 3), '#3a2a22', 0.33, 0.6, -0.05),
-        piece(bw(cone(0.09, 0.5, 5)), '#c4642b', -0.5, 0.36, 0, 0, 0, 0.25), piece(ico(0.06), '#f2eee4', -0.75, 0.29, 0)]),
-      duck: merge([piece(ico(0.16, 1.6, 0.75, 1), '#8a7a66', 0, 0.1, 0), piece(cone(0.06, 0.14, 4), '#4a4038', -0.26, 0.16, 0, 0, 0, 1.2), piece(box(0.22, 0.05, 0.2), '#6a5c4c', -0.02, 0.18, 0),
-        R(0.035, '#f0ece0', [0.15, 0.17, 0], [0.18, 0.21, 0], 5), piece(ico(0.075, 1.2, 1, 0.9), '#2f6b3a', 0.2, 0.27, 0), piece(box(0.09, 0.025, 0.055), '#d9a032', 0.3, 0.255, 0)]),
-      heron: merge([piece(ico(0.2, 1.5, 0.85, 0.8), '#9aa0a6', 0, 0.86, 0, 0, 0, 0.35), piece(box(0.3, 0.06, 0.2), '#5d636a', -0.08, 0.95, 0, 0, 0, 0.3),
-        R(0.035, '#d2d5d8', [0.2, 0.95, 0], [0.24, 1.18, 0], 4), R(0.03, '#d2d5d8', [0.24, 1.18, 0], [0.31, 1.3, 0], 4), piece(ico(0.06, 1.3, 1, 0.9), '#e6e8ea', 0.33, 1.32, 0),
-        piece(fw(cone(0.022, 0.22, 4)), '#d9b040', 0.47, 1.31, 0), piece(box(0.12, 0.015, 0.015), '#222', 0.25, 1.36, 0, 0, 0, -0.3),
-        R(0.012, '#8c7a52', [0, 0.72, 0.05], [0, 0, 0.06], 3), R(0.012, '#8c7a52', [0, 0.72, -0.05], [0, 0, -0.06], 3)]),
-      crow: merge([piece(ico(0.1, 1.8, 0.9, 0.9), '#1c1c22', 0, 0.16, 0), piece(ico(0.065), '#22222a', 0.15, 0.22, 0), piece(fw(cone(0.025, 0.08, 4)), '#2a2a2e', 0.23, 0.21, 0),
-        piece(box(0.14, 0.02, 0.07), '#18181c', -0.2, 0.17, 0, 0, 0, 0.15), R(0.008, '#2a2a2e', [0, 0.1, 0.03], [0, 0, 0.03], 3), R(0.008, '#2a2a2e', [0, 0.1, -0.03], [0, 0, -0.03], 3)]),
-      stork: merge([piece(ico(0.22, 1.6, 0.85, 0.85), '#f2f0ea', 0, 0.96, 0), piece(box(0.42, 0.14, 0.05), '#1d1d20', -0.14, 0.95, 0.15), piece(box(0.42, 0.14, 0.05), '#1d1d20', -0.14, 0.95, -0.15),
-        R(0.04, '#f2f0ea', [0.25, 1.02, 0], [0.32, 1.3, 0], 4), piece(ico(0.07), '#f2f0ea', 0.33, 1.33, 0), piece(fw(cone(0.03, 0.28, 4)), '#d2452e', 0.5, 1.29, 0, 0, 0, -0.25),
-        R(0.014, '#d2452e', [0, 0.82, 0.06], [0, 0, 0.07], 3), R(0.014, '#d2452e', [0, 0.82, -0.06], [0, 0, -0.07], 3)]),
-      pig: merge([piece(box(0.8, 0.44, 0.44), '#e2ab9b', 0, 0.53, 0), piece(ico(0.27, 1.25, 0.95, 0.95), '#e2ab9b', -0.25, 0.55, 0), piece(box(0.28, 0.3, 0.32), '#e2ab9b', 0.5, 0.55, 0),
-        piece(cyl(0.09, 0.09, 0.08, 6), '#d48f80', 0.67, 0.5, 0, 0, 0, Math.PI / 2), piece(box(0.03, 0.13, 0.11), '#d89c8c', 0.55, 0.72, 0.1, 0.5, 0, -0.5), piece(box(0.03, 0.13, 0.11), '#d89c8c', 0.55, 0.72, -0.1, -0.5, 0, -0.5),
-        piece(new T3.TorusGeometry(0.04, 0.012, 3, 6), '#d48f80', -0.52, 0.66, 0)]),
-      goat: merge([piece(box(0.7, 0.34, 0.28), '#e9e4d8', 0, 0.68, 0), R(0.06, '#e9e4d8', [0.3, 0.75, 0], [0.42, 0.95, 0], 5), piece(box(0.24, 0.15, 0.13), '#e9e4d8', 0.48, 0.97, 0, 0, 0, -0.5),
-        R(0.018, '#8a7a62', [0.43, 1.05, 0.04], [0.32, 1.2, 0.06], 3), R(0.018, '#8a7a62', [0.43, 1.05, -0.04], [0.32, 1.2, -0.06], 3), piece(box(0.04, 0.12, 0.04), '#cfc6b4', 0.55, 0.85, 0),
-        piece(box(0.04, 0.05, 0.1), '#e9e4d8', 0.4, 1.02, 0.09), piece(box(0.04, 0.05, 0.1), '#e9e4d8', 0.4, 1.02, -0.09), R(0.02, '#e9e4d8', [-0.35, 0.8, 0], [-0.4, 0.9, 0], 3)]),
-      dog: merge([piece(box(0.55, 0.22, 0.2), '#ffffff', 0, 0.48, 0), piece(box(0.2, 0.19, 0.17), '#ffffff', 0.34, 0.63, 0), piece(box(0.13, 0.09, 0.1), '#ffffff', 0.47, 0.59, 0),
-        piece(box(0.03, 0.03, 0.03), '#1a1612', 0.54, 0.62, 0), piece(box(0.04, 0.12, 0.07), '#ffffff', 0.31, 0.66, 0.1, 0.3, 0, 0), piece(box(0.04, 0.12, 0.07), '#ffffff', 0.31, 0.66, -0.1, -0.3, 0, 0),
-        R(0.025, '#ffffff', [-0.27, 0.55, 0], [-0.38, 0.75, 0], 3)])
-    };
-    return B;
-  }
-
   // ---------- the plants ----------
   function plantGeos(T3, piece, merge, box, cyl) {
     const ico = (r, sx = 1, sy = 1, sz = 1) => { const g = new T3.IcosahedronGeometry(r, 0); g.scale(sx, sy, sz); return g; };
@@ -205,12 +147,15 @@
       return p;
     };
     const leaves = (n, rad, col, h = 0.06) => { const p = []; for (let i = 0; i < n; i++) { const a = i / n * TAU + r(); p.push(piece(box(rad, 0.015, 0.06), col, Math.cos(a) * rad * 0.45, h, Math.sin(a) * rad * 0.45, 0, -a, 0.25)); } return p; };
-    const bramble = [piece(ico(0.45, 1.3, 0.75, 1), '#3f5f2c', 0, 0.36, 0), piece(ico(0.36, 1.1, 0.8, 1), '#4a6b33', 0.45, 0.3, 0.15), piece(ico(0.32, 1, 0.8, 1.1), '#36542a', -0.42, 0.27, -0.12)];
+    // the bushes and the fruit trees: clumps of leaves and the grown forms of trees3d.js (23 December 2026: no balls)
+    const TR = window.V3D_TREES, LK = window.LPK, clump = (B, seed, pal, o) => LK.geometry([TR.clump(B.map(([x, y, z, q, sy]) => ({ c: [x, y, z], r: q, sy: sy || 0.85 })), seed, pal, o)], { seed });
+    const tree = (kind, seed, q, h) => { const g = LK.geometry(TR.make(kind, seed, q).parts, { seed }); g.computeBoundingBox(); const k = h / g.boundingBox.max.y; g.scale(k, k, k); return g; };
+    const bramble = [clump([[0, 0.3, 0, 0.36], [0.42, 0.26, 0.14, 0.3], [-0.42, 0.24, -0.1, 0.28], [0.12, 0.28, -0.3, 0.27], [-0.12, 0.24, 0.32, 0.25], [0.2, 0.45, 0.02, 0.24]], 151, ['#263b1e', '#3f5f2c', '#66854a'], { cell: 0.3, amp: 0.12, k: 0.1, freq: 2.6, leaves: 26, size: 0.17 })];
     for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + r() * 0.5, c = Math.cos(a), s = Math.sin(a); bramble.push(R(0.014, '#6b3a3a', [c * 0.2, 0.3, s * 0.2], [c * 0.6, 0.72, s * 0.6], 3), R(0.012, '#6b3a3a', [c * 0.6, 0.72, s * 0.6], [c * 0.95, 0.25, s * 0.95], 3)); }
     for (let i = 0; i < 10; i++) { const a = r() * TAU, d = 0.25 + r() * 0.45; bramble.push(piece(ico(0.035), r() < 0.6 ? '#2a1a2e' : '#8e2a32', Math.cos(a) * d, 0.35 + r() * 0.35, Math.sin(a) * d)); }
-    const rose = [piece(ico(0.42, 1.2, 0.9, 1), '#4f7a38', 0, 0.45, 0), piece(ico(0.3, 1, 0.9, 1), '#5a8540', 0.35, 0.6, 0.1)];
+    const rose = [clump([[0, 0.38, 0, 0.36], [0.34, 0.5, 0.1, 0.27], [-0.28, 0.42, -0.12, 0.28], [0.08, 0.66, -0.1, 0.24]], 153, ['#2f4c22', '#4f7a38', '#7f9f55'], { cell: 0.3, amp: 0.1, k: 0.1, freq: 2.6, leaves: 22, size: 0.15 })];
     for (let i = 0; i < 11; i++) { const a = r() * TAU, d = 0.25 + r() * 0.3, y = 0.3 + r() * 0.55; rose.push(piece(new T3.CylinderGeometry(0.06, 0.06, 0.02, 5), r() < 0.7 ? '#eca2b8' : '#f6e8ec', Math.cos(a) * d * 1.15, y, Math.sin(a) * d, r() - 0.5, 0, r() - 0.5), piece(box(0.025, 0.025, 0.025), '#f0d040', Math.cos(a) * d * 1.15, y + 0.015, Math.sin(a) * d)); }
-    const shrub = [R(0.06, '#5e4a3a', [0, 0, 0], [0.05, 0.6, 0], 4), piece(ico(0.55, 1, 0.85, 1), '#5f8a3e', 0, 0.95, 0), piece(ico(0.42, 1, 0.9, 1), '#6f9a48', 0.35, 1.2, 0.1), piece(ico(0.4, 1, 0.85, 1), '#527a35', -0.3, 0.8, -0.2)];
+    const shrub = [tree('shrub', 93, 1, 1.55)];
     const reeds = [];
     for (let i = 0; i < 14; i++) { const a = r() * TAU, d = r() * 0.45, h = 1.2 + r() * 0.8, x = Math.cos(a) * d, z = Math.sin(a) * d, lx = x + (r() - 0.5) * 0.25, lz = z + (r() - 0.5) * 0.25;
       reeds.push(R(0.016, i % 3 ? '#7f9450' : '#a3a463', [x, 0, z], [lx, h, lz], 3)); if (i % 4 === 0) reeds.push(piece(new T3.CylinderGeometry(0.03, 0.03, 0.2, 5), '#5a3a22', lx, h - 0.12, lz)); }
@@ -228,8 +173,7 @@
     const poppies = [...leaves(4, 0.24, '#6a9440'), ...stems(8, 0.38, 0.62, 0.3, '#6a9440', '#d8322a', 0.05, 0.6)];
     const cornfl = [...leaves(4, 0.2, '#7a9a5a'), ...stems(7, 0.35, 0.55, 0.28, '#7a9a5a', '#3f6fd8', 0.04, 0.8)];
     const daisies = [...stems(9, 0.12, 0.28, 0.3, '#6a9440', '#f4f2e8', 0.035, 0.5)];
-    const fruit = (fc) => { const p = [R(0.12, '#6a5040', [0, 0, 0], [0.06, 1.3, 0.02], 5), R(0.06, '#6a5040', [0.06, 1.2, 0], [0.6, 1.9, 0.2], 4), R(0.06, '#6a5040', [0.06, 1.2, 0], [-0.5, 1.85, -0.25], 4),
-      piece(ico(1.05, 1.15, 0.8, 1.1), '#6f8f3e', 0, 2.35, 0), piece(ico(0.75, 1, 0.85, 1), '#7c9c46', 0.6, 2.1, 0.35), piece(ico(0.7, 1, 0.85, 1), '#62833a', -0.55, 2.05, -0.3), piece(ico(0.6, 1, 0.8, 1), '#86a64e', 0.1, 2.85, 0.1)];
+    const fruit = (fc) => { const p = [tree('apple', fc === '#c8402c' ? 81 : 85, 1, 3.3)];
       const q = rng(fc === '#c8402c' ? 3 : 5);
       for (let i = 0; i < 16; i++) { const a = q() * TAU, d = 0.7 + q() * 0.45, y = 1.9 + q() * 0.9; p.push(piece(ico(0.06), fc, Math.cos(a) * d * 1.1, y, Math.sin(a) * d)); }
       return p; };
@@ -248,16 +192,16 @@
     const root = new T3.Group(); root.name = 'wildlife'; V.scene.add(root);
     const inst = (geo, n, mat, shadow, colour) => { const m = new T3.InstancedMesh(geo, mat, n); m.instanceMatrix.setUsage(T3.DynamicDrawUsage); m.count = 0; m.frustumCulled = false; m.castShadow = !!shadow; m.receiveShadow = true;
       if (colour) { m.setColorAt(0, new T3.Color(1, 1, 1)); } root.add(m); return m; };
-    const B = bodies(T3, piece, merge, box, cyl), body = {};
+    const B = window.V3D_BEASTS.wild(K), body = {};   // the bodies, the shared leg and wing: beasts3d.js
     for (const k of KINDS) body[k] = inst(B[k], SP[k].cap * 2 + 6, MAT, true, true);
     const WMAT = MAT.clone(); WMAT.side = T3.DoubleSide;
-    const legs = inst(piece(box(1, 1, 1), '#ffffff', 0, -0.5, 0), 4 * MAXN + 16, MAT, true, true);
-    const wg = merge([piece(box(0.55, 0.02, 0.55), '#ffffff', 0.02, 0, 0.27), piece(box(0.38, 0.02, 0.5), '#ffffff', -0.05, 0, 0.75), piece(box(0.18, 0.02, 0.2), '#d8d8d8', -0.12, 0, 1.02)]);
-    const wings = inst(wg, 2 * MAXN + 8, WMAT, true, true);
+    const legs = inst(V3D_BEASTS.leg(K), 4 * MAXN + 16, MAT, true, true);
+    const wings = inst(V3D_BEASTS.wing(K), 2 * MAXN + 8, WMAT, true, true);
     const PG = plantGeos(T3, piece, merge, box, cyl), plants = {};
     const PMAT = MAT.clone(); PMAT.side = T3.DoubleSide;
     for (const k in PG) { plants[k] = inst(merge(PG[k]), PL_CAP[k], PMAT, PL_SHADOW[k]); plants[k].name = 'wild-plant-' + k; }   // (named for tools/float-audit.js)
     plants.stork = inst(B.stork, PL_CAP.stork, MAT, true);
+    _tc = new T3.Color();
     return G = { T3, root, body, legs, wings, plants, M: new T3.Matrix4(), M2: new T3.Matrix4(), Q: new T3.Quaternion(), E: new T3.Euler(0, 0, 0, 'YZX'), V: new T3.Vector3(), S: new T3.Vector3(), C: new T3.Color(), hgt: K.hgt };
   }
 
@@ -330,6 +274,7 @@
     }
   }
   let uid = 0;
+  let _tc = null;                                                              // (a colour of its own: the tint of a farm beast's legs)
   const TINTS = { pig: ['#ffffff', '#ffffff', '#ffffff', '#8a6a60', '#5a4a44'], goat: ['#ffffff', '#ffffff', '#9c7a58', '#5a4a3e', '#c8b8a0'], dog: ['#c8a070', '#5a4434', '#2a2420', '#e8e0d0', '#a87850', '#8a8078'],
     roe: ['#ffffff', '#f0e8e0'], red: ['#ffffff', '#e8e0d8'], boar: ['#ffffff', '#c8c0b8'], duck: ['#ffffff', '#e8dcc8'], crow: ['#ffffff'], heron: ['#ffffff'], stork: ['#ffffff'], hare: ['#ffffff', '#e8dcc8'], fox: ['#ffffff', '#e8d0c0'] };
   const tintOf = k => { const L = TINTS[k] || ['#ffffff']; return L[Math.floor(RND() * L.length)]; };
@@ -441,7 +386,7 @@
       mesh.setMatrixAt(mesh.count, M); mesh.setColorAt(mesh.count++, C.set(a.tint));
       if (Sp.legs) {                                                                  // the legs swing in diagonal pairs
         const amp = run ? 0.75 : walk ? 0.38 : 0, sw = Math.sin(a.ph) * amp;
-        const lc = Sp.dog ? C.set(a.tint) : C.set(Sp.lc);
+        const lc = Sp.dog ? C.set(a.tint) : Sp.farm ? C.set(Sp.lc).multiply(_tc.set(a.tint || '#ffffff')) : C.set(Sp.lc);   // (a dark goat's legs are dark too)
         for (let i = 0; i < 4; i++) {
           const [hx, hz] = Sp.legs[i], s = a.st === 'dead' ? 0.3 : (i === 0 || i === 3 ? sw : -sw);
           M2.compose(V.set(hx, Sp.hip, hz), Q.setFromEuler(E.set(0, 0, s)), S.set(Sp.lw, Sp.len, Sp.lw));

@@ -233,7 +233,12 @@
       api.mark(r[0], r[1], r[2], r[3], () => true, 0);
       for (const b of o.obstacles || []) api.mark(PLACES[i].ox + b.x0, PLACES[i].oy + b.y0, PLACES[i].ox + b.x1, PLACES[i].oy + b.y1, () => true, 5);
       const L = Object.assign({}, o, { at: at(i) });
-      for (const it of lessonItems(L)) api.sc.push(it);
+      for (const it of lessonItems(L)) {
+        api.sc.push(it);
+        // its houses too (owner, 23 December 2026: nobody walks through a wall): drawn without an obstacle in the web's
+        // lessons, they are closed on the depot's grid, for the column, its way there and the intervals' camera
+        const B = it._k === 'building' && boxOf(it); if (B) api.mark(B[0] - 0.5, B[1] - 0.5, B[2] + 0.5, B[3] + 0.5, () => true, 3);
+      }
       const X = PLACES[i].ox, Y = PLACES[i].oy, E = DECOR[i] || {}, A = MapKit.A, sh = P => P.map(q => [q[0] + X, q[1] + Y]);
       for (const [k, x, y, r, b] of E.p || []) {
         api.props.push([k, x + X, y + Y, r]);

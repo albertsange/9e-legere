@@ -133,6 +133,7 @@
 
   /* the board */
   #board3{position:absolute;bottom:20px;left:0;display:flex;padding:12px 16px;border-radius:14px;transform-origin:0 100%;box-sizing:border-box}
+  body.showhl #controls{z-index:96!important;pointer-events:none} body.showhl #rose3,body.showhl #mapctl{filter:brightness(.6)} body.showhl #board3 .hl3,body.showhl #board3 .c3.sp:has(.hl3){opacity:1!important;filter:none!important}   /* a card explains these buttons: the board stands over the dimmed screen */
   #board3 .grp{position:relative;display:flex;flex-direction:column;gap:6px;flex:none}
   #board3 .grp+.grp{margin-left:18px}
   #board3 .grp+.grp::before{content:"";position:absolute;left:-9px;top:2px;bottom:-2px;border-left:1px solid var(--grule)}
@@ -170,7 +171,8 @@
   .c3.sp.off{background:var(--gob);border-color:var(--goe);color:var(--got)}
   .hl3{position:relative}
   .hl3::after{content:"";position:absolute;inset:-2px;border-radius:inherit;border:2px solid var(--gred);pointer-events:none;animation:hl3 1.3s ease-out infinite}
-  .c3.sp .pt.hl3::after{inset:0;border-radius:6px}
+  .c3.sp .pt.hl3::after{inset:0;width:auto;height:auto;margin:0;background:rgba(201,71,58,.16);border-radius:6px}   /* the middle part's own mark is a dot of 3 px: it takes the whole part */
+  body.showhl #board3 .hl3{color:#fff;background:rgba(201,71,58,.22)} body.showhl #board3 .c3.sp:has(.hl3){color:#fff}
   @keyframes hl3{0%{box-shadow:0 0 0 0 rgba(201,71,58,.6)}100%{box-shadow:0 0 0 8px rgba(201,71,58,0)}}
 
   /* the reason line */
@@ -332,10 +334,10 @@
     const tr = t => (typeof i18nTr === 'function' ? i18nTr(t) : t);
     const world = !!(level && level.world), rows = [
       ['W', 'En avant, amb les files i al pas que has triat'], ['Q', 'files obertes (pas de route) o serrades'], ['1 · 2 · 3', 'pas ordinaire · accéléré · de charge'],
-      ['A D', 'mantenir-les premudes: gira el cap de la columna'], ['Espai', 'Halte'], ['X · R', 'Demi-tour · Repos (amb la columna aturada)'],
+      ['A D', 'mantenir-les premudes: gira el cap de la fila'], ['Espai', 'Halte'], ['X · R', 'Demi-tour · Repos (amb la companyia aturada)'],
       ['4 5 6 7', 'Portez armes · Au bras · Épaule droite · À volonté'], ['T', 'marxa ràpida ×3'], ['C · B', 'cantar · preguntar a Biberon']
     ].concat(world ? [
-      ['E', 'parlar, comprar o pujar a un mirador, si en tens a prop'], ['M', 'el mapa: clica un lloc per anar-hi'], ['Clic', 'al terra: la columna hi marxa · en una cosa o una marca: anar-hi i fer-ho'], ['Clic dret', 'treure la fita'],
+      ['E', 'parlar, comprar o pujar a un mirador, si en tens a prop'], ['M', 'el mapa: clica un lloc per anar-hi'], ['Clic', 'al terra: la companyia hi marxa · en una cosa o una marca: anar-hi i fer-ho'], ['Clic dret', 'treure la fita'],
       ['J · L', 'històries d\'en Biberon · diari'], ['P · I · O', 'companyia · magatzem · troballes'], ['K', 'acampar'], ['N', 'saltar al tros següent de la història d\'en Biberon']
     ] : [['M', 'històries d\'en Biberon'], ['N', 'saltar el camí']]).concat([
       ['V · H', 'centrar la càmera · amagar la interfície'], ['← → · ↑ ↓', 'girar el mapa · inclinar la càmera'], ['Roda', 'zoom'], ['?', 'aquesta llista'], ['Esc', 'menú']]);
@@ -449,7 +451,7 @@
       [B('FI-01', undefined, 'Apprêtez', 'appret'), SP('Joue', 'joue', [['FI-02', -1], ['FI-02', undefined], ['FI-02', 1]])], [B('FI-03', undefined, 'Redressez', 'redressez'), { t: 'feu', items: [['FI-04']], cap: 'Feu!', key: 'F', fr: 1.25 }]] },
     { id: 'tir', name: 'Tiradors', w: 312, rows: [[SP('En tirailleurs', 'tirail', [['SK-01', -1], ['SK-02', undefined], ['SK-01', 1]]), B('SK-07', undefined, 'Feu en avançant', 'skfwd')],
       [SP('Serrez les files', 'skserrez', [['SK-04', -1], ['SK-05', undefined], ['SK-04', 1]]), B('SK-06', undefined, 'Feu en place', 'skplace')],
-      [SP('Serrez', 'skline', [['SK-11', -1], ['SK-11', 1]]), B('SK-08', undefined, 'Feu en reculant', 'skback')], [{ t: 'go', items: [], cap: 'Avancez!', key: 'F', fr: 1 }, B('SK-RL', undefined, 'Roulement', '', 0.5), B('SK-RC', undefined, 'Chien', '', 0.5)]] }
+      [Object.assign(SP('Serrez', 'skline', [['SK-11', -1], ['SK-11', 1]]), { ud: true }), B('SK-08', undefined, 'Feu en reculant', 'skback')], [{ t: 'go', items: [], cap: 'Avancez!', key: 'F', fr: 1 }, B('SK-RL', undefined, 'Roulement', '', 0.5), B('SK-RC', undefined, 'Chien', '', 0.5)]] }
   ];
   const cellVis = it => it.t === 'go' ? !!(level && level.skirm) && tutUnlocked('skirm') : it.items.some(([id]) => vis(O(id)));
   let boardSig = '', goBtn = null, armSmall = null, tirSmall = null, BW = 0, BH = 0;
@@ -471,7 +473,7 @@
             c = el('div', 'c3 sp');
             const fr = it.items.length === 3 ? [1, 1.4, 1] : [1, 1];
             it.items.forEach(([id, arg], i) => {
-              const pt = el('div', 'pt ' + (i === 0 ? 'lft' : i === it.items.length - 1 ? 'rgt' : 'mid'), i === 0 ? '‹' : i === it.items.length - 1 ? '›' : '');
+              const pt = el('div', 'pt ' + (i === 0 ? 'lft' : i === it.items.length - 1 ? 'rgt' : 'mid'), it.ud ? (i === 0 ? '↓' : '↑') : i === 0 ? '‹' : i === it.items.length - 1 ? '›' : '');
               pt.style.flex = fr[i] + ' 1 0'; c.appendChild(pt);
               bind(pt, O(id), arg, 'board', '');
             });
@@ -603,13 +605,14 @@
     const r = _ruc.apply(this, arguments);
     if (screen !== 'game' || !level) return r;
     LOCK = tutLocked(); HL = tutOn() && !LOCK ? tutHL() : [];
+    const ST = LOCK && level.tutorial ? level.tutorial.steps[TUT.step] : null, SHOW = (ST && ST.show) || [], shown = c => SHOW.includes(c); document.body.classList.toggle('showhl', SHOW.length > 0);   // while a card explains some buttons, those buttons pulse (owner, 23 December 2026)
     const L = roseLayout(), sig = [L.chips.map(c => c.o.id + c.arg).join(','), L.centre && L.centre.kind + L.centre.cap, L.rim].join('|');
     if (sig !== roseSig) { roseSig = sig; buildRose(L); } else { ROSE.chips = L.chips; L.chips.forEach((c, i) => { const b = rose.querySelectorAll('.k3:not(.ctr)')[i]; if (b) b.dataset.on = c.on ? 1 : ''; }); }
     const bsig = [curLevel, GROUPS.map(g => g.rows.flat().map(it => cellVis(it) ? 1 : 0).join('')).join('/')].join('|');
     if (bsig !== boardSig) { boardSig = bsig; buildBoard(); }
     for (const it of ITEMS) {
       const s = state(it.o, it.arg), cl = it.b.classList;
-      cl.toggle('off', !s.ok); cl.toggle('sel', s.sel); cl.toggle('hl3', s.hl);
+      cl.toggle('off', !s.ok); cl.toggle('sel', s.sel); cl.toggle('hl3', s.hl || SHOW.length > 0 && (cmdsOf(it.o, it.arg) || []).some(shown));
       if (it.svg) continue;
     }
     for (const b of rose.querySelectorAll('.k3:not(.ctr)')) b.classList.toggle('on', !!b.dataset.on);
@@ -617,8 +620,10 @@
     for (const { g, v } of RIM) { g.classList.toggle('sel', co.pace === v); g.classList.toggle('hl3', co.pace !== v && HL.includes('p_' + v)); }   // the tutorial points at a pace: that rim piece shows and pulses
     if (goBtn) {
       const w = goWhy(); goBtn.classList.toggle('off', !!w || LOCK || !!pendingCmd);
+      goBtn.classList.toggle('hl3', shown('avancez') || !w && !LOCK && (HL.includes('avancez') || HL.includes('reculez')));
       goBtn.querySelector('.l').textContent = co.sk && co.sk.mode === 'arriere' ? 'Reculez!' : 'Avancez!';
     }
+    { const pk = document.getElementById('skPick'), ok = pk && pk.querySelector('.ok'); if (ok) ok.classList.toggle('hl3', HL.some(c => /^sk/.test(c))); }   // the steps chosen: Executar
     if (armSmall) { const m = armMode(); armSmall.textContent = m ? (co.loaded ? '● carregats' : 'sense carregar') : ''; armSmall.classList.toggle('ld', m && !!co.loaded); }
     if (tirSmall) tirSmall.textContent = SKCFG.adv + ' passos per salt';
     ctr.classList.toggle('hl3', HL.includes('centrar')); ring.classList.toggle('hl3', HL.includes('compass'));

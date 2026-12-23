@@ -63,9 +63,9 @@
     'Primera lliçó, a la plaça d\'armes. Sortireu del pati tancat, passareu entre els carros i tornareu a formar.',
     'Segona lliçó, al clos de l\'altiplà, a llevant de la fortalesa: els oblics, el Tournez i el Par peloton. Passareu una porta en diagonal i girareu una cantonada sense trencar la línia. Allà us esperen el sergent-major Louis i el chasseur Lefon.',
     'Baixeu pel camí del bosc fins a la clariana. Allà fareu el Par peloton en ligne i la contremarche, i aprendreu per què el primer rengle ha d\'anar sempre al davant.',
-    'Als horts del sud: avui carregareu el fusell de veritat. Foc oblic, foc recte i, per acabar, la baioneta. Com més a prop, més mortal. Dispareu primer.',
-    'Als closos de l\'oest: els tiradors. Obriu les files i avanceu disparant per cobrir la columna.',
-    'Al camp de maniobres, a la plana de l\'oest. Marxareu al costat d\'una altra companyia del 9e contra dos regiments, i us faré recarregar més de pressa. Si voleu, avui podeu donar les ordres de viva veu.'
+    'Als horts del sud: la primera batalla fingida, amb pólvora i sense bala, contra companys nostres vestits d\'austríacs. Foc oblic, foc recte i, per acabar, la baioneta. Com més a prop, més mortal. Dispareu primer.',
+    'Als closos de l\'oest: els tiradors. Obriu les files i avanceu disparant per cobrir la línia dels voluntaris de la Meuse.',
+    'Al camp de maniobres, a la plana de l\'oest: la gran batalla fingida, l\'última prova. Marxareu al costat d\'una altra companyia del 9e contra dues unitats enemigues, i us faré recarregar més de pressa. Si voleu, avui podeu donar les ordres de viva veu.'
   ];
   const SIG = 'Capità Le Jay';
 
@@ -493,6 +493,7 @@
   function closingPlay() {
     if (typeof storyPlay !== 'function') return marchOut();
     S.closingDue = false; save();
+    if (window.OPENING && OPENING.finale && OPENING.finale({ go: marchOut })) return;   // the film of the march out (opening.js; owner, 23 December 2026)
     storyPlay({ lines: CLOSING, head: 'Longwy · abril de 1792', title: 'Cap a la frontera', btn: 'Marxar cap a la frontera ▸', onGo: marchOut });
   }
   function marchOutCard() {
@@ -555,25 +556,12 @@
     });
   }
 
-  let marching = null;
+  // the march out: the loading screen of the open world at once (owner, 23 December 2026: the company was seen walking
+  // for two or three seconds before it), then the world
   function marchOut() {
-    fade.classList.add('on');
-    setTimeout(() => {
-      const d = D(), P = d.marchOut;
-      if (!inDepot()) { fade.classList.remove('on'); return; }
-      IL().seat(P.slice(0, 2)); clearWaypoint();
-      setWaypoint(P[P.length - 1][0], P[P.length - 1][1], 'El camí de Luxemburg', null);
-      marching = performance.now();
-      fade.classList.remove('on');
-      if (typeof centreCam === 'function') centreCam();
-      setTimeout(() => {
-        fade.classList.add('on');
-        setTimeout(() => {
-          S.closing = true; S.pos = null; S.spawn = null; save(); marching = null; fade.classList.remove('on');
-          if (window.WORLD && WORLD.enter) WORLD.enter(); else showScreen('title');
-        }, 1000);
-      }, 6500);
-    }, 950);
+    if (window.V3D_LOADSCR) V3D_LOADSCR.show('mon1');
+    clearWaypoint(); S.closing = true; S.closingDue = false; S.pos = null; S.spawn = null; save();
+    setTimeout(() => { if (window.WORLD && WORLD.enter) WORLD.enter(); else showScreen('title'); }, 40);   // the screen drawn first
   }
 
   // ---------- the hooks interlude.js calls ----------
@@ -645,7 +633,6 @@
     tod: () => ((S.hour % 24) + 24) % 24,
     hint() {
       const c = ST().col, t = head(), d = due(), p = d !== null ? postOf(d) : null;
-      if (marching) return tr('El 9e marxa cap a la frontera.');
       if (near && !near.exit && (near.i === d || won(near.i)) && near.d < 14) return tr('Ordena <b>Halte</b> (Espai) aquí per començar la lliçó') + ' ' + LEVELS[near.i].n + '.';
       if (near && near.exit && near.d < 16) return tr('Ordena <b>Halte</b> (Espai) per marxar cap a la frontera.');
       if (WP.on && WP.walk) return tr('De camí cap a:') + ' <b>' + esc(tr(WP.name)) + '</b> · ' + Math.round(Math.hypot(WP.x - t[0], WP.y - t[1]) / 10) * 10 + ' m · ' + tr('A, D o Espai: tornes a portar tu la companyia');
@@ -750,6 +737,6 @@
   window.DEPOT = {
     enter, back, done, begin, won,
     info: () => { const d = due(), p = d !== null ? postOf(d) : null; return { place: 'Dipòsit de Longwy', date: dateNow(), hour: S.hour, order: d !== null ? LEVELS[d].n + '. ' + LEVELS[d].title : 'Instrucció acabada', orderPlace: p ? placeName(p) : null, sig: SIG }; },
-    state: () => S, due, save, orderCard, marchOut, travel, interval, dateOf: i => tr(DATES[i] || DATES[0]), WX, closingPlay, waypoint: { set: setWaypoint, state: WP }, postOf, placeName: p => tr(placeName(p))
+    state: () => S, due, save, orderCard, marchOut, travel, interval, route, dateOf: i => tr(DATES[i] || DATES[0]), WX, closingPlay, waypoint: { set: setWaypoint, state: WP }, postOf, placeName: p => tr(placeName(p))
   };
 })();

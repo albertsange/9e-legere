@@ -405,8 +405,8 @@
   const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
   // what stops the column (the grid's codes), and what Biberon says of it
   const BLOCK = { 1: 'Per aquí no hi ha pas. Haurem de girar, o aturar-nos i fer mitja volta.', 2: 'Aigua! Per aquí no passem. Busquem el pont o el gual.',
-    3: 'Hi ha cases, o la muralla, al davant. Per aquí no passem.', 4: 'El bosc és massa espès per a una columna. Girem i busquem el camí.',
-    5: 'Hi ha una tanca o una bardissa. Girem i busquem un pas.', 6: 'Hi ha gent al davant. Per aquí no passem.', 7: 'Hi ha bestiar al davant. Per aquí no passem.', 8: 'Així ens trobaríem amb la cua de la columna. Girem cap a l\'altra banda.' };
+    3: 'Hi ha cases, o la muralla, al davant. Per aquí no passem.', 4: 'El bosc és massa espès per a la companyia. Girem i busquem el camí.',
+    5: 'Hi ha una tanca o una bardissa. Girem i busquem un pas.', 6: 'Hi ha gent al davant. Per aquí no passem.', 7: 'Hi ha bestiar al davant. Per aquí no passem.', 8: 'Així ens trobaríem amb la cua de la companyia. Girem cap a l\'altra banda.' };
 
   // Builds the open country from its data (campaign/cap01-int1.js, campaign/cap01-open.js). Everything is optional but
   // the size, the start, the roads, the places, the stops and the post: waters (rivers and canals as lines, with their
@@ -844,6 +844,7 @@
   function openStep(dt) {
     const c = ST.col, D = O.D, T = ST.trail;
     const want = (KEY.d ? 1 : 0) - (KEY.a ? 1 : 0);
+    if (want) ST.byHand = (ST.byHand || 0) + dt;                            // (the guided first day waits for a turn by hand)
     // the waypoint of the open world (world.js): the column marches there by itself while no key is held
     const auto = !want && D.world && WH() && WH().steer ? WH().steer(ST.hd, T.pts[T.pts.length - 1]) : null;
     let turn = want || (auto != null ? auto : assist(ST.hd)), code = 0;
@@ -861,7 +862,8 @@
     paceFiles(c, !!near);
     ST.blocked = c.mode === 'route' && vz;
     const vz2 = vz || inStreet(head[0] + Math.cos(ST.hd) * 10, head[1] + Math.sin(ST.hd) * 10);
-    if (vz2 && !ST.warned) { ST.warned = true; SFX.chime(); sayNow('biberon_assenyala', vz2.say || D.street.say, 6000); }
+    if (vz2 && !ST.warned && (quietNow() && c.mode === 'closed' || guided() && c.mode !== 'route')) ST.warned = true;   // closed already, or halted: nothing to say, nobody is cut short
+    if (vz2 && !ST.warned) { ST.warned = true; SFX.chime(); sayNow('biberon_assenyala', D.world ? streetSay(vz2.say || D.street.say) : vz2.say || D.street.say, 6000); }
     if (D.world && !near) ST.warned = false;
     let tight = true; for (let i = 1; i < c.s.length; i++) if (c.s[i - 1] - c.s[i] > DRILL.RULES.road.closedGap + 0.15) { tight = false; break; }
     ST.closing = c.mode === 'closed' && !tight && vz;
@@ -882,6 +884,13 @@
   }
 
   const D0w = () => !!(O && O.D.world);
+  // in the open world Captain Le Jay himself gives the order (the line of the map names the street's town)
+  function streetSay(t) {
+    const m = /^El carrer (de |d')(.+?) és estret/.exec(t); if (!m) return t;
+    return tr('El carrer {DP} és estret: Serrez vos rangs! Hi passarem amb les files serrades.').replace('{DP}', m[1] + tr(m[2])).replace('{P}', tr(m[2]));
+  }
+  // the guided first day (journal.js, FIRST): one thing at a time; only the place it speaks of can be found meanwhile
+  const guided = () => D0w() && !!(window.FIRST && FIRST.on());
   function openTick(dt) {
     DRILL.time(1);
     // (no trail yet: a column left by another kind of level, before this one's reset seats it; owner, 18 December 2026:
@@ -902,15 +911,15 @@
     if (!window.AMB && c.mode === 'closed' && c.v > 0 && !c.hold) { ST.stepT += dt; if (ST.stepT >= 60 / DRILL.roadCad(c)) { ST.stepT = 0; SFX.step(co.members.length, false); } } else ST.stepT = 0;
     // the places: a banner the first time the head enters one
     // (a place with no name, a lesson's plateau of lessons3d.js, is not announced)
-    for (const p of D.places) if (p.name && !ST.seen[p.id] && Math.hypot(head[0] - p.x, head[1] - p.y) < p.r) { ST.seen[p.id] = true; if (D.world && window.NOTE) NOTE('<b>' + tr(p.name) + '</b><small>' + tr(D.region) + ' · ' + tr(D.date) + '</small>', { ms: 4200 }); else banner(p); }
+    if (!guided()) for (const p of D.places) if (p.name && !ST.seen[p.id] && Math.hypot(head[0] - p.x, head[1] - p.y) < p.r) { ST.seen[p.id] = true; if (D.world && window.NOTE) NOTE('<b>' + tr(p.name) + '</b><small>' + tr(D.region) + ' · ' + tr(D.date) + '</small>', { ms: 4200 }); else banner(p); }
     // the fingerposts
-    for (let i = 0; i < D.signs.length; i++) { const s = D.signs[i]; if (!ST.signs[i] && Math.hypot(head[0] - s.x, head[1] - s.y) < 7) { ST.signs[i] = true; signToast(s); } }
+    if (!guided()) for (let i = 0; i < D.signs.length; i++) { const s = D.signs[i]; if (!ST.signs[i] && Math.hypot(head[0] - s.x, head[1] - s.y) < 7) { ST.signs[i] = true; signToast(s); } }
     // the chapters: Biberon draws the player to each place once, and tells the chapter there
     for (const p of D.pois) {
-      if (ST.found[p.id]) continue;
+      if (ST.found[p.id] || !thereYet(p.id) || (guided() && !FIRST.poi(p.id))) continue;
       const d = Math.hypot(head[0] - p.x, head[1] - p.y);
-      if (d < p.r) { ST.found[p.id] = true; if (D.world && window.NOTE) noteFound(p.id); else chapOpen(p.id, true); panelSync(); return; }
-      if (!ST.lured[p.id] && d < p.lure && ST.t >= ST.busy) { ST.lured[p.id] = true; if (D.world && window.NOTE) NOTE('◆ <b>' + tr('Biberon') + ':</b> ' + tr(p.lure_t), { ms: 6000 }); else sayNow('biberon_assenyala', p.lure_t, 8000); }
+      if (d < p.r) { ST.found[p.id] = true; if (guided()) { SFX.chime && SFX.chime(); } else if (D.world && window.NOTE) noteFound(p.id); else chapOpen(p.id, true); panelSync(); return; }
+      if (!ST.lured[p.id] && d < p.lure && ST.t >= ST.busy && !guided() && !(window.PODCAST && PODCAST.speaking())) { ST.lured[p.id] = true; if (D.world && window.NOTE) NOTE('◆ <b>' + tr('Biberon') + ':</b> ' + tr(p.lure_t), { ms: 6000 }); else sayNow('biberon_assenyala', p.lure_t, 8000); }
     }
     speechTick(dt);
     // the camera turns slowly behind the column, unless the player turns it (← →)
@@ -975,10 +984,21 @@
       for (const p of D.pois) if (!(ST.found && ST.found[p.id])) marks.push(['p', '◆', Math.atan2(p.y - t[1], p.x - t[0]), Math.hypot(p.x - t[0], p.y - t[1])]);
       const p = D.places.find(q => q.id === D.dest); marks.push(['x', '★ ' + tr(p.name), Math.atan2(D.post[1] - t[1], D.post[0] - t[0]), Math.hypot(D.post[0] - t[0], D.post[1] - t[1])]);
     }
-    let html = '';
+    // no two marks on top of each other: the place of the orders first, then the nearest, then the points of the compass
+    let html = ''; const W_ = cmp.clientWidth || 560, laid = [];
+    const rank = q => q[0] === 'x' ? (String(q[1]).startsWith('★') ? 0 : 1) : q[0] === 'd' ? 4 : 2;
+    marks.sort((a, b) => rank(a) - rank(b) || (a[3] || 0) - (b[3] || 0));
     for (const [k, l, a, d] of marks) {
       const rel = wrapA_(a - fwd); if (Math.abs(rel) > span / 2) continue;
-      const x = 50 + rel / span * 100;
+      let x = 50 + rel / span * 100, px = x / 100 * W_; const hw = k === 'x' ? Math.max(20, l.length * 3.6 + 4) : k === 'p' ? 16 : l.length === 1 ? 8 : 10;
+      px = Math.max(hw + 4, Math.min(W_ - hw - 4, px)); x = px / W_ * 100;            // whole at the edges, never cut
+      const hit = p_ => laid.some(q => Math.abs(q[0] - p_) < q[1] + hw);
+      if (hit(px)) {                                         // a story beside the name of the orders' place: moved to its edge, on its own side; the rest gives way
+        if (k !== 'p') continue;
+        const q = laid.find(q => Math.abs(q[0] - px) < q[1] + hw), s = px < q[0] ? -1 : 1, to = [s, -s].map(z => q[0] + z * (q[1] + hw + 1)).find(p_ => Math.abs(p_ - px) < 80 && p_ > hw && p_ < W_ - hw && !hit(p_));
+        if (to == null) continue; px = to; x = px / W_ * 100;
+      }
+      laid.push([px, hw]);
       html += '<span class="' + k + (l.length === 1 && k === 'd' ? ' card' : '') + '" style="left:' + x.toFixed(1) + '%">' + l + (d != null ? '<em>' + Math.round(d) + ' m</em>' : '') + '</span>';
     }
     if (cmp._h !== html) { cmp._h = html; cmp.innerHTML = html; }
@@ -987,17 +1007,18 @@
 
   // ---- Biberon's chapters: a card with the history and its map; the journal keeps them ----
   const chap = document.createElement('div'); chap.id = 'chap3';
-  chap.innerHTML = '<div class="card"><div class="tx"><div class="hd"><img alt="Biberon"><div><small></small><h3></h3></div></div><div class="ps"></div>' +
+  chap.innerHTML = '<div class="card g3p"><div class="tx"><div class="hd"><img alt="Biberon"><div><small></small><h3></h3></div></div><div class="ps"></div>' +
     '<div class="ft"><span class="n"></span><button class="btn-main" type="button"></button></div></div><div class="mp"></div></div>';
   document.body.appendChild(chap);
   const jour = document.createElement('div'); jour.id = 'jour3';
-  jour.innerHTML = '<div class="card"><div class="hd"><b></b><small>M · Esc</small></div><div class="ls"></div></div>';
+  jour.innerHTML = '<div class="card g3p"><div class="hd"><b></b><span class="n"></span><button type="button" class="jx" aria-label="Tancar">×</button></div><p class="in"></p><div class="ls"></div></div>';
   document.body.appendChild(jour);
   const chapOn = () => chap.classList.contains('show') || jour.classList.contains('show');
   const chOrder = () => Object.keys(O.D.chapters);          // the chapters in their order: the first opens at the start
+  let fromJour = false;                                     // the chapter was opened from the list: closing it goes back there
   function chapOpen(id, fresh) {
     const D = O && O.D, C = D && D.chapters[id]; if (!C) return;
-    jourClose();
+    fromJour = !fresh && jour.classList.contains('show'); jourClose();
     chap.querySelector('img').src = AV[C.pose] || AV.biberon;
     chap.querySelector('h3').textContent = tr(C.title);
     chap.querySelector('small').textContent = tr(C.when);
@@ -1006,8 +1027,8 @@
     if (C.map && window.HISTMAP) mp.innerHTML = HISTMAP.svg(C.map);
     else if (C.list) mp.innerHTML = '<div class="lst"><b>' + tr(C.list.title) + '</b><ol>' + C.list.items.map((t, i) => '<li' + (i === C.list.mark ? ' class="me"' : '') + '>' + tr(t) + '</li>').join('') + '</ol></div>';
     else mp.innerHTML = '';
-    const k = chOrder().indexOf(id) + 1, nf = 1 + D.pois.filter(p => ST.found[p.id]).length;
-    chap.querySelector('.n').textContent = tr('Capítol') + ' ' + k + ' · ' + (fresh ? tr('històries trobades') + ': ' + nf + ' / ' + (D.pois.length + 1) : tr('del diari'));
+    const k = chOrder().indexOf(id) + 1, all = chOrder().filter(thereYet), nf = all.filter(q => !D.pois.some(p => p.id === q) || ST.found[q]).length;
+    chap.querySelector('.n').textContent = fromJour || !fresh ? tr('Del diari de la companyia') : (D.world ? '' : tr('Capítol') + ' ' + k + ' · ') + tr('històries trobades') + ': ' + nf + ' / ' + all.length;
     chap.querySelector('button').textContent = tr('Continuar') + ' (' + tr('Espai') + ')';
     chap.classList.add('show'); SFX.chime && SFX.chime();
   }
@@ -1020,24 +1041,37 @@
   function chapClose(silent) {
     if (!chap.classList.contains('show')) return;
     chap.classList.remove('show');
+    if (!silent && fromJour) { fromJour = false; jourOpen(); return; }
+    fromJour = false;
     if (!silent && O && ST.col) { const c = ST.col; if (c.mode === 'halt' && !ST.done && ST.t < 3) hintSay(); }
   }
-  function hintSay() { if (window.NOTE) NOTE(tr('Segueix l\'estrella vermella de la brúixola. Els rombes daurats ◆ són les històries d\'en Biberon.'), { ms: 9000 }); sayNow('biberon_somriu', 'Som-hi, chasseur!', 4000); }
+  function hintSay() { if (window.NOTE) NOTE(tr('Segueix l\'estrella vermella de la brúixola. Els llibres daurats ◆ són les històries d\'en Biberon.'), { ms: 9000 }); sayNow('biberon_somriu', 'Som-hi, chasseur!', 4000); }
   chap.querySelector('button').onclick = () => chapClose();
+  // the stories so far, mission by mission: only those the campaign has reached (world.js, reached); the ones still to
+  // be found are named by the place they wait at. A story opened from here comes back here when it is closed.
+  const thereYet = id => !(O && O.D.world && window.WORLD && WORLD.reached) || WORLD.reached(id);
   function jourOpen() {
     if (!O) return;
-    const D = O.D;
-    jour.querySelector('b').textContent = tr('Les històries d\'en Biberon');
-    jour.querySelector('.ls').innerHTML = chOrder().map((id, i) => {
-      const C = D.chapters[id], p = D.pois.find(q => q.id === id), got = !p || ST.found[id];
-      const place = p ? D.places.find(q => q.id === p.at) : null;
-      return '<div class="c3 ' + (got ? '' : 'off') + '" data-c="' + (got ? id : '') + '"><span class="l"><b>' + (i + 1) + '. ' + (got ? tr(C.title) : '?') + '</b>' +
-        (got ? '' : ' <em>' + tr('Encara no l\'has trobada') + (place ? ': ' + tr(place.name) : '') + '</em>') + '</span></div>';
+    const D = O.D, L = chOrder().filter(thereYet), got = id => !D.pois.some(q => q.id === id) || !!ST.found[id];
+    const blk = [...new Set(L.map(id => D.chapters[id].block || ''))], ML = window.CAMP_LEVELS || {};
+    const nOf = b => { const B = (D.blocks || []).find(q => q.id === b); return B ? +(Object.keys(ML).find(k => ML[k].id === B.mission) || 0) : 0; };
+    const card = id => {
+      const C = D.chapters[id], p = D.pois.find(q => q.id === id), place = p ? D.places.find(q => q.id === p.at) : null;
+      return got(id) ? '<button type="button" class="c3" data-c="' + id + '"><span class="r">◆</span><span class="l"><b>' + tr(C.title) + '</b><small>' + tr(C.when || '') + '</small></span></button>'
+        : '<div class="c3 off"><span class="r">◇</span><span class="l"><b>' + tr('Encara no l\'has trobada') + '</b><small>' + (place ? tr('A prop de:') + ' ' + tr(place.name).replace(/^The /, 'the ') : '') + '</small></span></div>';
+    };
+    const nf = L.filter(got).length;
+    jour.querySelector('.hd b').textContent = tr('Les històries d\'en Biberon');
+    jour.querySelector('.hd .n').textContent = nf + ' / ' + L.length;
+    jour.querySelector('.in').textContent = tr('Cada història s\'aprèn passant pel lloc on va passar (◆ al mapa i a la brúixola). Clica\'n una per llegir-la.');
+    jour.querySelector('.ls').innerHTML = blk.sort((a, b) => nOf(b) - nOf(a)).map(b => {                       // the mission of now first, then back to the first
+      const B = (D.blocks || []).find(q => q.id === b), n = B ? Object.keys(ML).find(k => ML[k].id === B.mission) : null;
+      return (B ? '<h4>' + (n ? '<b>' + n + ' · ' + tr(ML[n].t || '') + '</b>' : '') + '<small>' + tr(B.region) + ' · ' + tr(B.date) + '</small></h4>' : '') + '<div class="gr">' + L.filter(id => (D.chapters[id].block || '') === b).map(card).join('') + '</div>';
     }).join('');
     jour.classList.add('show');
   }
   function jourClose() { jour.classList.remove('show'); }
-  jour.onclick = e => { const b = e.target.closest('[data-c]'); if (b && b.dataset.c) chapOpen(b.dataset.c, false); else if (e.target === jour) jourClose(); };
+  jour.onclick = e => { if (e.target.closest('.jx')) { jourClose(); if (ST.col) panelSync(); return; } const b = e.target.closest('[data-c]'); if (b && b.dataset.c) chapOpen(b.dataset.c, false); else if (e.target === jour) jourClose(); };
 
   const css3 = document.createElement('style');
   css3.textContent = `
@@ -1048,13 +1082,13 @@
     #open3 .lab.town{font:700 20px/1 "Alegreya",Georgia,serif;letter-spacing:.08em;text-transform:uppercase}
     #open3 .lab::after{content:"";display:block;width:1px;height:14px;margin:4px auto 0;background:rgba(255,255,255,.75)}
     #open3 .cmp{position:fixed;left:50%;top:calc(max(14px,env(safe-area-inset-top,0px)) + 64px);pointer-events:none!important;transform:translateX(-50%);width:min(560px,calc(100vw - 860px));min-width:300px;height:36px;border-radius:12px;overflow:hidden;z-index:30;pointer-events:none}
-    #open3 .rail{position:absolute;inset:0}
-    #open3 .rail span{position:absolute;top:50%;transform:translate(-50%,-50%);font:700 11px var(--glab);color:var(--gtm);white-space:nowrap;text-align:center;line-height:1}
+    #open3 .rail{position:absolute;inset:0} body.vista #open3 .cmp{display:none}
+    #open3 .rail>span{position:absolute;top:50%;transform:translate(-50%,-50%);font:700 11px var(--glab);color:var(--gtm);white-space:nowrap;text-align:center;line-height:1}
     #open3 .rail span.card{font-size:14px;color:var(--ga)}
     #open3 .rail span.p{color:#e3b03c;font-size:15px}
     #open3 .rail span.x{color:#e2685a;font-size:12px;letter-spacing:.04em}
-    #open3 .rail .icoi{vertical-align:-3px;margin:0} #open3 .rail .icoi svg{width:15px;height:15px} #open3 .rail span.p .icoi svg{width:17px;height:17px}
-    #open3 .rail em{display:block;font:600 9.5px var(--glab);font-style:normal;color:var(--gtm);margin-top:2px}
+    #open3 .rail .icoi{vertical-align:-4px;margin:0} #open3 .rail .icoi svg{width:15px;height:15px} #open3 .rail span.p .icoi svg{width:17px;height:17px}
+    #open3 .rail span.x .icoi{margin-right:4px} #open3 .rail span.p .icoi{display:block;height:17px;vertical-align:0} #open3 .rail em{display:block;font:600 9.5px var(--glab);font-style:normal;color:var(--gtm);margin-top:2px}
     #open3 .mid{position:absolute;left:50%;top:0;bottom:0;border-left:1px solid var(--grule)}
     #open3 .ban{position:fixed;left:50%;top:21%;transform:translateX(-50%);text-align:center;pointer-events:none;opacity:0;z-index:30;white-space:nowrap}
     #open3 .ban b{display:block;font:400 clamp(2rem,5vw,3.4rem)/1 var(--display,Georgia,serif);letter-spacing:.18em;text-transform:uppercase;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.6)}
@@ -1066,32 +1100,37 @@
     #open3 .toast small{display:block;font:700 10px var(--glab);letter-spacing:.08em;text-transform:uppercase;color:var(--gtm);margin-bottom:6px}
     #open3 .toast div{display:flex;gap:8px;align-items:baseline;font:600 14px var(--glab);color:var(--ga);padding:2px 0}
     #open3 .toast .ar{width:18px;text-align:center;color:var(--ggold,#e3c172)} #open3 .toast em{margin-left:auto;font-style:normal;font-size:11px;color:var(--gtm)}
-    #chap3,#jour3{position:fixed;inset:0;z-index:96;display:none;align-items:center;justify-content:center;background:rgba(14,20,40,.45)}
+    #chap3,#jour3{position:fixed;inset:0;z-index:96;display:none;align-items:center;justify-content:center;background:rgba(10,14,28,.45);padding:16px;box-sizing:border-box}
     #chap3.show,#jour3.show{display:flex}
-    #chap3 .card{display:flex;gap:22px;align-items:stretch;background:var(--sheet,#fbf7ec);border:1px solid var(--line,#999);border-top:4px solid var(--chasseur,#2f6b3a);border-radius:4px;padding:20px 22px;
-      width:min(1000px,calc(100vw - 32px));max-height:calc(100vh - 40px);box-sizing:border-box;overflow:auto;box-shadow:0 18px 50px rgba(0,0,0,.35)}
-    #chap3 .tx{flex:1 1 380px;display:flex;flex-direction:column;min-width:0}
-    #chap3 .hd{display:flex;gap:14px;align-items:center;margin-bottom:10px}
-    #chap3 .hd img{width:76px;height:76px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(10,15,40,.3))}
-    #chap3 .hd small{font:700 11px var(--glab,sans-serif);letter-spacing:.1em;text-transform:uppercase;color:var(--muted,#776)}
-    #chap3 h3{font-family:var(--display,Georgia,serif);font-weight:400;font-size:2rem;line-height:1.05;color:var(--bleu,#1f3a78);margin:.15rem 0 0}
-    #chap3 .ps p{margin:0 0 .75rem;font-size:1.02rem;line-height:1.5;color:var(--ink,#2a2620)}
-    #chap3 .ft{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:6px}
-    #chap3 .ft .btn-main{flex:none;width:auto;padding:.55rem 1.3rem;font-size:.95rem}
-    #chap3 .ft .n{font:600 12px var(--glab,sans-serif);color:var(--muted,#776)}
+    #chap3 .card{display:flex;gap:26px;align-items:stretch;border-radius:18px;padding:24px 26px;color:var(--gt);width:min(1080px,100%);max-height:calc(100vh - 32px);box-sizing:border-box;overflow:auto}
+    #chap3 .tx{flex:1 1 400px;display:flex;flex-direction:column;min-width:0}
+    #chap3 .hd{display:flex;gap:14px;align-items:center;margin-bottom:14px}
+    #chap3 .hd img{width:72px;height:72px;object-fit:cover;object-position:50% 15%;border-radius:50%;background:var(--gc);border:2px solid var(--ge);flex:none}
+    #chap3 .hd small{font:700 11.5px var(--glab);letter-spacing:.09em;text-transform:uppercase;color:var(--gtm)}
+    #chap3 h3{font:italic 600 30px/1.08 var(--ghead);color:var(--ga);margin:3px 0 0}
+    #chap3 .ps p{margin:0 0 12px;font:500 16.5px/1.52 var(--glab);color:var(--gt)}
+    #chap3 .ft{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:10px;border-top:1px solid var(--grule)}
+    #chap3 .ft .btn-main{flex:none;width:auto;margin:0;padding:9px 18px;font:700 13px var(--glab);letter-spacing:.05em;text-transform:uppercase;border-radius:11px;background:var(--ga);border:1px solid var(--ga);color:var(--gai);box-shadow:none;cursor:pointer}
+    #chap3 .ft .n{font:600 12.5px var(--glab);color:var(--gtm)}
     #chap3 .mp{flex:1 1 440px;display:flex;align-items:center;justify-content:center;min-width:0}
     #chap3 .mp:empty{display:none}
-    #chap3 .hmap{width:100%;height:auto;max-height:calc(100vh - 100px);border-radius:3px;box-shadow:0 2px 8px rgba(60,40,10,.18)}
-    #chap3 .lst{background:#efe6cc;border:1px solid #7b6a48;border-radius:3px;padding:14px 18px;width:100%;box-sizing:border-box}
-    #chap3 .lst b{font-family:var(--display,Georgia,serif);font-weight:400;font-size:1.25rem;color:#5b4a2a}
-    #chap3 .lst ol{margin:.5rem 0 0;padding-left:1.6rem;columns:1;font-size:.98rem;line-height:1.55;color:#3a3020}
-    #chap3 .lst li.me{font-weight:700;color:#2f6b3a}
-    #jour3 .card{background:var(--sheet,#fbf7ec);border:1px solid var(--line,#999);border-top:4px solid var(--chasseur,#2f6b3a);border-radius:4px;padding:18px 20px;width:min(460px,calc(100vw - 32px));box-sizing:border-box}
-    #jour3 .hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
-    #jour3 .hd b{font-family:var(--display,Georgia,serif);font-weight:400;font-size:1.5rem;color:var(--bleu,#1f3a78)}
-    #jour3 .hd small{font:700 10px var(--glab,sans-serif);letter-spacing:.08em;color:var(--muted,#776)}
-    #jour3 .c3{padding:8px 10px;border:1px solid var(--line,#ccc);border-radius:6px;margin-bottom:6px;cursor:pointer;color:var(--ink,#2a2620)}
-    #jour3 .c3:hover{background:rgba(47,107,58,.08)} #jour3 .c3.off{cursor:default;opacity:.65} #jour3 em{font-size:.85rem;color:var(--muted,#776)}
+    #chap3 .hmap{width:100%;height:auto;max-height:calc(100vh - 100px);border-radius:12px;border:1px solid var(--ge)}
+    #chap3 .lst{background:var(--gc);border:1px solid var(--gce);border-radius:14px;padding:16px 20px;width:100%;box-sizing:border-box}
+    #chap3 .lst b{font:italic 600 21px/1.2 var(--ghead);color:var(--ga)}
+    #chap3 .lst ol{margin:9px 0 0;padding-left:1.6rem;font:500 15.5px/1.6 var(--glab);color:var(--gt)}
+    #chap3 .lst li.me{font-weight:800;color:var(--ga)}
+    #jour3 .card{display:flex;flex-direction:column;border-radius:18px;padding:20px 22px 0;width:min(940px,100%);max-height:calc(100vh - 32px);box-sizing:border-box;color:var(--gt);overflow:hidden}
+    #jour3 .hd{display:flex;align-items:center;gap:12px;flex:none}
+    #jour3 .hd b{font:italic 600 28px/1.1 var(--ghead);color:var(--ga)} #jour3 .hd .n{font:700 14px var(--glab);color:var(--gtm);padding:3px 10px;border-radius:9px;background:var(--gc);border:1px solid var(--gce)}
+    #jour3 .jx{margin:0 0 0 auto;width:38px;height:38px;flex:none;border-radius:11px;background:var(--gc);border:1px solid var(--gce);color:var(--gt);font:600 22px/1 var(--glab);cursor:pointer;padding:0;box-shadow:none} #jour3 .jx:hover{background:var(--gch);border-color:var(--ga)}
+    #jour3 .in{flex:none;margin:6px 0 12px;padding-bottom:12px;border-bottom:1px solid var(--grule);font:500 14.5px/1.45 var(--glab);color:var(--gtm)}
+    #jour3 .ls{flex:1;min-height:0;overflow:auto;padding:0 6px 20px 0}
+    #jour3 h4{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:14px 0 9px} #jour3 h4:first-child{margin-top:2px} #jour3 h4 b{font:italic 600 19px/1.2 var(--ghead);color:var(--gt)} #jour3 h4 small{font:600 12.5px var(--glab);color:var(--gtm)}
+    #jour3 .gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+    #jour3 .c3{display:flex;gap:11px;align-items:flex-start;text-align:left;width:100%;margin:0;box-sizing:border-box;padding:12px 14px;border-radius:14px;background:var(--gc);border:1px solid var(--gce);color:var(--gt);box-shadow:none;text-transform:none;letter-spacing:0;height:auto;min-height:62px;white-space:normal;justify-content:flex-start;line-height:1.3}
+    #jour3 button.c3{cursor:pointer} #jour3 button.c3:hover{background:var(--gch);border-color:var(--ga)}
+    #jour3 .c3 .r{flex:none;font:400 16px/1.3 var(--glab);color:var(--ggold,#e3b03c)} #jour3 .c3 .l{min-width:0;flex:1;white-space:normal;text-transform:none;letter-spacing:0} #jour3 .c3 b{display:block;font:700 15.5px/1.3 var(--glab)} #jour3 .c3 small{display:block;margin-top:3px;font:500 13px/1.35 var(--glab);color:var(--gtm)}
+    #jour3 .c3.off{background:transparent;border-style:dashed} #jour3 .c3.off b{font-weight:600;color:var(--gtm)} #jour3 .c3.off .r{color:var(--gtm)}
     @media (max-width:760px){#chap3 .card{flex-direction:column}}`;
   document.head.appendChild(css3);
 
@@ -1121,13 +1160,17 @@
   }
 
   // ---- Biberon's voice: one line at a time ----
+  const quietNow = () => (window.PODCAST && PODCAST.speaking()) || guided();
   function say(pose, text, ms = 9000) { ST.q.push([pose, text, ms]); }
   function sayNow(pose, text, ms) {                // a world's hooks may lend the line another voice (the depot: Captain Le Jay)
     const v = O && O.D.world && WH() && WH().voice ? WH().voice(pose) : null;
+    // one voice at a time (owner, 23 December 2026): in the open world, while Biberon tells a story aloud or the guided
+    // first day goes on, a line of somebody else is a quiet notice; it never cuts him short
+    if (D0w() && window.NOTE && (quietNow())) { NOTE('<b>' + tr(v ? v[1] : 'Biberon') + ':</b> ' + tr(text), { ms: Math.min(ms || 5000, 7000) }); return; }
     reac(v ? v[0] : pose, '<b>' + tr(v ? v[1] : 'Biberon') + ':</b> ' + tr(text), ms); ST.busy = ST.t + ms / 1000 + 0.8; ST.quiet = 0; }
   function speechTick(dt) {
     ST.quiet += dt;
-    if (ST.q.length && ST.t >= ST.busy && !tutOpen()) { const [pose, text, ms] = ST.q.shift(); sayNow(pose, text, ms); }
+    if (ST.q.length && (ST.t >= ST.busy || (D0w() && quietNow())) && !tutOpen()) { const [pose, text, ms] = ST.q.shift(); sayNow(pose, text, ms); }
   }
 
   function hint() {
@@ -1138,15 +1181,15 @@
       const D = G.D, t = ST.trail.pts[ST.trail.pts.length - 1], nf = D.pois.filter(p => ST.found[p.id]).length;
       if (D.world && WH() && !ST.blocked && !ST.closing && !ST.code) return WH().hint();
       if (ST.done) return tr('Destinació assolida:') + ' ' + tr(R.dest.name) + '.';
-      if (ST.blocked || ST.closing) return tr('La columna marca el pas mentre les files de darrere serren.');
+      if (ST.blocked || ST.closing) return tr('La companyia marca el pas mentre les files de darrere serren.');
       if (Math.hypot(t[0] - D.post[0], t[1] - D.post[1]) < 16) return tr('Ordena <b>Halte</b> (Espai) davant de la guàrdia.');
       if (ST.rest) return tr('Halte – Repos. Per continuar, marxa amb <b>W</b>.');
       if (c.mode === 'halt') return tr('Marxa amb <b>W</b> · files obertes o serrades amb <b>Q</b> · el pas: <b>1</b> ordinaire, <b>2</b> accéléré, <b>3</b> charge · gira amb <b>A</b> i <b>D</b> · alto amb <b>Espai</b>.');
-      if (ST.code) return tr('La columna no pot passar: gira amb <b>A</b> o <b>D</b>, o fes <b>Halte</b> (Espai) i <b>Demi-tour</b> (X).');
+      if (ST.code) return tr('La companyia no pot passar: gira amb <b>A</b> o <b>D</b>, o fes <b>Halte</b> (Espai) i <b>Demi-tour</b> (X).');
       return tr(R.dest.name) + ': <b>' + Math.round(Math.hypot(t[0] - D.post[0], t[1] - D.post[1])) + ' m</b> · ' + tr('històries') + ' ' + nf + ' / ' + D.pois.length + (ST.fast ? ' · ' + tr('marxa ràpida ×3') : '');
     }
     if (ST.done) return tr('Destinació assolida:') + ' ' + tr(R.dest.name) + '.';
-    if (ST.blocked || ST.closing) return tr('La columna marca el pas mentre les files de darrere serren.');
+    if (ST.blocked || ST.closing) return tr('La companyia marca el pas mentre les files de darrere serren.');
     if (ST.atEnd || c.s[0] > G.sPost - 9) return tr('Ordena <b>Halte</b> davant de la guàrdia.');
     if (ST.rest) return tr('Halte – Repos. Per continuar, marxa amb <b>W</b>.');
     if (c.mode === 'halt') return tr('Ordena <b>En avant – Marche</b> (W).');
@@ -1437,6 +1480,7 @@
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (tutOpen() || end.classList.contains('show')) return;
     const k = e.key.toLowerCase();
+    if (D0w() && window.WORLD && WORLD.windowOn && WORLD.windowOn()) return;   // a window of the open world is open: its keys are world.js's (L closes the diary; W does not march under it)
     if (chap.classList.contains('show')) {                  // a chapter is open: Space, Enter or Esc closes it
       if (k === ' ' || k === 'enter' || k === 'escape') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) chapClose(); }
       return;

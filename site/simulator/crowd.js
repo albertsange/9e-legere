@@ -9,6 +9,24 @@ const BAKE_FPS = 30;
 
 // extra: the url of a file of clips only (an armature retargeted onto the same skeleton, such as models/austrian-life.glb,
 // the gunners' idle and walk without a musket); its clips are baked with the model's own.
+// The sleeves the automatic weights tied to the shoulder (23 December 2026): on some models a few vertices of the forearm
+// follow the Shoulder bone, and the sleeve was drawn out behind the elbow in a spike. Past the first third of the upper
+// arm the shoulder's share goes to the arm, and past the elbow to the forearm. Returns the vertices it changed.
+function mendSleeves(T, skinned) {
+  const { bones, boneInverses } = skinned[0].skeleton, at = {}, id = {};
+  bones.forEach((b, i) => { const n = b.name.replace(/^mixamorig:?/, ''); id[n] = i; at[n] = new T.Vector3().setFromMatrixPosition(boneInverses[i].clone().invert()); });
+  let n = 0; const p = new T.Vector3(), d = new T.Vector3();
+  for (const s of ['Left', 'Right']) { const sh = id[s + 'Shoulder'], ar = id[s + 'Arm'], fo = id[s + 'ForeArm']; if (sh === undefined || ar === undefined || fo === undefined) continue;
+    const A = at[s + 'Arm'], L = d.copy(at[s + 'ForeArm']).sub(A).lengthSq();
+    for (const { geometry: { attributes: { position: P, skinIndex: J, skinWeight: W } } } of skinned) for (let i = 0; i < P.count; i++) {
+      let k = -1, arm = 0; for (let c = 0; c < 4; c++) { const j = J.getComponent(i, c), w = W.getComponent(i, c); if (!w) continue; if (j === sh) k = c; else if (bones[j].name.includes(s) && /Arm|Hand/.test(bones[j].name)) arm += w; }
+      if (k < 0 || arm < 0.05) continue;
+      const t = p.fromBufferAttribute(P, i).sub(A).dot(d) / L; if (t < 0.4) continue;
+      const to = t > 0.95 ? fo : ar, w = W.getComponent(i, k); let q = -1; for (let c = 0; c < 4; c++) if (c !== k && J.getComponent(i, c) === to && W.getComponent(i, c)) q = c;
+      if (q < 0) J.setComponent(i, k, to); else { W.setComponent(i, q, W.getComponent(i, q) + w); W.setComponent(i, k, 0); } n++;
+    } }
+  return n;
+}
 export async function loadCrowd(T, url, extra) {
   const { GLTFLoader } = await import('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/GLTFLoader.js');
   const gltf = await new GLTFLoader().loadAsync(url);
@@ -16,7 +34,7 @@ export async function loadCrowd(T, url, extra) {
   const skinned = [];
   gltf.scene.traverse(o => { if (o.isSkinnedMesh) skinned.push(o); });
   skinned.sort((a, b) => b.geometry.index.count - a.geometry.index.count);   // LOD0 first
-  const skel = skinned[0].skeleton, bones = skel.bones, NB = bones.length;
+  const skel = skinned[0].skeleton, bones = skel.bones, NB = bones.length, mended = mendSleeves(T, skinned);
   const mixer = new T.AnimationMixer(gltf.scene);
   // Croisez on the march (owner, 4 December 2026: «han de poder caminar amb la baioneta fixada»): croise_m is the upper
   // body of Croisez, authored to be laid over the legs of the moving clips (author_drill.py); here the two are merged
@@ -61,7 +79,7 @@ export async function loadCrowd(T, url, extra) {
   const boneIndex = Object.fromEntries(bones.map((b, i) => [b.name, i]));
   const bind = skinned[0].bindMatrix.clone();
   const boneInverses = skel.boneInverses.map(m => m.clone());
-  return { clips, tex, data, NB, H, W, W0, rows, boneIndex, boneInverses, lods: skinned.map(s => s.geometry), material: skinned[0].material, bind, BAKE_FPS };
+  return { mended, clips, tex, data, NB, H, W, W0, rows, boneIndex, boneInverses, lods: skinned.map(s => s.geometry), material: skinned[0].material, bind, BAKE_FPS };
 }
 
 // The man faces +Z, his left is +X; each limb's bone is turned the short way until it points along its direction.
@@ -97,7 +115,7 @@ export function boneMatrix(T, C, bone, clip, t, loop, out = new T.Matrix4()) {
 // atlas (the country people, 15 December 2026): material.map holds `atlas` versions of the texture side by side (the
 // same figure in other clothes); each instance picks its column (put's variant), carried in aRow.y as variant * 4 + scale.
 export function crowdLayer(T, C, geo, material, max, atlas = 0) {
-  const { Fn, attribute, instancedBufferAttribute, textureLoad, ivec2, int, float, vec2, vec4, mat4, mat3, positionLocal, normalLocal, sin, cos, floor, mod, texture, uv } = T.TSL;
+  const { smoothstep, clamp, dot, mix, vec3, positionView, Fn, attribute, instancedBufferAttribute, textureLoad, ivec2, int, float, vec2, vec4, mat4, mat3, positionLocal, normalLocal, sin, cos, floor, mod, texture, uv } = T.TSL;
   const g = new T.InstancedBufferGeometry();
   for (const k of ['position', 'normal', 'uv', 'color', 'skinIndex', 'skinWeight']) if (geo.attributes[k]) g.setAttribute(k, geo.attributes[k]);
   g.setIndex(geo.index);
@@ -125,7 +143,14 @@ export function crowdLayer(T, C, geo, material, max, atlas = 0) {
     normalLocal.assign(vec4(n.x.mul(c).add(n.z.mul(s)), n.y, n.z.mul(c).sub(n.x.mul(s)), 0).xyz.normalize());
     return out;
   })();
-  if (atlas) mat.colorNode = texture(material.map, vec2(uv().x.add(floor(aRow.y.div(4))).div(atlas), uv().y));
+  // The uniform's colour (23 December 2026): exact close by; from the game's camera a true indigo is almost black and
+  // reads brown under the warm light, so with the distance the blues are lifted and every colour gains some strength.
+  if (material.map) {
+    const t = texture(material.map, atlas ? vec2(uv().x.add(floor(aRow.y.div(4))).div(atlas), uv().y) : uv()).rgb, far = smoothstep(12, 34, positionView.z.negate());
+    const blue = clamp(t.z.sub(t.x).div(t.z.add(0.004)).mul(3.4).sub(1.15), 0, 1), l = dot(t, vec3(0.3, 0.59, 0.11));
+    const c = mix(vec3(l), t, 1.3).max(0).mul(mix(0.6, 1.08, smoothstep(0.012, 0.07, l))), b = t.mul(vec3(1.5, 2.1, 2.9)).add(vec3(0.0, 0.004, 0.016));
+    mat.colorNode = mix(t, mix(c, b, blue.mul(float(1).sub(smoothstep(0.1, 0.35, l)))), far);
+  }
   const mesh = new T.Mesh(g, mat);
   mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
   let n = 0;

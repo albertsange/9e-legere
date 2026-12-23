@@ -247,7 +247,7 @@
     const St = W_().stats;
     let price = priceOf(S, w), dis = St.sous < price, name, ds, pic, sub = '';
     if (w.it) {
-      const I = IT() && IT().I[w.it]; name = itName(w.it) + (w.n > 1 ? ' ×' + w.n : ''); ds = I ? tr(firstSentence(I.d)) : ''; pic = thumb(w.it);
+      const I = IT() && IT().I[w.it]; name = itName(w.it) + (w.n > 1 ? ' ×' + w.n : ''); ds = I ? firstSentence(tr(I.d)) : ''; pic = thumb(w.it);
       sub = tr('en tens') + ' ' + have(w.it);
       if (w.it === 'bread' && St.pa >= 12) { dis = true; sub = tr('el sac és ple'); }
     } else {
@@ -256,7 +256,7 @@
       if (w.k === 'mal') { const nw = sickN(); name += ' (' + nw + ')'; ds = nw ? tr('Es curen i recuperen salut') : tr('Ningú no té refredat ni febre'); price = price * nw; dis = !nw || St.sous < price; }
     }
     const t = w.it && IT() && IT().I[w.it] ? ' title="' + esc(tr(IT().I[w.it].d) + (IT().I[w.it].h ? ' ' + tr(IT().I[w.it].h) : '')) + '"' : '';
-    return '<div class="sc"' + t + '>' + (w.it ? '' : '<span class="svc">' + tr('Servei') + '</span>') + '<span class="tag">' + ((w.k === 'fer' && !wounded().length) || (w.k === 'mal' && !sickN()) ? '—' : price + ' sous') + '</span>' +
+    return '<div class="sc"' + t + '>' + (w.it ? '' : '<span class="svc">' + tr('Servei') + '</span>') + '<span class="tag">' + ((w.k === 'fer' && !wounded().length) || (w.k === 'mal' && !sickN()) ? '—' : (price + (price === 1 ? ' sou' : ' sous'))) + '</span>' +
       '<div class="pic"><img src="' + pic + '" alt=""></div><div class="nm">' + esc(name) + '</div><div class="ds">' + esc(ds) + '</div>' + (sub ? '<div class="hv">' + esc(sub) + '</div>' : '') +
       '<button class="sb" type="button" data-a="v_buy" data-v="' + n + '"' + (dis ? ' disabled' : '') + '>' + tr('Comprar') + '</button></div>';
   }
@@ -268,7 +268,7 @@
     if (!mine.length) return wants + '<div class="empty">' + tr('No portes res que aquí comprin.') + '</div>';
     return wants + '<div class="grid">' + mine.map(id => {
       const n = have(id), p = sellOf(S, id), I = IT().I[id];
-      return '<div class="sc" title="' + esc(tr(I.d)) + '"><span class="tag gain">+' + p + ' sous</span><div class="pic"><img src="' + thumb(id) + '" alt=""></div><div class="nm">' + esc(itName(id)) + '</div>' +
+      return '<div class="sc" title="' + esc(tr(I.d)) + '"><span class="tag gain">+' + p + (p === 1 ? ' sou</span>' : ' sous</span>') + '<div class="pic"><img src="' + thumb(id) + '" alt=""></div><div class="nm">' + esc(itName(id)) + '</div>' +
         '<div class="hv">' + tr('en tens') + ' ' + n + '</div><div class="two"><button class="sb" type="button" data-a="v_sell" data-v="' + id + '">' + tr('Vendre') + '</button>' +
         (n > 1 ? '<button class="sb s2" type="button" data-a="v_sellall" data-v="' + id + '">' + tr('Vendre-ho tot') + ' (+' + p * n + ')</button>' : '') + '</div></div>';
     }).join('') + '</div>';
@@ -297,10 +297,10 @@
     const L = COMPANY.needs(S.kind), St = W_().stats, tot = L.reduce((t, o) => t + mendPrice(S, o), 0);
     let h = '<div class="why">' + tr(S.kind === 'armourer' ? 'L\'armer revisa i adoba els fusells, home per home. Un fusell gastat falla trets.' : S.kind === 'cobbler' ? 'El sabater posa soles i talons i cus les motxilles, home per home.' : 'El sastre apedaça i cus l\'uniforme dels homes, peça per peça.') + '</div>';
     if (!L.length) return h + '<div class="empty">' + tr('Aquí ningú no té res per adobar.') + '</div>';
-    h += '<div style="margin:0 0 12px"><button class="sb" type="button" style="width:auto;padding:6px 16px" data-a="v_mendall"' + (St.sous < tot ? ' disabled' : '') + '>' + tr('Adobar-ho tot') + ' · ' + tot + ' sous</button></div>';
+    h += '<div style="margin:0 0 12px"><button class="sb" type="button" style="width:auto;padding:6px 16px" data-a="v_mendall"' + (St.sous < tot ? ' disabled' : '') + '>' + tr('Adobar-ho tot') + ' · ' + tot + (tot === 1 ? ' sou</button>' : ' sous</button>') + '</div>';
     return h + '<div class="mlist">' + L.map(o => '<div class="mi"><div class="mph"><img src="' + COMPANY.photo(o.m, o.i) + '" alt="" onerror="this.style.visibility=\'hidden\'"></div>' +
       '<div><b>' + esc(COMPANY.short(o.m)) + '</b><br><span>' + tr(o.n) + ' · ' + Math.round(o.v) + '</span><i class="mb"><i style="width:' + Math.round(o.v) + '%;background:' + (o.v >= 30 ? '#c9a227' : '#b3261e') + '"></i></i></div>' +
-      '<button class="sb" type="button" data-a="v_mend" data-v="' + o.i + ':' + o.k + '"' + (St.sous < mendPrice(S, o) ? ' disabled' : '') + '>' + tr('Adobar') + ' · ' + mendPrice(S, o) + ' sous</button></div>').join('') + '</div>';
+      '<button class="sb" type="button" data-a="v_mend" data-v="' + o.i + ':' + o.k + '"' + (St.sous < mendPrice(S, o) ? ' disabled' : '') + '>' + tr('Adobar') + ' · ' + mendPrice(S, o) + (mendPrice(S, o) === 1 ? ' sou</button>' : ' sous</button>') + '</div>').join('') + '</div>';
   }
   function mendIt(v) {
     const S = cur; if (!S || !window.COMPANY) return;
@@ -383,7 +383,7 @@
     const n = all ? have(id) : Math.min(1, have(id)); if (!n || !IT().take(id, n)) return;
     const p = sellOf(S, id) * n; W_().stats.sous += p; WD().save();
     window.SFX && SFX.click && SFX.click();
-    say(tr('Venut') + ': ' + itName(id) + (n > 1 ? ' ×' + n : '') + ' · <b>+' + p + ' sous</b>');
+    say(tr('Venut') + ': ' + itName(id) + (n > 1 ? ' ×' + n : '') + ' · <b>+' + p + (p === 1 ? ' sou</b>' : ' sous</b>'));
     shopCard(S);
   }
   function craftIt(n) {
@@ -447,8 +447,8 @@
   function rumFind(t) {
     const d = D(), W = W_(), told = W.rumTold || {}, Th = WD().things ? WD().things() : { letters: [], views: [] };
     const C = [];
-    for (const q of d.pois || []) if (!W.found[q.id]) C.push({ id: 'P' + q.id, x: q.x, y: q.y, k: 'story', what: 'una història d\'en Biberon', mark: '◆' });
-    if (feat('letters')) for (const L of Th.letters || []) if (!W.items[L.id]) C.push({ id: 'T' + L.id, x: L.x, y: L.y, k: 'letter', what: 'una carta perduda al camí', mark: '✉' });
+    for (const q of d.pois || []) if (!W.found[q.id] && WD().reached(q.id)) C.push({ id: 'P' + q.id, x: q.x, y: q.y, k: 'story', what: 'una història d\'en Biberon', mark: '◆' });
+    if (feat('letters')) for (const L of Th.letters || []) if (WD().letterThere(L)) C.push({ id: 'T' + L.id, x: L.x, y: L.y, k: 'letter', what: 'una carta perduda al camí', mark: '✉' });
     if (feat('views')) for (const v of Th.views || []) if (!W.views[v.id]) C.push({ id: 'T' + v.id, x: v.x, y: v.y, k: v.what === 'church' ? 'tower' : 'mill', what: v.what === 'church' ? 'un campanar per mirar el país' : 'un molí per mirar el país', mark: '👁' });
     let best = null;
     for (const c of C) { if (told[c.id]) continue; const dd = Math.hypot(c.x - t[0], c.y - t[1]); if (dd > 80 && dd < 2000 && (!best || dd < best.d)) best = Object.assign({ d: dd }, c); }

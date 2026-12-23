@@ -166,6 +166,8 @@
       const cap = capacity(a.m.length), m = new T3.InstancedMesh(geo, mat, cap);
       a.m.forEach((q, i) => { m.setMatrixAt(i, q); if (o.colors) m.setColorAt(i, a.c[i]); });
       m.count = a.m.length; m.computeBoundingSphere(); m.name = (o.name || 'inst') + '-cell'; meshes.push(m);
+      // o.far: a plainer geometry for the cells beyond o.farAt metres (their near edge), on the same matrices and colours
+      if (o.far) { const f = new T3.InstancedMesh(o.far, mat, cap); f.instanceMatrix = m.instanceMatrix; f.instanceColor = m.instanceColor; f.count = m.count; f.boundingSphere = m.boundingSphere; f.name = m.name + '-far'; f.visible = false; f.userData.twin = true; m.userData.farMesh = f; m.userData.farAt = o.farAt || 20; meshes.push(f); }
     }
     return group(o.name, meshes, o);
   }
@@ -177,12 +179,12 @@
     // every object of a chunked group (userData.chunked), by its bounding sphere
     addGroup(g) {
       g.updateMatrixWorld(true);
-      for (const m of g.children) { if (!m.geometry) continue; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); const s = m.boundingSphere || m.geometry.boundingSphere; cull.add(m, s.center.x, s.center.z, s.radius, g.userData.kind); }
+      for (const m of g.children) { if (!m.geometry || g.children.some(q => q.userData.farMesh === m)) continue; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); const s = m.boundingSphere || m.geometry.boundingSphere; cull.add(m, s.center.x, s.center.z, s.radius, g.userData.kind); }
     },
     clear() { CULL.length = 0; },
     update(x, z, far) {
       const B = budget(), F = far || B.far, D = Math.min(F, B.detail);
-      for (const q of CULL) { const lim = q.kind === 'detail' ? D : F; q.o.visible = Math.hypot(q.x - x, q.z - z) - q.r < lim + 30; }
+      for (const q of CULL) { const lim = q.kind === 'detail' ? D : F; const d = Math.hypot(q.x - x, q.z - z) - q.r, on = d < lim + 30, f = q.o.userData.farMesh; q.o.visible = on && !(f && d > q.o.userData.farAt); if (f) f.visible = on && !q.o.visible; }
     },
     get count() { return CULL.length; }
   };

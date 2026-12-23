@@ -70,6 +70,17 @@
     };
   }
 
+  // ---------- the foot on the drawn ground (23 December 2026) ----------
+  // The ground is drawn in facets of 2.3 m (4.6 m in the far tiles): on a convex rim they lie below hgt(), and on a slope
+  // their corners are moved a little sideways. sink() is how far a foot set at hgt() may stand above what is drawn; a
+  // buried foot is not seen, a floating one is.
+  function sink(x, y) {
+    const H = K.hgt, h = H(x, y); let c = 0, sl = 0;
+    for (const e of [1.15, 2.3, 4.6]) { const a = H(x - e, y), b = H(x + e, y), d = H(x, y - e), f = H(x, y + e);
+      c = Math.max(c, (h - Math.min((a + b) / 2, (d + f) / 2)) * (e > 4 ? 0.7 : 1)); if (e < 3) sl = Math.max(sl, Math.hypot(b - a, f - d) / (2 * e)); }
+    return Math.max(0, c) + (sl > 0.15 ? Math.min(0.45, 0.5 * sl) : 0);
+  }
+
   // ---------- the trees ----------
   function trees(L, items, o) {
     if (!L || !L.world) return [];
@@ -77,18 +88,41 @@
     const own = (t) => { t.own = true; out.push(t); };
     // 1. the undergrowth: in every wood, one plant per 16 m² (26 m² with Plantes «Simple»), off the trunks, the ways
     // (3.8 m from a way's middle: the forest tracks keep their corridor) and the water
+    const done = [];
     for (const it of C.woods) {
       const P = it.poly, [x0, y0, x1, y1] = bbox(P), con = it.trees.length && it.trees[0].k === 'con';
       let area = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) area += (P[j][0] + P[i][0]) * (P[j][1] - P[i][1]); area = Math.abs(area / 2);
       const cell = new Map(); for (const t of it.trees) { const k = Math.floor(t.x / 2) * 65536 + Math.floor(t.y / 2); (cell.get(k) || cell.set(k, []).get(k)).push(t); }
       const trunk = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const t of cell.get((Math.floor(x / 2) + i) * 65536 + Math.floor(y / 2) + j) || []) if (Math.hypot(t.x - x, t.y - y) < 1.3) return true; return false; };
-      const n = Math.round(area / (o.rich ? 16 : 26));
+      // (23 December 2026) the great forests are several woods run into one another: a plant that falls in an earlier wood
+      // is counted and left out, so that the ground they share is planted once; outside the walks, where their crowns
+      // close over it, a large wood takes one per 24 m²
+      const great = L.walk !== 'dep0' && area > 4000 && !C.inWalk((x0 + x1) / 2, (y0 + y1) / 2, 0), before = L.walk === 'dep0' ? [] : done.filter(w => w.b[0] < x1 && w.b[2] > x0 && w.b[1] < y1 && w.b[3] > y0);
+      done.push({ P, b: [x0, y0, x1, y1] });
+      const n = Math.round(area / (o.rich ? great ? 24 : 16 : great ? 34 : 26));
       for (let k = 0, tries = 0; k < n && tries < n * 4; tries++) {
         const x = x0 + R() * (x1 - x0), y = y0 + R() * (y1 - y0);
-        if (!inPoly(x, y, P) || trunk(x, y) || C.roadD(x, y) < 3.8 || C.wetD(x, y) < 1.6) continue;
-        k++;
+        if (!inPoly(x, y, P) || trunk(x, y) || C.roadD(x, y) < 3.8 || C.wetD(x, y) < 1.6 || sink(x, y) > 0.14) continue;
+        k++; if (before.some(w => inPoly(x, y, w.P))) continue;
         if (R() < (con ? 0.12 : 0.22)) { own({ x, y, r: 0.95 + R() * 0.35, k: con ? 'con' : 'broad', w: 1, young: true }); n0.young++; }
         else { own({ x, y, r: 0.7 + R() * 0.45, k: 'broad', w: 1, sp: 'shrub', under: true }); n0.under++; }
+      }
+    }
+    // 1b. the great spruce woods (owner, 23 December 2026: larger forests): the web's 4.2 m between trunks leaves a wood of
+    // narrow conifers bare from above, so the large ones outside the walks take as many again between them: spruces of
+    // every height, with a beech or a birch here and there. Its own numbers, so that nothing else moves.
+    const RS = K.seeded(1951); n0.spruce = 0;
+    for (const it of C.woods) {
+      const P = it.poly; if (L.walk === 'dep0' || !it.trees.length || it.trees[0].k !== 'con') continue;
+      const [x0, y0, x1, y1] = bbox(P); if ((x1 - x0) * (y1 - y0) < 5000 || C.inWalk((x0 + x1) / 2, (y0 + y1) / 2, 0)) continue;
+      const cell = new Map(), key = (x, y) => Math.floor(x / 3) * 65536 + Math.floor(y / 3), addT = (x, y) => { const k = key(x, y); (cell.get(k) || cell.set(k, []).get(k)).push([x, y]); };
+      for (const t of it.trees) addT(t.x, t.y);
+      const near = (x, y, r) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const q of cell.get(key(x + i * 3, y + j * 3)) || []) if (Math.hypot(q[0] - x, q[1] - y) < r) return true; return false; };
+      for (let gy = y0; gy < y1; gy += 3.6) for (let gx = x0; gx < x1; gx += 3.6) {
+        const x = gx + RS() * 3.6, y = gy + RS() * 3.6, u = RS(), v = RS();
+        if (!inPoly(x, y, P) || near(x, y, 1.9) || C.roadD(x, y) < 4.8 || C.wetD(x, y) < 2.6 || C.inWalk(x, y) || C.blocked(x, y) || sink(x, y) > 0.14) continue;
+        addT(x, y); n0.spruce++;
+        if (u < 0.1) own({ x, y, r: 1.0 + v * 0.35, k: 'broad', w: 1, sp: v < 0.5 ? 'birch' : 'beech' }); else own({ x, y, r: 0.95 + v * 0.5, k: 'con', w: 1 });
       }
     }
     // 2. the hedgerow trees: oaks (and now and then an alder or a beech) standing in the hedges, 10 to 30 m apart
@@ -241,7 +275,7 @@
 
   function dress(L, items, root, o) {
     if (!L || !L.world || !K.flora || !K.flora.bankPlants) return;
-    const t0 = performance.now(), hgt = K.hgt, rich = o.trees !== 'simple', full = rich && o.flora === 'rich';
+    const t0 = performance.now(), hgt = K.hgt, seat = (x, y) => K.hgt(x, y) - 0.05 - sink(x, y), rich = o.trees !== 'simple', full = rich && o.flora === 'rich';
     const C = context(L, items), D = C.D || {}, R = K.seeded(1931), PL = K.flora.bankPlants();
     const base = new T3.MeshLambertMaterial({ vertexColors: true, flatShading: true }), strip = new T3.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T3.DoubleSide });
     const SQ = squares(root, { base, strip }), cnt = { tracks: 0, footbridges: 0, hedgeBanks: 0, reeds: 0 };
@@ -267,6 +301,10 @@
     // (to 4.2 m): earth on its face, moss and leaf litter on its top; only where the way runs in a wood (fading in and
     // out over 12 m) and never over a crossing. The men walk within about a metre of the middle.
     const PROF = [[1.45, 0], [1.9, 0.32], [2.35, 0.78], [2.75, 1], [3.4, 0.7], [4.25, 0]];
+    // (23 December 2026) the bank's own height at a distance off the middle, less what its facets may lack: the ferns and
+    // the moss stood at eight tenths of the crest wherever they grew, up to half a metre over the foot of the bank
+    const profAt = off => { for (let j = 1; j < PROF.length; j++) if (off <= PROF[j][0]) { const a = PROF[j - 1], b = PROF[j]; return a[1] + (b[1] - a[1]) * Math.max(0, (off - a[0]) / (b[0] - a[0])); } return 0; };
+    const bankAt = (off, h) => Math.max(0, Math.min(profAt(off - 0.25), profAt(off), profAt(off + 0.25)) * h - 0.06);
     const EARTH = [col('#54432f'), col('#5c4a35'), col('#4f4a32'), col('#53683a'), col('#4b6034')];
     if (rich) for (const line of forest) {
       const P = resample(line, 1.6), n = P.length; if (n < 4) continue;
@@ -290,9 +328,9 @@
           if (hk[i] < 0.3) continue;
           const [x, y] = P[i], [nx, ny] = nr[i], ang = Math.atan2(-ny * side, -nx * side);   // +x of a root points into the way
           if (full && R() < 0.2) { const off = 2.2 + R() * 0.3, px = x + nx * off * side, py = y + ny * off * side; SQ.put('root', px, py, hgt(px, py) + 0.03, -(ang + (R() - 0.5) * 0.7), 0.8 + R() * 0.35, 0.9 + R() * 0.3, 0.8 + R() * 0.4, _c.setRGB(1, 1, 1)); }
-          if (full && R() < 0.55) { const off = 2.3 + R() * 1.6, px = x + nx * off * side, py = y + ny * off * side, s = 1.3 + R() * 0.9; SQ.put('fern', px, py, hgt(px, py) + PROF[3][1] * hk[i] * 0.8, R() * TAU, s, s * (0.8 + R() * 0.4), s, _c.setRGB(0.8 + R() * 0.25, 0.85 + R() * 0.2, 0.7 + R() * 0.2)); }
-          if (full && R() < 0.06) { const off = 2.9 + R() * 0.8, px = x + nx * off * side, py = y + ny * off * side, s = 0.7 + R() * 0.6; SQ.put('moss', px, py, hgt(px, py) + PROF[3][1] * hk[i] * 0.6, R() * TAU, s * 1.3, s, s, _c.setRGB(0.95, 0.95, 0.95)); }
-          if (R() < 0.035) { const off = 4.6 + R() * 1.2, px = x + nx * off * side, py = y + ny * off * side, s = 0.9 + R() * 0.5; SQ.put('log', px, py, hgt(px, py) - 0.05, -ang + Math.PI / 2 + (R() - 0.5) * 1.1, s, s, s, _c.setRGB(0.95, 0.92, 0.9)); }
+          if (full && R() < 0.55) { const off = 2.3 + R() * 1.6, px = x + nx * off * side, py = y + ny * off * side, s = 1.3 + R() * 0.9; SQ.put('fern', px, py, seat(px, py) + bankAt(off, hk[i]), R() * TAU, s, s * (0.8 + R() * 0.4), s, _c.setRGB(0.8 + R() * 0.25, 0.85 + R() * 0.2, 0.7 + R() * 0.2)); }
+          if (full && R() < 0.06) { const off = 2.9 + R() * 0.8, px = x + nx * off * side, py = y + ny * off * side, s = 0.7 + R() * 0.6; SQ.put('moss', px, py, seat(px, py) + bankAt(off, hk[i]), R() * TAU, s * 1.3, s, s, _c.setRGB(0.95, 0.95, 0.95)); }
+          if (R() < 0.035) { const off = 4.6 + R() * 1.2, px = x + nx * off * side, py = y + ny * off * side, s = 0.9 + R() * 0.5; SQ.put('log', px, py, seat(px, py), -ang + Math.PI / 2 + (R() - 0.5) * 1.1, s, s, s, _c.setRGB(0.95, 0.92, 0.9)); }
         }
       }
       cnt.tracks++;
@@ -462,5 +500,5 @@
   }
 
   const STATS = {};
-  window.V3D_FOREST = { trees, dress, footbridges, stats: STATS };
+  window.V3D_FOREST = { trees, dress, footbridges, sink, stats: STATS };
 })();

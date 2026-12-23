@@ -14,12 +14,12 @@
 // The first walk (int1) is an open map of its own: campaign/cap01-int1.js.
 window.WALK_ROUTES = [
   { id: 'int1', next: 'c1n1', hours: [11, 13], title: 'Cap a Philippeville', tag: 'De camí a Philippeville · maig de 1792', seed: 11,
-    desc: 'De camí a Philippeville, maig de 1792. Marxa en columna al pas de route, sense combat, mentre en Biberon t\'explica la campanya.',
+    desc: 'De camí a Philippeville, maig de 1792. Marxa en fila al pas de route, sense combat, mentre en Biberon t\'explica la campanya.',
     from: 'El camp del 9e', village: 'Sautour', dest: { kind: 'town', name: 'Philippeville' }, guard: 'La guàrdia del camp', river: true, wind: 1, water: true,
     lines: [
       [0.02, 'biberon_somriu', 'El capità t\'ha ensenyat l\'ofici, chasseur. Pel camí t\'explicaré com va la guerra.'],
       [0.09, 'biberon_assenyala', 'El 20 d\'abril França ha declarat la guerra a Àustria. L\'exèrcit s\'aplega a la frontera, i nosaltres anem a Philippeville.'],
-      [0.17, 'biberon', 'Pel camí anem en columna, de dos en dos, i el camí ja ens porta: el capità només ha de dir quan marxem i quan ens aturem.'],
+      [0.17, 'biberon', 'Pel camí anem en fila, de dos en dos, i el camí ja ens porta: el capità només ha de dir quan marxem i quan ens aturem.'],
       [0.26, 'biberon_somriu', 'Ara ens diuen el 9e bataillon de chasseurs, però per a tothom encara som els Chasseurs des Cévennes. Només ens falta entrar en foc.'],
       [0.36, 'biberon', 'A finals d\'abril, prop de Lille, els homes del general Dillon van fugir sense lluitar. Després el van matar ells mateixos.'],
       [0.48, 'biberon_assenyala', 'A Philippeville hi ha l\'avantguarda de Lafayette, al comandament del general Gouvion.'],
@@ -57,7 +57,7 @@ window.WALK_ROUTES = [
       [0.13, 'biberon_somriu', 'A Middelwinden vam prendre el túmul pel flanc: hi van caure 250 austríacs, i vam capturar molts cavalls.'],
       [0.25, 'biberon', 'Però al vespre els austríacs van recuperar Overwinden, i Dumouriez va perdre la batalla de Neerwinden.'],
       [0.38, 'biberon', 'Molts voluntaris se\'n tornen a casa. Diuen que el seu temps de servei s\'ha acabat.'],
-      [0.52, 'biberon_assenyala', 'Darrere nostre ve la cavalleria austríaca. Si ens agafa en columna pel camí, estem perduts.'],
+      [0.52, 'biberon_assenyala', 'Darrere nostre ve la cavalleria austríaca. Si ens agafa en fila pel camí, estem perduts.'],
       [0.66, 'biberon', 'Per això la rereguarda va sempre en ordre: si la cavalleria ens cau a sobre, ens hem d\'apinyar en un moment i fer-li una paret de baionetes.'],
       [0.8, 'biberon_assenyala', 'Louvain és a prop. Allà farem cara.']
     ],

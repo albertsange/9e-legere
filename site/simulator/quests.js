@@ -57,7 +57,7 @@
       g: { at: 'w9:mariembourg', role: 'keeper', f: 1, uni: 'cvw', n: 'La vídua Hennebert', r: 'hostalera' },
       ask: ['Soldats! Vosaltres que passeu pels boscos, sabeu on surten bolets? Jo només els sé cuinar.', 'Diumenge ve a dinar el traginer de Couvin i no tinc res per a la cassola. Porteu-me tres paquets de bolets i us donaré quatre sous i un formatge.'],
       acc: '«Els buscarem pels boscos.»',
-      steps: [{ k: 'have', it: 'mushrooms', n: 3, d: 'Collir tres paquets de bolets a la vora dels boscos (la columna els recull en passar).' },
+      steps: [{ k: 'have', it: 'mushrooms', n: 3, d: 'Collir tres paquets de bolets a la vora dels boscos (la companyia els recull en passar).' },
         { k: 'talk', a: 'g', d: 'Portar-los a la vídua Hennebert, a l\'hostal de Mariembourg.' }],
       rem: 'Tres paquets de bolets, soldats. I que no siguin verinosos.',
       back: ['Ceps, i dels bons! El traginer no sabrà mai que els ha collit l\'exèrcit.'],
@@ -96,7 +96,7 @@
       acc: '«El trobarem.»',
       steps: [{ k: 'find', a: 'x', d: 'Buscar l\'avi Toussaint al bosc de prop de Villers-le-Gambon (la brúixola marca la zona).' },
         { k: 'talk', a: 'g', d: 'Tornar-lo a la seva filla, a Villers-le-Gambon.' }],
-      found: ['Aquí és, assegut sota un roure, amb el turmell inflat. Diu que només descansava. Dos homes el porten a collibè fins a la columna.'],
+      found: ['Aquí és, assegut sota un roure, amb el turmell inflat. Diu que només descansava. Dos homes el porten a collibè fins a la companyia.'],
       rem: 'Al bosc, soldats. Porta una gorra vermella, si no l\'ha perduda.',
       back: ['Pare!… Sí, sí, només descansaves. Gràcies, soldats: aquí teniu pa i un formatge de la casa.'],
       rw: { pa: 2, mor: 5, it: { cheese: 1 } }, rum: 'A Villers-le-Gambon una pagesa busca el seu pare, que s\'ha perdut al bosc.' },
@@ -139,7 +139,7 @@
       ask: ['Sou els soldats que han portat el cérvol? El pare diu que sou gent de bé.', 'Els homes del poble són a l\'exèrcit, o amagats perquè no se\'ls enduguin. Ens ajudaríeu a parar les taules i a portar els bancs? Una hora, i després hi ha ball.'],
       acc: '«Una hora de feina, i després el ball.»',
       steps: [{ k: 'time', h: 1, fat: 5, d: 'Parar les taules del casament de Corbion (una hora, de dia).' }],
-      work: 'La companyia porta bancs i taules una hora. Després toca un violí, es balla, i els homes tornen a la columna cantant.',
+      work: 'La companyia porta bancs i taules una hora. Després toca un violí, es balla, i els homes tornen a la companyia cantant.',
       rw: { mor: 8, pa: 2 }, rum: 'A Corbion fan un casament i necessiten braços per parar les taules.' },
     { id: 'q_senglar', kind: 'hunt', reg: 'Ardenes', t: 'El senglar de Poupehan',
       g: { at: 'w8:poupehan', role: 'farmer', uni: 'cvb', n: 'Servais Lhoest', r: 'pagès' },
@@ -179,7 +179,7 @@
       acc: '«El trobarem.»',
       steps: [{ k: 'find', a: 'x', d: 'Buscar en Pieter al pantà de prop de Killem (la brúixola marca la zona).' },
         { k: 'talk', a: 'g', d: 'Tornar-lo a la seva mare, a Killem.' }],
-      found: ['Aquí és! En Pieter, enfangat fins a les orelles i amb el barret ple d\'ous. En Fournier se\'l carrega a l\'esquena fins a la columna.'],
+      found: ['Aquí és! En Pieter, enfangat fins a les orelles i amb el barret ple d\'ous. En Fournier se\'l carrega a l\'esquena fins a la companyia.'],
       rem: 'Al pantà, soldats. Porta una camisa blava.',
       back: ['Pieter! Mira com vas… Gràcies, soldats, gràcies. Teniu, quedeu-vos els ous que ha trobat.'],
       rw: { mor: 6, it: { eggs: 1 } }, rum: 'A Killem una mare busca el seu fill, que s\'ha perdut al pantà.' },
@@ -295,15 +295,15 @@
       x: { beast: 'lostCow', kind: 'cow', n: 'La vaca', r: 12, ir: 70, exact: true, hint: 'La Blanqueta, la vaca perduda: fes <b>Halte</b> i prem <b>E</b> per lligar-la.' },
       ask: ['Ai, soldats, que Déu us envia! Aquesta matinada la meva vaca, la Blanqueta, ha trencat la tanca i ha fugit pels prats.', 'És blanca, amb una esquella al coll. Jo no puc deixar la masia sola, amb tanta tropa pels camins… Me la tornaríeu? Us pagaria amb formatge de Maroilles, del bo.'],
       acc: '«La buscarem. Cap on ha tirat?»',
-      acc2: [A => { const q = beastAt('vaca') || [A.x, A.y]; return tr('Cap {D}, a uns {M} metres, pels prats de fora del poble. Quan la trobeu, lligueu-la amb una corda i us seguirà darrere la columna.').replace('{D}', capT(dirTo(A, q))).replace('{M}', mTo(A, q)); }],
+      acc2: [A => { const q = beastAt('vaca') || [A.x, A.y]; return tr('Cap {D}, a uns {M} metres, pels prats de fora del poble. Quan la trobeu, lligueu-la amb una corda i us seguirà darrere la companyia.').replace('{D}', capT(dirTo(A, q))).replace('{M}', mTo(A, q)); }],
       fav: 'Una vaca perduda… Ho apunto al diari. Quan la trobem, la lliguem i que ens segueixi.',
       quote: 'La Blanqueta s\'ha escapat del prat aquesta matinada. És blanca, amb una esquella al coll.',
-      text: 'Un pagès de Maroilles ha perdut la vaca. Pastura tota sola en un prat de fora del poble. Cal lligar-la i tornar-la a casa: un chasseur la porta amb una corda darrere la columna.',
+      text: 'Un pagès de Maroilles ha perdut la vaca. Pastura tota sola en un prat de fora del poble. Cal lligar-la i tornar-la a casa: un chasseur la porta amb una corda darrere la companyia.',
       steps: [{ k: 'near', a: 'x', r: 14, d: 'Trobar la Blanqueta als prats de fora de Maroilles (❗ a la brúixola).' },
         { k: 'find', a: 'x', d: 'Fer Halte al seu costat i prémer E per lligar-la.' },
-        { k: 'lead', to: 'w7:maroilles', say: 'Ja som a Maroilles amb la Blanqueta. Ara busquem el pagès, que ens deu un formatge.', d: 'Tornar a Maroilles amb la vaca, que segueix la columna.' },
+        { k: 'lead', to: 'w7:maroilles', say: 'Ja som a Maroilles amb la Blanqueta. Ara busquem el pagès, que ens deu un formatge.', d: 'Tornar a Maroilles amb la vaca, que segueix la companyia.' },
         { k: 'talk', a: 'g', d: 'Parlar amb el pagès (E) i tornar-li la vaca.' }],
-      found: ['Aquí la tenim: la Blanqueta! En Lefon li lliga una corda a les banyes i la vaca ens segueix darrere la columna.', 'Ara, cap a Maroilles, a buscar el pagès.'], foundEnd: true,
+      found: ['Aquí la tenim: la Blanqueta! En Lefon li lliga una corda a les banyes i la vaca ens segueix darrere la companyia.', 'Ara, cap a Maroilles, a buscar el pagès.'], foundEnd: true,
       rem: A => { const c = beastAt('vaca'); return c && stepAt(Q.vaca) < 2 ? tr('Encara no l\'heu trobada? Mireu cap {D}, a uns {M} metres. És blanca i porta esquella.').replace('{D}', capT(dirTo(A, c))).replace('{M}', mTo(A, c)) : 'Ja la porteu? Que no s\'escapi, que és més tossuda que un sergent.'; },
       lblB: '«Us portem la Blanqueta.»',
       back: ['La Blanqueta! Que Déu us ho pagui… i jo també: aquí teniu formatge de Maroilles. Fa pudor, però alimenta.'],
@@ -468,7 +468,7 @@
         ask: [c.B('Soldats! Amb tanta tropa pel país, al mercat ja no hi queda res.', 'Soldiers! With so many troops about, there\'s nothing left at the market.'),
           c.B('Si em porteu {I}, us ho pagaré bé. N\'hi ha per tot arreu, si sabeu buscar.', 'Bring me {I} and I\'ll pay you well. There\'s plenty about, if you know where to look.')],
         acc: '«Us ho portarem.»',
-        steps: [{ k: 'have', it, n, d: c.B('Recollir {I} (la columna ho recull en passar).', 'Gather {I} (the column picks them up as it passes).') }, { k: 'talk', a: 'g', d: c.B('Portar-ho tot a {G}, a {T}.', 'Take them all to {G} in {T}.') }],
+        steps: [{ k: 'have', it, n, d: c.B('Recollir {I} (la companyia ho recull en passar).', 'Gather {I} (the company picks them up as it passes).') }, { k: 'talk', a: 'g', d: c.B('Portar-ho tot a {G}, a {T}.', 'Take them all to {G} in {T}.') }],
         rem: c.B('Recordeu: {I}. Us ho pagaré quan m\'ho porteu.', 'Remember: {I}. I\'ll pay you when you bring them.'),
         back: [c.B('Tot el que us vaig demanar, i bo! Teniu, el que us havia promès.', 'Everything I asked for, and good ones too! Here\'s what I promised you.')],
         rw: c.rw({ sous: 2 + n }, it), rum: c.B('A {T}, {G} paga qui li porti {I}.', 'In {T}, {G} will pay for {I}.') }; },
@@ -925,7 +925,7 @@
   const who = A => ({ name: A.name, role: A.rl, svg: window.JOURNAL ? JOURNAL.portrait(A.role, A.f, hashS(A.name || 'x')) : '' });
   function rwText(rw) {
     const L = [];
-    if (rw.sous) L.push(rw.sous + ' sous');
+    if (rw.sous) L.push(rw.sous + (rw.sous === 1 ? ' sou' : ' sous'));
     if (rw.pa) L.push(rw.pa + ' ' + tr('racions de pa'));
     if (rw.mor) L.push('+' + rw.mor + ' ' + tr('de moral'));
     if (rw.fat) L.push('+' + rw.fat + ' ' + tr('de fatiga'));
@@ -966,6 +966,7 @@
   const lateText = (q, s) => { const H = q.hours || [7, 18]; return tr('Ara no és hora, soldats. Torneu de dia, entre {A} i {B}.').replace('{A}', hourText(H[0])).replace('{B}', hourText(H[1] - s.h)); };
   // one talk with an actor: every errand he has a part in, in order (a giver who is also a receiver: the brothers)
   function talk(A) {
+    if (window.FIRST) FIRST.met(A);                                           // the guided first day waits for this talk (journal.js)
     const nodes = {}, W = WD().state(), roles = parts(A);
     const ch = [];
     let n = 0;
@@ -1074,6 +1075,8 @@
 
   // ---------- the spot provider (world.js): E, the hint, the marks ----------
   const TALK_R = 10;
+  // the guided first day (journal.js, FIRST) knows one of them only: Jeanne Martin, whom it sends the company to
+  const asked = () => window.FIRST && FIRST.on() ? ACT.filter(A => A.q && A.q.id === 'nen') : ACT;
   WD() && WD().spot({
     feat: 'errands',
     // asleep (world.js, piece C): a giver with a favour to ask, near the column, calls it, and the errands awaken
@@ -1084,7 +1087,7 @@
     },
     near(t) {
       let best = null;
-      for (const A of ACT) {
+      for (const A of asked()) {
         if (!A.vis) continue;
         const d = Math.hypot(A.x - t[0], A.y - t[1]), r = A.key === 'x' ? (A.def.r || (A.obj ? 9 : 11)) : TALK_R;
         if (d < r && (!best || d < best.d)) best = { k: A.key === 'x' ? 'qfind' : 'qtalk', x: A.x, y: A.y, d: d + 0.4, a: A };
@@ -1095,18 +1098,18 @@
     hint: o => o.k === 'qfind' && o.a.def.hint ? tr(o.a.def.hint) : o.k === 'qfind' ? tr(o.a.obj ? o.a.name : o.a.name) + ': ' + tr('fes <b>Halte</b> i prem <b>E</b>.') : tr(o.a.name) + ', ' + tr(o.a.rl) + ': ' + tr('fes <b>Halte</b> i prem <b>E</b> per parlar.'),
     icons(t) {
       const out = [];
-      for (const A of ACT) {
+      for (const A of asked()) {
         if (!A.vis) continue; const d = Math.hypot(A.x - t[0], A.y - t[1]);
         if (A.key === 'x') { if (d < (A.def.ir || 30)) out.push([A.x, A.y, A.obj ? 1 : 2.4, A.obj ? 'pickup' : CAT[catOf(A.q)].ico, tr(A.name)]); }
-        else if (d < 45 && wantsTalk(A)) { out.push([A.x, A.y, 2.4, CAT[catOf(A.q)].ico, tr(A.name)]); if (A.key === 'g' && !(rec(A.q.id) || {}).known) { reveal(A.q.id); save(); } }   // seen on the road: on the map from now on
+        else if (d < (asked() === ACT ? 45 : 90) && wantsTalk(A)) { out.push([A.x, A.y, 2.4, CAT[catOf(A.q)].ico, tr(A.name)]); if (A.key === 'g' && !(rec(A.q.id) || {}).known) { reveal(A.q.id); save(); } }   // seen on the road: on the map from now on
       }
       return out;
     },
-    clicks(t) { const out = []; for (const A of ACT) if (A.vis && !A.obj && Math.hypot(A.x - t[0], A.y - t[1]) < 60) out.push({ x: A.x, y: A.y, name: tr(A.name), h: 2 }); return out; },
-    compass(t) { const q = trackTarget(); return q ? [['p', ico(q.ico || 'errand', 16), Math.atan2(q[1] - t[1], q[0] - t[0]), Math.hypot(q[0] - t[0], q[1] - t[1])]] : []; },
+    clicks(t) { const out = []; for (const A of asked()) if (A.vis && !A.obj && Math.hypot(A.x - t[0], A.y - t[1]) < 60) out.push({ x: A.x, y: A.y, name: tr(A.name), h: 2 }); return out; },
+    compass(t) { const J = asked() !== ACT && asked().find(A => A.vis && wantsTalk(A)), q = J ? Object.assign([J.x, J.y], { ico: CAT[catOf(J.q)].ico }) : trackTarget(); return q ? [['p', ico(q.ico || 'errand', 16), Math.atan2(q[1] - t[1], q[0] - t[0]), Math.hypot(q[0] - t[0], q[1] - t[1])]] : []; },
     marks() {                                                               // the errand followed (kept on the rim), and every giver and find near, with the badge they carry in the 3D view
       const q = trackTarget(), out = [], t = WD().head();
-      for (const A of ACT) {
+      for (const A of asked()) {
         if (!A.vis || (q && Math.hypot(A.x - q[0], A.y - q[1]) < 3)) continue; const d = Math.hypot(A.x - t[0], A.y - t[1]);
         if (A.key === 'x' ? d < (A.def.ir || 30) : d < 160 && wantsTalk(A)) out.push({ x: A.x, y: A.y, t: '', k: 'q', ico: A.key === 'x' && A.obj ? 'pickup' : CAT[catOf(A.q)].ico, px: 15 });
       }
