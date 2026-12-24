@@ -20,9 +20,9 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 })();
 </script>
 <script>try { document.documentElement.dataset.theme = localStorage.getItem('web3d.theme') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }</script>   <!-- the theme, before the boot check is drawn (ui.js sets it again) -->
-<script src="fail.js?v=1.11.65"></script>
-<script src="credits.js?v=1.11.65"></script>   <!-- the opening credits, before the title screen (owner, 22 December 2026) -->
-<script src="account.js?v=1.11.65"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
+<script src="fail.js?v=1.11.66"></script>
+<script src="credits.js?v=1.11.66"></script>   <!-- the opening credits, before the title screen (owner, 22 December 2026) -->
+<script src="account.js?v=1.11.66"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>9e Simulator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -98,13 +98,13 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
     border:1px solid var(--bleu);border-radius:3px;padding:.7rem 2.6rem;cursor:pointer;}
   #screenTitle .btn-main{width:min(340px,82vw);margin-top:.8rem;}
   #screenTitle .btn-main:first-of-type{margin-top:0;}
-  #btnLevels,#btnFree,#btnRank{background:transparent;color:var(--bleu);}
-  #btnLevels:hover,#btnFree:hover,#btnRank:hover{background:var(--quote-bg);}
+  #btnFree,#btnRank{background:transparent;color:var(--bleu);}
+  #btnFree:hover,#btnRank:hover{background:var(--quote-bg);}
   .btn-main:hover{background:color-mix(in srgb,var(--bleu) 80%,var(--ink));}
-  .btn-main:focus-visible,.btn-sec:focus-visible,.lvl:focus-visible{outline:2px solid var(--ecarlate);outline-offset:3px;}
+  .btn-main:focus-visible,.btn-sec:focus-visible{outline:2px solid var(--ecarlate);outline-offset:3px;}
   .btn-sec{font-family:var(--label);letter-spacing:.05em;font-size:.95rem;color:var(--bleu);background:var(--sheet);border:1px solid var(--bleu);border-radius:3px;padding:.4rem 1rem;cursor:pointer;}
   .btn-sec:hover{background:var(--quote-bg);}
-  #screenLevels,#screenRank,#screenCamp{padding:2.4rem 1.2rem 3rem;}
+  #screenRank{padding:2.4rem 1.2rem 3rem;}
   #rankBody{width:min(760px,100%);} .rtab th.ic{text-align:center;color:var(--bleu);} .rtab th.ic svg{vertical-align:middle;}
   #rankMsg{color:var(--muted);text-align:center;margin:2rem 0;}
   .podium{display:flex;align-items:flex-end;justify-content:center;gap:.6rem;margin:.4rem 0 1.6rem;}
@@ -122,35 +122,6 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
   #endScore .sv{font-size:.8rem;color:var(--muted);margin-top:.3rem;}
   .lvl-head{width:min(1000px,100%);display:flex;align-items:center;gap:1.2rem;margin-bottom:1.4rem;}
   .lvl-head h2{font-family:var(--display);font-weight:400;font-size:2.2rem;margin:0;color:var(--bleu);}
-  .lvl-blocks{width:min(1000px,100%);display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:0 0 1.4rem;}
-  .lblk{display:flex;align-items:stretch;text-align:left;font:inherit;color:var(--ink);background:var(--sheet);border:1px solid var(--line);border-top:4px solid var(--chasseur);
-    border-radius:4px;padding:0;cursor:pointer;overflow:hidden;transition:transform .15s,box-shadow .15s,border-color .15s;}
-  .lblk:hover{transform:translateY(-2px);box-shadow:0 8px 22px -14px var(--bleu);border-color:var(--bleu);}
-  .lblk.on{border-top-color:var(--bleu);}
-  .lblk.shut{border-top-color:var(--line);} .lblk.shut .im img{filter:grayscale(.85);opacity:.6;}
-  .lblk .im{flex:0 0 38%;background:repeating-linear-gradient(135deg,#efe7cf 0 10px,#e8dfc3 10px 20px);}
-  .lblk .im img{display:block;width:100%;height:100%;object-fit:cover;}
-  .lblk .bd{flex:1;display:flex;flex-direction:column;gap:.15rem;padding:.8rem 1rem .9rem;}
-  .lblk .k{font-family:var(--label);letter-spacing:.1em;text-transform:uppercase;font-size:.75rem;color:var(--ecarlate);}
-  .lblk .t{font-family:var(--display);font-size:1.7rem;line-height:1.05;color:var(--bleu);}
-  .lblk .s{font-size:.92rem;color:var(--muted);line-height:1.35;}
-  .lblk .st{margin-top:auto;padding-top:.4rem;display:flex;align-items:center;gap:.35rem;font-family:var(--label);letter-spacing:.04em;font-size:.85rem;color:var(--chasseur);}
-  .lblk.shut .st{color:var(--muted);}
-  @media (max-width:640px){.lvl-blocks{grid-template-columns:1fr;}}
-  .lvl-grid{width:min(1000px,100%);display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:1rem;}
-  .lvl{text-align:left;font:inherit;color:var(--ink);background:var(--sheet);border:1px solid var(--line);border-radius:4px;padding:1rem 1.1rem;cursor:pointer;
-    display:flex;flex-direction:column;gap:.3rem;transition:border-color .15s,transform .15s,box-shadow .15s;}
-  .lvl:hover:not(:disabled){border-color:var(--bleu);transform:translateY(-2px);box-shadow:0 6px 18px -12px var(--bleu);}
-  .lvl .img{display:block;margin:-1rem -1.1rem .5rem;aspect-ratio:16/9;overflow:hidden;border-bottom:1px solid var(--line);border-radius:4px 4px 0 0;background:#efe7cf;}
-  .lvl .img img{display:block;width:100%;height:100%;object-fit:cover;}
-  .lvl .img.ph{display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(135deg,#efe7cf 0 10px,#e8dfc3 10px 20px);}
-  .lvl .img.ph i{font-family:var(--label);font-style:normal;letter-spacing:.08em;text-transform:uppercase;font-size:.8rem;color:var(--muted);}
-  .lvl .n{font-family:var(--display);font-size:2.2rem;color:var(--ecarlate);line-height:1;}
-  .lvl .t{font-family:var(--display);font-size:1.35rem;color:var(--bleu);line-height:1.1;}
-  .lvl .d{font-size:.95rem;color:var(--muted);line-height:1.4;}
-  .lvl .tag{margin-top:auto;font-family:var(--label);letter-spacing:.05em;font-size:.78rem;color:var(--chasseur);border:1px solid var(--chasseur);border-radius:2px;padding:0 .45rem;align-self:flex-start;}
-  .lvl:disabled{opacity:.5;cursor:default;}
-  .lvl:disabled .tag{color:var(--muted);border-color:var(--line);}
   /* Joc: objectiu i missatge final */
   #goal{z-index:20;position:fixed;top:12px;right:12px;max-width:300px;font-family:var(--label);letter-spacing:.03em;font-size:14px;background:var(--sheet);
     border:1px solid var(--line);border-left:3px solid var(--chasseur);border-radius:3px;padding:8px 12px;display:none;box-shadow:0 6px 18px -12px rgba(20,30,60,.5);}
@@ -187,6 +158,8 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
   #side .sb:hover:not(:disabled){background:var(--quote-bg);border-color:var(--bleu);}
   #side .sb:disabled{opacity:.45;cursor:default;}
   #side .sb.danger{color:var(--ecarlate);}
+  #side .sb b{font-weight:inherit;} #side .sb small{display:block;margin-top:2px;font-size:12.5px;line-height:1.3;letter-spacing:0;color:var(--muted);}
+  #side .out{display:flex;flex-direction:column;gap:8px;margin-top:auto;padding-top:14px;border-top:1px solid var(--line);}
   #side .sec{margin-top:8px;font-weight:700;color:var(--chasseur);text-transform:uppercase;letter-spacing:.08em;font-size:12px;border-bottom:1px solid var(--line);padding-bottom:3px;}
   #side .pop{display:flex;position:static;border:0;box-shadow:none;padding:2px 0 0;background:transparent;max-height:none;}
   #side .pop .vopts .vb button{padding:2px 8px;font-size:12.5px;background:var(--sheet);color:var(--bleu);border:1px solid var(--bleu);border-radius:3px;cursor:pointer;}
@@ -195,8 +168,6 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
   #tmini{position:fixed;left:50%;transform:translateX(-50%);top:14px;z-index:24;display:none;align-items:center;gap:9px;max-width:min(420px,56vw);background:var(--sheet);border:1px solid var(--line);border-left:4px solid var(--ecarlate);
     border-radius:4px;padding:6px 12px 6px 8px;box-shadow:0 6px 18px -12px rgba(20,30,60,.5);font-family:var(--label);letter-spacing:.03em;font-size:14px;line-height:1.3;}
   #tmini.show{display:flex;} #tmini img{width:34px;height:34px;object-fit:cover;object-position:top;border-radius:50%;border:1px solid var(--line);flex:none;}
-  #lvlNote{margin:.2rem 0 1rem;color:var(--muted);font-size:.95rem;}
-  .lvl .tag.done{color:#fff;background:var(--chasseur);}
   #msg{z-index:20;left:50%;right:auto;transform:translateX(-50%);top:62px;}
   #endBib{display:flex;gap:.7rem;align-items:flex-start;text-align:left;margin:.2rem 0 .8rem;padding:.6rem .7rem;border:1px solid var(--line);border-radius:6px;background:var(--quote-bg);}
   #endBib img{width:64px;height:auto;flex:none;} #endBib b{font-family:var(--label);font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--bleu);} #endBib p{margin:.2rem 0 0;font-size:.9rem;line-height:1.35;}
@@ -581,23 +552,12 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
   <p class="tagline">Instrucció de peu segons l'École du soldat</p>
   <button class="btn-main" id="btnPlay">Jugar</button>
   <div id="storyCard" role="button" tabindex="0"></div>
-  <button class="btn-main alt" id="btnLevels">Nivells</button>
   <button class="btn-main alt" id="btnFree">Mode lliure</button>
   <button class="btn-main alt" id="btnRank">Rànquing</button>
 <div class="gver" id="verTitle"></div>
   <div id="glangTitle"></div>
 </section>
 <div id="news"><div class="card"><div class="shots"><img class="big" alt="La companyia marxa pel món obert mentre en Biberon explica una història" src="img/news/1.10-world.webp"><img alt="El diari, amb les ordres i els encàrrecs" src="img/news/1.10-missions.webp"><img alt="L'inventari" src="img/news/1.10-inventory.webp"><img alt="La botiga del sastre" src="img/news/1.10-shop.webp"></div><div class="bd"><div id="newsTxt"></div><div class="row"><button class="btn-sec" id="newsX">Tancar</button><button class="btn-main" id="newsGo" style="font-size:1rem;padding:.5rem 1.4rem">Jugar</button></div></div><div class="zoom"><img alt=""></div></div></div>
-<section id="screenLevels" class="screen">
-  <div class="lvl-head"><button class="btn-sec" id="btnBackTitle">‹ Enrere</button><h2>Nivells</h2></div>
-  <div class="lvl-blocks" id="lvlBlocks"></div>
-  <p id="lvlNote"></p>
-  <div class="lvl-grid" id="lvlGrid"></div>
-</section>
-<section id="screenCamp" class="screen">
-  <div class="lvl-head"><button class="btn-sec" id="btnCampBack">‹ Enrere</button><h2>Campanya</h2></div>
-  <div id="campBody"></div>
-</section>
 <section id="screenRank" class="screen">
   <div class="lvl-head"><button class="btn-sec" id="btnRankBack">‹ Enrere</button><h2>Rànquing</h2></div>
   <div id="rankBody"><p id="rankMsg">Carregant…</p></div>
@@ -606,14 +566,16 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
   <div class="gbar"><i></i></div><ul id="objList"></ul><span id="goalText"></span></div>
 <div id="side"><div class="bk"></div><div class="pn"><div class="sh"><h3>Menú</h3><button class="x" id="sideX" title="Tancar" aria-label="Tancar">✕</button></div>
   <button class="sb" id="sideBack"><span>▶</span>Continuar</button>
-  <button class="sb" id="sideRestart"><span>⟲</span>Reiniciar el nivell</button>
-  <button class="sb danger" id="sideLevels"><span>‹</span><b id="sideLevelsT">Tutorial</b></button>
+  <button class="sb" id="sideRestart"><span>⟲</span><b>Tornar a començar</b></button>
   <div class="sec">Configuració</div><div id="sideSet"></div>
+  <div class="out">
+  <button class="sb" id="sideLeave"><span>‹</span><b></b></button>
+  <button class="sb danger" id="sideExit"><span>⏻</span><b>Sortir a l'inici</b></button></div>
   </div></div>
 <div id="tmini"><img alt=""><div class="t"></div></div>
 <div id="tut"><div class="card"><div class="av"><img alt="Capità Le Jay"><span>Capità Le Jay</span></div><div class="n"></div><h4></h4><p></p><div class="figs"></div><button id="tutOk">Entesos</button></div></div>
 <div id="endmsg"><div class="card"><img class="av2" alt="Capità Le Jay"><h3>Nivell completat</h3><p id="endText"></p><div id="endLearn"></div><div id="endBib"><img alt="Biberon"><div><b>Biberon</b><p></p></div></div><div id="endScore"></div>
-  <div class="row"><button class="btn-sec" id="btnAgain">Repetir</button><button class="btn-sec" id="btnToLevels">Tutorial</button><button class="btn-main" id="btnNext" style="font-size:1rem;padding:.5rem 1.4rem">Nivell següent ›</button></div></div></div>
+  <div class="row"><button class="btn-sec" id="btnAgain">Repetir</button><button class="btn-main" id="btnNext" style="font-size:1rem;padding:.5rem 1.4rem">Continuar la història ▸</button></div></div></div>
 <canvas id="c"></canvas>
 <div id="compass" data-cmd="compass" title="Brúixola: clica per posar el nord a dalt; arrossega-la o fes servir ← → per girar el mapa (↑ ↓ inclinen la càmera)"><svg viewBox="-32 -32 64 64" aria-label="Brúixola"><circle r="27" fill="none" stroke="var(--line)" stroke-width="1"/><g id="needle"><path d="M0 -24 L6 0 L-6 0Z" fill="#b3261e"/><path d="M0 24 L6 0 L-6 0Z" fill="#6b6a63"/><text y="-12.5" text-anchor="middle" font-size="9" font-weight="700" fill="#fff" font-family="sans-serif" style="pointer-events:none">N</text></g><circle r="2.2" fill="var(--sheet)" stroke="var(--ink)" stroke-width=".6"/></svg></div>
 <div id="info"></div>
@@ -632,7 +594,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.11.65';
+const GAME_VERSION = '1.11.66';
 // The checks' shortcuts in the address (#nivell10, #mon, ?campok, ?awake=…) and the open levels work only on a local
 // copy (owner, 2026-12-16, before the public beta); the published game ignores them.
 window.DEV_HOST = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
@@ -1939,7 +1901,6 @@ function progQueue() {}                               // (account.js sees every 
 async function progSync() {                           // 3D game: the account's state, from account.js
   const A = window.ACCOUNT; if (A) { try { await A.ready; } catch (e) {} }
   const a = progAuth(); PROG.uid = a ? a.id : null; PROG.synced = !!(A && A.synced);
-  renderLevelGrid();
 }
 function progDone(n) {
   if (PROG.levels[n]) return;
@@ -5241,8 +5202,6 @@ function checkLevel() {
   paused = true; SFX.ding();
   if (typeof curLevel === 'number') { progDone(LEVELS[curLevel].k); scoreShow(LEVELS[curLevel].k); } else if (typeof curLevel === 'string' && CAMP_BY_ID[curLevel]) { scoreShow(curLevel); campDone(curLevel, scoreCalc(curLevel).total); } else document.getElementById('endScore').innerHTML = '';
   OBJ.complete = true; objUpdate();
-  { const camp = typeof curLevel === 'string' && !!CAMP_BY_ID[curLevel], tb = document.getElementById('btnToLevels'); tb.textContent = camp ? 'Campanya' : 'Tutorial';
-    document.getElementById('btnNext').style.display = camp ? (campNextId() ? '' : 'none') : typeof curLevel === 'number' && levelUnlocked(curLevel + 1) ? '' : 'none'; }
   document.getElementById('tut').classList.remove('show'); document.getElementById('tmini').classList.remove('show');
   document.getElementById('endText').textContent = level.endText;
   { const L = level.learn, el = document.getElementById('endLearn'); el.style.display = L ? '' : 'none';
@@ -7662,8 +7621,7 @@ const CAMP = [{ id: 'c1n1', n: 1, title: 'El bateig de foc', desc: 'Philippevill
   { id: 'c1n4', n: 4, title: 'Avançada cap a Hondschoote', desc: 'Hondschoote, 8 de setembre de 1793, matinada de boira densa. Creua el pantà evitant el fang fondo, silencia cinc piquets anglo-hannoverians amb la baioneta, sense disparar, i assegura la vora del bosc.', build: campFull(buildCampaign4) },
   { id: 'c1n5', n: 5, title: 'La càrrega a Hondschoote', desc: 'Hondschoote, 8 de setembre de 1793, a la tarda. Amb quaranta homes i els regiments de línia, travessa l\'estacada anglo-hannoveriana per una obertura i captura la zona protegida aguantant-hi un minut.', build: campFull(buildCampaign5) }];          // 3D game: levels 3 to 5 are published (the web hid them unless UNLOCK_ALL)
 const CAMP_BY_ID = {}; for (const L of CAMP) CAMP_BY_ID[L.id] = L;
-// ---- The campaign: progress and thumbnails. The campaign screen (chapter timeline, theatre maps, date ribbon) is drawn by campmap.js ----
-const CAMP_IMG = {};                                     // the campaign thumbnails (400×189 webp, captured in the game): filled below
+// ---- The campaign: progress ----
 const CAMP_KEY = '9e_campaign_v1';
 let CAMP_PROG = {}; try { CAMP_PROG = JSON.parse(localStorage.getItem(CAMP_KEY) || '{}') || {}; } catch (e) { CAMP_PROG = {}; }
 function campSave() { try { localStorage.setItem(CAMP_KEY, JSON.stringify(CAMP_PROG)); } catch (e) {} }
@@ -7672,18 +7630,6 @@ const campIdx = id => CAMP.findIndex(L => L.id === id);
 function campDone(id, score) { const o = CAMP_PROG[id]; if (!o || score > (o.score || 0)) CAMP_PROG[id] = { score, at: new Date().toISOString() }; campSave(); }
 function campNextId() { const k = campIdx(curLevel); return k >= 0 && CAMP[k + 1] ? CAMP[k + 1].id : null; }
 function campOpen(id) { const k = campIdx(id); return k === 0 || UNLOCK_ALL || (k > 0 && !!CAMP_PROG[CAMP[k - 1].id]); }   // jugable: el primer, o si has completat l'anterior
-Object.assign(CAMP_IMG, {
-  c1n1: 'img/camp/c1n1.webp',
-  c1n2: 'img/camp/c1n2.webp',
-  c1n3: 'img/camp/c1n3.webp',
-  c1n4: 'img/camp/c1n4.webp',
-  c1n5: 'img/camp/c1n5.webp',
-  c1n6: 'img/camp/c1n6.webp',
-  c1n7: 'img/camp/c1n7.webp',
-  c1n8: 'img/camp/c1n8.webp',
-  c1n9: 'img/camp/c1n9.webp',
-  c1n10: 'img/camp/c1n10.webp',
-});
 
 // n: the number shown; k: the web game's level it comes from, which stays the key of the progress, the ranking, the
 // reference scores and the pictures, so that nothing saved before the change is lost or mixed
@@ -7720,7 +7666,7 @@ newsFill();
 function newsShow() { newsFill(); let seen = false; try { seen = !!localStorage.getItem(NEWS_KEY); } catch (e) {} if (!seen) document.getElementById('news').classList.add('show'); }
 function newsClose() { document.getElementById('news').classList.remove('show'); try { localStorage.setItem(NEWS_KEY, '1'); } catch (e) {} }
 document.getElementById('newsX').onclick = newsClose;
-document.getElementById('newsGo').onclick = () => { newsClose(); if (window.STORY && STORY.play) STORY.play(); else showScreen('levels'); };
+document.getElementById('newsGo').onclick = () => { newsClose(); document.getElementById('btnPlay').click(); };
 { const z = document.querySelector('#news .zoom'); document.querySelectorAll('#news .shots img').forEach(im => im.onclick = () => { z.firstChild.src = im.src; z.classList.add('on'); }); z.onclick = () => z.classList.remove('on'); }
 function scoreShow(n) {
   const sc = scoreCalc(n), el = document.getElementById('endScore'), P = sc.parts;
@@ -7909,10 +7855,7 @@ function showScreen(name) {
   screen = name;
   if (name === 'title') newsShow(); else document.getElementById('news').classList.remove('show');
   document.getElementById('screenTitle').classList.toggle('show', name === 'title');
-  document.getElementById('screenLevels').classList.toggle('show', name === 'levels');
   document.getElementById('screenRank').classList.toggle('show', name === 'rank'); if (name === 'rank') rankLoad();
-  document.getElementById('screenCamp').classList.toggle('show', name === 'camp'); if (name === 'camp') renderCampList();
-  if (name === 'levels') { renderLevelGrid(); progSync(); }
   const g = name === 'game';
   { const db = document.getElementById('detBar'); if (db && !g) db.style.display = 'none'; }
   document.getElementById('controls').style.display = g ? 'grid' : 'none';
@@ -7936,7 +7879,6 @@ function startLevel(i, force) {                         // force: a tester's «J
   document.getElementById('endmsg').classList.remove('show');
   document.getElementById('goalText').textContent = level.objectives ? '' : level.goalText;
   document.getElementById('goalH').textContent = level.free ? 'Mode lliure' : 'Objectius';
-  document.getElementById('sideLevelsT').textContent = level.free ? 'Tornar a l\'inici' : typeof i === 'string' ? 'Tornar a la campanya' : 'Tornar a la instrucció';
   MAP_W = level.w; MAP_H = level.h;
   showScreen('game');
   zoom = 1.3; zoomTarget = 1.3; M = BASE_M * 1.3; rot = 0; rotGoal = null;
@@ -7945,37 +7887,7 @@ function startLevel(i, force) {                         // force: a tester's «J
   reset(); statReset();
   buildMini();
 }
-// Miniatures dels nivells del tutorial (captures del joc, generades amb un script de Playwright)
-const LEVEL_IMG = {"1": "img/levels/1.webp", "2": "img/levels/2.webp", "3": "img/levels/3.webp", "4": "img/levels/4.webp", "5": "img/levels/5.webp", "6": "img/levels/6.webp", "7": "img/levels/7.webp", "8": "img/levels/8.webp", "9": "img/levels/9.webp", "10": "img/levels/10.webp"};
-function renderLevelGrid() {
-  const grid = document.getElementById('lvlGrid'); grid.innerHTML = '';
-  LEVELS.forEach((L, i) => {
-    const done = !!PROG.levels[L.k], ok = levelUnlocked(i);
-    const b = document.createElement('button');
-    b.className = 'lvl'; b.disabled = !ok;
-    const tag = done ? 'Completat ✓' : ok ? 'Disponible' : L.locked ? 'Bloquejat' : 'Bloquejat: supera el nivell anterior';
-    b.innerHTML = (LEVEL_IMG[L.img || L.k] ? '<span class="img"><img alt="" src="' + LEVEL_IMG[L.img || L.k] + '"></span>' : '<span class="img ph"><i>' + (L.locked ? 'Properament' : '') + '</i></span>') + '<span class="n">' + L.n + '</span><span class="t">' + L.title + '</span><span class="d">' + L.desc + '</span><span class="tag' + (done ? ' done' : '') + '">' + tag + '</span>';
-    b.onclick = () => startLevel(i);
-    grid.appendChild(b);
-  });
-  renderLevelBlocks();
-  const note = document.getElementById('lvlNote');
-  if (note) note.textContent = PROG.uid ? 'El teu progrés es desa al teu compte.' : 'El progrés es desa en aquest navegador. Passa llista (inicia sessió) per desar-lo al teu compte.';
-}
-// The Nivells screen (owner, 4 December 2026, docs/STORY_MODE.md): two blocks over the grid, «Instrucció» (the
-// tutorial's lessons, the grid below) and «Capítol I» (the campaign screen, closed until the tutorial is done).
-function renderLevelBlocks() {
-  const box = document.getElementById('lvlBlocks'); if (!box) return;
-  const tl = LEVELS.filter(L => !L.locked), tn = tl.filter(L => !!PROG.levels[L.k]).length;
-  const cl = CAMP.filter(L => /^c1n/.test(L.id)), cn = cl.filter(L => !!CAMP_PROG[L.id]).length, open = campUnlocked();
-  const lock = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
-  const tile = (id, img, k, t, sub, st, cls) => '<button class="lblk' + cls + '" id="' + id + '"><span class="im">' + (img ? '<img alt="" src="' + img + '">' : '') + '</span><span class="bd"><span class="k">' + k + '</span><span class="t">' + t + '</span><span class="s">' + sub + '</span><span class="st">' + st + '</span></span></button>';
-  box.innerHTML = tile('blkTut', LEVEL_IMG[1], 'Bloc I', 'Instrucció', 'L\'École du soldat, de la plaça d\'armes a la batalla', 'Completats: ' + tn + ' / ' + tl.length, ' on') +
-    tile('blkCamp', CAMP_IMG.c1n1 || '', 'Bloc II', 'Capítol I', 'Els Chasseurs des Cévennes · 1792–1793', open ? 'Completats: ' + cn + ' / ' + cl.length : lock + '<span>Tancat fins que acabis la instrucció</span>', open ? '' : ' shut');
-  document.getElementById('blkTut').onclick = () => document.getElementById('lvlGrid').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  document.getElementById('blkCamp').onclick = () => { if (campUnlocked()) showScreen('camp'); else louisGate(); };
-}
-renderLevelGrid(); const progP = progSync();
+const progP = progSync();
 document.getElementById('tutOk').onclick = () => {
   const s = level.tutorial.steps[TUT.step], n = [].concat(s ? s.text : '').length;
   if (TUT.page < n - 1) { TUT.page++; tutShow(); return; }
@@ -8011,53 +7923,20 @@ function updateRot(dt) {
   el.addEventListener('pointerup', () => { dragging = false; if (!moved) { rotGoal = 0; INPUT.compass = true; } });
 })();
 window.addEventListener('keydown', e => { if (tutOpen() && (e.key === 'Escape' || e.key === 'Enter')) { e.preventDefault(); document.getElementById('tutOk').click(); } });
-document.getElementById('btnLevels').onclick = () => showScreen('levels');
 // Jugar before the 3D scripts have all arrived (a first visit on a slow line): wait for story.js, the last of them, instead of
-// falling back to the levels screen; after 40 s without it (the 3D view could not start) the levels screen.
+// starting nothing; after 40 s without it (the 3D view could not start) the button is free again.
 document.getElementById('btnPlay').onclick = function () {
   if (window.STORY && STORY.play) return STORY.play();
   const b = this, t0 = Date.now(), lab = b.querySelector('small') || b; if (b.dataset.wait) return; b.dataset.wait = '1'; b.classList.add('busy');
   const was = lab.textContent; lab.textContent = typeof i18nTr === 'function' ? i18nTr('Carregant…') : 'Carregant…';
   (function wait() {
     if (window.STORY && STORY.play) { delete b.dataset.wait; b.classList.remove('busy'); lab.textContent = was; return STORY.play(); }
-    if (Date.now() - t0 > 40000) { delete b.dataset.wait; b.classList.remove('busy'); lab.textContent = was; return showScreen('levels'); }
+    if (Date.now() - t0 > 40000) { delete b.dataset.wait; b.classList.remove('busy'); lab.textContent = was; return; }
     setTimeout(wait, 200);
   })();
 };
-document.getElementById('btnBackTitle').onclick = () => showScreen('title');
-// La campanya només s'obre un cop completat el tutorial; si no, en Louis t'hi envia
-// Chapter I (Nivells) opens once the tutorial is done (owner, 4 December 2026): story.js gives the real test (STORY.campOpen);
-// without it, the web game's own rule.
-function campUnlocked() {
-  if (window.STORY && STORY.campOpen) return STORY.campOpen();
-  return UNLOCK_ALL || LEVELS.filter(L => !L.locked).every(L => !!PROG.levels[L.k]);
-}
 const tutDone = () => UNLOCK_ALL || (window.DEV_HOST && /[?&]campok\b/.test(location.search)) || LEVELS.filter(L => !L.locked).every(L => !!PROG.levels[L.k]);
-let campTry = 0;
-function louisGate() {
-  let m = document.getElementById('louisGate');
-  if (!m) {
-    m = document.createElement('div'); m.id = 'louisGate';
-    m.style.cssText = 'position:fixed;inset:0;z-index:400;display:none;align-items:center;justify-content:center;background:rgba(10,14,30,.6);padding:16px';
-    m.innerHTML = '<div style="background:var(--sheet,#fff);border:2px solid var(--ecarlate,#b3261e);border-radius:8px;max-width:440px;width:100%;padding:18px;display:flex;flex-direction:column;gap:14px;box-shadow:0 10px 40px rgba(0,0,0,.5)">' +
-      '<h3 style="margin:0;font-family:var(--display);font-weight:400;font-size:1.25rem;color:var(--ecarlate,#b3261e);text-align:center">No has acabat la instrucció</h3>' +
-      '<div style="display:flex;gap:12px;align-items:flex-end"><img id="lgImg" style="width:96px;flex:none"><div id="lgTxt" style="font-family:var(--display);font-size:1.05rem;line-height:1.35;color:var(--bleu)"></div></div>' +
-      '<div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn-sec" id="lgRetry">Tornar-ho a intentar</button><button class="btn-main" id="lgTut">Anar a la instrucció</button></div></div>';
-    document.body.appendChild(m);
-    m.querySelector('#lgTut').onclick = () => { m.style.display = 'none'; showScreen('levels'); };
-    m.querySelector('#lgRetry').onclick = () => { campTry++; louisGate(); };
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && m.style.display === 'flex') { m.style.display = 'none'; e.stopImmediatePropagation(); } }, true);
-  }
-  m.querySelector('#lgImg').src = AV.louis || AV.serios;
-  m.querySelector('#lgTxt').innerHTML = campTry === 0
-    ? '<b>Louis:</b> Tu encara no estàs per a això, chasseur. Ves a fer la instrucció ara mateix, abans que perdi la paciència…'
-    : '<b>Louis:</b> T\'he dit <i>(et pega)</i> que facis <i>(et pega)</i> la instrucció <i>(et clava el genoll a l\'estómac)</i>.';
-  m.querySelector('#lgRetry').style.display = campTry === 0 ? '' : 'none';
-  m.style.display = 'flex';
-}
-document.getElementById('btnCampBack').onclick = () => showScreen('levels');
-document.getElementById('screenCamp').addEventListener('click', () => campCardClose());   // campmap.js
-// Menú lateral (estil Age of Empires): continuar, repetir el pas, reiniciar, ajustos i sortir. Pausa el joc mentre és obert.
+// Menú lateral (estil Age of Empires): continuar, tornar a començar, ajustos i sortir. Pausa el joc mentre és obert.
 let sideOpen = false, sidePaused = false;
 function openSide() {
   if (screen !== 'game' || sideOpen) return;
@@ -8075,18 +7954,16 @@ document.getElementById('sideX').onclick = () => closeSide();
 document.getElementById('sideBack').onclick = () => closeSide();
 document.querySelector('#side .bk').onclick = () => closeSide();
 document.getElementById('sideRestart').onclick = () => { closeSide(); startLevel(curLevel); };
-document.getElementById('sideLevels').onclick = () => { const f = level && level.free; closeSide(); showScreen(f ? 'title' : typeof curLevel === 'string' ? 'camp' : 'levels'); };
+document.getElementById('sideExit').onclick = () => { closeSide(); showScreen('title'); };   // story.js: the labels, the way back to the depot or the world, and the place saved
 window.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || screen !== 'game') return;
   if (sideOpen) { e.preventDefault(); closeSide(); return; }
   if (tutOpen() || openFam || vtestOpen() || document.getElementById('endmsg').classList.contains('show')) return;
   e.preventDefault(); openSide();
 });
-document.getElementById('btnNext').onclick = () => {
-  if (typeof curLevel === 'string') { const nx = campNextId(); if (nx) startLevel(nx); return; }
-  if (levelUnlocked(curLevel + 1)) startLevel(curLevel + 1);
-  else if (window.STORY && STORY.mode === 'levels' && CAMP[0] && campUnlocked()) startLevel(CAMP[0].id);   // Nivells: the tutorial's last level leads to chapter I
-};
+// The end card's own way on, when neither the depot nor the world gives its button (story.js): on with the story. A level
+// never opens another one (owner, 24 December 2026).
+document.getElementById('btnNext').onclick = () => { if (window.STORY && STORY.play) STORY.play(); else showScreen('title'); };
 document.getElementById('btnFree').onclick = () => startLevel('free');
 document.getElementById('btnRank').onclick = () => showScreen('rank');
 document.getElementById('btnRankBack').onclick = () => showScreen('title');
@@ -8215,7 +8092,6 @@ if (/[?&]noboot\b/.test(location.search)) { document.getElementById('boot').remo
 updVer();
 document.getElementById('glangTitle').appendChild(langRow());
 setInterval(() => { if (VOICE.on) vShareInit(); }, 120000);   // es refresca el diccionari compartit cada 2 minuts mentre es juga amb la veu
-document.getElementById('btnToLevels').onclick = () => showScreen(typeof curLevel === 'string' && CAMP_BY_ID[curLevel] ? 'camp' : 'levels');
 document.getElementById('btnAgain').onclick = () => startLevel(curLevel);
 
 buildMapControls();
@@ -8224,16 +8100,16 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.11.65"></script>
-<script src="combat.js?v=1.11.65"></script>   <!-- the rules of fire and of the front (owner, 22 December 2026) -->
-<script src="cadre.js?v=1.11.65"></script>
-<script src="voicetpl.js?v=1.11.65"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
+<script src="drill.js?v=1.11.66"></script>
+<script src="combat.js?v=1.11.66"></script>   <!-- the rules of fire and of the front (owner, 22 December 2026) -->
+<script src="cadre.js?v=1.11.66"></script>
+<script src="voicetpl.js?v=1.11.66"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.11.65"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.11.66"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.

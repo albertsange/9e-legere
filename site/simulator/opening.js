@@ -436,8 +436,7 @@
     ['#ucard', s => s >= 3],
     ['#micBtn3', () => false]
   ];
-  const inLesson1 = () => typeof screen !== 'undefined' && screen === 'game' && curLevel === 0 && level && level.tutorial && !level.free &&
-    window.STORY && STORY.mode === 'story';
+  const inLesson1 = () => typeof screen !== 'undefined' && screen === 'game' && curLevel === 0 && level && level.tutorial && !level.free;
   function revealTick() {
     const on = inLesson1();
     document.body.classList.toggle('op1', on);
@@ -452,7 +451,7 @@
     }
     // the voice button: in the story's lessons only in the last one, which teaches it
     const mic = document.getElementById('micBtn3');
-    if (mic) mic.classList.toggle('opGone2', typeof screen !== 'undefined' && screen === 'game' && typeof curLevel === 'number' && curLevel < LEVELS.length - 1 && !!(level && level.tutorial) && !!window.STORY && STORY.mode === 'story');
+    if (mic) mic.classList.toggle('opGone2', typeof screen !== 'undefined' && screen === 'game' && typeof curLevel === 'number' && curLevel < LEVELS.length - 1 && !!(level && level.tutorial));
     // the objectives: those done and the one under way, never those still to come
     const li = document.querySelectorAll('#objList li');
     let cur = false;
@@ -758,7 +757,7 @@
   ];
   const RKEY = '9e_reveal_v1';
   function depotReveal() {
-    const on = typeof screen !== 'undefined' && screen === 'game' && document.body.classList.contains('dpt') && !(window.STORY && STORY.mode === 'levels');
+    const on = typeof screen !== 'undefined' && screen === 'game' && document.body.classList.contains('dpt');
     const won = on ? LEVELS.filter(L => PROG.levels[L.k]).length : 99;
     let said = 0; try { said = +localStorage.getItem(RKEY) || 0; } catch (e) { /* private window */ }
     for (const st of STAGES) {
@@ -774,7 +773,7 @@
 
   window.OPENING = {
     interval, finale,
-    due: () => !seen() && !(window.STORY && STORY.mode === 'levels'),
+    due: () => !seen(),
     arm, skip, seen,
     get on() { return C.on || C.armed; },
     speaking: () => performance.now() < voiceUntil,

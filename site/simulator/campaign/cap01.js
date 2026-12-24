@@ -65,7 +65,7 @@ window.CAMP_STORY = Object.assign(window.CAMP_STORY || {}, {
   }
 });
 
-// The levels of the first theatre map (Flanders and the Ardennes, 1792-1794): the campaign screen (campmap.js) draws
+// The levels of the first theatre map (Flanders and the Ardennes, 1792-1794): the campaign screen (gone since 24 December 2026) drew
 // them on the map in this order, with the date ribbon below. lon/lat place the stop; id is the playable level.
 window.CAMP_LEVELS = Object.assign(window.CAMP_LEVELS || {}, {
   1: { id: 'c1n1', t: 'El bateig de foc', d: '23 de maig de 1792', h: 'ple dia', p: 'Philippeville', men: 20, lon: 4.54, lat: 50.2 },

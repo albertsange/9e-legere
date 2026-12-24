@@ -11,7 +11,7 @@
 //   the context by itself (the version, the level, the screen, the company's place, the browser, the 3D backend and the
 //   last errors of the page). Reports are kept in the save key «9eBugs» (account.js sends it to the account with the rest
 //   of the save) and listed in the Compte tab, with «Copiar-los tots» to paste them to the developer.
-// The rules of the game are untouched; «Jugar» only skips the lock of the level grid.
+// The rules of the game are untouched; «Jugar» only skips the lock of a level not yet due.
 (() => {
   'use strict';
   const BUG_KEY = '9eBugs', BUG_MAX = 200;
@@ -109,7 +109,7 @@
     const b = h('button', 'sb tst'); b.id = 'sideBug'; b.type = 'button';
     b.append(h('span', '', '✎'), document.createTextNode(tr('Informar d\'un error')));
     b.onclick = open;
-    const lv = document.getElementById('sideLevels'); pn.insertBefore(b, lv ? lv.nextSibling : null);
+    pn.insertBefore(b, pn.querySelector('.sec'));
   }
   function mark() { document.body.classList.toggle('tester3', on()); }
 
@@ -127,17 +127,19 @@
   }
   function resetLevel(i) {
     const PROG = g('PROG'), L = (g('LEVELS') || [])[i]; if (!PROG || !L) return;
-    delete PROG.levels[L.k]; g('progSaveLocal')(); try { g('renderLevelGrid')(); } catch (e) {}
+    delete PROG.levels[L.k]; g('progSaveLocal')();
+    // the last lesson with its ending: the film of the march out and the guided first day of the open world
+    if (i === g('LEVELS').length - 1) { if (window.DEPOT && DEPOT.closingAgain) DEPOT.closingAgain(); if (window.WORLD && WORLD.firstAgain) WORLD.firstAgain(); }
     const a = A(); if (a && a.user) a.push().catch(() => {});
     refreshTab();
   }
   function resetMission(id) {
     const CP = g('CAMP_PROG'); if (!CP) return;
-    delete CP[id]; g('campSave')(); try { g('renderLevelGrid')(); } catch (e) {}
+    delete CP[id]; g('campSave')();
     const a = A(); if (a && a.user) a.push().catch(() => {});
     refreshTab();
   }
-  function play(i) { if (window.CFG3) CFG3.close(); g('startLevel')(i, true); }
+  function play(i) { if (window.CFG3) CFG3.close(); if (typeof i === 'number' && window.DEPOT && DEPOT.begin) DEPOT.begin(i, true); else g('startLevel')(i, true); }   // a lesson belongs to the depot: its end card goes on with the story
 
   // ---------- Configuració → Compte → Proves (login.js calls tab() at the end of its tab; config.js refreshes it on open) ----------
   let lastTab = null;

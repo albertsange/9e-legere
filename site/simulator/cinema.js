@@ -38,10 +38,10 @@
   for (const n of [...title.childNodes]) card.appendChild(n);
   title.appendChild(card);
   // The entries (owner, 4 December 2026, docs/STORY_MODE.md): Jugar (the story) with the card of where the story
-  // stands just under it (story.js fills both), then Nivells, Mode lliure and Rànquing; config.js adds Configuració.
-  const SUB = { btnPlay: 'La història del 9e Léger', btnLevels: 'La instrucció i el capítol I, nivell a nivell', btnFree: 'Un camp buit amb la companyia, per provar-ho tot',
+  // stands just under it (story.js fills both), then Mode lliure and Rànquing; config.js adds Configuració.
+  const SUB = { btnPlay: 'La història del 9e Léger', btnFree: 'Un camp buit amb la companyia, per provar-ho tot',
     btnRank: 'Les millors puntuacions de cada nivell' };
-  for (const id of ['btnPlay', 'storyCard', 'btnLevels', 'btnFree', 'btnRank']) {
+  for (const id of ['btnPlay', 'storyCard', 'btnFree', 'btnRank']) {
     const b = document.getElementById(id); if (!b) continue;
     if (SUB[id]) { const s = document.createElement('small'); s.textContent = SUB[id]; b.appendChild(s); }
     card.insertBefore(b, document.getElementById('verTitle'));

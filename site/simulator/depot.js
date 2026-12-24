@@ -132,7 +132,7 @@
       (here ? tr('Ja ets al lloc. Comença quan vulguis.') : tr('«Anar-hi» t\'hi porta ara mateix. Per anar-hi a peu, segueix l\'estrella vermella de la brúixola i del minimapa.')) + '</span></div>';
     const btns = here ? [[tr('Encara no'), 'close', false], [tr(again ? 'Tornar a fer la lliçó' : 'Començar') + ' ▸', 'go', true]] : [[tr('Hi anem a peu'), 'close', false], [tr('Anar-hi') + ' ▸', 'travel', true]];
     ACT.go = () => { closeCard(false); begin(i); };
-    ACT.travel = () => { closeCard(false); if (!(!won(i) && i === due() && S.wx !== i && STORY_ON() && interval(i))) travel(i); };
+    ACT.travel = () => { closeCard(false); if (!(!won(i) && i === due() && S.wx !== i && interval(i))) travel(i); };
     openCard(again ? 'aprova' : 'serios', tr('Ordre del dia') + ' · ' + tr(dateNow()), tr(L.title), body, btns, then);
   }
   function welcomeCard(then) {
@@ -219,12 +219,12 @@
   }
 
   // ---------- a lesson: begin it, and come back ----------
-  function begin(i) {
+  function begin(i, force) {                            // force: a tester's «Jugar» (tester.js)
     if (!LEVELS[i]) return;
-    S.from = { i, prev: won(i) ? PROG.levels[LEVELS[i].k].at || 1 : null }; savePos();
+    S.from = { i, prev: won(i) ? PROG.levels[LEVELS[i].k].at || 1 : null }; if (inDepot()) savePos();
     const hr = ((S.hour % 24) + 24) % 24; if (hr < 7.5 || hr >= 18) S.hour = 8;            // the drill is done by day: a lesson begun at dusk or at night is held the next morning at eight
     save();
-    startLevel(i);
+    startLevel(i, force);
   }
   // what the last lesson started here left. The company stands where the lesson left it (owner, 16 December 2026: it
   // walks from one lesson to the next, it is never carried there): S.end, the lesson's end in the depot's coordinates,
@@ -238,7 +238,7 @@
     const here = E ? { end: E, or: P.spawn } : P.spawn;
     if (win) {
       const nx = due();
-      if (F.i === LEVELS.length - 1 && window.STORY && STORY.mode !== 'levels' && !S.closing) { S.closingDue = true; S.spawn = D().closingAt || postOf(0).spawn; }
+      if (F.i === LEVELS.length - 1 && !S.closing) { S.closingDue = true; S.spawn = D().closingAt || postOf(0).spawn; }
       else { S.spawn = here; if (nx !== null) S.after = nx; }
       S.hour = (S.hour + 3) % 24;                                             // a lesson takes some hours of the day
     } else S.spawn = here;
@@ -382,11 +382,10 @@
   }
   // the guard at the post of the order of the day
   function pickets() {
-    const i = due(), p = i !== null ? postOf(i) : done() && !S.closing && STORY_ON() ? D().exit : null;
+    const i = due(), p = i !== null ? postOf(i) : done() && !S.closing ? D().exit : null;
     if (!p || !p.guard || typeof buildEnemy !== 'function') return;
     ALLY.push(Object.assign(buildEnemy({ name: tr('La guàrdia'), flag: '9e', cx: p.guard[0], cy: p.guard[1], h: p.guard[2], nFiles: 4 }), { picket: true, shoots: false }));
   }
-  const STORY_ON = () => !(window.STORY && STORY.mode === 'levels');
   // the Angelus from the tower of Saint-Dagobert: three strokes at six, at noon and at six in the evening
   let lastH = null, bellQ = [];
   function bellTick() {
@@ -403,7 +402,7 @@
   let near = null, saidLock = {}, asked = false, saveT = 0, hudT = 0;
   function nearest(t) {
     let best = null;
-    const all = D().posts.slice(); if (done() && STORY_ON() && !S.closing) all.push(Object.assign({ exit: true }, D().exit));
+    const all = D().posts.slice(); if (done() && !S.closing) all.push(Object.assign({ exit: true }, D().exit));
     const dp = postOf(due()); if (dp && Math.hypot(dp.x - t[0], dp.y - t[1]) < 22) return Object.assign({ d: Math.hypot(dp.x - t[0], dp.y - t[1]) }, dp);   // the post of the order first
     for (const p of all) { const d = Math.hypot(p.x - t[0], p.y - t[1]); if (!p.exit && p.i === S.justDone) { if (d > 30) S.justDone = null; else continue; }
       if (d < 22 && (!best || d < best.d)) best = Object.assign({ d }, p); }
@@ -441,7 +440,7 @@
     const h = S.hour, t = head(), d = due(), p = d !== null ? postOf(d) : null, pl = D().places.filter(q => q.k === 'town').find(q => Math.hypot(q.x - t[0], q.y - t[1]) < q.r);
     const hh = String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0');
     const ord = p ? '<div class="ord">★ <b>' + tr('Lliçó') + ' ' + LEVELS[d].n + '</b> · ' + esc(tr(LEVELS[d].title)) + (placeName(p) !== LEVELS[d].title ? ' · ' + esc(tr(placeName(p))) : '') + ' · ' + Math.round(Math.hypot(p.x - t[0], p.y - t[1]) / 10) * 10 + ' m</div>'
-      : '<div class="ord ok">✓ <b>' + tr('Instrucció acabada') + '</b> · ' + tr(STORY_ON() && !S.closing ? 'el camí de Luxemburg porta a la frontera' : 'les sis lliçons es poden tornar a fer') + '</div>';
+      : '<div class="ord ok">✓ <b>' + tr('Instrucció acabada') + '</b> · ' + tr(!S.closing ? 'el camí de Luxemburg porta a la frontera' : 'les sis lliçons es poden tornar a fer') + '</div>';
     const html = '<div class="dt">' + tr(dateNow()) + '</div><div class="hr">' + hh + ' · ' + esc(tr(pl ? pl.name : 'Longwy')) + '</div>' + ord +
       '<div class="kk"><kbd>W</kbd> ' + tr('marxar') + ' · <kbd>A</kbd><kbd>D</kbd> ' + tr('girar') + ' · <kbd>' + tr('Espai') + '</kbd> ' + tr('fer alto') + ' · <kbd>M</kbd> ' + tr('ordres') + ' · ' + tr('clic a una marca: anar-hi') + '</div>';
     if (hud._h !== html) { hud._h = html; hud.innerHTML = html; }
@@ -457,7 +456,7 @@
       if (p.i === d) out.push([p.x, p.y, 5, 'order', tr('Lliçó') + ' ' + LEVELS[p.i].n, 'mis', p]);
       else if (won(p.i)) out.push([p.x, p.y, 3.5, 'won', tr('Lliçó') + ' ' + LEVELS[p.i].n, '', p]);
     }
-    if (done() && STORY_ON() && !S.closing) { const e = D().exit; if (Math.hypot(e.x - t[0], e.y - t[1]) < r) out.push([e.x, e.y, 5, 'order', tr('Cap a la frontera'), 'mis', Object.assign({ exit: true }, e)]); }
+    if (done() && !S.closing) { const e = D().exit; if (Math.hypot(e.x - t[0], e.y - t[1]) < r) out.push([e.x, e.y, 5, 'order', tr('Cap a la frontera'), 'mis', Object.assign({ exit: true }, e)]); }
     return out;
   }
   function iconsTick() {
@@ -496,9 +495,11 @@
     if (window.OPENING && OPENING.finale && OPENING.finale({ go: marchOut })) return;   // the film of the march out (opening.js; owner, 23 December 2026)
     storyPlay({ lines: CLOSING, head: 'Longwy · abril de 1792', title: 'Cap a la frontera', btn: 'Marxar cap a la frontera ▸', onGo: marchOut });
   }
+  // the last lesson reset by a tester: its ending (the film of the march out) is to be seen again
+  function closingAgain() { S.closing = false; S.closingDue = false; S.calm = false; save(); }
   function marchOutCard() {
     openCard('serios', tr('Longwy') + ' · ' + tr(dateNow()), tr('Cap a la frontera'), '<p>' + tr('Agafarem el camí de Luxemburg cap a la frontera. Allà comença la campanya.') + '</p><p class="sig">' + tr(SIG) + '</p>' +
-      '<div class="eff">' + pic('order') + '<span>' + tr('Les lliçons es poden tornar a fer des del menú Nivells.') + '</span></div>',
+      '<div class="eff">' + pic('order') + '<span>' + tr('Les lliçons es poden tornar a fer aquí, al dipòsit.') + '</span></div>',
       [[tr('Encara no'), 'close', false], [tr('Marxar cap a la frontera') + ' ▸', 'out', true]]);
     ACT.out = () => { closeCard(false); marchOut(); };
   }
@@ -613,13 +614,13 @@
           S.arrived = true; save();
           // after lesson 1 in the story: no welcome card and no order card, but a filmed start towards the next post (opening.js)
           const free = S.go === 'free'; S.go = null; S.after = null; save();
-          if (won(0) && nx !== null && STORY_ON() && !free && interval(nx)) return;
+          if (won(0) && nx !== null && !free && interval(nx)) return;
           welcomeCard(free ? null : go); return;
         }
         if (S.after != null) {                         // just back from a victory: the next order, at once if its post is near
           const a = S.after, free = S.go === 'free'; S.after = null; S.go = null; save();
           if (free) return IL().sayNow('assenyala', 'Teniu el dipòsit per a vosaltres. Quan vulgueu, passeu a buscar l\'ordre del dia.', 8000);
-          if (STORY_ON() && interval(a)) return;
+          if (interval(a)) return;
           const p = postOf(a), t = head();
           if (p && Math.hypot(p.x - t[0], p.y - t[1]) < 40) return orderCard(a, null, true);
           return travel(a);
@@ -644,14 +645,14 @@
       const out = [], d = D(), x = due();
       for (const p of d.places) if (!p.quiet && p.k === 'town') out.push({ x: p.x, y: p.y, t: tr(p.name), k: 'town' });
       for (const p of d.posts) out.push({ x: p.x, y: p.y, t: p.i === x ? tr(placeName(p)) : '', k: p.i === x ? 'dest' : won(p.i) ? 'done' : 'lock' });
-      if (done() && STORY_ON() && !S.closing) out.push({ x: d.exit.x, y: d.exit.y, t: tr('Cap a la frontera'), k: 'dest' });
+      if (done() && !S.closing) out.push({ x: d.exit.x, y: d.exit.y, t: tr('Cap a la frontera'), k: 'dest' });
       if (WP.on) out.push({ x: WP.x, y: WP.y, t: tr(WP.name), k: 'wp', ico: 'waypoint', px: 17, rim: true });
       return out;
     },
     compass(t) {
       const out = [], x = due(), p = x !== null ? postOf(x) : null;
       if (p) out.push(['x', '★ ' + tr(placeName(p)), Math.atan2(p.y - t[1], p.x - t[0]), Math.hypot(p.x - t[0], p.y - t[1])]);
-      else if (STORY_ON() && !S.closing) { const e = D().exit; out.push(['x', '★ ' + tr('Cap a la frontera'), Math.atan2(e.y - t[1], e.x - t[0]), Math.hypot(e.x - t[0], e.y - t[1])]); }
+      else if (!S.closing) { const e = D().exit; out.push(['x', '★ ' + tr('Cap a la frontera'), Math.atan2(e.y - t[1], e.x - t[0]), Math.hypot(e.x - t[0], e.y - t[1])]); }
       return out;
     },
     order(k) {
@@ -690,7 +691,7 @@
     if (i !== ID && cardOn()) closeCard(false);
     const r = _start.apply(this, arguments);
     document.body.classList.toggle('dpt', inDepot());
-    if (S.from && i === S.from.i && level && !(window.STORY && STORY.mode === 'levels')) level.wx = WX[i] || null;   // the lesson in the season's weather (view only)
+    if (S.from && i === S.from.i && level) level.wx = WX[i] || null;   // the lesson in the season's weather (view only)
     return r;
   };
   const _show = showScreen;
@@ -710,7 +711,7 @@
   let emOn = em.classList.contains('show');
   new MutationObserver(() => {
     const now = em.classList.contains('show'); if (now === emOn) return; emOn = now; if (!now) return;
-    const on = !!(S.from && curLevel === S.from.i) && !(window.STORY && STORY.mode === 'levels');
+    const on = !!(S.from && curLevel === S.from.i);
     if (on && window.LESSONS3D && co && co.members.length) {             // where the lesson left the company, in the depot
       const P = LESSONS3D.PLACES[S.from.i], c = unitCentre(); let sx = 0, sy = 0;
       for (const m of co.members) { sx += Math.cos(m.h || 0); sy += Math.sin(m.h || 0); }
@@ -737,6 +738,6 @@
   window.DEPOT = {
     enter, back, done, begin, won,
     info: () => { const d = due(), p = d !== null ? postOf(d) : null; return { place: 'Dipòsit de Longwy', date: dateNow(), hour: S.hour, order: d !== null ? LEVELS[d].n + '. ' + LEVELS[d].title : 'Instrucció acabada', orderPlace: p ? placeName(p) : null, sig: SIG }; },
-    state: () => S, due, save, orderCard, marchOut, travel, interval, route, dateOf: i => tr(DATES[i] || DATES[0]), WX, closingPlay, waypoint: { set: setWaypoint, state: WP }, postOf, placeName: p => tr(placeName(p))
+    state: () => S, due, save, savePos: () => { if (inDepot()) { savePos(); save(); } }, orderCard, marchOut, travel, interval, route, dateOf: i => tr(DATES[i] || DATES[0]), WX, closingPlay, closingAgain, waypoint: { set: setWaypoint, state: WP }, postOf, placeName: p => tr(placeName(p))
   };
 })();

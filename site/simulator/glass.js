@@ -19,8 +19,8 @@
   // the windows (the first group are full-size dialogs, the second the small notices and toasts)
   const SURF = [
     'body.cine #titleCard', '#acct .card', '#acct .say', '#bug3 .card', '#cfg3 .dlg', '#tut .card', '#endmsg .card', '#news .card', '#vload .card',
-    '#vtest .card', '#intlEnd .card', '#dCard .card', '#wCard .card', '#chap3 .card', '#jour3 .card', '#campCard', '#coPanel .cc',
-    '#jPanel .jc', '#side .pn', '.screen .lvl', '.screen .lblk', '.screen .podium .pl', '.pop', '#feaP', '#detBar', '#wMap .mtip', '#wMap .mmenu', '#wMap .lg', '#storyCard', '#story .pick',
+    '#vtest .card', '#intlEnd .card', '#dCard .card', '#wCard .card', '#chap3 .card', '#jour3 .card', '#coPanel .cc',
+    '#jPanel .jc', '#side .pn', '.screen .podium .pl', '.pop', '#feaP', '#detBar', '#wMap .mtip', '#wMap .mmenu', '#wMap .lg', '#storyCard', '#story .pick',
     '#priv3', '#gcrash', '#msg', '#info', '#unitTip', '#wHov', '#wToast', '#note3', '#wNote', '#wWake', '#open3 .toast', '#pod3 .b', '#perf3'
   ];
   const TOAST = ['#priv3', '#gcrash', '#msg', '#info', '#unitTip', '#wHov', '#wToast', '#note3', '#wNote', '#wWake', '#open3 .toast', '#pod3 .b', '#storyCard', '#wMap .mtip', '#detBar', '#wMap .lg', '#perf3'];
@@ -38,16 +38,13 @@
   /* the regiment's crest is drawn in the web's blue: in the dark glass it is drawn in the light text colour */
   :root[data-theme="dark"] body.cine #titleCard>img{filter:brightness(0) invert(.93) sepia(.25)}
 
-  /* the levels, chapters and ranking screens: a veil over the 3D view instead of the web's paper page */
+  /* the ranking screen: a veil over the 3D view instead of the web's paper page */
   :root .screen:not(#screenTitle){background:rgba(8,12,22,.5)!important;-webkit-backdrop-filter:blur(8px)!important;backdrop-filter:blur(8px)!important}
   /* the play interface of the scene behind is not shown through the veil */
   :root body:has(.screen.show:not(#screenTitle)) #g3,:root body:has(.screen.show:not(#screenTitle)) #controls{visibility:hidden}
   :root .screen:not(#screenTitle) .lvl-head h2,:root .screen:not(#screenTitle) h2{font-family:var(--ghead)!important;font-style:italic;font-weight:600!important;color:var(--ga)!important;text-shadow:0 2px 12px rgba(0,0,0,.35)}
-  :root .screen .lvl .img,:root .screen .lblk .im{border-radius:13px 13px 0 0!important;border:0!important;background:var(--gc)!important}
-  :root .screen .lblk .im{border-radius:13px 0 0 13px!important}
   :root .screen .rtab th,:root .screen .rtab td{border-color:var(--grule)!important}
   :root .screen .rtab tr.me,:root .screen .rtab tr.row:hover{background:var(--gch)!important}
-  :root .screen .lblk:hover,:root .screen .lvl:hover{border-color:var(--ga)!important}
 
   /* the web's tokens, inside the glass, are the glass's */
   :root .screen:not(#screenTitle),${R(all)},:root #wCard .card.paper{--sheet:var(--gc);--paper:var(--gc);--quote-bg:var(--gc);--ink:var(--gt);--muted:var(--gtm);--line:var(--grule);
@@ -81,10 +78,8 @@
   :root #ctx .skip:hover,:root #story .skip:hover,:root #wMap>.btn-main.x:hover{background:var(--gch)!important;border-color:var(--ga)!important}
 
   /* the boxes inside a window are the bar's boxes */
-  :root #endLearn,:root #endBib,:root #tut .figs figure,:root #campCard .im,:root #coPanel .box,:root #coPanel .ex .eff,:root #wCard .card .eff{background:var(--gc)!important;
+  :root #endLearn,:root #endBib,:root #tut .figs figure,:root #coPanel .box,:root #coPanel .ex .eff,:root #wCard .card .eff{background:var(--gc)!important;
     border:1px solid var(--gce)!important;border-radius:12px!important;color:var(--gt)!important}
-  :root #campCard .im{border:0!important;border-radius:0!important}
-  :root #campCard{overflow:hidden}
 
   /* the shop (shops.js) was a wooden counter with shelves, a hanging sign and paper cards: now the glass, its keys and boxes */
   :root #wCard>.card.shopw:not(.paper){background:var(--gf)!important;-webkit-backdrop-filter:blur(10px) saturate(1.15)!important;backdrop-filter:blur(10px) saturate(1.15)!important;

@@ -64,7 +64,7 @@
   el.innerHTML = '<div class="bar t"></div><div class="bar b"></div><div class="head"><small>Abril de 1792</small><b>El 9e bataillon de chasseurs</b></div>' +
     '<div class="line"><img alt=""><div><b></b><p></p></div></div><button class="skip" type="button">Saltar ▸</button>' +
     '<div class="pick"><h4>Cap a Philippeville</h4><button class="btn-main" type="button" data-go="walk">Caminar fins a Philippeville</button>' +
-    '<small>Uns minuts de camí, amb en Biberon</small><button class="btn-sec" type="button" data-go="map">Anar al mapa de la campanya</button></div><div class="fade"></div>';
+    '<small>Uns minuts de camí, amb en Biberon</small><button class="btn-sec" type="button" data-go="map">Sortir a l\'inici</button></div><div class="fade"></div>';
   document.body.appendChild(el);
   const lineEl = el.querySelector('.line'), fadeEl = el.querySelector('.fade');
 
@@ -126,7 +126,7 @@
   function pickBind() {
     const w = pickEl.querySelector('[data-go="walk"]'), m = pickEl.querySelector('[data-go="map"]');
     w.onclick = () => { const f = GO; storyEnd(); if (f) f(); else startLevel('int1'); };
-    if (m) m.onclick = () => { storyEnd(); showScreen('camp'); };
+    if (m) m.onclick = () => { storyEnd(); showScreen('title'); };
   }
   pickBind();
   addEventListener('keydown', e => {
@@ -1387,9 +1387,9 @@
   const KEYS = { w: 'march', q: 'files', '1': 'ordinari', '2': 'accelerat', '3': 'carrega', ' ': 'halt', r: 'rest', '4': 'portez', '5': 'bras', '6': 'epaule', '7': 'volonte', c: 'sing', b: 'ask', t: 'fast', m: 'journal', n: 'skip', x: 'about', j: 'jour', e: 'act', k: 'camp', p: 'company', l: 'diary', i: 'stores', o: 'finds' };   // j e k p l i o: the open world only (world.js, journal.js)
 
   const end = document.createElement('div'); end.id = 'intlEnd';
-  end.innerHTML = '<div class="card"><img alt="Biberon"><h3></h3><p></p><div class="row"><button class="btn-sec" type="button" data-go="map">Mapa de la campanya</button><button class="btn-main" type="button" data-go="next"></button></div></div>';
+  end.innerHTML = '<div class="card"><img alt="Biberon"><h3></h3><p></p><div class="row"><button class="btn-sec" type="button" data-go="map">Sortir a l\'inici</button><button class="btn-main" type="button" data-go="next"></button></div></div>';
   document.body.appendChild(end);
-  end.querySelector('[data-go="map"]').onclick = () => { end.classList.remove('show'); showScreen('camp'); };
+  end.querySelector('[data-go="map"]').onclick = () => { end.classList.remove('show'); showScreen('title'); };
   end.querySelector('[data-go="next"]').onclick = () => { const R = G && G.R; end.classList.remove('show'); if (R) startLevel(R.next); };
 
   const levelN = id => { const c = CAMP_BY_ID[id]; return (c && c.n) || (typeof CAMP !== 'undefined' ? CAMP.findIndex(x => x.id === id) + 1 : ''); };
@@ -1570,7 +1570,7 @@
     const was = document.getElementById('endmsg').classList.contains('show'), r = _check.apply(this, arguments);
     if (!was && document.getElementById('endmsg').classList.contains('show')) {
       // not in the levels mode, nor from the depot, which plays the closing in Longwy itself (depot.js)
-      const on = lastTut() && !(window.STORY && (STORY.mode === 'levels' || STORY.origin === 'depot')); btn.style.display = on ? '' : 'none';
+      const on = lastTut() && !(window.STORY && STORY.origin === 'depot'); btn.style.display = on ? '' : 'none';
       if (on) nextBtn.style.display = 'none';
       const nx = typeof curLevel === 'string' && typeof campNextId === 'function' ? campNextId() : null, w = nx && CAMP_WALK[nx];
       walkBtn.style.display = w ? '' : 'none';

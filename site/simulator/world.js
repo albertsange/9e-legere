@@ -1184,20 +1184,24 @@
   // the end card of a mission entered from the world: «Tornar al món obert»
   const bw = document.createElement('button'); bw.id = 'btnWorld'; bw.className = 'btn-main'; bw.type = 'button'; bw.style.display = 'none';
   const nextBtn = document.getElementById('btnNext'); if (nextBtn) nextBtn.parentNode.insertBefore(bw, nextBtn);
-  let nextHid = false;
   const _check = checkLevel;
   checkLevel = function () {
     const was = document.getElementById('endmsg').classList.contains('show'), r = _check.apply(this, arguments);
     if (!was && document.getElementById('endmsg').classList.contains('show')) {
-      const on = !!(W.from && curLevel === W.from.mission) && !(window.STORY && STORY.mode === 'levels');
+      const on = !!(W.from && curLevel === W.from.mission);
       bw.style.display = on ? '' : 'none';
-      // story mode: «Tornar al món obert» takes the place of «Nivell següent», which is hidden entirely (piece C)
-      if (on) { bw.textContent = tr('Tornar al món obert') + ' ▸'; const wk = document.getElementById('btnWalk'); if (wk) wk.style.display = 'none'; if (nextBtn) { nextBtn.style.display = 'none'; nextHid = true; } }
-      else if (nextHid && nextBtn) { nextBtn.style.display = ''; nextHid = false; }
+      // (story.js hides «Continuar la història ▸», whose place it takes)
+      if (on) { bw.textContent = tr('Tornar al món obert') + ' ▸'; const wk = document.getElementById('btnWalk'); if (wk) wk.style.display = 'none' }
     }
     return r;
   };
   bw.onclick = () => back();
+  // a tester resets the last lesson: the first entry and its guided first day (journal.js, FIRST) come again. Only while no
+  // mission is won; what the company carries stays.
+  function firstAgain() {
+    if (active() !== 'c1n1') return;
+    W.from = W.spawn = W.pos = W.wp = W.first = W.seenOrder = null; W.day = 0; delete W.found['int1:abril']; if (W.awake) W.awake.road = false; save();
+  }
   function back() {
     const F = W.from; if (!F) return startLevel(ID);
     const id = F.mission, won = done(id) && CAMP_PROG[id].at !== F.prev, S = W.stats;
@@ -1217,7 +1221,7 @@
     } else { S.mor = clamp(S.mor - 5, 0, 100); S.fat = clamp(S.fat + 10, 0, 100); }
     save(); startLevel(ID);
   }
-  window.WORLD = { state: () => W, waking: () => !!waking, climb, waypoint: { set: setWaypoint, clear: clearWaypoint, state: WP, route, goAct, hits: HITS, mv: MV }, save, back, active, reveal, things, travel, mapOpen, mapDraw: () => { if (map.classList.contains('show')) mapDraw(); }, men, enter: () => startLevel(ID),
+  window.WORLD = { state: () => W, firstAgain, savePos: () => { if (inWorld()) { savePos(); save(); } }, waking: () => !!waking, climb, waypoint: { set: setWaypoint, clear: clearWaypoint, state: WP, route, goAct, hits: HITS, mv: MV }, save, back, active, reveal, things, travel, mapOpen, mapDraw: () => { if (map.classList.contains('show')) mapDraw(); }, men, enter: () => startLevel(ID),
     // for people.js and shops.js (the life of the towns and roads)
     windowOn: () => VISTA.on || !!(window.DLG && DLG.on()) || !!(window.JOURNAL && JOURNAL.isOpen()) || map.classList.contains('show') || card.classList.contains('show'),
     reached, poisNow, letterThere, waiting: () => inWorld() && wakeDue() && !paused && !cardOn() && !wakeStale(WAKEQ[0]),

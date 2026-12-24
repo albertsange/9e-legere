@@ -1,10 +1,9 @@
-// 9e Simulator · web3d prototype: the story mode and the levels mode (owner, 4 December 2026, docs/STORY_MODE.md).
-// The game is one story: «Jugar» on the title screen starts it (the first time the tutorial in the depot of Longwy,
-// later the place where the company was: the depot or the open world of chapter I), and a card under the button says
-// where the story stands. «Nivells» plays the levels alone, without the open world. This file keeps the mode, the
-// bookkeeping of the last place (localStorage «9e_story_v1»), the card, the in-game menu's way back and the end card's
-// buttons for each mode. The depot (depot.js, window.DEPOT) and the world (world.js, window.WORLD) may be absent:
-// every call to them is guarded, with a sensible fallback (the tutorial grid of the Nivells screen).
+// 9e Simulator · web3d prototype: the story (owner, 4 December 2026, docs/STORY_MODE.md; since 24 December 2026 the only
+// way to play the levels: «Nivells» and the campaign screen are gone). «Jugar» on the title screen starts it (the first
+// time the tutorial in the depot of Longwy, later the place where the company was: the depot or the open world of
+// chapter I), and a card under the button says where the story stands. This file keeps the bookkeeping of the last place
+// (localStorage «9e_story_v1»), the card, the in-game menu (what each way out does) and the end card's buttons. The depot
+// (depot.js, window.DEPOT) and the world (world.js, window.WORLD) may be absent: every call to them is guarded.
 (() => {
   'use strict';
   const KEY = '9e_story_v1';
@@ -22,24 +21,21 @@
   const tutLevels = () => LEVELS.filter(L => !L.locked);
   const realTut = () => (window.DEV_HOST && /[?&]campok\b/.test(location.search)) || tutLevels().every(L => !!PROG.levels[L.k]);
   const tutDoneS = () => realTut() || !!call(window.DEPOT, 'done');
-  // Chapter I in Nivells: open once the tutorial is done; a player who has already won campaign levels keeps them.
-  const campOpenS = () => tutDoneS() || Object.keys(typeof CAMP_PROG === 'object' && CAMP_PROG || {}).length > 0;
 
   // ---- Jugar ----
   function play() {
-    STORY.mode = 'story';
     const D = window.DEPOT, W = window.WORLD;
     if (!tutDoneS()) {
       // the first lesson teaches the controls, so it is the first thing a new player sees (owner, 15 December 2026):
       // Jugar starts it at once; its end card brings the company into the depot
-      if (D && D.begin && D.won && !D.won(0)) { if (window.OPENING && OPENING.due()) OPENING.arm(); STORY.fromPlay = true; try { return D.begin(0); } finally { STORY.fromPlay = false; } }   // a new player: the opening cinematic first (opening.js)
+      if (D && D.begin && D.won && !D.won(0)) { if (window.OPENING && OPENING.due()) OPENING.arm(); return D.begin(0); }   // a new player: the opening cinematic first (opening.js)
       if (D && D.enter) return D.enter();
-      STORY.mode = 'levels'; return showScreen('levels');                          // no depot yet: the tutorial grid
+      return showScreen('title');
     }
     if (S.last === 'dep0' && D && D.enter) return D.enter();
-    if (W && W.enter) return W.enter();
+    if (W && W.back) return W.back();                                              // a mission left half-way, or won and not yet returned from, is settled first
     if (D && D.enter) return D.enter();
-    STORY.mode = 'levels'; return showScreen('levels');
+    return showScreen('title');
   }
 
   // ---- where the story stands: { at, fresh, place, date, hour, order } ----
@@ -103,64 +99,63 @@
   }
   { const box = $('storyCard'); if (box) { box.onclick = () => play(); box.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); play(); } }; } }
 
-  // ---- the mode and where a level was entered from ----
-  // A walk «dep0» or «mon1» is the story (and its start is recorded as the last place); a level started from inside
-  // one of them comes back to it; a level started from a menu screen (Nivells, the campaign screen, the title by a
-  // hash shortcut) is the levels mode; a restart or «Nivell següent ›» keeps the mode and the origin.
+  // ---- where a level was entered from ----
+  // A walk «dep0» or «mon1» is recorded as the last place. A lesson belongs to the depot and a mission to the world,
+  // wherever they were started from (a tester's «Jugar», a shortcut in the address): the way back leads there.
+  const isLesson = () => typeof curLevel === 'number', isMission = () => typeof curLevel === 'string' && typeof CAMP_BY_ID !== 'undefined' && !!CAMP_BY_ID[curLevel] && !WALKS[level && level.walk];
   const _start = startLevel;
   startLevel = function (i) {
-    const prev = screen === 'game' && level ? level.walk : null, fromMenu = screen !== 'game';
-    if (WALKS[i]) { STORY.mode = 'story'; STORY.origin = null; if (S.last !== i) { S.last = i; save(); } }
-    else if (i === 'free') { /* the free mode is neither */ }
-    else if (WALKS[prev]) { STORY.mode = 'story'; STORY.origin = WALKS[prev]; }
-    else if (fromMenu && STORY.fromPlay) { STORY.mode = 'story'; STORY.origin = 'depot'; }      // lesson 1 started by «Jugar»: the story (its end leads into the depot)
-    else if (fromMenu) { STORY.mode = 'levels'; STORY.origin = null; }
-    const r = _start.apply(this, arguments);
-    sideSync();
-    return r;
+    if (WALKS[i]) { STORY.origin = null; if (S.last !== i) { S.last = i; save(); } }
+    else if (i !== 'free') STORY.origin = typeof i === 'number' ? 'depot' : 'world';
+    return _start.apply(this, arguments);
   };
   const _show = showScreen;
   showScreen = function (name) {
-    if (name === 'levels' || name === 'camp') STORY.mode = 'levels';
     const r = _show.apply(this, arguments);
     if (name === 'title') renderCard();
     return r;
   };
 
-  // ---- the in-game menu: the way back ----
-  function sideSync() {
-    const t = $('sideLevelsT'); if (!t || !level || level.free) return;
-    const w = level.walk;
-    t.textContent = WALKS[w] ? 'Tornar al títol'
-      : STORY.mode === 'levels' ? 'Tornar als nivells'
-      : STORY.origin === 'depot' ? 'Tornar al dipòsit'
-      : STORY.origin === 'world' ? 'Tornar al món'
-      : t.textContent;
+  // ---- the in-game menu: every way out says what it does (owner, 24 December 2026) ----
+  // Continuar · Tornar a començar (a lesson, a mission, the free mode) · Configuració · back to the depot or the world
+  // (from a lesson or a mission) · Sortir a l'inici. The title's «Jugar» goes on from the place saved here.
+  function label(id, text, sub) {
+    const b = $(id); if (!b) return; b.style.display = text ? '' : 'none'; if (!text) return;
+    const q = b.querySelector('b'); q.textContent = tr(text); if (sub) q.appendChild(el('small', null, tr(sub)));
   }
-  { const b = $('sideLevels'); if (b) b.onclick = () => {
-    const f = level && level.free, w = level && level.walk; closeSide();
-    if (f || WALKS[w]) return showScreen('title');
-    if (STORY.mode !== 'levels' && STORY.origin === 'depot' && window.DEPOT && DEPOT.back) return DEPOT.back();
-    if (STORY.mode !== 'levels' && STORY.origin === 'world' && window.WORLD && WORLD.back) return WORLD.back();
-    showScreen(typeof curLevel === 'string' && typeof CAMP_BY_ID !== 'undefined' && CAMP_BY_ID[curLevel] ? 'camp' : 'levels');
-  }; }
+  function menuSync() {
+    if (!level) return;
+    const walk = level.walk, les = isLesson(), mis = isMission(), D = window.DEPOT;
+    const first = les && curLevel === 0 && !(D && D.won && D.won(0));                  // the very first lesson: nothing to go back to yet
+    label('sideRestart', WALKS[walk] ? '' : les ? 'Tornar a començar la lliçó' : mis ? 'Tornar a començar la missió' : 'Tornar a començar');
+    label('sideLeave', les && !first ? 'Deixar la lliçó' : mis ? 'Deixar la missió' : '',
+      les ? 'Tornes al dipòsit de Longwy. La lliçó no compta com a feta.' : 'Tornes al món obert. La missió et continuarà esperant.');
+    label('sideExit', "Sortir a l'inici", WALKS[walk] ? 'La partida queda desada: amb Jugar continuaràs des d\'aquí mateix.'
+      : first ? 'La lliçó no queda desada: amb Jugar la començaràs de nou.'
+      : les ? 'La lliçó no queda desada: amb Jugar tornaràs al dipòsit de Longwy.'
+      : mis ? 'La missió no queda desada: amb Jugar tornaràs al món obert.' : null);
+  }
+  const _open = openSide;
+  openSide = function () { menuSync(); return _open.apply(this, arguments); };
+  $('btnMenu').onclick = () => openSide();
+  $('sideLeave').onclick = () => { const les = isLesson(); closeSide(); const o = les ? window.DEPOT : window.WORLD; if (o && o.back) return o.back(); showScreen('title'); };
+  $('sideExit').onclick = () => {
+    const w = level && level.walk; closeSide();
+    if (WALKS[w]) call(w === 'dep0' ? window.DEPOT : window.WORLD, 'savePos');         // the place where the company stands now
+    showScreen('title');
+  };
 
   // ---- the end card ----
-  // Levels mode: «Nivell següent ›» chains the tutorial, from its last level to chapter I, then along CAMP; never a
-  // walk, the open world or the tutorial's closing scene. Story mode, a tutorial level: no «Nivell següent ›» and no
-  // «Tutorial» (the depot's «Tornar al dipòsit ▸» takes their place).
+  // A level never opens another one: a lesson ends in the depot («Lliçó següent ▸», «Cap a la frontera ▸», depot.js) and a
+  // mission in the world («Tornar al món obert ▸», world.js). «Continuar la història ▸» stands only where neither gives its
+  // button (a level not entered from them).
   const shown = () => $('endmsg').classList.contains('show');
   const hide = id => { const b = $(id); if (b) b.style.display = 'none'; };
   function endSync() {
-    const nx = $('btnNext'), tb = $('btnToLevels'), tut = typeof curLevel === 'number', camp = typeof curLevel === 'string' && typeof CAMP_BY_ID !== 'undefined' && !!CAMP_BY_ID[curLevel];
-    if (!nx || !tb) return;
-    if (STORY.mode === 'levels') {
-      for (const id of ['btnStory', 'btnWalk', 'btnWorld', 'btnDepot']) hide(id);
-      tb.style.display = ''; tb.textContent = 'Nivells';
-      const more = tut ? levelUnlocked(curLevel + 1) || (!!CAMP[0] && campOpenS()) : camp ? !!campNextId() : false;
-      nx.style.display = more ? '' : 'none'; nx.className = 'btn-main';
-    } else if (tut) { nx.style.display = 'none'; tb.style.display = 'none'; }
-    else tb.style.display = '';
+    const nx = $('btnNext'); if (!nx) return;
+    const at = (o, k) => { const s = call(o, 'state'); return !!(s && s.from && s.from[k] === curLevel); };
+    hide('btnStory'); hide('btnWalk');
+    nx.className = 'btn-main'; nx.style.display = at(window.DEPOT, 'i') || at(window.WORLD, 'mission') ? 'none' : '';
   }
   const _check = checkLevel;
   checkLevel = function () {
@@ -169,7 +164,7 @@
     return r;
   };
 
-  window.STORY = { mode: 'story', origin: null, play, where, tutDone: tutDoneS, campOpen: campOpenS, renderCard, endSync, state: () => S };
+  window.STORY = { origin: null, play, where, tutDone: tutDoneS, renderCard, endSync, state: () => S };
 
   // the card: now, once the account's progress has arrived, and when the language changes
   renderCard();
