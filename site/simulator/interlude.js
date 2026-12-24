@@ -595,7 +595,7 @@
     woods.forEach((P, n) => {                // a road through a wood keeps its way clear
       const [x0, y0, x1, y1] = box(P), gp = gaps.filter(g => g.x > x0 - 6 && g.x < x1 + 6 && g.y > y0 - 6 && g.y < y1 + 6);
       sc.push(a_.wood(P, Object.assign({ seed: 21 + n * 7, gaps: gp }, R.conifer || woodCon[n] ? { kind: 'con' } : {})));
-      mark(x0, y0, x1, y1, (x, y) => inPoly(x, y, P) && (!gp.length || roadNear(x, y) > 4.2), 4);
+      mark(x0, y0, x1, y1, (x, y) => inPoly(x, y, P) && (!gp.length || !near[Math.floor(y) * W + Math.floor(x)] || roadNear(x, y) > 4.2), 4);   // (near: within 6.5 m of a road; the exact distance is measured only there)
     });
     for (const P of D.hedges || []) { sc.push(a_.hedge(P, { seed: 30 + (P[0][0] | 0) })); line(P, 1.0, 5); }
     // the open world's walls and fences along the high roads (campaign/c1-world.js, owner 3 December 2026)

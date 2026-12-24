@@ -20,9 +20,9 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 })();
 </script>
 <script>try { document.documentElement.dataset.theme = localStorage.getItem('web3d.theme') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }</script>   <!-- the theme, before the boot check is drawn (ui.js sets it again) -->
-<script src="fail.js?v=1.11.67"></script>
-<script src="credits.js?v=1.11.67"></script>   <!-- the opening credits, before the title screen (owner, 22 December 2026) -->
-<script src="account.js?v=1.11.67"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
+<script src="fail.js?v=1.11.68"></script>
+<script src="credits.js?v=1.11.68"></script>   <!-- the opening credits, before the title screen (owner, 22 December 2026) -->
+<script src="account.js?v=1.11.68"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>9e Simulator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -594,7 +594,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.11.67';
+const GAME_VERSION = '1.11.68';
 // The checks' shortcuts in the address (#nivell10, #mon, ?campok, ?awake=…) and the open levels work only on a local
 // copy (owner, 2026-12-16, before the public beta); the published game ignores them.
 window.DEV_HOST = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
@@ -872,12 +872,16 @@ const MapKit = (() => {
     const R = rng(seed), ts = [];
     poly = organicOutline(poly, R);
     const [x0, y0, x1, y1] = bbox(poly);
-    for (let y = y0; y < y1; y += spacing) for (let x = x0; x < x1; x += spacing) {
+    // 3D port (24 December 2026): only the edges and the gaps that reach the row are tried; the same trees, sooner
+    for (let y = y0; y < y1; y += spacing) { const E = [], yb = y + spacing, G = gaps.filter(g => g.y + g.r > y && g.y - g.r < yb);
+     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if (Math.min(poly[i][1], poly[j][1]) <= yb && Math.max(poly[i][1], poly[j][1]) >= y) E.push([poly[i], poly[j]]);
+     for (let x = x0; x < x1; x += spacing) {
       const px = x + R() * spacing, py = y + R() * spacing;
-      if (!inPoly(px, py, poly)) continue;
-      if (gaps.some(g => Math.hypot(px - g.x, py - g.y) < g.r)) continue;
+      let c = false; for (const [a, b] of E) if ((a[1] > py) !== (b[1] > py) && px < (b[0] - a[0]) * (py - a[1]) / (b[1] - a[1]) + a[0]) c = !c;
+      if (!c) continue;
+      if (G.some(g => Math.hypot(px - g.x, py - g.y) < g.r)) continue;
       ts.push({ x: px, y: py, r: 0.8 + R() * 0.45, rot: R() * TAU, k: kind === 'mixed' ? (R() < 0.35 ? 'con' : 'broad') : kind });
-    }
+    } }
     ts.sort((a, b) => a.y - b.y);
     return { layer: LAYER.wood, trees: ts, poly, draw(ctx, M) {
       stroke(ctx, poly, M, 0.1, { close: true, dash: [0.25, 1.1] });
@@ -7709,7 +7713,7 @@ const MUSIC = (() => {
   // re-enactment group's song arranged for quartet; the camp's is the same song, slower and muted; the other pieces are
   // period-style quartets generated with Suno under the owner's direction (README, "Music").
   // One state at a time, chosen by pick(), in this order:
-  //   (none)  the start-up screen and the opening credits (credits.js): the music starts once they have ended
+  //   (none)  the start-up screen and the opening credits (credits.js) until the game's name shows: the music starts with it (owner, 24 December 2026)
   //   menu    every screen outside a level and the open world's loading screen (loading.js)
   //   cinema  a cinematic in a level (the campaign's flyover V3D_CTX, the tutorial's closing scene V3D_STORY, a viewpoint V3D_VISTA)
   //   camp    while the company bivouacs (bivouac.js) or stands at ease (Repos, interlude.js)
@@ -7761,10 +7765,10 @@ const MUSIC = (() => {
   const ramp = (g, to, sec) => { const n = ac.currentTime; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(to, n + sec); };
   const rnd = ([a, b]) => a + Math.random() * (b - a);
   const enemiesFighting = () => { try { return ENEMY.some(e => !e.routed && e.state !== 'retreat' && enAlive(e)); } catch (e) { return false; } };
-  const opening = () => !!document.getElementById('boot') || !!(window.CREDITS && CREDITS.on);
+  const opening = () => !(window.CREDITS && CREDITS.named) && (!!document.getElementById('boot') || !!(window.CREDITS && CREDITS.on));
   const pick = () => {
     if (!SFX.S.on || SFX.S.music === false) return null;
-    if (opening()) return null;                                            // the start-up check and the opening credits are silent (owner, 23 December 2026)
+    if (opening()) return null;                                            // the start-up check and the opening credits are silent up to the game's name (owner, 23 and 24 December 2026)
     if (screen !== 'game' || (window.V3D_LOADSCR && V3D_LOADSCR.on())) return 'menu';
     if (!level) return null;
     if ([window.V3D_STORY, window.V3D_CTX, window.V3D_VISTA, window.V3D_OPEN].some(c => c && c.on)) return 'cinema';
@@ -7797,8 +7801,10 @@ const MUSIC = (() => {
       await load(p);
       if (want !== s || !p.buf || (cur && cur.s === s)) return;
       const src = ac.createBufferSource(), g = ac.createGain();
-      src.buffer = p.buf; src.loop = !!S.loop; g.gain.value = 0; src.connect(g); g.connect(duck); src.start();
-      const x = cur = { s, k, src, g }; last[s] = k; ramp(g, p.vol, S.fadeIn || FADE_IN);
+      src.buffer = p.buf; src.loop = !!S.loop; g.gain.value = 0; src.connect(g); g.connect(duck);
+      const onName = s === 'menu' && !Object.keys(last).length && window.CREDITS && CREDITS.named;   // with the game's name in the credits: past the file's silent start, and heard at once
+      src.start(0, onName ? 0.3 : 0);
+      const x = cur = { s, k, src, g }; last[s] = k; ramp(g, p.vol, onName ? 0.3 : S.fadeIn || FADE_IN);
       if (!S.loop) src.onended = () => { if (cur === x) { cur = null; g.disconnect(); if (want === s) play(s, rnd(S.gap)); } };
     }, (delay || 0) * 1000);
   }
@@ -7813,6 +7819,8 @@ const MUSIC = (() => {
     clearTimeout(nextTm); pendS = null;
     if (want) play(want, ST[want].first ? rnd(ST[want].first) : 0);
   }
+  // the menu's song loaded ahead, for the opening credits (credits.js)
+  function ready() { if (SFX.S.on && SFX.S.music !== false && ensure()) load(P.menu); }
   // a stinger over the music: the music dips under it and comes back
   let stingT = 0;
   async function sting(k) {
@@ -7839,7 +7847,7 @@ const MUSIC = (() => {
   function fire() { enFire = performance.now(); if (want !== 'battle' && pick() === 'battle') sync(); }
   function lost() { battleLv = null; lostT = performance.now(); sting('defeat'); }
   function setVol(v) { SFX.S.musicVol = v; SFX.save(); if (out) out.gain.setTargetAtTime(v, ac.currentTime, 0.05); }
-  for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => { if (opening()) { if (SFX.S.on && SFX.S.music !== false && ensure() && ac.state === 'suspended') ac.resume().catch(() => {}); }   // a click on the credits skips them and lets the browser play sound: the music starts after them
+  for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => { if (opening()) { if (SFX.S.on && SFX.S.music !== false && ensure() && ac.state === 'suspended') ac.resume().catch(() => {}); }   // a click on the credits skips them and lets the browser play sound: the music starts with the game's name
     else if (want || pick()) sync(); }, true);
   setInterval(() => {                                                    // several states send no event: look four times a second
     if (ac && pick() !== want) sync();
@@ -7848,7 +7856,7 @@ const MUSIC = (() => {
     if (w && !wonSeen) sting('victory');
     wonSeen = w;
   }, 250);
-  return { sync, setVol, fire, lost, sting, dbg: () => ({ state: ac && ac.state, vol: out && +out.gain.value.toFixed(2), duck: duck && +duck.gain.value.toFixed(2), want, cur: cur && cur.k, loaded: Object.keys(P).filter(k => P[k].buf) }) };
+  return { sync, ready, setVol, fire, lost, sting, dbg: () => ({ state: ac && ac.state, vol: out && +out.gain.value.toFixed(2), duck: duck && +duck.gain.value.toFixed(2), want, cur: cur && cur.k, loaded: Object.keys(P).filter(k => P[k].buf) }) };
 })();
 
 function showScreen(name) {
@@ -8100,16 +8108,16 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.11.67"></script>
-<script src="combat.js?v=1.11.67"></script>   <!-- the rules of fire and of the front (owner, 22 December 2026) -->
-<script src="cadre.js?v=1.11.67"></script>
-<script src="voicetpl.js?v=1.11.67"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
+<script src="drill.js?v=1.11.68"></script>
+<script src="combat.js?v=1.11.68"></script>   <!-- the rules of fire and of the front (owner, 22 December 2026) -->
+<script src="cadre.js?v=1.11.68"></script>
+<script src="voicetpl.js?v=1.11.68"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.11.67"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.11.68"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.

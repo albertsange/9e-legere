@@ -66,12 +66,15 @@ const src = s => new Promise(res => {
   document.body.appendChild(el);
 });
 window.WALK_OPEN = window.WALK_OPEN || {};   // filled by WALK_PACK; interlude.js keeps a reference to this object
-for (const s of VIEW) await src(s);
+// asked for all at once and run in this order (async = false): one after another, each file waited for the one before
+// it to arrive, some five seconds on the published site after every new version (owner, 24 December 2026)
+const srcAll = L => Promise.all(L.map(src));
+await srcAll(VIEW);
 
 // The walk pack, loaded once. A walk (a campaign stop whose id is a route of WALK_ROUTES) waits for it before it is
 // built; any other level starts at once, as before.
 let walkPack = null;
-const loadWalkPack = () => walkPack || (walkPack = (async () => { for (const s of WALK_PACK) await src(s); })());
+const loadWalkPack = () => walkPack || (walkPack = srcAll(WALK_PACK));
 const isWalk = id => typeof id === 'string' && (window.WALK_ROUTES || []).some(R => R.id === id);
 const idle = f => window.requestIdleCallback ? requestIdleCallback(f, { timeout: 3000 }) : setTimeout(f, 1500);
 if (typeof startLevel === 'function') {

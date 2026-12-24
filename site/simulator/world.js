@@ -1200,7 +1200,11 @@
   // mission is won; what the company carries stays.
   function firstAgain() {
     if (active() !== 'c1n1') return;
-    W.from = W.spawn = W.pos = W.wp = W.first = W.seenOrder = null; W.day = 0; delete W.found['int1:abril']; if (W.awake) W.awake.road = false; save();
+    W.from = W.spawn = W.pos = W.wp = W.first = W.seenOrder = null; W.day = 0; if (W.awake) W.awake.road = false;
+    for (const k in W.found) if (/^int1:/.test(k)) delete W.found[k];       // the stories of the first stretch and the views from the towers are found again
+    W.views = {};
+    if (window.PODCAST) PODCAST.again();                                    // and Biberon starts his stories from the beginning
+    save();
   }
   function back() {
     const F = W.from; if (!F) return startLevel(ID);

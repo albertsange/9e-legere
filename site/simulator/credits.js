@@ -4,8 +4,8 @@
 //
 // Four cards on black, as at the start of a film, between the start-up check (bootGame in index.html, which calls
 // CREDITS.play) and the title screen: the group and its badge, the author («a Game by Caporal Toilette», owner, 23
-// December 2026), the book, the game's name; about 13 s in all. The music starts when they have ended. They come
-// after the check, so a reload for a new version never shows them twice. A click or any key skips them. They are in
+// December 2026), the book, the game's name; about 13 s in all. The music starts with the game's name (owner, 24
+// December 2026), or with the title screen when they are skipped before it. They come after the check, so a reload for a new version never shows them twice. A click or any key skips them. They are in
 // English in both languages, as the owner wrote them. Not shown when the address opens a level (any «#…»), with
 // «?nocredits», or when the 3D view could not start (fail.js).
 (() => {
@@ -40,10 +40,14 @@
   const pause = ms => new Promise(r => setTimeout(r, ms));
   const inTitle = () => typeof screen !== 'undefined' && screen === 'title';      // a level started meanwhile (a test) ends them
 
+  // the game's name is on screen (its card, or the title screen when the credits are skipped): the music starts
+  const named = () => { if (CREDITS.named) return; CREDITS.named = true; if (typeof MUSIC === 'object') MUSIC.sync(); };
+
   // Resolves when the start-up check may go: the picture is black and the title screen is about to appear under it.
   async function play() {
     if (location.hash.length > 1 || /[?&]nocredits\b/.test(location.search) || document.getElementById('gfail') || !inTitle()) return;
     CREDITS.on = true;
+    if (typeof MUSIC === 'object') MUSIC.ready();                                   // the song is loaded by the time the name shows
     document.body.appendChild(el); void el.offsetWidth; el.classList.add('on');
     // on document, in the capture phase: the game does not see the key, and the music (index.html, MUSIC) still wakes with it
     document.addEventListener('pointerdown', skip, true); document.addEventListener('keydown', skip, true);
@@ -51,11 +55,13 @@
     for (const [c, ms] of CARDS) {
       if (skipped || !inTitle()) break;
       const card = el.querySelector('.' + c);
-      card.classList.add('on'); await wait(ms - FADE);
+      card.classList.add('on'); if (c === 'credit3') named();
+      await wait(ms - FADE);
       card.classList.remove('on'); await wait(FADE);
     }
+    named();
     el.classList.add('out');
     pause(OUT + 50).then(() => { CREDITS.on = false; el.remove(); if (typeof MUSIC === 'object') MUSIC.sync(); document.removeEventListener('pointerdown', skip, true); document.removeEventListener('keydown', skip, true); });
   }
-  window.CREDITS = { play, on: false };
+  window.CREDITS = { play, on: false, named: false };
 })();

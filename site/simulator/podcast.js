@@ -648,13 +648,33 @@
   // (owner, 23 December 2026): the place is known by its walk («w9:marceau»), world.js knows which walks are reached
   const told = E => !E || !E.poi || !WD().reached || WD().reached(E.poi);
   const early = id => !!(WD().reached && !WD().reached(id));
+  // (owner, 24 December 2026: «vull que et comenci a explicar la història que toca just al moment que toca») A history is
+  // told at its place while the column is there. One found earlier and left behind (the cross of the guided first day)
+  // waits for the paragraph of the march that leads to it (CUE: the episode and that paragraph's index), and then goes
+  // without its first paragraph («Here's the old cross…»). PART leaves out the sentences that would not be true any more:
+  // file -> [first sentence, end sentence] or null for the whole of it (a second «good morning», «if we pass the old
+  // cross» once it is behind us, «I promised you» before the promise).
+  const CUE = { 'int1-abril': ['int1-march', 3], 'int1-oficials': ['int1-march', 7] };
+  const known = id => !!(PS().heard[id] || WD().state().found[EP[id].poi]);
+  const past = (id, k) => { const S = PS(), f = S.stack.find(x => x.id === id); return !!S.heard[id] || (!!f && f.seg > k); };
+  const PART = {
+    'int1-march-01': () => [1],
+    'int1-march-04': () => known('int1-abril') ? [0, 5] : null,
+    'int1-march-08': () => known('int1-oficials') ? [0, 5] : null,
+    'int1-abril-01': () => past(...CUE['int1-abril']) ? null : [0, 1],
+    'int1-oficials-01': () => past(...CUE['int1-oficials']) ? null : [0, 2]
+  };
+  const close = id => { const q = D() && D().pois.find(q => q.id === EP[id].poi), t = WD().head(); return !!q && Math.hypot(q.x - t[0], q.y - t[1]) < 45; };
+  const waits = id => { const c = CUE[id]; return !!c && !close(id) && !past(...c) && playable({ id: c[0] }) && EP[c[0]].kind === 'march' && isDay(c[0]); };
+  const frame = id => ({ id, seg: CUE[id] && !close(id) ? 1 : 0, off: 0 });
+  const isDay = id => { const B = D() && D().blocks.find(b => b.id === EP[id].block); return !!B && B.mission === (WD().active && WD().active()); };
   // the guided first day (journal.js, FIRST): silent until Le Jay presents him, and then only his greeting
   const guided = () => !!(window.FIRST && FIRST.on());
 
   // ---------- the sound ----------
   let ac = null, master = null, an = null, ext = null;
   const BUF = new Map();                                                    // file -> AudioBuffer | null (not there) | Promise
-  let MARK = {};                                                            // file -> the times its sentences start (marks.json, made by voice.mjs)
+  let marksP = null, MARK = {};                                                            // file -> the times its sentences start (marks.json, made by voice.mjs)
   function ensure() {
     if (ac) return true;
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return false;
@@ -664,7 +684,7 @@
     // a browser keeps the sound asleep until the player clicks or presses a key: wake it then
     const wake = () => { if (ac.state === 'suspended') ac.resume().catch(() => {}); };
     addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
-    fetch(DIR + 'marks.json').then(r => r.ok ? r.json() : {}).then(m => { MARK = m || {}; }).catch(() => {});
+    marksP = fetch(DIR + 'marks.json').then(r => r.ok ? r.json() : {}).then(m => { MARK = m || {}; }).catch(() => {});
     return true;
   }
   function vol() { if (master) master.gain.value = typeof SFX !== 'undefined' && SFX.S ? (SFX.S.on ? 0.95 * (SFX.S.sfxVol != null ? SFX.S.sfxVol : 1) : 0) : 0.95; }
@@ -696,16 +716,21 @@
   async function start(seg, kind, off = 0) {
     if (!ensure()) return;
     loading = true;
-    const b = await load(seg[0]);
+    const [b] = await Promise.all([load(seg[0]), marksP]);
     loading = false;
     if (V) return;                                                          // something else started meanwhile
-    const text = lang() === 'ca' ? seg[2] : seg[1];
-    V = { seg, kind, text, pos: off, dur: b ? b.duration : textDur(seg[1]), src: null, t0: 0 };
+    let text = lang() === 'ca' ? seg[2] : seg[1], en = seg[1], end = b ? b.duration : 0;
+    const mk = MARK[seg[0]], pt = kind === 'main' && mk && PART[seg[0]] && PART[seg[0]]();
+    if (pt) {                                                               // only some of its sentences (PART)
+      const cut = t => (t.match(/[^.!?…]+[.!?…]+\s*/g) || [t]).slice(pt[0], pt[1]).join('').trim();
+      text = cut(text); en = cut(en); if (b) { off = Math.max(off, mk[pt[0]] || 0); if (pt[1] && mk[pt[1]]) end = mk[pt[1]] - 0.05; }
+    }
+    V = { seg, kind, text, pos: off, dur: b ? end : textDur(en), src: null, t0: 0 };
     if (b) {
       const g = ac.createGain(); g.gain.value = 0; g.connect(master);
       const s = ac.createBufferSource(); s.buffer = b; s.connect(g);
       const o = Math.max(0, Math.min(off, b.duration - 0.05));
-      s.start(0, o); g.gain.setTargetAtTime(1, ac.currentTime, 0.05);
+      s.start(0, o, Math.max(0.05, end - o)); g.gain.setTargetAtTime(1, ac.currentTime, 0.05);
       V.src = s; V.gain = g; V.t0 = ac.currentTime - o; V.pos = o;
       if (ac.state === 'suspended') ac.resume().catch(() => {});
     }
@@ -735,9 +760,9 @@
     const S = PS(), fr = top(), E = epOf(fr);
     if (E && fr.seg < E.segs.length) {
       if (playable(fr)) { const off = fr.off || 0; fr.off = 0; start(E.segs[fr.seg], 'main', off); return true; }
-      const q = S.queue.find(id => EP[id] && !S.heard[id]);                 // out of its stretch: a found history meanwhile
+      const q = S.queue.find(id => EP[id] && !S.heard[id] && !waits(id));                 // out of its stretch: a found history meanwhile
       if (!q) return false;
-      S.queue.splice(S.queue.indexOf(q), 1); S.stack.push({ id: q, seg: 0, off: 0 }); WD().save(); return next();
+      S.queue.splice(S.queue.indexOf(q), 1); S.stack.push(frame(q)); WD().save(); return next();
     }
     if (fr) {                                                               // an episode ended
       S.heard[fr.id] = true; S.stack.pop(); WD().save();
@@ -746,7 +771,7 @@
     }
     const id = choose();
     if (!id) return false;
-    S.stack.push({ id, seg: 0, off: 0 }); WD().save();
+    S.stack.push(frame(id)); WD().save();
     return next();
   }
   // a march's episode is told only inside its own stretch (owner, 16 December 2026: no talk of Oost-Cappel at Lille)
@@ -757,7 +782,9 @@
   const playable = fr => { const E = epOf(fr); return !!E && told(E) && (E.kind !== 'march' || inBlock(E.block)); };
   function choose() {
     const S = PS(), mis = WD().active && WD().active(), d = D();
-    for (const id in EP) {                                                  // the march of the order of the day comes first
+    const here = S.queue.find(id => EP[id] && !S.heard[id] && told(EP[id]) && close(id));   // the history of the place we are at
+    if (here) { S.queue.splice(S.queue.indexOf(here), 1); return here; }
+    for (const id in EP) {                                                  // then the march of the order of the day
       const E = EP[id]; if (E.kind !== 'march' || S.heard[id]) continue;
       const B = d && d.blocks.find(b => b.id === E.block);
       if (B && B.mission === mis && inBlock(B.id)) return id;
@@ -805,6 +832,14 @@
   function watch() {
     const S = PS(), W = WD().state();
     if (guided()) return;
+    // a new order of the day: the march before it is over, told to its end or not (left on the stack it kept every later
+    // march silent), and its histories still waiting are not told out of their time; they are in the journal
+    const mis = WD().active && WD().active();
+    if (mis && S.mis !== mis && !V) {
+      const gone = id => EP[id] && (EP[id].kind === 'march' ? !isDay(id) : S.mis && !close(id));
+      for (const id of S.queue.concat(S.stack.map(f => f.id))) if (gone(id)) S.heard[id] = true;
+      S.queue = S.queue.filter(id => !gone(id)); S.stack = S.stack.filter(f => !gone(f.id)); S.mis = mis; WD().save();
+    }
     if (S.queue.some(id => !told(EP[id]))) S.queue = S.queue.filter(id => told(EP[id]));     // (an older save: found before its time)
     if (S.stack.some(f => !told(EP[f.id]))) S.stack = S.stack.filter(f => told(EP[f.id]));
     for (const id in EP) {
@@ -860,8 +895,9 @@
         if (k === 'main') {
           const S = PS(), fr = top();
           if (fr) { fr.seg++; fr.off = 0; }
-          const f = fr && EP[fr.id].kind === 'march' && fr.seg < EP[fr.id].segs.length && S.queue.find(id => EP[id] && EP[id].kind === 'found' && !S.heard[id]);
-          if (f) { S.queue.splice(S.queue.indexOf(f), 1); S.stack.push({ id: f, seg: 0, off: 0 }); }   // a history just found cuts in here
+          const f = fr && EP[fr.id].kind === 'march' && fr.seg < EP[fr.id].segs.length && (S.queue.find(id => CUE[id] && CUE[id][0] === fr.id && CUE[id][1] === fr.seg - 1 && !S.heard[id]) ||
+            S.queue.find(id => EP[id] && EP[id].kind === 'found' && !S.heard[id] && !waits(id)));
+          if (f) { S.queue.splice(S.queue.indexOf(f), 1); S.stack.push(frame(f)); }   // a history just found cuts in here
           WD().save();
         }
         hold = k === 'main' ? 0.7 : 0.35;                                    // a breath between paragraphs
@@ -890,9 +926,11 @@
     const old = S.greeted || Object.keys(S.heard).length || S.stack.length || mis !== 'c1n1';
     const say = [];
     if (old) say.push([HELLO[Math.floor(Math.random() * HELLO.length)], 'hello']);
-    else { for (const h of FIRST_HELLO) say.push([h, 'hello']); S.greeted = true; if (!S.stack.length) S.stack.push({ id: 'int1-march', seg: 1, off: 0 }); WD().save(); }   // (he has said good morning: the first episode starts at its second paragraph)
+    else { for (const h of FIRST_HELLO) say.push([h, 'hello']); S.greeted = true; WD().save(); }
     say.push([o, 'hello']);
     if (B && !inBlock(B.id)) say.push([AWAY, 'hello']);
+    // an episode left half told in another sitting: a way back to it, and its paragraph again from the start
+    const fr = top(); if (fr && (fr.seg || fr.off) && playable(fr) && !guided()) { fr.off = 0; say.push([BACKS[2], 'extra']); }
     X.unshift(...say);
   }
   function skip() {
@@ -902,6 +940,8 @@
     if (k === 'main') { const fr = top(); if (fr) { fr.seg++; fr.off = 0; WD().save(); } }
     hold = 0.2; return true;
   }
+  // a tester's reset of the last lesson (world.js, firstAgain): nothing has been told yet
+  function again() { stopVoice(0.1); X = []; hold = 0; welcomed = false; ui(false); delete WD().state().podcast; }
   // N reaches skip() through the walk's keys: interlude.js maps N to 'skip', and world.js's order hook asks the podcast first.
 
   // ---------- the panel: the portrait, the episode, the sound line, the subtitle ----------
@@ -963,7 +1003,7 @@
     const r0 = H.reset; H.reset = function () { r0.apply(this, arguments); if ((V && V.kind === 'hello') || X.some(x => x[1] === 'hello')) welcomed = false; if (V && V.kind === 'main') park(0.1); else stopVoice(0.1); X = []; hold = 0; ui(false); };
     const t0 = H.tick; H.tick = function (dt) { t0.apply(this, arguments); if (WD() && WD().inWorld()) tick(Math.min(dt, 0.1)); else if (V) { if (V.kind === 'main') park(0.1); else stopVoice(0.1); X = []; ui(false); } };
   }
-  window.PODCAST = { EP, HOOKS, LEADS, BACKS, skip, state: () => ({ v: V && { f: V.seg[0], kind: V.kind, pos: +V.pos.toFixed(1), dur: +V.dur.toFixed(1), audio: !!V.src }, x: X.length, ac: ac && ac.state, hard: hard(), welcomed, ps: PS() }),
+  window.PODCAST = { EP, HOOKS, LEADS, BACKS, skip, again, state: () => ({ v: V && { f: V.seg[0], kind: V.kind, pos: +V.pos.toFixed(1), dur: +V.dur.toFixed(1), audio: !!V.src }, x: X.length, ac: ac && ac.state, hard: hard(), welcomed, ps: PS() }),
     speaking: () => !!V,
     files: () => [].concat(...Object.values(EP).map(E => E.segs), Object.values(HOOKS).map(h => h.seg), LEADS, BACKS, HELLO, FIRST_HELLO, Object.values(ORDERS), [AWAY]) };
 })();

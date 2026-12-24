@@ -2936,7 +2936,14 @@
     if (L.world) {                                                              // the open world: no tree stands in a river (its woods were drawn before its rivers, 3 December 2026)
       const segD = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, k = q ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / q)) : 0; return Math.hypot(x - a[0] - k * dx, y - a[1] - k * dy); };
       const rv = items.filter(it => it._k === 'river' && it.line).map(it => { const l = it.line.map(p => Array.isArray(p) ? p : [p.x, p.y]), m = (it.width || 4) / 2 + 2.5; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of l) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return { l, m, bb: [x0 - m - 3, y0 - m - 3, x1 + m + 3, y1 + m + 3] }; });
-      const wet = t => rv.some(R => t.x > R.bb[0] && t.x < R.bb[2] && t.y > R.bb[1] && t.y < R.bb[3] && R.l.some((p, i) => i && segD(t.x, t.y, R.l[i - 1], p) < R.m + (t.r || 1.2)));
+      // each river's segments by cells of 16 m, widened by the reach of the widest tree: the same answer as every segment
+      // against every tree, which took over a second of the open world's loading (owner, 24 December 2026)
+      let reach = 1.2; for (const t of trees) if (t.r > reach) reach = t.r;
+      for (const R of rv) { R.g = new Map(); const e = R.m + reach + 0.01;
+        for (let i = 1; i < R.l.length; i++) { const a = R.l[i - 1], b = R.l[i];
+          for (let cy = Math.floor((Math.min(a[1], b[1]) - e) / 16); cy <= Math.floor((Math.max(a[1], b[1]) + e) / 16); cy++) for (let cx = Math.floor((Math.min(a[0], b[0]) - e) / 16); cx <= Math.floor((Math.max(a[0], b[0]) + e) / 16); cx++) {
+            const k = cx * 65536 + cy, c = R.g.get(k); if (c) c.push(i); else R.g.set(k, [i]); } } }
+      const wet = t => rv.some(R => t.x > R.bb[0] && t.x < R.bb[2] && t.y > R.bb[1] && t.y < R.bb[3] && (R.g.get(Math.floor(t.x / 16) * 65536 + Math.floor(t.y / 16)) || []).some(i => segD(t.x, t.y, R.l[i - 1], R.l[i]) < R.m + (t.r || 1.2)));
       const works = window.V3D_FORT ? (t => V3D_FORT.covers(t.x, t.y, L)) : () => false;   // nor on a fortress' works (fortify3d.js)
       for (let i = trees.length - 1; i >= 0; i--) if (wet(trees[i]) || works(trees[i])) trees.splice(i, 1);
     }
