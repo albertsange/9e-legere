@@ -164,7 +164,7 @@
     const t = C.t;
     // the opening title, and the lesson's at the end
     let tt = null;
-    if (t > 0.6 && t < 7.4) tt = ['9e Léger', 'Longwy', tr('Octubre de 1791')];
+    if (t > 0.6 && t < 7.4) tt = ['9e Légère', 'Longwy', tr('Octubre de 1791')];
     else if (t > 50.5 && t < END - 0.6) tt = [tr('Lliçó') + ' 1', tr(LEVELS[0].title), tr('La plaça d\'armes de Longwy')];
     const key = tt ? tt.join('|') : '';
     if (titleEl._k !== key) {
@@ -467,7 +467,7 @@
   //      Biberon remembers;
   //   C. a crane down onto the company formed at the post, and Le Jay gives the order of the day.
   // A skip (the button, Space, Escape or Enter) fades to black and lands in the same place. The texts: [the time gone
-  // by en, ca], Biberon [en, ca] (audio/vox/interval/int-N, when recorded), Le Jay [en, ca]. N = the lesson's index.
+  // by en, ca], Biberon [en, ca] (audio/vox/interval/int-N, when recorded), Le Jay [en, ca] (audio/vox/lejay/iv-N, when recorded). N = the lesson's index.
   const IV = {                                             // n: the lesson's index; vox: Biberon's recording (made when the lessons were ten)
     1: Object.assign([['A few days later', 'Uns dies després'],
       ['Those first days we got lost even on the square. But the captain was in no hurry… and little by little, we learned to march together.',
@@ -553,6 +553,7 @@
     if (!text) { subEl.classList.remove('on'); return; }
     subEl.innerHTML = '<em>' + who + '</em>'; subEl.appendChild(document.createTextNode(text)); subEl.classList.add('on');
   }
+  const ljHas = f => !!(window.LEJAY && LEJAY.has(f.slice(6)));   // a line of Captain Le Jay's that has been recorded (lejay.js)
   const ivDur = s => 1.4 + s.split(/\s+/).length / 2.7;
   // the side of a shot that no wall or house hides: the free cells of the depot's grid along the line of sight
   function ivSide(c, d, fwd, dist) {
@@ -609,9 +610,13 @@
     }
     // Biberon from the march off (A) through the flight (B); Le Jay over the crane (C), once Biberon is done
     if (t >= IV_BIB && !C.said.has('b')) { C.said.add('b'); say('interval/int-' + L.vox); }
-    const bib = t >= IV_BIB && (t < IV_BIB + ivDur(L[1][ca]) || performance.now() < voiceUntil);
+    const bib = t >= IV_BIB && !C.said.has('j') && (t < IV_BIB + ivDur(L[1][ca]) || performance.now() < voiceUntil);
     if (bib) { ivSub('Biberon', L[1][ca]); v.jT = Math.max(IV_B + 0.4, t + 0.3); v.T = Math.max(IV_T, v.jT + ivDur(L[2][ca]) + 0.9); }
-    else if (t >= v.jT && t < v.T - 0.6) ivSub('Le Jay', L[2][ca]);
+    else if (t >= v.jT && t < v.T - 0.6) {
+      const f = 'lejay/iv-' + v.i; if (!C.said.has('j')) { C.said.add('j'); if (ljHas(f)) say(f); }
+      v.T = Math.max(v.T, t + (voiceUntil - performance.now()) / 1000 + 0.9);   // the shot lasts as long as his words
+      ivSub('Le Jay', L[2][ca]);
+    }
     else ivSub('', '');
     if (t > v.T - 1.4) el.classList.add('open');
     if (t >= v.T) finish();
@@ -624,13 +629,13 @@
   // (the platoons march by drill.js as every unit does): from the ditch as the men go by, from ahead of the captain, and
   // a crane over the column towards the frontier, where the first guns are heard. The title stays with the button «Cap a
   // la frontera»; the button, or a skip, opens the loading screen of the open world at once (never the walk under it).
-  // Biberon's lines: audio/vox/finale/fin-1..4. Le Jay speaks in subtitles, as in the lessons.
+  // Biberon's lines: audio/vox/finale/fin-1..4. Le Jay's: audio/vox/lejay/fin-1..2 (tools/audio/lejay.mjs).
   const FT = [0, 8.2, 15.6, 23.0, 30.4, 38.0, 50.0];          // the start of each shot, and the end card
   const FINL = [
     ['fin-1', 1.0, 'Biberon', 'April, 1792. France was at war… and we were not farm boys any more.', 'Abril del 1792. França era en guerra… i nosaltres ja no érem uns pagesos.'],
-    [null, 9.0, 'Le Jay', 'Chasseurs! For months I have taught you to march, to turn, to load and to fire, here in Longwy.', 'Chasseurs! Fa mesos que us ensenyo a marxar, a girar, a carregar i a fer foc, aquí a Longwy.'],
-    [null, 15.9, 'Le Jay', 'You are recruits no longer. You are chasseurs of the 9e, and the war is waiting on the frontier. Vive le 9e!', 'Ja no sou reclutes. Ara sou chasseurs del 9e, i a la frontera ens espera la guerra. Vive le 9e!'],
-    ['fin-2', 23.6, 'Biberon', 'So one morning the gates of Longwy opened… and the whole battalion marched out.', 'I així, un matí, es van obrir les portes de Longwy… i tot el batalló va marxar.'],
+    ['lejay/fin-1', 7.7, 'Le Jay', 'Chasseurs! For months I have taught you to march, to turn, to load and to fire, here in Longwy.', 'Chasseurs! Fa mesos que us ensenyo a marxar, a girar, a carregar i a fer foc, aquí a Longwy.'],
+    ['lejay/fin-2', 16.7, 'Le Jay', 'You are recruits no longer. You are chasseurs of the 9e, and the war is waiting on the frontier. Vive le 9e!', 'Ja no sou reclutes. Ara sou chasseurs del 9e, i a la frontera ens espera la guerra. Vive le 9e!'],
+    ['fin-2', 25.5, 'Biberon', 'So one morning the gates of Longwy opened… and the whole battalion marched out.', 'I així, un matí, es van obrir les portes de Longwy… i tot el batalló va marxar.'],
     ['fin-3', 30.9, 'Biberon', 'The drum, the dust, the road ahead of us… I have never walked so tall in all my life.', 'El tambor, la pols, tot el camí al davant… No he caminat mai tan dret en tota la vida.'],
     ['fin-4', 40.2, 'Biberon', 'And then, far away, behind the hills… we heard the guns for the first time.', 'I llavors, lluny, darrere dels turons… vam sentir els canons per primera vegada.']
   ];
@@ -656,7 +661,7 @@
   const ivFree = (x, y, r) => { const g = window.INTERLUDE && INTERLUDE.g; if (!g || !g.grid) return true;
     for (let j = Math.floor(y - r); j <= Math.floor(y + r); j++) for (let i = Math.floor(x - r); i <= Math.floor(x + r); i++) { if (i < 0 || j < 0 || i >= g.W || j >= g.H) return false; const q = g.grid[j * g.W + i]; if (q && q !== 7) return false; } return true; };
   function finUnit(x, y, h, n) {
-    const u = Object.assign(buildEnemy({ name: '9e Léger', flag: '9e', cx: x, cy: y, h, nFiles: n }), { script: true, shoots: false, picket: true, rest: false });
+    const u = Object.assign(buildEnemy({ name: '9e Légère', flag: '9e', cx: x, cy: y, h, nFiles: n }), { script: true, shoots: false, picket: true, rest: false });
     ALLY.push(u); C.fin.units.push(u); return u;
   }
   function finAt(s) {                                        // the road at s metres: point and heading
@@ -735,12 +740,12 @@
     try { fxTick(dt); } catch (e) { console.error(e); fxEnd(); }
     // the cuts: a short dip to black between the three places
     let f = Math.max(0, 1 - t / 2.2); for (const c of [FT[1], FT[3]]) f = Math.max(f, 1 - Math.abs(t - c) / 0.55); fadeEl.style.opacity = Math.max(0, f).toFixed(3);
-    let L = null; for (const q of FINL) { const dur = q[0] ? 6.4 : 1.4 + q[ca].split(/\s+/).length / 2.7; if (t >= q[1] && t < q[1] + dur) L = q; }
+    let L = null; for (const q of FINL) { const dur = q[0] && q[0].includes('/') ? 8.3 : q[0] ? 6.4 : 1.4 + q[ca].split(/\s+/).length / 2.7; if (t >= q[1] && t < q[1] + dur) L = q; }
     ivSub(L ? L[2] : '', L ? L[ca] : '');
-    for (const q of FINL) if (q[0] && t >= q[1] && !C.said.has(q[0])) { C.said.add(q[0]); say('finale/' + q[0]); }
-    if (t > 20.4 && !C.said.has('vive')) { C.said.add('vive'); if (typeof SFX === 'object' && SFX.cry) SFX.cry(22, 0.05); }   // the company answers
+    for (const q of FINL) if (q[0] && t >= q[1] && !C.said.has(q[0])) { C.said.add(q[0]); if (!q[0].includes('/')) say('finale/' + q[0]); else if (ljHas(q[0])) say(q[0]); }
+    if (t > 24.7 && !C.said.has('vive')) { C.said.add('vive'); if (typeof SFX === 'object' && SFX.cry) SFX.cry(22, 0.05); }   // the company answers
     if (F.onRoad && t > FT[3] + 0.4) { F.bT = (F.bT || 0) - dt; if (F.bT <= 0) { F.bT = 60 / 90; F.b = (F.b || 0) + 1; if (typeof SFX === 'object' && SFX.step) SFX.step(20, F.b % 4 === 1); } }   // the drum and the step
-    const tt = t > 1.2 && t < 7.4 ? ['9e Léger', 'Longwy', tr('Abril de 1792')] : t > 47.2 ? [tr('La instrucció s\'ha acabat'), tr('Cap a la frontera'), '9e Léger · 1792'] : null, key = tt ? tt.join('|') : '';
+    const tt = t > 1.2 && t < 7.4 ? ['9e Légère', 'Longwy', tr('Abril de 1792')] : t > 47.2 ? [tr('La instrucció s\'ha acabat'), tr('Cap a la frontera'), '9e Légère · 1792'] : null, key = tt ? tt.join('|') : '';
     if (titleEl._k !== key) { titleEl._k = key; if (tt) { $('.title small').textContent = tt[0]; $('.title b').textContent = tt[1]; $('.title i').textContent = tt[2]; titleEl.classList.add('on'); if (t > 40 && typeof MUSIC === 'object') MUSIC.sting('victory'); } else titleEl.classList.remove('on'); }
     if (t > 48.8 && !F.carded) { F.carded = true; const b = $('.go'); b.textContent = tr('Marxar cap a la frontera') + ' ▸'; b.classList.add('on'); $('.skip').style.display = 'none'; }
   }

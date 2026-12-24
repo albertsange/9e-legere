@@ -20,9 +20,9 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 })();
 </script>
 <script>try { document.documentElement.dataset.theme = localStorage.getItem('web3d.theme') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }</script>   <!-- the theme, before the boot check is drawn (ui.js sets it again) -->
-<script src="fail.js?v=1.11.66"></script>
-<script src="credits.js?v=1.11.66"></script>   <!-- the opening credits, before the title screen (owner, 22 December 2026) -->
-<script src="account.js?v=1.11.66"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
+<script src="fail.js?v=1.11.67"></script>
+<script src="credits.js?v=1.11.67"></script>   <!-- the opening credits, before the title screen (owner, 22 December 2026) -->
+<script src="account.js?v=1.11.67"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>9e Simulator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -594,7 +594,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.11.66';
+const GAME_VERSION = '1.11.67';
 // The checks' shortcuts in the address (#nivell10, #mon, ?campok, ?awake=…) and the open levels work only on a local
 // copy (owner, 2026-12-16, before the public beta); the published game ignores them.
 window.DEV_HOST = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
@@ -6127,7 +6127,7 @@ function buildLevel1() {
     A.plaza(29, 34.5, 23, 17), A.road([[9.85, 30], [10, 34], [18, 34.5]], { kind: 'track' }),
     A.wood([[22, 3], [42, 3], [42, 20], [24, 21]], { kind: 'mixed', seed: 4 }),
     A.hedge([[0, 44], [20, 45], [44, 44]], { seed: 3 }),
-    A.label('Place du camp', 9.8, 8, { kind: 'place', scale: 0.65 }), A.label('Camp du 9e Léger', 32, 22.5, { kind: 'town', scale: 0.7 }),
+    A.label('Place du camp', 9.8, 8, { kind: 'place', scale: 0.65 }), A.label('Camp du 9e Légère', 32, 22.5, { kind: 'town', scale: 0.7 }),
     A.benchmark(42, 30, '316·8'), A.mark(2, 25, 'W'), A.mark(38.3, 28.2, 'P')
   );
   const cx = () => co.members.reduce((a, m) => a + m.x, 0) / co.members.length;
@@ -6135,8 +6135,8 @@ function buildLevel1() {
   const minY = () => Math.min(...co.members.map(m => m.y));
   const lastPast = () => minY() > 29.6;      // l'últim home ha passat l'últim carro (arriba a y = 29,45)
   const steps = [
-    { title: 'Benvinguts al 9e Léger', pose: 'saluda', hl: [], unlock: [], tag: 'Benvinguda', intro: true, btn: 'Comencem',
-      text: '<b>Chasseur</b>, sóc el <b>capità Le Jay</b>. Aquí aprendràs a moure la companyia del 9<sup>e</sup> Léger amb les ordres de l\'<b>École du soldat</b>. Comencem per la càmera.',
+    { title: 'Benvinguts al 9e Légère', pose: 'saluda', hl: [], unlock: [], tag: 'Benvinguda', intro: true, btn: 'Comencem',
+      text: '<b>Chasseur</b>, sóc el <b>capità Le Jay</b>. Aquí aprendràs a moure la companyia del 9<sup>e</sup> Légère amb les ordres de l\'<b>École du soldat</b>. Comencem per la càmera.',
       done: () => TUT.intro },
     { title: 'Càmera', tag: 'Càmera', pose: 'assenyala', unlock: [], guide: CAM_GUIDE, text: '',
       get hl() { const g = CAM_GUIDE[TUT.g]; return TUT.gStep === TUT.step && !TUT.gNext && g ? (g.hl || []) : []; },
@@ -7830,7 +7830,7 @@ const MUSIC = (() => {
     let to = 1;
     if (performance.now() < stingT) to = 0.15;
     else if (window.INTERLUDE && INTERLUDE.songOn && INTERLUDE.songOn()) to = 0;
-    else if ((window.PODCAST && PODCAST.speaking && PODCAST.speaking()) || (window.OPENING && OPENING.speaking && OPENING.speaking())) to = 0.35;
+    else if ((window.PODCAST && PODCAST.speaking && PODCAST.speaking()) || (window.LEJAY && LEJAY.speaking()) || (window.OPENING && OPENING.speaking && OPENING.speaking())) to = 0.35;
     if (to !== duckTo) { duckTo = to; ramp(duck, to, to < 1 ? 0.6 : 2); }
   }
   // the level's end: the victory screen (#endmsg) or a walk's arrival (body.intlE)
@@ -8100,16 +8100,16 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.11.66"></script>
-<script src="combat.js?v=1.11.66"></script>   <!-- the rules of fire and of the front (owner, 22 December 2026) -->
-<script src="cadre.js?v=1.11.66"></script>
-<script src="voicetpl.js?v=1.11.66"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
+<script src="drill.js?v=1.11.67"></script>
+<script src="combat.js?v=1.11.67"></script>   <!-- the rules of fire and of the front (owner, 22 December 2026) -->
+<script src="cadre.js?v=1.11.67"></script>
+<script src="voicetpl.js?v=1.11.67"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.11.66"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.11.67"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.

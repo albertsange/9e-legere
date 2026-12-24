@@ -3,7 +3,7 @@
 // - The drill square (plaza) and fields (arable furrows, marsh) painted on the ground; benchmarks and letters.
 // - Dry-stone walls along the web's wall lines.
 // - Tents (A.tent) as troop tents, entrance towards the corridor.
-// - Level 1, "Camp du 9e Léger" (owner 2026-11-23, scripts/levels/camp_layout.gd): an earth square bounded by
+// - Level 1, "Camp du 9e Légère" (owner 2026-11-23, scripts/levels/camp_layout.gd): an earth square bounded by
 //   troop tents with the officer's tent at the back, the camp's kitchen, sutler, laundry, arms and logistics, and
 //   more company streets of tents outside the map. Visual only: the web obstacles are unchanged.
 // - Out of the map: a patchwork of fields and copses on the hills (owner: a wider country).
@@ -176,7 +176,7 @@
 
   // ---------- level 1: the camp (port of camp_layout.gd) ----------
   const TROOP_HALF = 1.67, STREET = 3.4;
-  const isCamp = (items) => items.some(it => it._k === 'label' && it._a[0] === 'Camp du 9e Léger');
+  const isCamp = (items) => items.some(it => it._k === 'label' && it._a[0] === 'Camp du 9e Légère');
   function campProps() {
     const props = [], add = (k, x, y, door = 0) => props.push([k, x, y, door]);
     for (const y of [7.65, 11.2, 14.75, 18.3]) { add('troopTent', 4.0 - TROOP_HALF, y, 0); add('troopTent', 15.0 + TROOP_HALF, y, Math.PI); }

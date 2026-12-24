@@ -638,7 +638,7 @@
       const t0 = i / k, t1 = (i + 1) / k;
       list.push({ kind, pal, T0: lerp(T0, T1, t0), T1: lerp(T0, T1, t1), F0: lerp(F0, F1, t0), F1: lerp(F0, F1, t1), yT, yF, out, e, L: L / k,
         q0: i === 0 && o.q0, q1: i === k - 1 && o.q1, wl: o.wl, stain: o.stain, u0: (o.u0 || 0) + L * t0, seed: ((o.seed || 1) * 31 + i * 7 + Math.round(T0[0] * 3 + T0[1] * 5)) >>> 0,
-        holes: o.holes, uo: L * t0, cap: o.cap });
+        holes: o.holes, uo: L * t0, cap: o.cap, noTufts: o.noTufts });
     }
   }
   // a point of a patch: u along the top line, s down the face from it, d out of it
@@ -834,6 +834,7 @@
   }
   // (17 December 2026) weeds at the foot of the dry walls: clumps of taller blades every 0.5-1.5 m along each faced
   // patch's foot (not in water, not on brick), into the same tuft chunks (built near the view, with Gràfics → herba)
+  // (24 December 2026: the masonry over a gate's arch says noTufts: its foot is in the air, and grass grew on the façades)
   function footTufts(patches, parent, seed) {
     let a = (seed * 2246822519) >>> 0; const rnd = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     const by = new Map();
@@ -1729,7 +1730,7 @@
     B.geo(eg, g.p[0], y0, g.p[1], -ang, PAL.stone.m);
     if (!earthen) {                                                                // the façade in rusticated courses, round the arch
       const yT = () => top - 0.05, yF = () => base, yA = () => y0 + ah + aw * 0.55 + 0.25, o = g.d;
-      for (const [v0, v1, f] of [[-gw / 2, -aw - 0.05, yF], [aw + 0.05, gw / 2, yF], [-aw - 0.05, aw + 0.05, yA]]) { const A = at(0, v0), Z = at(0, v1); wallPatch(ctx.skin, 'rustic', PAL.stone, A, Z, A, Z, yT, f, o, { seed: 77, q0: true, q1: true }); }
+      for (const [v0, v1, f] of [[-gw / 2, -aw - 0.05, yF], [aw + 0.05, gw / 2, yF], [-aw - 0.05, aw + 0.05, yA]]) { const A = at(0, v0), Z = at(0, v1); wallPatch(ctx.skin, 'rustic', PAL.stone, A, Z, A, Z, yT, f, o, { seed: 77, q0: true, q1: true, noTufts: f === yA }); }
     }
     // pilasters, cornice, pediment and roof
     const cornice = new T3.BoxGeometry(gd + 0.6, 0.35, gw + 0.6); { const m = at(-gd / 2 + 0.3, 0); B.geo(cornice, m[0], top + 0.17, m[1], -ang, COL.cordon); }
@@ -1739,7 +1740,7 @@
     const roof = new T3.ConeGeometry(1, 1, 4, 1); roof.rotateY(Math.PI / 4); roof.scale((gd - 0.2) / 1.414, 2.1, (gw - 0.4) / 1.414); { const m = at(-gd / 2 - 0.2, 0); B.geo(roof, m[0], top + 0.35 + 1.05, m[1], -ang, COL.slate); }
     if (!earthen) {                                                                // (round 3) its back and its sides above the rampart, dressed too
       const yT = () => top - 0.05, yA = () => y0 + ah + aw * 0.55 + 0.25, back = mul(g.d, -1);
-      for (const [v0, v1, f] of [[gw / 2, aw + 0.05, () => y0 - 0.3], [-aw - 0.05, -gw / 2, () => y0 - 0.3], [aw + 0.05, -aw - 0.05, yA]]) { const A = at(-gd, v0), Z = at(-gd, v1); wallPatch(ctx.skin, 'rustic', PAL.stone, A, Z, A, Z, yT, f, back, { seed: 79, q0: true, q1: true }); }
+      for (const [v0, v1, f] of [[gw / 2, aw + 0.05, () => y0 - 0.3], [-aw - 0.05, -gw / 2, () => y0 - 0.3], [aw + 0.05, -aw - 0.05, yA]]) { const A = at(-gd, v0), Z = at(-gd, v1); wallPatch(ctx.skin, 'rustic', PAL.stone, A, Z, A, Z, yT, f, back, { seed: 79, q0: true, q1: true, noTufts: f === yA }); }
       for (const sg of [-1, 1]) { const A = at(-gd, sg * gw / 2), Z = at(0, sg * gw / 2); wallPatch(ctx.skin, 'rustic', PAL.stone, sg > 0 ? A : Z, sg > 0 ? Z : A, sg > 0 ? A : Z, sg > 0 ? Z : A, yT, () => y0 + Hc + 1.2, mul(q, sg), { seed: 83 + sg, q0: true, q1: true }); }
     }
     // (round 3) the inner portal: the passage leaves the rampart into the town under an arch in a dressed frontispiece
@@ -1754,8 +1755,8 @@
       const eg2 = new T3.ExtrudeGeometry(sh2, { depth: pd, bevelEnabled: false, curveSegments: 1 }); eg2.translate(0, 0, -pd); eg2.rotateY(Math.PI / 2);
       const m0 = at(-inner + pd, 0); B.geo(eg2, m0[0], y0, m0[1], -ang, PAL.stone.m);
       const yTp = () => pt - 0.05, yAp = () => y0 + yr + ph + pa * 0.5 + 0.2, fwd = mul(g.d, -1);
-      for (const [v0, v1, f] of [[pw / 2, pa + 0.05, () => yb], [-pa - 0.05, -pw / 2, () => yb], [pa + 0.05, -pa - 0.05, yAp]]) { const A = at(-inner, v0), Z = at(-inner, v1); wallPatch(ctx.skin, 'rustic', PAL.stone, A, Z, A, Z, yTp, f, fwd, { seed: 91, q0: true, q1: true }); }
-      for (const [v0, v1, f] of [[-pw / 2, -pa - 0.05, () => yb], [pa + 0.05, pw / 2, () => yb], [-pa - 0.05, pa + 0.05, yAp]]) { const A = at(-inner + pd, v0), Z = at(-inner + pd, v1); wallPatch(ctx.skin, 'ashlar', PAL.stone, A, Z, A, Z, yTp, f, g.d, { seed: 93 }); }
+      for (const [v0, v1, f] of [[pw / 2, pa + 0.05, () => yb], [-pa - 0.05, -pw / 2, () => yb], [pa + 0.05, -pa - 0.05, yAp]]) { const A = at(-inner, v0), Z = at(-inner, v1); wallPatch(ctx.skin, 'rustic', PAL.stone, A, Z, A, Z, yTp, f, fwd, { seed: 91, q0: true, q1: true, noTufts: f === yAp }); }
+      for (const [v0, v1, f] of [[-pw / 2, -pa - 0.05, () => yb], [pa + 0.05, pw / 2, () => yb], [-pa - 0.05, pa + 0.05, yAp]]) { const A = at(-inner + pd, v0), Z = at(-inner + pd, v1); wallPatch(ctx.skin, 'ashlar', PAL.stone, A, Z, A, Z, yTp, f, g.d, { seed: 93, noTufts: f === yAp }); }
       const cm = at(-inner + pd / 2, 0); B.geo(new T3.BoxGeometry(pd + 0.5, 0.32, pw + 0.5), cm[0], pt + 0.16, cm[1], -ang, COL.cordon);   // cornice, keystone, imposts
       const ks = at(-inner - 0.05, 0); B.geo(new T3.BoxGeometry(0.4, 0.75, 0.7), ks[0], y0 + yr + ph + pa * 0.5 - 0.05, ks[1], -ang, COL.cordon);
       for (const sg of [-1, 1]) { const ip = at(-inner - 0.04, sg * (pa + 0.25)); B.geo(new T3.BoxGeometry(0.3, 0.28, 0.75), ip[0], y0 + yr + ph, ip[1], -ang, COL.cordon); }
@@ -2039,7 +2040,7 @@
       const m = add(g.p, mul(g.d, 0.8)); B.geo(eg, m[0], y0, m[1], -ang, PAL.med.m);
       for (const sg of [1, -1]) { const at = (u, v) => add(add(m, mul(g.d, u)), mul(q, v)), u = sg * gd / 2;           // its stones, both faces
         for (const [v0, v1, f] of [[-gw / 2, -aw - 0.05, () => y0 - 0.5], [aw + 0.05, gw / 2, () => y0 - 0.5], [-aw - 0.05, aw + 0.05, () => y0 + ah + 1.6]]) {
-          const A = at(u, v0), Z = at(u, v1); wallPatch(ctx.skin, 'rubble', PAL.med, A, Z, A, Z, () => top - 0.03, f, mul(g.d, sg), { seed: 313 + sg, q0: true, q1: true }); } }
+          const A = at(u, v0), Z = at(u, v1); wallPatch(ctx.skin, 'rubble', PAL.med, A, Z, A, Z, () => top - 0.03, f, mul(g.d, sg), { seed: 313 + sg, q0: true, q1: true, noTufts: v0 === -aw - 0.05 }); } }
       for (let k = -3; k <= 3; k += 1.5) { const p = add(add(g.p, mul(g.d, 0.8 + gd / 2 - 0.25)), mul(q, k)); B.geo(new T3.BoxGeometry(0.5, 0.95, 0.9), p[0], top + 0.47, p[1], -ang, stone[0]); }
       const roof = new T3.ConeGeometry(1, 1, 4, 1); roof.rotateY(Math.PI / 4); roof.scale((gd - 1.2) / 1.414, 2.4, (gw - 1.0) / 1.414); const rm = add(g.p, mul(g.d, 0.2)); B.geo(roof, rm[0], top + 1.2, rm[1], -ang, COL.tile);
       for (const v of [-1, 1]) { const pm = add(add(g.p, mul(g.d, 0.8 + gd / 2 - 0.4)), mul(q, v * 2.25)); B.geo(new T3.BoxGeometry(0.4, 3.4, 0.25), pm[0], y0 + 1.7, pm[1], -ang, COL.woodD); }   // the portcullis' grooves

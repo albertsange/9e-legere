@@ -1,0 +1,194 @@
+{
+ "Chasseur, sóc el capità Le Jay. Aquí aprendràs a moure la companyia del 9e Légère amb les ordres de l'École du soldat. Comencem per la càmera.": [
+  "tut1-1",
+  10.11
+ ],
+ "Bon dia, chasseur. Avui toquen els oblics i el Tournez: moure la línia en diagonal i girar-la un quart de volta sense que es trenqui. I, al final, coneixeràs dos homes de la companyia que et vigilaran l'ordre i l'energia.": [
+  "tut2-1",
+  18.21
+ ],
+ "Chasseur, avui la unitat baixa per un camí estret fins a una clariana. Pel camí només hi passa en fila; a la clariana s'ha de tornar a formar la línia de pressa, sense aturar-se, amb Par peloton en ligne.": [
+  "tut3-1",
+  14.01
+ ],
+ "Un cop allà, aprendràs per què el primer rengle ha d'anar sempre al davant, i què fer quan l'enemic ataca per darrere: la Contremarche. També faràs servir el que ja saps: Par le flanc, En avant, Halte i Par file.": [
+  "tut3-2",
+  19.01
+ ],
+ "Ja teniu mosquet, chasseur: avui la companyia dispara. Tranquil, és una batalla fingida: tothom carrega amb pólvora però sense bala, i els austríacs de blanc són companys nostres del dipòsit amb casaques velles.": [
+  "tut4-1",
+  14.41
+ ],
+ "Els sergents ho jutgen tot com si fos de debò: la distància, la punteria i els arbres. A qui li criden tocat!, s'estira a terra i fa el mort fins al final. En Lefon diu que és l'exercici que li surt millor.": [
+  "tut4-2",
+  17.01
+ ],
+ "Chasseur, avui, una altra batalla fingida, i amb convidats: els Volontaires de la Meuse, de pantalons a ratlles. La seva línia ha de creuar el camp i una unitat enemiga de 40 homes li barra el pas. Si els deixem apuntar tranquils, la faran miques.": [
+  "tut5-1",
+  17.11
+ ],
+ "Nosaltres som els tiradors: ens escamparem, avançarem disparant i els farem abaixar el cap. La línia vindrà darrere nostre.": [
+  "tut5-2",
+  7.41
+ ],
+ "Chasseur, l'última prova: la gran batalla fingida de la primavera. Torna a ser pólvora sense bala, però aprofita-la, perquè la pròxima potser ja serà de debò.": [
+  "tut6-1",
+  12.91
+ ],
+ "No anem sols: a la nostra dreta marxa una altra companyia del 9e, que lluita pel seu compte, sense esperar les nostres ordres. Davant tenim dues unitats enemigues de la nostra mida, i elles tampoc no s'estaran quietes.": [
+  "tut6-2",
+  14.31
+ ],
+ "Chasseurs, l'exèrcit es retira i el bosc és ple d'austríacs. Avui ningú no ens ha de veure.": [
+  "c1n1-1",
+  6.71
+ ],
+ "Hi ha quinze jägers al gual del rierol. Si donen l'alarma, cauran sobre la columna mentre passa el gual.": [
+  "c1n1-2",
+  6.51
+ ],
+ "Ens hi acostarem pel bosc, sense fer soroll. Quan els tinguem a tret, que no en torni cap.": [
+  "c1n1-3",
+  6.81
+ ],
+ "Això és Neerwinden, chasseurs. Hem passat el rierol i dos batallons nostres són al poble.": [
+  "c1n2-1",
+  6.91
+ ],
+ "Tres canons de l'Arxiduc bombardegen el poble. Si no callen, els nostres no hi aguantaran.": [
+  "c1n2-2",
+  6.71
+ ],
+ "Creuarem els camps a cobert, farem fora els jägers del prat i farem callar aquells canons.": [
+  "c1n2-3",
+  6.81
+ ],
+ "Ens retirem, chasseurs, i els genets austríacs ens trepitgen els talons.": [
+  "c1n3-1",
+  4.01
+ ],
+ "El carro de les municions s'ha quedat enrere amb els ferits. L'hem de dur fins al pont.": [
+  "c1n3-2",
+  4.81
+ ],
+ "Si carrega la cavalleria, ningú no corre: Ralliement, i baionetes enfora.": [
+  "c1n3-3",
+  4.91
+ ],
+ "Ahir no vam poder entrar a Hondschoote. Avui hi entrem per on no ens esperen: pel pantà.": [
+  "c1n4-1",
+  7.81
+ ],
+ "Hi ha cinc piquets entre la boira. Un sol tret i tot el flanc s'aixeca.": [
+  "c1n4-2",
+  5.71
+ ],
+ "Evitarem el fang fondo, i els farem callar a la baioneta. Ni un tret.": [
+  "c1n4-3",
+  5.21
+ ],
+ "Avui som quaranta, chasseurs: dues seccions, la nostra i la del sergent-major Louis.": [
+  "c1n5-1",
+  6.51
+ ],
+ "Darrere l'estacada tenen més fusells que nosaltres. No ens aturarem a recarregar: buscarem l'obertura.": [
+  "c1n5-2",
+  8.31
+ ],
+ "Hi passarem, prendrem la zona i l'aguantarem fins que arribi la línia.": [
+  "c1n5-3",
+  4.41
+ ],
+ "Ahir vam prendre Messines. Avui toca Wervicq, i els holandesos són a cada finestra.": [
+  "c1n6-1",
+  6.41
+ ],
+ "Wervicq és un garbuix de carrerons, patis i portals. Hi ha més d'un camí per arribar a la plaça.": [
+  "c1n6-2",
+  7.01
+ ],
+ "Entrem sols. La 2a companyia i el batalló d'Hédouville vindran quan la plaça sigui nostra.": [
+  "c1n6-3",
+  6.21
+ ],
+ "I vigileu el pont del Lys: els austríacs vindran a ajudar els holandesos.": [
+  "c1n6-4",
+  3.81
+ ],
+ "Amb aquesta boira no veureu ni l'home del costat. Però ells tampoc no ens veuran.": [
+  "c1n7-1",
+  6.31
+ ],
+ "Les bardisses són plenes de tiradors austríacs. Els sentireu abans de veure'ls.": [
+  "c1n7-2",
+  5.71
+ ],
+ "Allà dalt, a Mont Dourlers, hi ha una bateria que destrossa la divisió. L'hem de fer callar.": [
+  "c1n7-3",
+  6.51
+ ],
+ "Avui no hi ha batalla, chasseurs. Però el representant Gillet ens mira, i un jutge puntuarà la desfilada.": [
+  "c1n8-1",
+  7.51
+ ],
+ "Desfilarem davant la tribuna amb els altres batallons. Alguns ens creuaran el camí, i els voluntaris encara no saben marcar el pas.": [
+  "c1n8-2",
+  8.81
+ ],
+ "Pas ordinari, al ritme del tambor, i la línia ben alineada. Després, cadascú al seu lloc per al jurament, abans que comenci.": [
+  "c1n8-3",
+  8.11
+ ],
+ "Ni un llum ni un tret, chasseurs. Creuarem el bosc a les fosques i caurem sobre un reducte abans que se n'adonin.": [
+  "c1n9-1",
+  8.91
+ ],
+ "Hi ha tres camins pel bosc i tres reductes. Nosaltres n'atacarem un. Quan les columnes de Marceau ens sentin atacar, atacaran els altres.": [
+  "c1n9-2",
+  8.81
+ ],
+ "On el camí s'estreny, farem passar unes quantes fileres enrere. I al reducte, a la baioneta.": [
+  "c1n9-3",
+  5.81
+ ],
+ "Tot l'exèrcit ha de passar per aquest pont, chasseurs, i els austríacs ens trepitgen els talons.": [
+  "c1n10-1",
+  5.71
+ ],
+ "Amb aquesta pluja, la meitat dels trets fallaran. Deixeu-los acostar abans de tirar.": [
+  "c1n10-2",
+  6.61
+ ],
+ "I no mireu només endavant. El Sambre té guals: si els austríacs el passen, ens tallen el pont per l'esquena.": [
+  "c1n10-3",
+  7.21
+ ],
+ "Chasseurs! Avui, al clos de l'altiplà: una porta en diagonal i una cantonada. Sense trencar la línia. En Louis i en Lefon us vigilaran.": [
+  "iv-1",
+  11.01
+ ],
+ "Pel camí del bosc fins a la clariana. Allà: la línia en marxa, el front i la contramarxa.": [
+  "iv-2",
+  6.71
+ ],
+ "Els horts del sud. Una batalla fingida: pólvora sense bala, i companys nostres vestits de blanc austríac. Calculeu bé la distància, i dispareu primer.": [
+  "iv-3",
+  8.11
+ ],
+ "Els closos de l'oest. Obriu les files i avanceu disparant: els tiradors cobreixen la línia.": [
+  "iv-4",
+  5.71
+ ],
+ "El camp de maniobres: la gran batalla fingida. Marxareu al costat d'una altra companyia del 9e, contra dues unitats enemigues.": [
+  "iv-5",
+  9.61
+ ],
+ "Chasseurs! Fa mesos que us ensenyo a marxar, a girar, a carregar i a fer foc, aquí a Longwy.": [
+  "fin-1",
+  8.31
+ ],
+ "Ja no sou reclutes. Ara sou chasseurs del 9e, i a la frontera ens espera la guerra. Vive le 9e!": [
+  "fin-2",
+  8.31
+ ]
+}

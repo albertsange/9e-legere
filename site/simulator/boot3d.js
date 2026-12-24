@@ -12,7 +12,7 @@
 // (WALK_PACK) are not loaded at the start: they are fetched when a walk is started, and in the background once a
 // campaign level has been opened, so that the walk that follows starts at once.
 const VIEW = ['perf3d.js', 'musket3d.js', 'beasts3d.js', 'web3d.js', 'country.js', 'lowpoly-kit.js', 'trees3d.js', 'houses3d.js', 'flora.js', 'biome.js', 'terrain.js', 'forest3d.js', 'roads3d.js', 'props3d.js', 'buildings3d.js', 'water3d.js', 'fortify3d.js', 'ui.js', 'minimap.js', 'campaign/cap01.js', 'campaign/cap01-levels.js', 'campaign/cap01-walks.js',
-  'cinema.js', 'context.js', 'pathfind.js', 'interlude.js', 'icons.js', 'world.js', 'depot.js', 'lessons3d.js', 'loading.js', 'company.js', 'items.js', 'bivouac.js', 'shops.js', 'journal.js', 'people.js', 'quests.js', 'stories.js', 'podcast.js', 'notify.js', 'wildlife.js', 'ambience.js', 'files.js', 'perfmeter.js', 'config.js', 'tester.js', 'login.js', 'story.js', 'opening.js', 'bench.js', 'glass.js'];
+  'cinema.js', 'context.js', 'pathfind.js', 'interlude.js', 'icons.js', 'world.js', 'depot.js', 'lessons3d.js', 'loading.js', 'company.js', 'items.js', 'bivouac.js', 'shops.js', 'journal.js', 'people.js', 'quests.js', 'stories.js', 'podcast.js', 'notify.js', 'wildlife.js', 'ambience.js', 'files.js', 'perfmeter.js', 'config.js', 'tester.js', 'login.js', 'story.js', 'lejay.js', 'opening.js', 'bench.js', 'glass.js'];
 const WALK_PACK = ['campaign/c0-depot.js', 'campaign/cap01-int1.js', 'campaign/cap01-open.js', 'campaign/c1-world.js', 'campaign/c1-life.js', 'histmap.js'];   // c1-world.js builds the open world from the walks
 const VER = typeof GAME_VERSION === 'string' ? '?v=' + GAME_VERSION : '';
 // three.js is pinned in the import map of index.html (r180), so that boot3d.js and the add-ons share one copy.

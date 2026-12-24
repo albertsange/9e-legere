@@ -27,6 +27,38 @@ function mendSleeves(T, skinned) {
     } }
   return n;
 }
+// The walk's hips (24 December 2026): in the drill clips of the march the hips sank up to 14 cm at the end of every step,
+// since they came down to what the rear leg could still reach, and sprang back up in one frame as the feet changed: every
+// man jerked at each step, the chasseur the most. The hips now follow one smooth line, a shallow rise over the standing
+// foot; both legs are bent again to the feet's own places, and a rear foot too far behind rises on its toes, as in a
+// real step. Returns, for a walking clip, the function that corrects the skeleton at frame f; null when it needs nothing.
+function smoothWalk(T, root, bones, sample, frames) {
+  const B = {}; for (const b of bones) B[b.name.replace(/^mixamorig:?/, '')] = b;
+  if (!B.Hips || !B.LeftFoot || !B.RightToeBase) return null;
+  const V = () => new T.Vector3(), Q = () => new T.Quaternion(), n = frames - 1, y = [], at = b => b.getWorldPosition(V());
+  for (let f = 0; f < n; f++) { sample(f); y.push(at(B.Hips).y); }
+  const top = Math.max(...y), low = top * 0.94; if (y.every((v, i) => Math.abs(v - y[(i + 1) % n]) < 0.012 * top)) return null;
+  const G = [-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6].map(k => [k, Math.exp(-k * k / 12.5)]), sum = G.reduce((a, g) => a + g[1], 0);
+  const line = y.map((_, i) => G.reduce((a, [k, w]) => a + Math.max(low, y[(i + k + n) % n]) * w, 0) / sum);
+  const setQ = (b, q) => { b.quaternion.copy(b.parent.getWorldQuaternion(Q()).invert().multiply(q)); b.updateWorldMatrix(false, true); };
+  const point = (b, to, dir) => { const d = at(to).sub(at(b)).normalize(); setQ(b, Q().setFromUnitVectors(d, dir).multiply(b.getWorldQuaternion(Q()))); };
+  const loose = bones.filter(b => b !== B.Hips && !bones.includes(b.parent));                        // bones outside the hips (a musket of its own)
+  const up = (b, dy) => { const w = at(b); w.y += dy; b.position.copy(b.parent.worldToLocal(w)); b.updateWorldMatrix(false, true); };
+  return f => {
+    f %= n; const L = ['Left', 'Right'].map(s => { const u = B[s + 'UpLeg'], k = B[s + 'Leg'], t = B[s + 'Foot'], o = B[s + 'ToeBase'];
+      return { u, k, t, o, knee: at(k), hip: at(u), ank: at(t), toe: at(o), qt: t.getWorldQuaternion(Q()), qo: o.getWorldQuaternion(Q()) }; });
+    const dy = line[f] - at(B.Hips).y; up(B.Hips, dy); for (const b of loose) up(b, dy);
+    for (const l of L) {
+      const H = at(l.u), a = l.hip.distanceTo(l.knee), b = l.knee.distanceTo(l.ank), max = (a + b) * 0.9992, r = l.ank.clone().sub(l.toe), side = V().set(1, 0, 0), A = l.ank.clone(), q = Q(); let th = 0;
+      while (A.distanceTo(H) > max && th < 1.3) { th += 0.02; q.setFromAxisAngle(side, th); A.copy(r).applyQuaternion(q).add(l.toe); }   // up on the toes, turning about them
+      const d = A.clone().sub(H), m = Math.min(max, d.length()); d.normalize();
+      const pole = l.knee.clone().sub(l.hip); pole.addScaledVector(d, -pole.dot(d)); pole.z += 0.004 * a; pole.addScaledVector(d, -pole.dot(d)).normalize();   // the knee keeps its side; a straight leg bends forward
+      const c = Math.max(-1, Math.min(1, (a * a + m * m - b * b) / (2 * a * m))), K = d.clone().multiplyScalar(c).addScaledVector(pole, Math.sqrt(1 - c * c));
+      point(l.u, l.k, K); point(l.k, l.t, H.clone().addScaledVector(d, m).sub(at(l.k)).normalize());
+      setQ(l.t, q.multiply(l.qt)); setQ(l.o, l.qo);
+    }
+  };
+}
 export async function loadCrowd(T, url, extra) {
   const { GLTFLoader } = await import('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/GLTFLoader.js');
   const gltf = await new GLTFLoader().loadAsync(url);
@@ -60,9 +92,10 @@ export async function loadCrowd(T, url, extra) {
   const data = new Float32Array(W * H * 4), m = new T.Matrix4();
   for (const [name, c] of Object.entries(clips)) {
     mixer.stopAllAction(); const act = mixer.clipAction(c.clip); act.play();
+    const sample = f => { mixer.setTime(Math.min(c.dur - 1e-4, f / BAKE_FPS)); gltf.scene.updateMatrixWorld(true); };   // (never the very end: the mixer goes back to the first frame there, and a held position, Joue, sprang back to Apprêtez)
+    const walk = /^(march|oblique|apprete_walk|croise_walk|walk$)/.test(name) ? smoothWalk(T, gltf.scene, bones, sample, c.frames) : null;
     for (let f = 0; f < c.frames; f++) {
-      mixer.setTime(Math.min(c.dur, f / BAKE_FPS));
-      gltf.scene.updateMatrixWorld(true);
+      sample(f); if (walk) walk(f);
       const r = c.start + f, band = Math.floor(r / H), y = r % H;
       for (let b = 0; b < NB; b++) {
         m.multiplyMatrices(bones[b].matrixWorld, skel.boneInverses[b]);

@@ -4,6 +4,10 @@
 // web's own runOrder and the tutorial's step (see «the level» below), filmed by a director that cuts on the story's
 // beats, in a low evening light. The loop restarts 15 s after the Austrian battery opens, after 110 s, or when fewer
 // than 8 men are left.
+// Since 24 December 2026 (owner: the 9e on the march over meadows, woods and towns) the title screen shows a film
+// instead, video/menu.mp4: the open world filmed offline from this game's own drawing (tools/film/README.md), in a loop
+// without a seam. It costs the computer next to nothing while the player reads the menu. The live cinematic below
+// stays as the fallback, when the film cannot be read; V3D_CINE.live() starts it from the console.
 (() => {
   'use strict';
   const LVL = 4, LOOP_MAX = 110, FADE_IN = 1.8, FADE_OUT = 1.6, CUT = 0.6, HOUR = 18.8;   // the cinematic's hour: a low, warm evening sun
@@ -30,6 +34,7 @@
     body.cine #titleCard .btn-main:disabled{opacity:.45;cursor:default;}
     body.cine #titleCard .gver{margin-top:1rem;}
     body.cine #reac, body.cine #msg, body.cine #detBar, body.cine #ucard, body.cine #mapctl, body.cine #controls, body.cine #goal, body.cine #keys3, body.cine #tut, body.cine #tmini{display:none !important;}
+    #cineFilm{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:58% 50%;z-index:98;background:#0d0f14;pointer-events:none;display:none;}
     #cineFade{position:fixed;inset:0;z-index:99;background:#0d0f14;pointer-events:none;opacity:0;}
     @media (max-width:640px){ body.cine #screenTitle{padding-left:16px;} body.cine #titleCard{padding:22px 22px 18px;} }`;
   document.head.appendChild(css);
@@ -39,7 +44,7 @@
   title.appendChild(card);
   // The entries (owner, 4 December 2026, docs/STORY_MODE.md): Jugar (the story) with the card of where the story
   // stands just under it (story.js fills both), then Mode lliure and Rànquing; config.js adds Configuració.
-  const SUB = { btnPlay: 'La història del 9e Léger', btnFree: 'Un camp buit amb la companyia, per provar-ho tot',
+  const SUB = { btnPlay: 'La història del 9e Légère', btnFree: 'Un camp buit amb la companyia, per provar-ho tot',
     btnRank: 'Les millors puntuacions de cada nivell' };
   for (const id of ['btnPlay', 'storyCard', 'btnFree', 'btnRank']) {
     const b = document.getElementById(id); if (!b) continue;
@@ -47,6 +52,33 @@
     card.insertBefore(b, document.getElementById('verTitle'));
   }
   const fade = document.createElement('div'); fade.id = 'cineFade'; document.body.appendChild(fade);
+
+  // ---- the film ----
+  const FILM = 'video/menu.mp4?f=2', POSTER = 'video/menu.jpg?f=2';                        // a new film takes a new number (the browsers keep the old one)
+  let film = null, noFilm = false;
+  const wanted = () => screen === 'title' && !(window.DEV_HOST && /nivell(10|6)/.test(location.hash));
+  function startFilm() {
+    if (!film) {
+      film = document.createElement('video'); film.id = 'cineFilm'; film.muted = film.defaultMuted = film.loop = film.playsInline = film.autoplay = true;
+      for (const a of ['muted', 'playsinline', 'disablepictureinpicture']) film.setAttribute(a, ''); film.setAttribute('aria-hidden', 'true'); film.preload = 'auto'; film.poster = POSTER;
+      film.addEventListener('error', () => { if (noFilm) return; noFilm = true; console.warn('cinema: the film cannot be read, the live cinematic instead'); stopFilm(); if (wanted()) live(); });
+      film.src = FILM; document.body.appendChild(film);
+      const again = () => { if (C.film && film.paused && !document.hidden) film.play().catch(() => {}); };   // a browser that held it back (low power mode): at the first touch
+      addEventListener('pointerdown', again); addEventListener('keydown', again); document.addEventListener('visibilitychange', again);
+    }
+    company();
+    C.film = true; film.style.display = 'block'; document.body.classList.add('cine'); fade.style.opacity = 0; film.play().catch(() => {});
+  }
+  // The web game expects a company from its first moment (a level's tutorial takes a snapshot of it before the level's own
+  // reset): the cinematic used to leave one behind, so the film sets the same level up, undrawn.
+  function company() {
+    if (co) return;
+    curLevel = LVL; level = C.level = LEVELS[LVL].build(); C.level.tod = () => HOUR; MAP_W = level.w; MAP_H = level.h; reset(); statReset();
+  }
+  function stopFilm() { C.film = false; document.body.classList.remove('cine'); if (film) { film.pause(); film.style.display = 'none'; } }
+  function live() { if (C.film) stopFilm(); begin(); const g = document.getElementById('c3d'); if (g) g.style.display = 'block'; }
+  C.live = () => { noFilm = true; live(); };
+  function open() { if (noFilm) live(); else startFilm(); }
 
   // ---- the level ----
   // The cinematic plays level 8's own story through its own tick (owner, 16 December 2026: the old loop only showed
@@ -166,15 +198,15 @@
   loop = function (now) { if (screen === 'title' && C.on) { try { frame(now); } catch (e) { console.error(e); stop(); } } return _loop.apply(this, arguments); };
   const _show = showScreen;
   showScreen = function (name) {
-    if (name !== 'title' && C.on) stop();
+    if (name !== 'title') { if (C.on) stop(); if (C.film) stopFilm(); }
     const r = _show.apply(this, arguments);
-    if (name === 'title' && !C.on && !(window.DEV_HOST && /nivell(10|6)/.test(location.hash))) { begin(); const g = document.getElementById('c3d'); if (g) g.style.display = 'block'; }
+    if (name === 'title' && !C.on && !C.film && !(window.DEV_HOST && /nivell(10|6)/.test(location.hash))) open();
     return r;
   };
   // The page opens on the title screen without calling showScreen: start once the web game has booted.
   const boot = setInterval(() => {
     if (typeof LEVELS === 'undefined' || !LEVELS[LVL]) return;
     clearInterval(boot);
-    if (screen === 'title' && !C.on && !(window.DEV_HOST && /nivell(10|6)/.test(location.hash))) { try { begin(); document.getElementById('c3d').style.display = 'block'; } catch (e) { console.error(e); stop(); } }
+    if (wanted() && !C.on && !C.film) { try { open(); } catch (e) { console.error(e); stop(); } }
   }, 300);
 })();

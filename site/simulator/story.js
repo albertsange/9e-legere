@@ -83,7 +83,7 @@
   function renderCard() {
     const box = $('storyCard'); if (!box) return;
     const w = where(), sub = $('btnPlay') && $('btnPlay').querySelector('small');
-    if (sub) sub.textContent = tr(w.fresh ? 'Comença la història del 9e Léger' : 'Continua la història del 9e Léger');
+    if (sub) sub.textContent = tr(w.fresh ? 'Comença la història del 9e Légère' : 'Continua la història del 9e Légère');
     box.textContent = '';
     box.title = tr('Jugar');
     box.appendChild(el('div', 'k', tr(w.fresh ? 'Una història nova' : 'On és la companyia')));
