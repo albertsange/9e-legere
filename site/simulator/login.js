@@ -1,8 +1,9 @@
 // 9e Simulator · web3d prototype: the sign-in screen and the account tab (owner, 16 December 2026, before the beta).
 // The screen is the company's roll: Captain Le Jay calls the roll («Passar llista»: sign in) or enlists a recruit
 // («Allistar-se»: a new account, with a nom de guerre, as the soldiers of the 1790s had). It opens over the title
-// cinematic once the loading screen is gone, unless the player is signed in or chose to play without an account in this
-// browser; it opens again from the title card's account line and from Configuració → Compte. Other states: the alpha
+// cinematic once the loading screen is gone, unless the player is signed in. **An account is needed to play** (owner,
+// 25 December 2026: everyone registered): the screen cannot be closed without one, and the title card's buttons lead back
+// to it. Only a local copy still honours «9eGuest» (account.js), for the probes. The screen opens again from the title card's account line and from Configuració → Compte. Other states: the alpha
 // players' welcome, the choice between two saves, a new password after a reset link, the check of an e-mail. The texts are
 // Catalan, translated by the page's i18n like any other text. Uses window.ACCOUNT (account.js).
 (function () {
@@ -50,7 +51,7 @@
   #acct .lk{border:0;background:transparent;color:var(--bleu);font:14px var(--body);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:0}
   #acct .vet{margin-top:14px;padding:9px 11px;border-radius:5px;background:var(--quote-bg);font-size:14px;line-height:1.4;display:flex;gap:9px}
   #acct .vet i{font-style:normal;font-size:18px;line-height:1;color:#c9a23e}
-  #acct .guest{display:block;margin:14px auto 0;color:var(--muted)}
+  #acct .back{display:block;margin:14px auto 0;color:var(--muted)}
   #acct .done{text-align:center;padding:6px 0 4px}
   #acct .seal{width:96px;height:96px;margin:6px auto 10px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#d8453b,#8e1c16 70%);color:#f6e7c8;display:flex;align-items:center;justify-content:center;
     font:400 40px var(--display);box-shadow:inset 0 -6px 12px rgba(0,0,0,.35),0 8px 18px -6px rgba(0,0,0,.5);animation:acStamp .55s cubic-bezier(.3,1.6,.5,1) both}
@@ -145,7 +146,7 @@
     if (/email address .* is invalid|invalid email/i.test(m)) return 'Aquest correu no és vàlid.';
     if (/not authorized/i.test(m)) return 'Ara mateix no es poden crear comptes nous. Torna-ho a provar més tard.';
     if (/rate|too many/i.test(m)) return 'Massa intents seguits. Espera un moment i torna-ho a provar.';
-    if (/fetch|network|failed/i.test(m)) return 'No hi ha connexió amb el servidor. Comprova Internet i torna-ho a provar.';
+    if (/fetch|network|failed|supabase|undefined|null/i.test(m)) return 'No hi ha connexió amb el servidor. Comprova Internet i torna-ho a provar.';
     return 'No ha estat possible: ' + m;
   }
 
@@ -158,7 +159,7 @@
   function renderForm() {
     const up = mode === 'up';
     say.textContent = up ? 'Un recluta nou? Signa el registre de la companyia i tria un nom de guerre.' : 'Passem llista, chasseur. El teu correu i la contrasenya.';
-    head(up ? 'Allistar-se' : 'Passar llista', up ? 'Crea un compte per desar el teu progrés i entrar al rànquing.' : 'Entra al teu compte per continuar on ho vas deixar.');
+    head(up ? 'Allistar-se' : 'Passar llista', up ? (A.save.hasProgress() ? 'Per jugar cal un compte. El progrés que ja tens en aquest navegador hi quedarà desat.' : 'Per jugar cal un compte. S\'hi desa el teu progrés i entres al rànquing.') : 'Entra al teu compte per continuar on ho vas deixar.');
     const tabs = h('div', 'tabs'); tabs.setAttribute('role', 'tablist');
     for (const [k, t] of [['in', 'Entrar'], ['up', 'Crear un compte']]) { const b = h('button', k === mode ? 'on' : '', t); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', k === mode); b.onclick = () => { mode = k; render(); focusFirst(); }; tabs.append(b); }
     box.append(tabs);
@@ -188,11 +189,7 @@
     if (!up) { const fg = h('button', 'lk', 'He oblidat la contrasenya'); fg.type = 'button'; fg.onclick = () => { mode = 'forgot'; render(); focusFirst(); }; links.append(fg); }
     box.append(links);
     if (!up) { const v = h('div', 'vet'); v.append(h('i', '', '★'), h('span', '', 'Jugaves abans amb el compte de la web del 9e? Entra amb el mateix correu i contrasenya. El teu compte ja és al joc.')); box.append(v); }
-    const g = h('button', 'lk guest', canClose ? 'Tornar' : 'Jugar sense compte'); g.type = 'button';
-    g.title = canClose ? '' : 'El progrés només es desarà en aquest navegador';
-    g.onclick = () => { if (!canClose) A.setGuest(); close(); }; box.append(g);
-    if (!canClose) box.append(h('div', 'hint', 'Sense compte, el progrés només es desa en aquest navegador.'));
-    box.lastChild && (box.lastChild.style.textAlign = 'center');
+    if (canClose) { const g = h('button', 'lk back', 'Tornar'); g.type = 'button'; g.onclick = close; box.append(g); }
   }
   function renderForgot() {
     say.textContent = 'Contrasenya perduda? Dona\'m el correu i ho arreglem.';
@@ -239,11 +236,23 @@
     if (p.alpha) { const m = h('div', 'medal', '★ Veterà de l\'alfa'); m.title = 'Vas jugar a la primera versió del joc'; d.append(m); }
     box.append(d); setTimeout(close, p.alpha ? 2600 : 1600);
   }
+  const allowed = () => !!A.user || A.guest;                     // may play: signed in (or a local copy's probe)
   const focusFirst = () => setTimeout(() => { const i = box.querySelector('input'); if (i) i.focus(); }, 30);
-  function open(m) { mode = m || (A.recovery ? 'recover' : 'in'); canClose = !!A.user || A.guest || m === 'manual-in' || m === 'manual-up'; if (mode.startsWith('manual-')) mode = mode.slice(7); render(); root.classList.add('open'); focusFirst(); }
+  function open(m) { mode = m || (A.recovery ? 'recover' : A.known ? 'in' : 'up'); canClose = allowed(); if (mode.startsWith('manual-')) mode = mode.slice(7); render(); root.classList.add('open'); focusFirst(); }
   function close() { root.classList.remove('open'); renderLine(); }
   root.addEventListener('keydown', e => { if (e.key === 'Escape' && canClose) close(); e.stopPropagation(); });
   root.addEventListener('keyup', e => e.stopPropagation());
+  // Without an account: no key reaches the game behind the screen, and the title card's buttons open the screen, also in
+  // the moment before it shows by itself (the account library still loading).
+  window.addEventListener('keydown', e => {
+    if (!root.classList.contains('open') || canClose || root.contains(e.target) || e.metaKey || e.ctrlKey || e.altKey || /^F\d+$/.test(e.key)) return;
+    e.preventDefault(); e.stopImmediatePropagation(); focusFirst();
+  }, true);
+  document.addEventListener('click', e => {
+    if (allowed() || !e.target.closest || !e.target.closest('#screenTitle button, #screenTitle a')) return;
+    const b = e.target.closest('button, a'); e.preventDefault(); e.stopImmediatePropagation();
+    A.ready.then(() => { if (!allowed()) { if (!root.classList.contains('open')) open(); } else b.click(); });
+  }, true);
 
   // ---- the account line on the title card ----
   function renderLine() {
@@ -323,9 +332,9 @@
   A.ready.then(() => {
     renderLine(); renderTab();
     if (A.recovery) { open('recover'); return; }
-    if (A.user || A.guest) return;
+    if (allowed()) return;
     const wait = () => { const boot = document.getElementById('boot'), title = document.getElementById('screenTitle');
-      if ((!boot || boot.classList.contains('out')) && title && title.classList.contains('show')) setTimeout(() => { if (!A.user && !A.guest) open(); }, 700); else setTimeout(wait, 300); };
+      if ((!boot || boot.classList.contains('out')) && title && title.classList.contains('show')) setTimeout(() => { if (!allowed() && !root.classList.contains('open')) open(); }, 700); else setTimeout(wait, 300); };
     wait();
   });
   window.LOGIN = { open, close, renderTab };

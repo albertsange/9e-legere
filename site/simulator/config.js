@@ -209,8 +209,8 @@
   // ---- Privacitat (owner, 2026-12-16, before the public beta): what the game keeps and what it sends ----
   // Each title and paragraph is one plain text node, so the English of i18n/en.json replaces it whole.
   const PRIV = [
-    ['Què es desa en aquest navegador', "El progrés, les opcions i, si fas servir la veu, les teves plantilles de veu es desen només en aquest navegador. No hi ha cookies de publicitat ni de seguiment, ni cap eina d'analítica."],
-    ['Amb compte', "Si entres amb un compte del joc (Configuració → Compte), el joc hi desa tota la partida i envia les teves puntuacions al rànquing, on els altres jugadors amb compte veuen el teu nom de guerre. Els comptes del joc són a part dels de la web del 9e; el correu només serveix per entrar i recuperar la contrasenya."],
+    ['Què es desa en aquest navegador', "El progrés, les opcions i, si fas servir la veu, les teves plantilles de veu es desen en aquest navegador; el progrés i la veu apresa, també al teu compte. No hi ha cookies de publicitat ni de seguiment, ni cap eina d'analítica."],
+    ['El compte', "Per jugar cal un compte del joc. El joc hi desa tota la partida i envia les teves puntuacions al rànquing, on els altres jugadors veuen el teu nom de guerre. Els comptes del joc són a part dels de la web del 9e; el correu només serveix per entrar i recuperar la contrasenya."],
     ['La veu', "El micròfon només s'obre quan actives el mode de veu. Amb el motor local, l'àudio no surt del navegador. Amb el motor de Google, el navegador envia l'àudio al servei de Google."],
     ['Dades de veu compartides', "Per defecte no s'envia res. Si actives Compartir dades anònimes (Configuració → Veu), el joc envia el text que sent i què n'entén, el nivell i un identificador de sessió aleatori, mai l'àudio, i afegeix les pronunciacions apreses al diccionari comú."],
     ['Altres serveis', "El joc baixa les fonts de Google Fonts, les biblioteques de jsDelivr, i les traduccions i el model de veu de Supabase o de GitHub. Com passa amb qualsevol web, aquests servidors veuen la teva adreça IP."],

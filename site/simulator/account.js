@@ -21,7 +21,9 @@
   const SB_LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js';
   const SAVE_KEYS = ['9eProgress', '9e_campaign_v1', '9e_world_v1', '9e_story_v1', '9e_depot_v1', '9eVeu', '9eVeuTpl', '9eSkCfg', '9eBugs'];
   const SAVE_PREFIX = ['9eWalk_'];
-  const SAVE_V = 1, SAVE_EPOCH = '2', EPOCH_KEY = '9eSaveEpoch', META_KEY = '9eSaveMeta', GUEST_KEY = '9eGuest';
+  const SAVE_V = 1, SAVE_EPOCH = '2', EPOCH_KEY = '9eSaveEpoch', META_KEY = '9eSaveMeta', GUEST_KEY = '9eGuest', KNOWN_KEY = '9eHadAccount';
+  // An account is needed to play (owner, 25 December 2026); only a local copy honours the guest mark, for the probes.
+  const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   const LS = window.localStorage;
   const rawSet = Storage.prototype.setItem, rawRemove = Storage.prototype.removeItem;
   const isSaveKey = k => typeof k === 'string' && (SAVE_KEYS.includes(k) || SAVE_PREFIX.some(p => k.startsWith(p)));
@@ -86,6 +88,7 @@
   }
   async function loadProfile() {
     profile = null; if (!user()) return;
+    put(KNOWN_KEY, '1');
     const { data } = await sb.from('profiles').select('nom_guerre, alpha').eq('id', user().id).maybeSingle();
     profile = data || { nom_guerre: '', alpha: false };
   }
@@ -195,7 +198,7 @@
   const ACCOUNT = window.ACCOUNT = {
     get ready() { return ready; }, get user() { return user(); }, get profile() { return profile; }, get synced() { return synced; },
     get lastSync() { return lastSync; }, get dirty() { return !!meta.dirty; }, get recovery() { return recovery; }, set recovery(v) { recovery = !!v; },
-    get guest() { return get(GUEST_KEY) === '1'; }, setGuest() { put(GUEST_KEY, '1'); emit(); },
+    get guest() { return LOCAL && get(GUEST_KEY) === '1'; }, get known() { return get(KNOWN_KEY) === '1'; },   // known: someone has signed in on this browser
     signIn, signUp, signOut, resetPassword, updatePassword, setNom, deleteAccount, resolve, push, auth, fetch: gameFetch,
     onChange(f) { listeners.add(f); return () => listeners.delete(f); },
     save: { exportFile, readFile, importKeys, snapshot, summary, keys: SAVE_KEYS, version: SAVE_V, hasProgress: () => summary(snapshot()).score > 0 }
