@@ -20,9 +20,9 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 })();
 </script>
 <script>try { document.documentElement.dataset.theme = localStorage.getItem('web3d.theme') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }</script>   <!-- the theme, before the boot check is drawn (ui.js sets it again) -->
-<script src="fail.js?v=1.11.68"></script>
-<script src="credits.js?v=1.11.68"></script>   <!-- the opening credits, before the title screen (owner, 22 December 2026) -->
-<script src="account.js?v=1.11.68"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
+<script src="fail.js?v=1.11.69"></script>
+<script src="credits.js?v=1.11.69"></script>   <!-- the opening credits, before the title screen (owner, 22 December 2026) -->
+<script src="account.js?v=1.11.69"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>9e Simulator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -594,7 +594,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.11.68';
+const GAME_VERSION = '1.11.69';
 // The checks' shortcuts in the address (#nivell10, #mon, ?campok, ?awake=…) and the open levels work only on a local
 // copy (owner, 2026-12-16, before the public beta); the published game ignores them.
 window.DEV_HOST = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
@@ -6140,7 +6140,7 @@ function buildLevel1() {
   const lastPast = () => minY() > 29.6;      // l'últim home ha passat l'últim carro (arriba a y = 29,45)
   const steps = [
     { title: 'Benvinguts al 9e Légère', pose: 'saluda', hl: [], unlock: [], tag: 'Benvinguda', intro: true, btn: 'Comencem',
-      text: '<b>Chasseur</b>, sóc el <b>capità Le Jay</b>. Aquí aprendràs a moure la companyia del 9<sup>e</sup> Légère amb les ordres de l\'<b>École du soldat</b>. Comencem per la càmera.',
+      text: '<b>Chasseur</b>, sóc el <b>capità Le Jay</b>. T\'ensenyaré a moure la companyia. Comencem per la càmera.',
       done: () => TUT.intro },
     { title: 'Càmera', tag: 'Càmera', pose: 'assenyala', unlock: [], guide: CAM_GUIDE, text: '',
       get hl() { const g = CAM_GUIDE[TUT.g]; return TUT.gStep === TUT.step && !TUT.gNext && g ? (g.hl || []) : []; },
@@ -6219,7 +6219,7 @@ function buildLevel2() {
   const corner1 = () => co.state === 'marxa' && co.mode === 'direct' && Math.abs(wrapA(head())) < 0.1 && pivotMan(1).x >= 39.7 && pivotMan(1).x < 44.2;
   const steps = [
     { title: 'Oblics i Tournez', pose: 'serios', hl: [], unlock: ['gir', 'mov', 'parfile', 'bataille', 'align', 'pace'], tag: 'Nivell 2', intro: true, btn: 'Comencem',
-      text: 'Bon dia, <b>chasseur</b>. Avui toquen els <b>oblics</b> i el <b>Tournez</b>: moure la línia en diagonal i girar-la un quart de volta sense que es trenqui. I, al final, coneixeràs dos homes de la companyia que et vigilaran l\'<b>ordre</b> i l\'<b>energia</b>.',
+      text: 'Avui, <b>chasseur</b>, els <b>oblics</b> i el <b>Tournez</b>: en diagonal i girant, sense trencar la línia.',
       done: () => TUT.intro },
     { title: 'Marxa oblíqua', pose: 'assenyala', unlock: ['obl'],
       get hl() { if (co.state === 'parat') return ['avant']; if (co.state === 'marxa' && co.mode === 'direct') return cy() < 17.2 ? ['oblD'] : []; if (co.state === 'marxa' && co.mode === 'oblic') return cy() >= 17.2 ? ['avantR'] : []; return []; },
@@ -6326,8 +6326,7 @@ function buildLevel3() {
   const ligneWin = () => co.state === 'marxa' && Math.abs(wrapA(head())) < 0.1 && formationName() === 'columna' && maxX() >= 44 && maxX() < 56;
   const steps = [
     { title: 'Camí estret i clariana', pose: 'serios', hl: [], unlock: ['gir', 'mov', 'pace', 'parfile', 'bataille', 'align', 'obl', 'conv', 'tournez', 'repos'], tag: 'Nivell 3', intro: true, btn: 'Comencem',
-      text: ['<b>Chasseur</b>, avui la unitat baixa per un <b>camí estret</b> fins a una clariana. Pel camí només hi passa en fila; a la clariana s\'ha de tornar a formar la línia de pressa, <b>sense aturar-se</b>, amb <b>Par peloton en ligne</b>.',
-        'Un cop allà, aprendràs per què el <b>primer rengle</b> ha d\'anar sempre al davant, i què fer quan l\'enemic ataca per darrere: la <b>Contremarche</b>. També faràs servir el que ja saps: <b>Par le flanc</b>, <b>En avant</b>, <b>Halte</b> i <b>Par file</b>.'],
+      text: '<b>Chasseur</b>, el camí és estret: hi passarem en fila. A la clariana, torna a formar la línia <b>sense aturar-te</b>.',
       done: () => TUT.intro },
     { title: 'Fins a l\'entrada del camí', pose: 'assenyala', unlock: [],
       get hl() { if (co.state === 'parat') return ['avant']; return co.state === 'marxa' && cx() >= 14.9 ? ['halte'] : []; },
@@ -6454,9 +6453,8 @@ function buildLevel4() {
   };
   const steps = [
     { title: 'Primer foc', pose: 'serios', hl: [], unlock: ALL, tag: 'Nivell 4', intro: true, btn: 'Som-hi',
-      text: ['Ja teniu mosquet, <b>chasseur</b>: avui la companyia <b>dispara</b>. Tranquil, és una <b>batalla fingida</b>: tothom carrega amb pólvora però <b>sense bala</b>, i els «austríacs» de blanc són companys nostres del dipòsit amb casaques velles.',
-        'Els sergents ho jutgen tot com si fos de debò: la distància, la punteria i els arbres. A qui li criden «<b>tocat!</b>», s\'estira a terra i fa el mort fins al final. En Lefon diu que és l\'exercici que li surt millor.',
-        'Tenim <b>dues unitats enemigues</b>: una vigila des del nord, a tocar del <b>bosc</b>; l\'altra ens espera al <b>final del camí</b>. Si ens veuen, es giraran i ens dispararan. <b>Dispara primer</b>, i cobreix-te amb els <b>arbres</b>. Passa el ratolí per sobre d\'una unitat i et dirà <b>qui és</b> i <b>quants homes</b> té.'],
+      text: ['Avui la companyia <b>dispara</b>, chasseur. És una <b>batalla fingida</b>: pólvora, però sense bala.',
+        'Hi ha <b>dues unitats enemigues</b>: una al nord, a tocar del <b>bosc</b>, i l\'altra al <b>final del camí</b>. <b>Dispara primer</b>, i cobreix-te amb els <b>arbres</b>. Passa el ratolí per sobre d\'una unitat i et dirà qui és.'],
       done: () => TUT.intro },
     { title: 'Carregar', pose: 'assenyala', tag: 'Mosquet', hl: [], show: ['chargez'], unlock: ['musket'], btn: 'Entesos', ack: true,
       text: ['Un mosquet descarregat no serveix de res. Obre <b>Mosquet → Chargez</b>: cada home carrega al seu ritme (un bon chasseur fa <b>3 trets per minut</b>, però quan està <b>cansat</b> triga més) i el seu <b>rellotge</b> es posa en <b>verd</b> quan acaba.',
@@ -6542,8 +6540,7 @@ function buildLevel5() {
   const ALL = ['gir', 'mov', 'pace', 'parfile', 'bataille', 'align', 'obl', 'conv', 'tournez', 'ligne', 'form', 'repos'];
   const steps = [
     { title: 'Els tiradors', pose: 'serios', hl: [], unlock: ALL, tag: 'Nivell 5', intro: true, btn: 'Som-hi',
-      text: ['<b>Chasseur</b>, avui, una altra <b>batalla fingida</b>, i amb convidats: els <b>Volontaires de la Meuse</b>, de pantalons a ratlles. La seva línia ha de creuar el camp i una <b>unitat enemiga</b> de 40 homes li barra el pas. Si els deixem apuntar tranquils, la faran miques.',
-        'Nosaltres som els tiradors: ens escamparem, avançarem disparant i els farem abaixar el cap. La línia vindrà darrere nostre.'],
+      text: 'Avui som els <b>tiradors</b>, chasseur: avançarem disparant perquè la línia dels <b>Volontaires</b> pugui creuar el camp.',
       done: () => TUT.intro },
     { title: 'Carregar', pose: 'assenyala', unlock: ['musket'], mini: 'Dóna <b>Mosquet → Chargez</b> i espera que tots els rellotges es posin en verd.',
       get hl() { return co.loaded ? [] : ['chargez']; }, cue: () => co.loaded || co.arm === 'charge' ? '' : 'Mosquet → Chargez!', done: () => co.loaded },
@@ -6668,8 +6665,7 @@ function buildLevel6() {
   const UN = ['gir', 'mov', 'pace', 'parfile', 'bataille', 'align', 'obl', 'conv', 'tournez', 'ligne', 'form', 'repos', 'musket', 'skirm'];
   const steps = [
     { title: 'La gran batalla fingida', pose: 'serios', hl: [], unlock: UN, tag: 'Nivell 6', intro: true, btn: 'Endavant',
-      text: ['<b>Chasseur</b>, l\'última prova: la <b>gran batalla fingida</b> de la primavera. Torna a ser pólvora sense bala, però aprofita-la, perquè la pròxima potser ja serà de debò.',
-        'No anem sols: a la nostra dreta marxa una altra companyia del 9e, que <b>lluita pel seu compte</b>, sense esperar les nostres ordres. Davant tenim <b>dues unitats enemigues</b> de la nostra mida, i elles tampoc no s\'estaran quietes.'],
+      text: 'L\'última prova, <b>chasseur</b>: la <b>gran batalla fingida</b>. Dues unitats enemigues al davant, i una altra companyia del 9e a la nostra dreta.',
       done: () => TUT.intro },
     { title: 'Ordres de viva veu', pose: 'assenyala', tag: 'Opcional', hl: [], unlock: UN, btn: 'Ara no', ack: true,
       text: ['Abans de sortir, una cosa nova: <b>pots donar les ordres de viva veu</b>, com es fa al camp de batalla. Són tres ordres de prova. Si ara no et va bé, ho pots activar quan vulguis amb el botó <b>Veu</b>, a sobre del mapa.<br><button type="button" class="btn-main" style="margin-top:8px" onclick="L9try()">Provar la veu</button>'],
@@ -8108,16 +8104,16 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.11.68"></script>
-<script src="combat.js?v=1.11.68"></script>   <!-- the rules of fire and of the front (owner, 22 December 2026) -->
-<script src="cadre.js?v=1.11.68"></script>
-<script src="voicetpl.js?v=1.11.68"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
+<script src="drill.js?v=1.11.69"></script>
+<script src="combat.js?v=1.11.69"></script>   <!-- the rules of fire and of the front (owner, 22 December 2026) -->
+<script src="cadre.js?v=1.11.69"></script>
+<script src="voicetpl.js?v=1.11.69"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.11.68"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.11.69"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.

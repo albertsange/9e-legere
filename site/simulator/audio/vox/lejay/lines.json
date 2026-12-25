@@ -1,43 +1,27 @@
 {
- "Chasseur, sóc el capità Le Jay. Aquí aprendràs a moure la companyia del 9e Légère amb les ordres de l'École du soldat. Comencem per la càmera.": [
+ "Chasseur, sóc el capità Le Jay. T'ensenyaré a moure la companyia. Comencem per la càmera.": [
   "tut1-1",
-  10.11
+  5.51
  ],
- "Bon dia, chasseur. Avui toquen els oblics i el Tournez: moure la línia en diagonal i girar-la un quart de volta sense que es trenqui. I, al final, coneixeràs dos homes de la companyia que et vigilaran l'ordre i l'energia.": [
+ "Avui, chasseur, els oblics i el Tournez: en diagonal i girant, sense trencar la línia.": [
   "tut2-1",
-  18.21
+  7.91
  ],
- "Chasseur, avui la unitat baixa per un camí estret fins a una clariana. Pel camí només hi passa en fila; a la clariana s'ha de tornar a formar la línia de pressa, sense aturar-se, amb Par peloton en ligne.": [
+ "Chasseur, el camí és estret: hi passarem en fila. A la clariana, torna a formar la línia sense aturar-te.": [
   "tut3-1",
-  14.01
+  7.11
  ],
- "Un cop allà, aprendràs per què el primer rengle ha d'anar sempre al davant, i què fer quan l'enemic ataca per darrere: la Contremarche. També faràs servir el que ja saps: Par le flanc, En avant, Halte i Par file.": [
-  "tut3-2",
-  19.01
- ],
- "Ja teniu mosquet, chasseur: avui la companyia dispara. Tranquil, és una batalla fingida: tothom carrega amb pólvora però sense bala, i els austríacs de blanc són companys nostres del dipòsit amb casaques velles.": [
+ "Avui la companyia dispara, chasseur. És una batalla fingida: pólvora, però sense bala.": [
   "tut4-1",
-  14.41
+  5.81
  ],
- "Els sergents ho jutgen tot com si fos de debò: la distància, la punteria i els arbres. A qui li criden tocat!, s'estira a terra i fa el mort fins al final. En Lefon diu que és l'exercici que li surt millor.": [
-  "tut4-2",
-  17.01
- ],
- "Chasseur, avui, una altra batalla fingida, i amb convidats: els Volontaires de la Meuse, de pantalons a ratlles. La seva línia ha de creuar el camp i una unitat enemiga de 40 homes li barra el pas. Si els deixem apuntar tranquils, la faran miques.": [
+ "Avui som els tiradors, chasseur: avançarem disparant perquè la línia dels Volontaires pugui creuar el camp.": [
   "tut5-1",
-  17.11
+  8.41
  ],
- "Nosaltres som els tiradors: ens escamparem, avançarem disparant i els farem abaixar el cap. La línia vindrà darrere nostre.": [
-  "tut5-2",
-  7.41
- ],
- "Chasseur, l'última prova: la gran batalla fingida de la primavera. Torna a ser pólvora sense bala, però aprofita-la, perquè la pròxima potser ja serà de debò.": [
+ "L'última prova, chasseur: la gran batalla fingida. Dues unitats enemigues al davant, i una altra companyia del 9e a la nostra dreta.": [
   "tut6-1",
-  12.91
- ],
- "No anem sols: a la nostra dreta marxa una altra companyia del 9e, que lluita pel seu compte, sense esperar les nostres ordres. Davant tenim dues unitats enemigues de la nostra mida, i elles tampoc no s'estaran quietes.": [
-  "tut6-2",
-  14.31
+  9.01
  ],
  "Chasseurs, l'exèrcit es retira i el bosc és ple d'austríacs. Avui ningú no ens ha de veure.": [
   "c1n1-1",
