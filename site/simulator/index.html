@@ -20,9 +20,9 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 })();
 </script>
 <script>try { document.documentElement.dataset.theme = localStorage.getItem('web3d.theme') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }</script>   <!-- the theme, before the boot check is drawn (ui.js sets it again) -->
-<script src="fail.js?v=1.11.74"></script>
-<script src="credits.js?v=1.11.74"></script>   <!-- the opening credits, before the title screen (owner, 22 December 2026) -->
-<script src="account.js?v=1.11.74"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
+<script src="fail.js?v=1.11.75"></script>
+<script src="credits.js?v=1.11.75"></script>   <!-- the opening credits, before the title screen (owner, 22 December 2026) -->
+<script src="account.js?v=1.11.75"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>9e Simulator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -594,7 +594,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.11.74';
+const GAME_VERSION = '1.11.75';
 // The checks' shortcuts in the address (#nivell10, #mon, ?campok, ?awake=…) and the open levels work only on a local
 // copy (owner, 2026-12-16, before the public beta); the published game ignores them.
 window.DEV_HOST = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
@@ -1854,14 +1854,16 @@ function sqClick() { if (tutLocked()) return; if (!SQ) sqSplit(); else if (SQ.mo
 // Cada nivell dóna fins a 1000 punts: 4 parts de 250 (temps, baixes, ordres donades i ordre mitjà del regiment). Es guarda la millor de cada nivell.
 const STAT = { t: 0, ord: 0, dead: 0, oSum: 0, men0: 20, kInf: 0, kCav: 0, kGun: 0 };
 const SCORE_REF = {   // tutorial: by LEVELS[i].k
-   1: { t: 90, o: 12 }, 2: { t: 100, o: 14 }, 3: { t: 110, o: 16 }, 4: { t: 170, o: 23 }, 5: { t: 170, o: 20 }, 6: { t: 120, o: 14 }, 7: { t: 210, o: 26 }, 8: { t: 170, o: 30 }, 9: { t: 150, o: 10 }, 10: { t: 300, o: 35 }, c1n1: { t: 360, o: 32, k: 15 }, c1n2: { t: 300, o: 30, k: 40 }, c1n3: { t: 570, o: 30, k: 14 }, c1n4: { t: 420, o: 30, k: 30 }, c1n5: { t: 600, o: 30, k: 160 } };   // temps (s) i ordres de referència: 250 punts; amb el triple, 0
+   1: { t: 90, o: 12 }, 2: { t: 100, o: 14 }, 3: { t: 110, o: 16 }, 4: { t: 170, o: 23 }, 5: { t: 170, o: 20 }, 6: { t: 120, o: 14 }, 7: { t: 210, o: 26 }, 8: { t: 170, o: 30 }, 9: { t: 150, o: 10 }, 10: { t: 300, o: 35 }, c1n1: { t: 360, o: 32, k: 15 }, c1n2: { t: 300, o: 30, k: 40 }, c1n3: { t: 570, o: 30, k: 14 }, c1n4: { t: 420, o: 30, k: 30 }, c1n5: { t: 600, o: 30, k: 160 },
+   c1n6: { t: 540, o: 30, k: 60 }, c1n7: { t: 600, o: 30, k: 60 }, c1n8: { t: 420, o: 30 }, c1n9: { t: 480, o: 30, k: 45 }, c1n10: { t: 420, o: 30, k: 60 } };   // 6 to 10: owner, 25 December 2026; c1n8 has no enemies: the judge's mark (level.judge, 0-100) takes their part.
+     // temps (s) i ordres de referència: 250 punts; amb el triple, 0
 function statReset() { STAT.kInf = 0; STAT.kCav = 0; STAT.kGun = 0; STAT.t = 0; STAT.ord = 0; STAT.dead = 0; STAT.oSum = 0; STAT.men0 = co ? co.members.length : 20; }
 const killPts = () => STAT.kInf + 2 * STAT.kCav + 10 * STAT.kGun;      // campanya: infanteria 1, cavalleria 2, canó destrossat 10 (5 de la dotació + 5 del canó)
 function scoreCalc(n) {
   const R = SCORE_REF[n] || { t: 150, o: 20 }, P = TUNE.puntuacio, lin = (v, ref) => Math.max(0, Math.min(1, 1 - (v - ref) / (P.marge * ref)));
-  const avg = STAT.t > 0 ? STAT.oSum / STAT.t : 100;
-  const p = { t: Math.round(P.part * lin(STAT.t, R.t)), d: Math.round(P.part * Math.max(0, 1 - STAT.dead / Math.max(1, STAT.men0))), o: Math.round(P.part * (typeof n === 'string' ? Math.min(1, killPts() / (R.k || 20)) : lin(STAT.ord, R.o))), a: Math.round(P.part * Math.max(0, Math.min(1, avg / 100))) };
-  return { total: p.t + p.d + p.o + p.a, parts: p, time: Math.round(STAT.t), dead: STAT.dead, orders: STAT.ord, avg: Math.round(avg), kills: { inf: STAT.kInf, cav: STAT.kCav, guns: STAT.kGun, pts: killPts() } };
+  const avg = STAT.t > 0 ? STAT.oSum / STAT.t : 100, judge = typeof n === 'string' && level && level.judge ? level.judge() : null;
+  const p = { t: Math.round(P.part * lin(STAT.t, R.t)), d: Math.round(P.part * Math.max(0, 1 - STAT.dead / Math.max(1, STAT.men0))), o: Math.round(P.part * (judge !== null ? judge / 100 : typeof n === 'string' ? Math.min(1, killPts() / (R.k || 20)) : lin(STAT.ord, R.o))), a: Math.round(P.part * Math.max(0, Math.min(1, avg / 100))) };
+  return { total: p.t + p.d + p.o + p.a, parts: p, ...(judge !== null ? { judge } : {}), time: Math.round(STAT.t), dead: STAT.dead, orders: STAT.ord, avg: Math.round(avg), kills: { inf: STAT.kInf, cav: STAT.kCav, guns: STAT.kGun, pts: killPts() } };
 }
 const fmtT = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 
@@ -7672,7 +7674,7 @@ function scoreShow(n) {
   const sc = scoreCalc(n), el = document.getElementById('endScore'), P = sc.parts;
   el.innerHTML = '<div class="big">' + sc.total + ' <small>/ 1000 <span>punts</span></small></div><table>' +
     '<tr><td><span>Temps</span> · ' + fmtT(sc.time) + '</td><td>' + P.t + ' / 250</td></tr><tr><td><span>Baixes</span> · ' + sc.dead + '</td><td>' + P.d + ' / 250</td></tr>' +
-    (typeof n === 'string' ? '<tr><td><span>Enemics derrotats</span> · ' + sc.kills.pts + ' <small>(' + i18nTr('infanteria') + ' ' + sc.kills.inf + ', ' + i18nTr('cavalleria') + ' ' + sc.kills.cav + ', ' + i18nTr('canons') + ' ' + sc.kills.guns + ')</small></td><td>' + P.o + ' / 250</td></tr>' : '<tr><td><span>Ordres donades</span> · ' + sc.orders + '</td><td>' + P.o + ' / 250</td></tr>') + '<tr><td><span>Ordre mitjà</span> · ' + sc.avg + ' %</td><td>' + P.a + ' / 250</td></tr></table><div class="sv"></div>';
+    (sc.judge !== undefined ? '<tr><td><span>Nota del jutge</span> · ' + sc.judge + ' / 100</td><td>' + P.o + ' / 250</td></tr>' : typeof n === 'string' ? '<tr><td><span>Enemics derrotats</span> · ' + sc.kills.pts + ' <small>(' + i18nTr('infanteria') + ' ' + sc.kills.inf + ', ' + i18nTr('cavalleria') + ' ' + sc.kills.cav + ', ' + i18nTr('canons') + ' ' + sc.kills.guns + ')</small></td><td>' + P.o + ' / 250</td></tr>' : '<tr><td><span>Ordres donades</span> · ' + sc.orders + '</td><td>' + P.o + ' / 250</td></tr>') + '<tr><td><span>Ordre mitjà</span> · ' + sc.avg + ' %</td><td>' + P.a + ' / 250</td></tr></table><div class="sv"></div>';
   const sv = el.querySelector('.sv');
   let lvN = n; if (typeof n === 'string') { const q = /n(\d+)$/.exec(n); lvN = q ? 100 + +q[1] : 0; if (!lvN) return; }
   sv.textContent = 'Desant la puntuació…';
@@ -8108,16 +8110,16 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.11.74"></script>
-<script src="combat.js?v=1.11.74"></script>   <!-- the rules of fire and of the front (owner, 22 December 2026) -->
-<script src="cadre.js?v=1.11.74"></script>
-<script src="voicetpl.js?v=1.11.74"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
+<script src="drill.js?v=1.11.75"></script>
+<script src="combat.js?v=1.11.75"></script>   <!-- the rules of fire and of the front (owner, 22 December 2026) -->
+<script src="cadre.js?v=1.11.75"></script>
+<script src="voicetpl.js?v=1.11.75"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.11.74"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.11.75"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.

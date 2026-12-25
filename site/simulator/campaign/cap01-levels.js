@@ -506,6 +506,7 @@
         return 'Nota del jutge: <b>' + (S.inLane || S.passed ? mark(S) : '—') + '</b> / 100 · Jurament ' + (S.oath > 0 ? '<b>ara</b>' : 'en <b>' + mm + ':' + String(ss).padStart(2, '0') + '</b>') + (S.inLane && S.why ? ' · <i>' + S.why + '</i>' : ''); })
     ];
     return {
+      judge: () => co.lv ? mark(co.lv) : 0,                                  // the score: his mark takes the part of the enemies (index.html, scoreCalc)
       w: W, h: H, pad: 36, start: { x: 24, y: 112 }, obstacles: [], scene: MapKit.scene(sc), zone: null, musket: true, skirm: true, driftScale: 1.6, goalHeading: 0,
       advanced: true, warnDisorder: true, mounds: [RED_H, ROCK], civils, minMen: 1,
       tutorial: { steps, figs: [], startAtencio: true, resetStep: () => 1 },
