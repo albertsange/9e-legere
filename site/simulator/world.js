@@ -203,23 +203,44 @@
     #wCard table{width:100%;border-collapse:collapse;font-size:.95rem} #wCard td{padding:4px 6px;border-bottom:1px solid rgba(0,0,0,.08)} #wCard td.r{text-align:right;color:#776}
     #wCard .hon{display:flex;flex-wrap:wrap;gap:6px;margin:.2rem 0 .8rem} #wCard .hon span{background:#2f6b3a;color:#f3e7c8;font:700 11px var(--glab,sans-serif);letter-spacing:.06em;text-transform:uppercase;padding:4px 8px;border-radius:3px}
     #wMap{position:fixed;inset:0;z-index:98;display:none;background:#1d1a14}
-    #wMap.show{display:block} #wMap canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
-    #wMap .hd{position:absolute;left:24px;top:18px;color:#5b3a14;font-family:var(--display,Georgia,serif);pointer-events:none}
-    #wMap .hd b{display:block;font-weight:400;font-size:2rem;letter-spacing:.06em} #wMap .hd small{font-style:italic;opacity:.8}
-    #wMap .lg{position:absolute;right:24px;top:18px;background:rgba(243,231,200,.92);border:1px solid #7b5a2a;border-radius:4px;padding:10px 14px;font:600 12.5px/1.7 var(--glab,sans-serif);color:#3a2a10}
+    #wMap.show{display:block} #wMap canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+    #wMap .hd{position:absolute;left:20px;top:16px;color:#5b3a14;font-family:var(--display,Georgia,serif);pointer-events:none;background:rgba(243,231,200,.92);border:1px solid #7b5a2a;outline:1px solid rgba(123,90,42,.55);outline-offset:-5px;padding:10px 18px 11px}
+    #wMap .hd b{display:block;font-weight:400;font-size:1.6rem;line-height:1.1;letter-spacing:.05em} #wMap .hd small{font-style:italic}
+    #wMap .lg{position:absolute;right:20px;top:16px;width:272px;box-sizing:border-box;max-height:calc(100% - 100px);overflow:auto;padding:8px 10px 10px;font:600 14px/1.3 var(--glab,sans-serif);color:var(--gt);scrollbar-width:thin}
+    #wMap .lg.shut{width:auto} #wMap .lg.shut .bd{display:none}
+    #wMap .lg button{width:auto;margin:0;box-shadow:none;text-transform:none;letter-spacing:0;background:none;border:0;color:inherit;font:inherit;cursor:pointer;text-align:left;border-radius:8px}
+    #wMap .lg button:focus-visible,#wMap .nav button:focus-visible{outline:2px solid var(--ga);outline-offset:-1px}
+    #wMap .lg .top{display:flex;align-items:center;gap:8px;width:100%;padding:6px} #wMap .lg .top b{flex:1;font:italic 600 21px/1.1 var(--ghead);color:var(--ga)} #wMap .lg .top small{font:600 12px var(--glab,sans-serif);color:var(--gtm)}
+    #wMap .lg .top i{width:8px;height:8px;border:solid var(--ga);border-width:0 2px 2px 0;transform:translateY(2px) rotate(-135deg)} #wMap .lg.shut .top i{transform:translateY(-2px) rotate(45deg)}
+    #wMap .lg .all{display:flex;gap:6px;margin:2px 0 4px} #wMap .lg .all button{flex:1;text-align:center;padding:6px 8px;border:1px solid var(--gce);background:var(--gc);font-weight:700;font-size:13px}
+    #wMap .lg button:hover{background:var(--gch)}
+    #wMap .lg .qh{display:block;width:100%;padding:5px 6px 3px;margin-top:5px;font:700 11.5px var(--glab,sans-serif);letter-spacing:.09em;text-transform:uppercase;color:var(--gtm)}
+    #wMap .lg .fr{display:flex;align-items:center;border-radius:8px} #wMap .lg .fr .sw{flex:1;min-width:0;display:flex;align-items:center;gap:9px;padding:4px 6px} #wMap .lg .fr .sw span{flex:1} #wMap .lg svg{flex:none}
+    #wMap .lg .fr em{font-style:normal;color:var(--gtm);font-variant-numeric:tabular-nums}
+    #wMap .lg .fr .ck{flex:none;width:15px;height:15px;box-sizing:border-box;border:1.5px solid var(--gtm);border-radius:4px;display:grid;place-items:center} #wMap .lg .fr:not(.off) .ck{background:var(--ga);border-color:var(--ga)}
+    #wMap .lg .fr:not(.off) .ck::after{content:'';width:4px;height:8px;margin-top:-2px;border:solid var(--gai);border-width:0 2px 2px 0;transform:rotate(45deg)}
+    #wMap .lg .fr.off .sw svg,#wMap .lg .fr.off .sw span{opacity:.5}
+    #wMap .lg .fr .solo{display:none;padding:4px 7px;font-size:12px;color:var(--ga)} #wMap .lg .fr:hover .solo,#wMap .lg .fr:focus-within .solo{display:block}
+    #wMap .lg .key{margin-top:8px;padding:8px 6px 0;border-top:1px solid var(--grule);font:500 12.5px/1.35 var(--glab,sans-serif);color:var(--gtm)} #wMap .lg .key div{display:flex;align-items:center;gap:9px;margin-top:4px}
+    #wMap .lg .key .n{flex:none;width:18px;height:18px;border-radius:50%;background:#2a2010;color:#fbf4e2;border:1px solid #f3e7c8;box-sizing:border-box;font:700 11px/16px var(--glab,sans-serif);text-align:center}
+    #wMap .nav{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:4px;padding:5px;color:var(--gt)}
+    #wMap .nav button{display:flex;align-items:center;gap:7px;width:auto;min-width:38px;min-height:38px;justify-content:center;margin:0;padding:4px 11px;border:0;border-radius:9px;background:none;box-shadow:none;color:var(--gt);font:700 14px var(--glab,sans-serif);letter-spacing:0;text-transform:none;white-space:nowrap;cursor:pointer}
+    #wMap .nav button:hover{background:var(--gch)} #wMap .nav .z{font-size:22px;line-height:1} #wMap .nav small{font:600 12px var(--glab,sans-serif);color:var(--gtm)} #wMap .nav s{width:1px;background:var(--grule);margin:6px 2px}
     #wMap .x{position:absolute;right:24px;bottom:20px;width:auto;padding:.5rem 1.2rem}
     #wMap .mtip{position:fixed;z-index:3;display:none;gap:12px;align-items:flex-start;max-width:320px;padding:12px 14px;border-radius:14px;pointer-events:none;color:var(--gt)}
     #wMap .mtip.on{display:flex} #wMap .mtip b{display:block;font:italic 600 21px/1.15 var(--ghead);color:var(--ga)} #wMap .mtip small{display:block;font:700 10.5px var(--glab,sans-serif);letter-spacing:.1em;text-transform:uppercase;color:var(--gtm);margin:2px 0 4px}
     #wMap .mtip p{margin:0 0 6px;font:500 13.5px/1.4 var(--glab,sans-serif)} #wMap .mtip em{display:block;font:700 13px var(--glab,sans-serif);color:var(--gt);font-style:normal} #wMap .mtip .kk{display:block;font:600 11.5px var(--glab,sans-serif);color:var(--gtm);margin-top:3px}
     #wMap .mtip svg{flex:none} #wMap .mtip p.ln{margin:0 0 2px;font:600 12.5px/1.35 var(--glab,sans-serif);color:var(--gt)}
-    #wMap .lg .qf{cursor:pointer;user-select:none;pointer-events:auto} #wMap .lg .qf.off{opacity:.38;text-decoration:line-through} #wMap .lg .qh{font:700 10.5px var(--glab,sans-serif);letter-spacing:.1em;text-transform:uppercase;color:#8a6a3a;margin-top:4px}
     #wMap .mmenu{position:fixed;z-index:4;display:none;flex-direction:column;gap:6px;width:280px;padding:12px;border-radius:14px;color:var(--gt)}
     #wMap .mmenu.on{display:flex} #wMap .mmenu .mh{display:flex;align-items:center;gap:10px;font:italic 600 21px/1.15 var(--ghead);color:var(--ga);margin-bottom:4px}
     #wMap .mmenu button{text-align:left;padding:8px 12px;border-radius:10px;border:1px solid var(--gce);background:var(--gc);color:var(--gt);font:700 14.5px var(--glab,sans-serif);cursor:pointer;width:100%;margin:0;box-shadow:none;text-transform:none;letter-spacing:0}
     #wMap .mmenu button:hover:not([disabled]){background:var(--gch);border-color:var(--ga)} #wMap .mmenu button small{display:block;font:500 12px var(--glab,sans-serif);opacity:.8;margin-top:2px}
     #wMap .mmenu button[disabled]{opacity:.45;cursor:default} #wMap .mmenu button.lite{background:none;border-style:dashed}
-    #wMap .lg .row{display:flex;align-items:center;gap:8px} #wMap .lg svg{flex:none}
-    #wMap .tip{position:absolute;left:24px;bottom:20px;color:#5b3a14;font:600 13px var(--glab,sans-serif);opacity:.85}
+    #wMap .mmenu p{margin:0;font:500 13.5px/1.4 var(--glab,sans-serif)} #wMap .mmenu p.ln{font-size:12.5px;color:var(--gtm)} #wMap .mmenu .al{max-height:190px;overflow:auto;display:flex;flex-direction:column;gap:2px} #wMap .mmenu .al>small{font:700 11px var(--glab,sans-serif);letter-spacing:.09em;text-transform:uppercase;color:var(--gtm);margin:4px 0 2px}
+    #wMap .mmenu .al button{flex:none;display:flex;align-items:center;gap:8px;padding:4px 6px;border:0;background:none;font-weight:600;font-size:13.5px}
+    #wMap .tip{position:absolute;left:20px;bottom:18px;max-width:250px;padding:8px 12px;font:500 12.5px/1.4 var(--glab,sans-serif);color:var(--gt);pointer-events:none}
+    @media (max-width:1240px){#wMap .tip{display:none} #wMap .nav{left:20px;transform:none}}
+    @media (max-width:820px){#wMap .nav button span,#wMap .nav small{display:none} #wMap .nav button{padding:4px 8px} #wMap .hd small{display:none} #wMap .hd b{font-size:1.15rem} #wMap .hd{padding:8px 13px} #wMap .x{right:12px} #wMap .nav{left:12px} #wMap .lg{right:12px}}
     #wFade{position:fixed;inset:0;z-index:99;background:#0d0f14;opacity:0;pointer-events:none;transition:opacity .8s;display:flex;align-items:center;justify-content:center;color:#f3e7c8;font:italic 400 1.8rem var(--display,Georgia,serif)}
     #wFade.on{opacity:1}
     #endmsg #btnWorld{font-size:1rem;padding:.5rem 1.2rem}`;
@@ -230,7 +251,7 @@
   const card = document.createElement('div'); card.id = 'wCard'; card.innerHTML = '<div class="card"></div>';
   const map = document.createElement('div'); map.id = 'wMap';
   map.innerHTML = '<canvas></canvas><div class="hd"><b>Carte des Pays-Bas</b><small>d\'après Ferraris, 1777 · el que ha vist el 9e</small></div><div class="lg"></div>' +
-    '<div class="tip">Arrossega per moure, roda per apropar. Clica un lloc per caminar-hi o anar-hi directament; clic dret treu la fita.</div><button class="btn-main x" type="button">Tancar (M)</button>';
+    '<div class="nav"></div><div class="tip">Arrossega per moure, roda per apropar. Clica un lloc per caminar-hi o anar-hi directament; clic dret treu la fita.</div><button class="btn-main x" type="button">Tancar (M)</button>';
   const fade = document.createElement('div'); fade.id = 'wFade';
   const tipEl = document.createElement('div'); tipEl.className = 'mtip g3'; map.appendChild(tipEl);
   const menuEl = document.createElement('div'); menuEl.className = 'mmenu g3'; map.appendChild(menuEl);
@@ -324,7 +345,7 @@
 
   // ---------- other things at hand (people.js: the country people; shops.js: the shops of the towns) ----------
   // A spot provider: { near(t) -> { x, y, d, ... } | null, act(o), hint(o), icons(t) -> [[x, y, height, char, label, cls]],
-  // marks() -> minimap marks, compass(t) -> compass marks, map(ico, seenAt) draws on the map (M), legend: html }.
+  // marks() -> minimap marks, compass(t) -> compass marks, map(ico, seenAt) draws on the map (M): info.cat is the filter of the mark, MCAT }.
   const SPOTS = [];
   // the providers whose feature is awake (a provider may name its feature: P.feat; it may also name the moment its
   // feature awakens: P.wake(head) -> { names, ... } | null, asked while it sleeps)
@@ -705,22 +726,94 @@
 
   // ---------- the map (M) ----------
   const MV = { x: 0, y: 0, s: 0.5, drag: null, hov: null }, HITS = []; let mapLive = 0;
+  // The filters (owner, 25 December 2026: «millorar els filtres del mapa»): every mark has a kind (info.cat), and the panel
+  // shows or hides each kind; it is the legend at the same time. The order of the day, the waypoint, the company and the
+  // towns' names are always there. Only the kinds the company has met are listed. Kept in the save (W.mapOff, W.mapShut).
+  const MCAT = [
+    ['Missions', [['mnext', 'Per venir', 'order', { dim: true }], ['mwon', 'Guanyades', 'order', { ok: true }]]],
+    ['Encàrrecs', [['qon', 'En curs', 'errand'], ['qknown', 'Per acceptar', 'errand'], ['qdone', 'Fets', 'errand', { ok: true }]]],
+    ['Llocs', [['view', 'Miradors', 'mill'], ['shop', 'Botigues', 'shop'], ['cant', 'Cantineres', 'cantiniere'], ['hunt', 'Caça', 'hunt']]],
+    ['Històries i troballes', [['story', 'Històries', 'story'], ['letter', 'Cartes', 'letter'], ['find', 'Objectes', 'pickup']]]
+  ];
+  const MIDS = MCAT.flatMap(G => G[1].map(c => c[0])), KCAT = { story: 'story', letter: 'letter', mill: 'view', tower: 'view', hunt: 'hunt', cantiniere: 'cant' };
+  const MCNT = {}; let lgSig = '', glide = 0;
+  function mOff() { if (!W.mapOff) { W.mapOff = {}; if (W.qoff && W.qoff.all) W.mapOff.qon = W.mapOff.qknown = true; } return W.mapOff; }
+  const catOff = c => { if (firstOn()) return false; const o = mOff(); return c in o ? !!o[c] : c === 'qdone'; };   // (the errands done start hidden)
+  const shut = () => W.mapShut != null ? !!W.mapShut : innerWidth < 820;
+  function lgDraw(force) {
+    const el = map.querySelector('.lg'), sh = shut(), here = MIDS.filter(c => MCNT[c]), hid = here.filter(catOff).length;
+    const sig = JSON.stringify([firstOn(), sh, here.map(c => [c, MCNT[c], catOff(c)]), WP.on]);
+    if (!force && sig === lgSig) return; lgSig = sig;
+    const f = document.activeElement && el.contains(document.activeElement) ? document.activeElement.dataset : null, fk = f && Object.keys(f)[0], fv = fk && f[fk], top = el.scrollTop;
+    el.classList.toggle('shut', sh);
+    el.style.display = firstOn() ? 'none' : '';                  // (the guided first day has nothing to filter, and its own panel)
+    el.innerHTML = '<button type="button" class="top" data-mshut="1" aria-expanded="' + !sh + '"><b>' + tr('Filtres') + '</b>' + (hid ? '<small>' + hid + ' ' + tr(hid > 1 ? 'amagats' : 'amagat') + '</small>' : '') + '<i></i></button><div class="bd">' +
+      '<div class="all"><button type="button" data-mall="1">' + tr('Mostrar-ho tot') + '</button><button type="button" data-mall="0">' + tr('Amagar-ho tot') + '</button></div>' +
+      MCAT.map(([g, L], i) => { const R = L.filter(c => MCNT[c[0]]); return !R.length ? '' : '<button type="button" class="qh" data-mgrp="' + i + '" title="' + tr('Mostrar o amagar tot el grup') + '">' + tr(g) + '</button>' +
+        R.map(([id, t, k, o]) => { const n = MCNT[id], off = catOff(id); return '<div class="fr' + (off ? ' off' : '') + '"><button type="button" class="sw" data-mf="' + id + '" role="checkbox" aria-checked="' + !off + '"><i class="ck"></i>' + PICTO.svg(k, 22, o) + '<span>' + tr(t) + '</span><em>' + (n.done != null ? n.done + '/' : '') + n.n + '</em></button>' +
+          '<button type="button" class="solo" data-msolo="' + id + '">' + tr('només') + '</button></div>'; }).join(''); }).join('') +
+      '<div class="key"><div>' + PICTO.svg('order', 18) + tr('l\'ordre del dia, sempre visible') + '</div>' + (MCNT.view ? '<div>' + PICTO.svg('mill', 18, { q: true }) + tr('per descobrir') + '</div>' : '') +
+      '<div><span class="n">+3</span>' + tr('més coses al mateix lloc') + '</div>' + (WP.on ? '<div>' + PICTO.svg('waypoint', 18) + tr('la fita (clic dret: treure-la)') + '</div>' : '') + '</div></div>';
+    el.scrollTop = top; if (fk) { const b = el.querySelector('[data-' + fk + '="' + fv + '"]'); if (b) b.focus(); }
+  }
+  map.querySelector('.lg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; const q = b.dataset, o = mOff();
+    if (q.mshut) W.mapShut = !shut();
+    else if (q.mall) for (const c of MIDS) o[c] = q.mall === '0';
+    else if (q.mgrp) { const L = MCAT[+q.mgrp][1].map(c => c[0]).filter(c => MCNT[c]), on = L.some(c => !catOff(c)); for (const c of L) o[c] = on; }
+    else if (q.msolo) for (const c of MIDS) o[c] = c !== q.msolo;
+    else if (q.mf) o[q.mf] = !catOff(q.mf);
+    menuEl.classList.remove('on'); save(); mapDraw(); window.SFX && SFX.click && SFX.click();
+  });
+  // the ways round the sheet: the panel's side is kept free
+  const lgW = () => map.querySelector('.lg').offsetWidth + 30;
+  function glideTo(x, y, s) {
+    cancelAnimationFrame(glide); menuEl.classList.remove('on'); tipEl.classList.remove('on');
+    const a = { x: MV.x, y: MV.y, s: MV.s }, t0 = performance.now();
+    (function st() { const k = Math.min(1, (performance.now() - t0) / 260), e = 1 - (1 - k) ** 3; MV.s = a.s * (s / a.s) ** e; MV.x = a.x + (x - a.x) * e; MV.y = a.y + (y - a.y) * e; mapDraw(); if (k < 1 && map.classList.contains('show')) glide = requestAnimationFrame(st); })();
+  }
+  const goSee = (x, y) => { const s = Math.max(MV.s, 1.3); glideTo(x + (shut() ? 0 : lgW() / 2 / s), y, s); };
+  function fitAll() {                                              // the whole campaign: the company and every mission place
+    const t = head(), P = D().posts.map(p => [p.x, p.y]).concat([[t[0], t[1]]]), X = P.map(p => p[0]), Y = P.map(p => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y);
+    const pw = shut() ? 0 : lgW(), s = clamp(Math.min((mcv.clientWidth - pw - 100) / (x1 - x0 + 60), (mcv.clientHeight - 190) / (y1 - y0 + 60)), 0.2, Math.min(mcv.clientWidth / D().w, mcv.clientHeight / D().h) * 1.6);
+    return [(x0 + x1) / 2 + pw / 2 / s, (y0 + y1) / 2, s];
+  }
+  function zoomBy(k, px, py) {
+    const r = mcv.getBoundingClientRect(); if (px == null) { px = r.left + (r.width - (shut() ? 0 : lgW())) / 2; py = r.top + r.height / 2; }
+    const [x, y] = m2w(px, py); MV.s = clamp(MV.s * k, 0.2, 4); const [x2, y2] = m2w(px, py); MV.x += x - x2; MV.y += y - y2; menuEl.classList.remove('on'); mapDraw();
+  }
+  function mapGo(k) {
+    const t = head(), p = postOf(active());
+    if (k === 'in') zoomBy(1.4); else if (k === 'out') zoomBy(1 / 1.4); else if (k === 'all') glideTo(...fitAll()); else if (k === 'us') goSee(t[0], t[1]); else if (k === 'order' && p) goSee(p.x, p.y);
+  }
+  map.querySelector('.nav').addEventListener('click', e => { const b = e.target.closest('[data-mgo]'); if (b) mapGo(b.dataset.mgo); });
+  function navDraw() {
+    const p = postOf(active()), b = (k, key, h, t, c) => '<button type="button" data-mgo="' + k + '" class="' + (c || '') + '" title="' + tr(t) + ' (' + key + ')" aria-label="' + tr(t) + '">' + h + '</button>';
+    map.querySelector('.nav').innerHTML = (p ? b('order', 'O', PICTO.svg('order', 22) + '<span>' + tr('L\'ordre del dia') + '</span><small>O</small>', 'Veure l\'ordre del dia') : '') +
+      b('us', 'C', PICTO.svg('company', 22) + '<span>' + tr('La companyia') + '</span><small>C</small>', 'Veure la companyia') + b('all', 'T', '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg><span>' + tr('Tot el mapa') + '</span><small>T</small>', 'Veure tot el mapa') +
+      '<s></s>' + b('out', '−', '−', 'Allunyar', 'z') + b('in', '+', '+', 'Apropar', 'z');
+  }
+  // the keys of the map; true when the key is left to the browser (the buttons of the panel)
+  function mapKey(e, k) {
+    if (k === 'm') { mapClose(); return false; }
+    if (k === 'escape') { if (menuEl.classList.contains('on')) menuEl.classList.remove('on'); else mapClose(); return false; }
+    if (k === 'tab' || ((k === 'enter' || k === ' ') && map.contains(document.activeElement))) return true;
+    if (e.metaKey || e.ctrlKey || e.altKey) return true;
+    const st = 90 / MV.s, mv = { arrowleft: [-st, 0], arrowright: [st, 0], arrowup: [0, -st], arrowdown: [0, st] }[k];
+    if (mv) { cancelAnimationFrame(glide); MV.x = clamp(MV.x + mv[0], 0, D().w); MV.y = clamp(MV.y + mv[1], 0, D().h); menuEl.classList.remove('on'); mapDraw(); }
+    else if (k === 'f') { if (!e.repeat) { W.mapShut = !shut(); save(); lgDraw(); } }
+    else { const go = { '+': 'in', '=': 'in', '-': 'out', '−': 'out', o: 'order', c: 'us', t: 'all' }[k]; if (go) mapGo(go); }
+    return false;
+  }
   function mapOpen() {
     map.classList.add('show');                                   // owner, 21 Dec 2026: menus do not pause; the column keeps marching
     clearInterval(mapLive); mapLive = setInterval(() => { if (map.classList.contains('show')) { if (!MV.drag) mapDraw(); } else clearInterval(mapLive); }, 400);
-    const t = head(), cv = map.querySelector('canvas'), P = D().posts.map(p => [p.x, p.y]).concat([[t[0], t[1]]]);
-    // the sheet opens on the whole campaign: the company and every mission place are in the frame (the legend's side kept free)
-    const X = P.map(p => p[0]), Y = P.map(p => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y);
-    MV.s = clamp(Math.min((cv.clientWidth - 420) / (x1 - x0 + 60), (cv.clientHeight - 200) / (y1 - y0 + 60)), 0.2, Math.min(cv.clientWidth / D().w, cv.clientHeight / D().h) * 1.6);
-    MV.x = (x0 + x1) / 2 + 100 / MV.s; MV.y = (y0 + y1) / 2;
-    const lr = (k, t, o) => '<div class="row">' + PICTO.svg(k, 20, o) + tr(t) + '</div>';
-    map.querySelector('.lg').innerHTML = lr('order', 'les ordres') + lr('order', 'missió per venir', { dim: true }) + lr('order', 'missió guanyada', { ok: true }) + (feat('views') ? '<div class="row">' + PICTO.svg('mill', 20) + PICTO.svg('tower', 20) + tr('mirador') + '</div>' + '<div class="row">' + PICTO.svg('mill', 20, { q: true }) + PICTO.svg('tower', 20, { q: true }) + tr('mirador per descobrir') + '</div>' : '') +
-      lr('story', 'història d\'en Biberon') + (feat('letters') ? lr('letter', 'carta') : '') + (feat('cantiniere') ? lr('cantiniere', 'cantinera') : '') + live().map(P => { if (!P.legend) return ''; const L = P.legend(); return L.startsWith('<div') ? L : '<div class="row">' + L + '</div>'; }).join('') + lr('waypoint', 'la fita (clic dret: treure-la)') + lr('company', 'la companyia');
-    mapDraw();
+    navDraw(); mapDraw(); lgDraw(true);                          // (the panel's width is known before the sheet is placed)
+    [MV.x, MV.y, MV.s] = fitAll(); mapDraw();
   }
-  function mapClose() { map.classList.remove('show'); clearInterval(mapLive); tipEl.classList.remove('on'); menuEl.classList.remove('on'); }
+  function mapClose() { map.classList.remove('show'); clearInterval(mapLive); cancelAnimationFrame(glide); PTR.clear(); MV.drag = null; tipEl.classList.remove('on'); menuEl.classList.remove('on'); }
   map.querySelector('.x').onclick = mapClose;
-  let paperCv = null;
+  let paperCv = null, paperN = '';
   function mapDraw() {
     const cv = map.querySelector('canvas'), dpr = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, hh = cv.clientHeight;
     if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr); }
@@ -733,11 +826,15 @@
     // the fog: the paper where the 9e has not been, with a soft edge
     const fw = FW(), fh = FH();
     if (!paperCv) paperCv = document.createElement('canvas');
-    paperCv.width = fw * 8; paperCv.height = fh * 8;
+    let fogN = 0; for (let i = 0; i < W.fog.length; i++) if (W.fog[i]) fogN++;
+    const fogK = ID + ':' + fw + ':' + fh + ':' + fogN;
+    if (fogK !== paperN) {                                                    // (the fog only ever lifts: drawn again when more of it has gone)
+    paperN = fogK; paperCv.width = fw * 8; paperCv.height = fh * 8;
     const pg = paperCv.getContext('2d'); pg.fillStyle = '#e9dcb8'; pg.fillRect(0, 0, paperCv.width, paperCv.height);
     pg.globalCompositeOperation = 'destination-out';
     for (let j = 0; j < fh; j++) for (let i = 0; i < fw; i++) if (W.fog[j * fw + i]) { const gr = pg.createRadialGradient(i * 8 + 4, j * 8 + 4, 0, i * 8 + 4, j * 8 + 4, 9); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.6, 'rgba(0,0,0,.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); pg.fillStyle = gr; pg.fillRect(i * 8 - 6, j * 8 - 6, 20, 20); }
     pg.globalCompositeOperation = 'source-over';
+    }
     g.imageSmoothingEnabled = true; g.drawImage(paperCv, 0, 0, fw * FOG_C, fh * FOG_C);
     g.restore();
     // the border and the grid of a printed map
@@ -746,19 +843,17 @@
     // the marks: drawn badges (icons.js), at a fixed size on the screen whatever the zoom; each is remembered for the
     // pointer (hover card, click menu)
     HITS.length = 0;
+    const MK = [], LB = [], cnt = {};
     const ico = (x, y, ch, col, sz = 18, txt, info) => {
-      const kd = (window.PICTO && (PICTO.kindOf(ch) || (ch === '✓' ? 'won' : ch === '🔒' ? 'mission' : null))) || 'item', o = {};
-      if (ch === '?') o.q = true; if (ch === '✓') o.ok = false; if (info && info.dim) o.dim = true; if (info && info.ok) o.ok = true; if (info && info.q) o.q = true;
-      const hov = MV.hov && MV.hov.x === x && MV.hov.y === y, px = Math.max(26, sz * 1.65) * (hov ? 1.35 : 1);
-      g.save(); g.translate(x, y); g.scale(1 / MV.s, 1 / MV.s);
-      g.fillStyle = 'rgba(40,28,10,.28)'; g.beginPath(); g.ellipse(0, px * 0.46, px * 0.36, px * 0.12, 0, 0, 7); g.fill();
-      if (window.PICTO) PICTO.draw(g, kd, 0, 0, px, o);
-      if (txt) { const ty = info && info.up ? -px * 0.5 - 9 : px * 0.5 + 10; g.font = 'italic 700 13px Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = 'rgba(243,231,200,.95)'; g.strokeText(txt, 0, ty); g.fillStyle = '#3a2a10'; g.fillText(txt, 0, ty); }
-      g.restore();
-      HITS.push({ x, y, kind: kd, o, txt, info: info || {}, r: px * 0.55 });
+      const kd = (window.PICTO && (PICTO.kindOf(ch) || (ch === '✓' ? 'won' : ch === '🔒' ? 'mission' : null))) || 'item', o = {}; info = info || {};
+      if (ch === '?') o.q = true; if (ch === '✓') o.ok = false; if (info.dim) o.dim = true; if (info.ok) o.ok = true; if (info.q) o.q = true;
+      const cat = info.cat || (info.wp || kd === 'order' ? '' : KCAT[kd] || 'find');
+      if (cat) { const c = cnt[cat] = cnt[cat] || { n: 0 }; c.n += info.n || 1; if (cat === 'view' || cat === 'story') c.done = (c.done || 0) + (cat === 'view' ? !o.q : !!o.dim); if (catOff(cat)) return; }
+      MK.push({ x, y, kind: kd, o, txt, info, px: Math.max(26, sz * 1.65), pr: info.wp ? 9 : kd === 'order' ? (cat ? 7 : 8) : { qon: 6, qknown: 5, view: 4, story: 3 }[cat] || (cat === 'shop' ? 0 : 1), more: [] });
     };
     // the towns (named where seen)
-    for (const p of d.places) if (p.k === 'town' && seenAt(p.x, p.y)) { HITS.push({ x: p.x, y: p.y - 4, kind: 'town', o: {}, txt: tr(p.name), info: { d: tr('Una vila: botigues, una taverna, gent amb qui parlar.') }, r: 30 }); g.save(); g.translate(p.x, p.y); g.scale(1 / MV.s, 1 / MV.s); g.font = '700 15px Georgia,serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = 'rgba(243,231,200,.9)'; g.strokeText(tr(p.name).toUpperCase(), 0, -16); g.fillStyle = '#3a2a10'; g.fillText(tr(p.name).toUpperCase(), 0, -16); g.restore(); }
+    const nShop = {}; for (const S of d.shops || []) nShop[S.town] = (nShop[S.town] || 0) + 1;
+    for (const p of d.places) if (p.k === 'town' && seenAt(p.x, p.y)) { HITS.push({ x: p.x, y: p.y - 4, kind: 'town', o: {}, txt: tr(p.name), info: { d: tr('Una vila: botigues, una taverna, gent amb qui parlar.') }, r: 24, more: [] }); LB.push({ x: p.x, y: p.y, t: tr(p.name).toUpperCase(), font: '700 15px Georgia,serif', pr: nShop[p.id] || 0, at: [[0, -21], [0, -36], [0, 42]] }); }
     for (const q of poisNow()) if (seenAt(q.x, q.y)) ico(q.x, q.y, '◆', '', 14, '', { name: W.found[q.id] ? tr('Una història escoltada') : tr('Una història d\'en Biberon'), d: W.found[q.id] ? tr('Ja la vas escoltar. És a les Troballes (O).') : tr('Passa-hi a prop i en Biberon l\'explicarà.'), dim: !!W.found[q.id] });
     const T = things();
     if (feat('views')) for (const v of T.views) ico(v.x, v.y, viewMark(v)[0], '', W.views[v.id] ? 17 : 15, '', { q: !W.views[v.id], name: tr(v.name), d: W.views[v.id] ? tr('Mirador: ja hi has pujat. Des de dalt es veu tot el voltant.') : tr('Mirador per descobrir: puja-hi (E) i el mapa del voltant es dibuixarà.') });
@@ -767,8 +862,7 @@
     for (const P of live()) if (P.map) P.map(ico, seenAt);
     const a = active();
     for (const p of d.posts.slice().sort((p, q) => (p.mission === a) - (q.mission === a))) { const m = meta(p.mission); ico(p.x, p.y, postMark(p.mission, a)[0], '', p.mission === a ? 26 : 20, m.n + ' · ' + tr(m.p),
-      { up: d.posts.some(q => q !== p && q.y >= p.y && (q.y - p.y) * MV.s < 60 && Math.abs(q.x - p.x) * MV.s < 110),   // (the name goes above when another place stands just below)
-        dim: !!(postMark(p.mission, a)[1] || {}).dim, ok: !!(postMark(p.mission, a)[1] || {}).ok, name: tr(m.p), d: (p.mission === a ? tr('L\'ordre del dia: cal anar-hi ara.') : done(p.mission) ? tr('Missió guanyada.') : tr('Missió per venir: encara no.')) + ' ' + tr('Missió') + ' ' + m.n + (p.mission === a || done(p.mission) ? ' · ' + tr(m.t) : '') }); }
+      { cat: p.mission === a ? '' : done(p.mission) ? 'mwon' : 'mnext', dim: !!(postMark(p.mission, a)[1] || {}).dim, ok: !!(postMark(p.mission, a)[1] || {}).ok, name: tr(m.p), d: (p.mission === a ? tr('L\'ordre del dia: cal anar-hi ara.') : done(p.mission) ? tr('Missió guanyada.') : tr('Missió per venir: encara no.')) + ' ' + tr('Missió') + ' ' + m.n + (p.mission === a || done(p.mission) ? ' · ' + tr(m.t) : '') }); }
     // the waypoint and the route to it, a dotted line along the roads
     if (WP.on && WP.R) {
       g.save(); g.setLineDash([7 / MV.s, 6 / MV.s]); g.lineCap = 'round'; g.lineJoin = 'round';
@@ -776,17 +870,54 @@
       g.strokeStyle = '#b3261e'; g.lineWidth = 3 / MV.s; g.stroke(); g.restore();
       ico(WP.x, WP.y, 'waypoint', '', 20, tr(WP.name), { name: tr(WP.name), d: tr('La fita: la companyia hi va. Clic dret per treure-la.'), wp: true });
     }
-    const t = head(); g.save(); g.translate(t[0], t[1]); g.rotate(ST().hd + Math.PI / 2); g.scale(1 / MV.s, 1 / MV.s); g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 4); g.lineTo(-8, 9); g.closePath(); g.fillStyle = '#1f3a78'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.fill(); g.stroke(); g.restore();
+    // marks that would lie on each other are gathered under the first of them (the order, the missions, the errands under
+    // way, ...), with the count of the others; its card and its menu name them all, and a closer look sets them apart
+    MK.sort((p, q) => q.pr - p.pr); const TOP = [];
+    for (const m of MK) {
+      const u = m.pr < 7 && TOP.find(q => q.pr < 9 && Math.hypot(q.x - m.x, q.y - m.y) * MV.s < (q.px + m.px) / 2 - (q.info.shops ? 8 : 3) && !(m.info.shops && q.info.shops));
+      if (u) u.more.push(m); else TOP.push(m);
+    }
+    for (const m of TOP.slice().reverse()) {
+      const hov = MV.hov && MV.hov.x === m.x && MV.hov.y === m.y, px = m.px * (hov ? 1.25 : 1);
+      g.save(); g.translate(m.x, m.y); g.scale(1 / MV.s, 1 / MV.s);
+      g.fillStyle = 'rgba(40,28,10,.28)'; g.beginPath(); g.ellipse(0, px * 0.46, px * 0.36, px * 0.12, 0, 0, 7); g.fill();
+      if (window.PICTO) PICTO.draw(g, m.kind, 0, 0, px, m.o);
+      if (m.more.length) { const n = '+' + m.more.length, bx = px * 0.42, by = px * 0.4; g.beginPath(); g.arc(bx, by, 8.5, 0, 7); g.fillStyle = '#2a2010'; g.strokeStyle = '#f3e7c8'; g.lineWidth = 1.2; g.fill(); g.stroke(); g.fillStyle = '#fbf4e2'; g.font = '700 10.5px "Barlow Semi Condensed",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, bx, by + 0.5); }
+      g.restore();
+      HITS.push({ x: m.x, y: m.y, kind: m.kind, o: m.o, txt: m.txt, info: m.info, r: m.px * 0.55, more: m.more });
+      if (m.txt) { const r = m.px / 2; LB.push({ x: m.x, y: m.y, t: m.txt, font: 'italic 700 14px Georgia,serif', pr: 20 + m.pr, at: [[0, r + 11], [0, -r - 10], [r + 6, 0, 'left'], [-r - 6, 0, 'right']] }); }
+    }
+    // the names, last: each takes the first place free of the badges and of the names already written; a town's name with
+    // no place left waits for a closer look
+    const BX = TOP.map(m => { const r = m.px / 2, x = (m.x - MV.x) * MV.s, y = (m.y - MV.y) * MV.s; return [x - r, y - r, x + r, y + r]; }), hb = map.querySelector('.hd').getBoundingClientRect(), NX = [[hb.left - w / 2, hb.top - hh / 2, hb.right - w / 2, hb.bottom - hh / 2]];   // (from the middle of the sheet; the title's cartouche is taken)
+    const clash = (b, L) => L.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
+    for (const l of LB.sort((p, q) => q.pr - p.pr)) {
+      g.font = l.font; const w2 = g.measureText(l.t).width, sx = (l.x - MV.x) * MV.s, sy = (l.y - MV.y) * MV.s;
+      const C = l.at.map(([dx, dy, al]) => { const x0 = sx + dx - (al === 'left' ? 0 : al === 'right' ? w2 : w2 / 2); return { x: x0, y: sy + dy, b: [x0 - 2, sy + dy - 8, x0 + w2 + 2, sy + dy + 8] }; });
+      const c = C.find(q => !clash(q.b, NX) && !clash(q.b, BX)) || C.find(q => !clash(q.b, NX)) || (l.pr >= 20 ? C[0] : null); if (!c) continue; NX.push(c.b);
+      g.save(); g.translate(MV.x, MV.y); g.scale(1 / MV.s, 1 / MV.s); g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = 'rgba(243,231,200,.95)'; g.strokeText(l.t, c.x, c.y); g.fillStyle = '#3a2a10'; g.fillText(l.t, c.x, c.y); g.restore();
+    }
+    const t = head(); g.save(); g.translate(t[0], t[1]); g.rotate(ST().hd + Math.PI / 2); g.scale(1.35 / MV.s, 1.35 / MV.s); g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 4); g.lineTo(-8, 9); g.closePath(); g.fillStyle = '#1f3a78'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.fill(); g.stroke(); g.restore();
     g.restore();
     // the compass rose of the sheet
-    g.save(); g.translate(w - 70, hh - 110); g.strokeStyle = '#5b3a14'; g.fillStyle = '#5b3a14'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, 26, 0, 7); g.stroke();
-    g.beginPath(); g.moveTo(0, -34); g.lineTo(6, 0); g.lineTo(0, 34); g.lineTo(-6, 0); g.closePath(); g.fill(); g.font = '700 14px Georgia,serif'; g.textAlign = 'center'; g.fillText('N', 0, -40); g.restore();
+    g.save(); g.translate(62, hh - 150); g.fillStyle = 'rgba(243,231,200,.85)'; g.beginPath(); g.arc(0, -4, 48, 0, 7); g.fill(); g.strokeStyle = '#5b3a14'; g.fillStyle = '#5b3a14'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, 26, 0, 7); g.stroke();
+    g.beginPath(); g.moveTo(0, -34); g.lineTo(6, 0); g.lineTo(0, 34); g.lineTo(-6, 0); g.closePath(); g.fill(); g.font = '700 14px Georgia,serif'; g.textAlign = 'center'; g.fillText('N', 0, -36); g.restore();
+    for (const k in MCNT) delete MCNT[k]; Object.assign(MCNT, cnt); lgDraw();
   }
   const mcv = map.querySelector('canvas');
   const m2w = (px, py) => { const r = mcv.getBoundingClientRect(); return [MV.x + (px - r.left - r.width / 2) / MV.s, MV.y + (py - r.top - r.height / 2) / MV.s]; };
-  mcv.addEventListener('pointerdown', e => { MV.drag = { x: e.clientX, y: e.clientY, mx: MV.x, my: MV.y, moved: false }; mcv.setPointerCapture(e.pointerId); });
-  mcv.addEventListener('pointermove', e => { const q = MV.drag; if (!q) return; const dx = e.clientX - q.x, dy = e.clientY - q.y; if (Math.hypot(dx, dy) > 4) q.moved = true; MV.x = q.mx - dx / MV.s; MV.y = q.my - dy / MV.s; mapDraw(); });
+  const PTR = new Map(); let pinch = 0;                               // two fingers: closer and farther
+  const span = () => { const [a, b] = [...PTR.values()]; return [Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+  mcv.addEventListener('pointerdown', e => { cancelAnimationFrame(glide); PTR.set(e.pointerId, [e.clientX, e.clientY]); mcv.setPointerCapture(e.pointerId); menuEl.classList.remove('on'); MV.drag = { x: e.clientX, y: e.clientY, mx: MV.x, my: MV.y, moved: PTR.size > 1 }; if (PTR.size === 2) pinch = span()[0]; });
+  mcv.addEventListener('pointermove', e => {
+    const q = MV.drag; if (!q) return; if (PTR.has(e.pointerId)) PTR.set(e.pointerId, [e.clientX, e.clientY]);
+    if (PTR.size > 1) { const [d, x, y] = span(); zoomBy(d / pinch, x, y); pinch = d; return; }
+    const dx = e.clientX - q.x, dy = e.clientY - q.y; if (Math.hypot(dx, dy) > 4) q.moved = true; if (!q.moved) return;
+    MV.x = clamp(q.mx - dx / MV.s, 0, D().w); MV.y = clamp(q.my - dy / MV.s, 0, D().h); mapDraw();
+  });
+  mcv.addEventListener('pointercancel', e => { PTR.delete(e.pointerId); if (!PTR.size) MV.drag = null; });
   mcv.addEventListener('pointerup', e => {
+    PTR.delete(e.pointerId); if (PTR.size) { const [x, y] = [...PTR.values()][0]; MV.drag = { x, y, mx: MV.x, my: MV.y, moved: true }; return; }   // one finger left: it drags on
     const q = MV.drag; MV.drag = null; if (!q || q.moved || e.button !== 0) return;
     const [x, y] = m2w(e.clientX, e.clientY), h = hitAt(e.clientX, e.clientY);
     mapMenu(e.clientX, e.clientY, h ? h.x : x, h ? h.y : y, h);
@@ -801,12 +932,13 @@
     mcv.style.cursor = 'pointer';
     const t = head(), dd = Math.hypot(h.x - t[0], h.y - t[1]), hrs = dd / 1100 * 1.5;
     tipEl.innerHTML = (window.PICTO ? PICTO.svg(h.kind, 44, h.o) : '') + '<div><b>' + esc(h.info.name || h.txt || tr(PICTO.NAME[h.kind] || '')) + '</b>' +
-      (PICTO.NAME[h.kind] && tr(PICTO.NAME[h.kind]) !== (h.info.name || h.txt) ? '<small>' + esc(tr(PICTO.NAME[h.kind])) + '</small>' : '') + (h.info.d ? '<p>' + esc(h.info.d) + '</p>' : '') + (h.info.lines ? h.info.lines.map(l => '<p class="ln">' + esc(l) + '</p>').join('') : '') +
+      (PICTO.NAME[h.kind] && tr(PICTO.NAME[h.kind]) !== (h.info.name || h.txt) ? '<small>' + esc(tr(PICTO.NAME[h.kind])) + '</small>' : '') + (h.info.d ? '<p>' + esc(h.info.d) + '</p>' : '') + (h.info.lines ? h.info.lines.map(l => '<p class="ln">' + esc(l) + '</p>').join('') : '') + moreTxt(h) +
       '<em>' + (dd < 30 ? tr('Hi ets') : fmtD(dd) + ' · ' + fmtH(hrs) + ' ' + tr('a peu')) + '</em><span class="kk">' + tr('Clica per anar-hi') + '</span></div>';
-    const r = map.getBoundingClientRect(); tipEl.style.left = Math.min(e.clientX + 18, r.right - 330) + 'px'; tipEl.style.top = Math.min(e.clientY + 14, r.bottom - 170) + 'px';
-    tipEl.classList.add('on');
+    const r = map.getBoundingClientRect(); tipEl.classList.add('on'); tipEl.style.left = Math.min(e.clientX + 18, r.right - 330) + 'px'; tipEl.style.top = Math.max(8, Math.min(e.clientY + 14, r.bottom - tipEl.offsetHeight - 10)) + 'px';
   });
   mcv.addEventListener('pointerleave', () => { tipEl.classList.remove('on'); if (MV.hov) { MV.hov = null; mapDraw(); } });
+  const nameOf = h => h.info.name || h.txt || tr(PICTO.NAME[h.kind] || '');
+  const moreTxt = h => h.more && h.more.length ? '<p class="ln">' + tr('També aquí') + ': ' + esc(h.more.slice(0, 4).map(nameOf).join(', ')) + (h.more.length > 4 ? '… (+' + (h.more.length - 4) + ')' : '') + '</p>' : '';
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmtD = m => m >= 1000 ? (m / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(m / 10) * 10 + ' m';
   const fmtH = h => h < 1 ? Math.max(5, Math.round(h * 60 / 5) * 5) + ' min' : (Math.round(h * 2) / 2).toString().replace('.', ',') + ' h';
@@ -821,13 +953,14 @@
     tipEl.classList.remove('on');
     const t = head(), dd = Math.hypot(x - t[0], y - t[1]), seen = seenAt(x, y), name = h ? (h.info.name || h.txt || tr(PICTO.NAME[h.kind])) : seen ? tr('Aquest lloc') : tr('Terra per descobrir');
     const R = route(t, [x, y]), L = routeLen(R), hrs = L / 1100 * 1.5, ord = !!(h && h.kind === 'order' && !h.o.dim && !h.o.ok);   // (the order's place: the courier shows the way, seen or not)
-    menuEl.innerHTML = '<div class="mh">' + (window.PICTO ? PICTO.svg(h ? h.kind : 'waypoint', 30, h ? h.o : undefined) : '') + '<b>' + esc(name) + '</b></div>' +
+    menuEl.innerHTML = '<div class="mh">' + (window.PICTO ? PICTO.svg(h ? h.kind : 'waypoint', 30, h ? h.o : undefined) : '') + '<b>' + esc(name) + '</b></div>' + (h && h.info.d ? '<p>' + esc(h.info.d) + '</p>' : '') + (h && h.info.lines ? h.info.lines.map(l => '<p class="ln">' + esc(l) + '</p>').join('') : '') +
       '<button type="button" data-mm="walk"' + (dd < 15 ? ' disabled' : '') + '>' + tr('Caminar-hi') + '<small>' + fmtD(L) + ' · ' + fmtH(hrs) + ' ' + tr('per la carretera') + '</small></button>' +
       (!feat('travel') && !ord ? '' : '<button type="button" data-mm="go"' + ((seen || ord) && dd > 120 ? '' : ' disabled') + '>' + tr('Anar-hi directament') + '<small>' + (seen || ord ? (dd > 120 ? tr('passen') + ' ' + fmtH(hrs) + ', ' + tr('els homes es cansen') : tr('és massa a prop')) : tr('només als llocs que el 9e ja ha vist')) + '</small></button>') +
-      (WP.on ? '<button type="button" data-mm="clear" class="lite">' + tr('Treure la fita') + '</button>' : '');
-    const r = map.getBoundingClientRect(); menuEl.style.left = Math.min(cx + 8, r.right - 300) + 'px'; menuEl.style.top = Math.min(cy + 8, r.bottom - 220) + 'px';
-    menuEl.classList.add('on');
+      (WP.on ? '<button type="button" data-mm="clear" class="lite">' + tr('Treure la fita') + '</button>' : '') +
+      (h && h.more && h.more.length ? '<div class="al"><small>' + tr('També aquí') + '</small>' + h.more.map((m, i) => '<button type="button" data-mo="' + i + '">' + PICTO.svg(m.kind, 20, m.o) + '<span>' + esc(nameOf(m)) + '</span></button>').join('') + '</div>' : '');
+    menuEl.classList.add('on'); const r = map.getBoundingClientRect(); menuEl.style.left = Math.max(8, Math.min(cx + 8, r.right - 300)) + 'px'; menuEl.style.top = Math.max(8, Math.min(cy + 8, r.bottom - menuEl.offsetHeight - 10)) + 'px';
     menuEl.onclick = ev => {
+      const o = ev.target.closest('[data-mo]'); if (o) { const m = h.more[+o.dataset.mo]; mapMenu(cx, cy, m.x, m.y, Object.assign({}, m, { more: [Object.assign({}, h, { more: [] })].concat(h.more.filter(q => q !== m)) })); return; }
       const b = ev.target.closest('[data-mm]'); if (!b || b.disabled) return; menuEl.classList.remove('on');
       if (b.dataset.mm === 'walk') { setWaypoint(x, y, name, { then: !!(h && !h.info.wp && h.kind !== 'town' && h.kind !== 'story' && dd > 15) }); mapClose(); say(PICTO.svg('waypoint', 18) + ' ' + tr('De marxa cap a') + ' <b>' + esc(name) + '</b>', 3000); }
       else if (b.dataset.mm === 'go') { clearWaypoint(true); travel({ x, y, name }); }
@@ -835,7 +968,7 @@
       window.SFX && SFX.click && SFX.click();
     };
   }
-  mcv.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = m2w(e.clientX, e.clientY); const k = Math.exp(-e.deltaY * 0.0015); MV.s = clamp(MV.s * k, 0.2, 4); const [x2, y2] = m2w(e.clientX, e.clientY); MV.x += x - x2; MV.y += y - y2; mapDraw(); }, { passive: false });
+  mcv.addEventListener('wheel', e => { e.preventDefault(); cancelAnimationFrame(glide); zoomBy(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX, e.clientY); }, { passive: false });   // (ctrlKey: the pinch of a trackpad)
   addEventListener('resize', () => { if (map.classList.contains('show')) mapDraw(); });
 
   // the quick journey: to a viewpoint already climbed (the nearest road there), hours on the road
@@ -888,7 +1021,7 @@
         // the first entry after the tutorial: Biberon on the road from Longwy, then the order of the day (piece C)
         // (owner, 23 December 2026) the first entry is the guided first day, given by Captain Le Jay step by step
         // (journal.js, FIRST); it brings the order of the day itself, and it goes on where it was after a reload
-        const fresh = !feat('road') && active() === 'c1n1'; W.awake.road = true;
+        const fresh = !feat('road') && active() === 'c1n1'; awakeInit(); W.awake.road = true;
         if (window.FIRST && FIRST.enter(fresh, go)) chap(); else go();
         // after the first victory: the company, its state and the finds; from the second, whatever still sleeps
         if (W.wakeWin) { W.wakeWin = false; save(); wake(['company', 'stats', 'letters', 'stores'], { soon: true }); }
@@ -960,7 +1093,7 @@
     const k = (e.key || '').toLowerCase();
     if (window.JOURNAL && JOURNAL.key(e, k)) return;                        // the talk box and the book (journal.js)
     if (window.COMPANY && COMPANY.isOpen()) { if (k === 'p' || k === 'escape') COMPANY.close(); e.preventDefault(); e.stopImmediatePropagation(); return; }   // phase 4 (company.js)
-    if (map.classList.contains('show')) { if (k === 'm' || k === 'escape') { mapClose(); } e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (map.classList.contains('show')) { if (!mapKey(e, k)) e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (card.classList.contains('show')) { if (k === 'escape' || k === 'p' || ((k === ' ' || k === 'enter') && card.querySelectorAll('button').length === 1)) closeCard(); e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
     if (IL().chapOn && IL().chapOn()) return;

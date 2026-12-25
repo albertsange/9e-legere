@@ -1066,13 +1066,6 @@
   }
 
 
-  // the errands hidden on the map (qoff.all, kept in the world's save; a save from before may still hold the six kinds, not read any more)
-  const qoff = () => { const W = WD().state(); if (!W.qoff) W.qoff = {}; return W.qoff; };
-  document.addEventListener('click', e => {
-    const el = e.target && e.target.closest && e.target.closest('[data-qcat]'); if (!el) return;
-    const k = el.dataset.qcat, off = qoff(); off[k] = !off[k]; el.classList.toggle('off', !!off[k]); save(); WD().mapDraw && WD().mapDraw();
-  });
-
   // ---------- the spot provider (world.js): E, the hint, the marks ----------
   const TALK_R = 10;
   // the guided first day (journal.js, FIRST) knows one of them only: Jeanne Martin, whom it sends the company to
@@ -1119,20 +1112,17 @@
     // on the map: every errand the company knows of (heard of, taken or done), with the one badge, at its giver (an
     // errand under way: where it leads now); the hover says what, who and where, the kind, the state and the reward
     map(ic) {
-      if (qoff().all) return;
       for (const q of QDEF) {
         const r = rec(q.id); if (!r || !(r.known || r.s)) continue;
         const st = r.s === 'done' ? 'done' : r.s === 'on' ? 'on' : 'known';
         if (st === 'known' && !avail(q)) continue;
         const A = actor(q, 'g'), p = (st === 'on' && targetOf(q)) || (A && [A.x, A.y]); if (!p) continue;
         const g = actorDef(q, 'g');
-        ic(p[0], p[1], MARK, '', st === 'on' ? 13 : 11, '', { ok: st === 'done', name: tr(q.t),
+        ic(p[0], p[1], MARK, '', st === 'on' ? 18 : 11, '', { cat: 'q' + st, ok: st === 'done', name: tr(q.t),
           d: st === 'on' ? tr((curStep(q) || {}).d || '') : '',
           lines: [tr(g.n) + ', ' + tr(g.r) + ' · ' + giverPlace(q), tr(CAT[catOf(q)]) + ' · ' + tr(st === 'done' ? 'Fet' : st === 'on' ? 'En curs' : 'Descobert'), tr('Recompensa') + ': ' + rwText(q.rw || {})] });
       }
-    },
-    // the legend: one row, which shows or hides the errands on the map
-    legend: () => '<div class="row qf' + (qoff().all ? ' off' : '') + '" data-qcat="all">' + ico(MARK, 20) + tr('Encàrrecs') + ' <span style="opacity:.7">(' + tr('clica per filtrar') + ')</span></div>'
+    }
   });
 
   // ---------- the diary (journal.js) ----------
