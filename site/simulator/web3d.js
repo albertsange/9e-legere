@@ -695,7 +695,7 @@
   // The graph is rebuilt only when ao, bloom or dof change (one graph per combination, kept); the rest are uniforms.
   // Without any of them (the Baixa preset), the scene is drawn straight to the screen.
   const PU = { px: TSL.uniform(new T3.Vector2()), cn: TSL.uniform(0.5), cf: TSL.uniform(2000), f0: TSL.uniform(100), f1: TSL.uniform(300),
-    outl: TSL.uniform(1), fogOn: TSL.uniform(0), fogC: TSL.uniform(new T3.Vector2()), fogR: TSL.uniform(24), fogCol: TSL.uniform(new T3.Color()),
+    outl: TSL.uniform(1), fogOn: TSL.uniform(0), fogC: TSL.uniform(new T3.Vector2()), fogR: TSL.uniform(24), fogK: TSL.uniform(1), fogCol: TSL.uniform(new T3.Color()),
     pInv: TSL.uniform(cam3.projectionMatrixInverse), camW: TSL.uniform(cam3.matrixWorld),     // the camera's own matrices, by reference
     grade: TSL.uniform(1), warm: TSL.uniform(1), vig: TSL.uniform(1), aoK: TSL.uniform(0.85),
     olSoft: TSL.uniform(1),
@@ -753,7 +753,7 @@
         const r = select(d.greaterThan(0.99999), float(1e4), length(w.xz.sub(PU.fogC)));
         const f = smoothstep(PU.fogR.mul(0.3), PU.fogR, r).mul(0.97).add(smoothstep(0, PU.fogR.mul(0.3), r).mul(0.03)).toVar();
         f.assign(max(f, smoothstep(0, 1.4, float(1).sub(w.y)).mul(0.18).mul(smoothstep(PU.fogR.mul(0.15), PU.fogR.mul(0.5), r))));   // a low mist on the ground
-        c.assign(mix(c, PU.fogCol, clamp(f, 0, 1)));
+        c.assign(mix(c, PU.fogCol, clamp(f, 0, 1).mul(PU.fogK)));
       });
       return vec4(c, 1);
     };
@@ -814,7 +814,15 @@
     PU.grade.value = PU.vig.value = gfx.grade ? 1 : 0;
     // the warmth of the grade: full in the golden light, a little in the neutral one, less in rain and mist, none at night
     PU.warm.value = !ATM ? (gfx.light === 'gold' ? 1 : 0.35) : ATM === ATMOS.night ? 0 : ATM.night != null ? 1 - ATM.night : 0.4;
-    if (FOGP.on) { PU.fogC.value.copy(FOGP.c); PU.fogR.value = FOGP.r; PU.fogCol.value.copy(HAZE); }
+    if (FOGP.on) {
+      // The veil of a daylight fog level is seen through (owner, 25 December 2026: level 4 was all white, the cinematic
+      // and the play). The web's veil, 96 % opaque at fogR, hid three quarters of the 3D picture. It is now a grey haze
+      // of 60 % at the most in play and 35 % in the opening, which closes a little beyond fogR: the ground, the trees and
+      // the way stay readable. The enemies still appear only within level.fogR (the rule). A night level keeps its dark veil.
+      const day = !(level && level.night), X = window.V3D_CTX, cine = !!(X && X.on && X.cam);
+      PU.fogC.value.copy(FOGP.c); PU.fogR.value = FOGP.r * (day && !cine ? 1.35 : 1); PU.fogK.value = !day ? 1 : cine ? 0.35 : 0.6;
+      PU.fogCol.value.copy(HAZE); if (day) PU.fogCol.value.multiplyScalar(0.7);
+    }
     if (dof) { PU.focus.value = CINE.focus; PU.focal.value = Math.max(6, CINE.focus * 0.7); PU.bokeh.value = 1.6 * Math.max(1, R3.getPixelRatio()); }
     POST.render();
   }

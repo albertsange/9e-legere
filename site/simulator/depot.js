@@ -454,7 +454,7 @@
     for (const p of D().posts) {
       if (Math.hypot(p.x - t[0], p.y - t[1]) > r) continue;
       if (p.i === d) out.push([p.x, p.y, 5, 'order', tr('Lliçó') + ' ' + LEVELS[p.i].n, 'mis', p]);
-      else if (won(p.i)) out.push([p.x, p.y, 3.5, 'won', tr('Lliçó') + ' ' + LEVELS[p.i].n, '', p]);
+      else if (won(p.i)) out.push([p.x, p.y, 3.5, 'order', tr('Lliçó') + ' ' + LEVELS[p.i].n, '', p]);
     }
     if (done() && !S.closing) { const e = D().exit; if (Math.hypot(e.x - t[0], e.y - t[1]) < r) out.push([e.x, e.y, 5, 'order', tr('Cap a la frontera'), 'mis', Object.assign({ exit: true }, e)]); }
     return out;
@@ -469,7 +469,7 @@
     for (const [x, y, hh, kd, lab, cls] of markList(t, 180)) {
       v.set(x, K.hgt(x, y) + hh, y).project(V.cam3); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue;
       const tt = 'translate(' + (r.left + (v.x + 1) / 2 * r.width).toFixed(0) + 'px,' + (r.top + (1 - v.y) / 2 * r.height).toFixed(0) + 'px) translate(-50%,-100%)';
-      html += '<i class="' + cls + '" data-gx="' + x.toFixed(1) + '" data-gy="' + y.toFixed(1) + '" style="transform:' + tt + '">' + (window.PICTO ? PICTO.svg(kd, cls === 'mis' ? 40 : 32) : '★') + '<small>' + esc(lab) + '</small></i>';
+      html += '<i class="' + cls + '" data-gx="' + x.toFixed(1) + '" data-gy="' + y.toFixed(1) + '" style="transform:' + tt + '">' + (window.PICTO ? PICTO.svg(kd, cls === 'mis' ? 40 : 32, cls === 'mis' ? undefined : { ok: true }) : '★') + '<small>' + esc(lab) + '</small></i>';
     }
     if (icons._h !== html) { icons._h = html; icons.innerHTML = html; }
   }

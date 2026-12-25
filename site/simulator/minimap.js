@@ -203,8 +203,8 @@
       const kk = out ? span * 0.86 / d : 1, x = v.x + dx * kk, y = v.y + dy * kk;
       c.save(); c.translate(x, y); c.rotate(-rot); c.scale(1 / k, 1 / k);
       // every mark is the badge of icons.js that floats over the thing in the 3D view and stands on the map (owner, 22 December 2026)
-      const kd = q.ico || { dest: 'order', done: 'won', lock: 'mission', poi: 'story', seen: 'story' }[q.k];
-      if (kd && window.PICTO) PICTO.draw(c, kd, 0, 0, q.px || (q.k === 'dest' ? 22 : 16), q.o || (q.k === 'lock' || q.k === 'seen' ? { dim: true } : undefined));
+      const kd = q.ico || { dest: 'order', done: 'order', lock: 'order', poi: 'story', seen: 'story' }[q.k];
+      if (kd && window.PICTO) PICTO.draw(c, kd, 0, 0, q.px || (q.k === 'dest' ? 22 : 16), q.o || (q.k === 'lock' || q.k === 'seen' ? { dim: true } : q.k === 'done' ? { ok: true } : undefined));
       if (!out && q.t) {
         c.font = (q.k === 'town' || q.k === 'dest' ? '700 11px ' : q.k === 'place' ? 'italic 600 10px ' : '600 9.5px ') + '"Alegreya", Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
         const ty = q.k === 'town' || q.k === 'place' ? 0 : -(q.px || 16) / 2 - 6;

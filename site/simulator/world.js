@@ -609,7 +609,7 @@
     const addL = (x, y, name, kind, o) => { const dd = Math.hypot(x - v.x, y - v.y); if (dd > 35 && dd < R * 1.9) L.push({ x, y, name, kind, o, d: dd, a: Math.atan2(y - v.y, x - v.x), was: seenAt(x, y) }); };
     for (const p of d.places) if (p.k === 'town') addL(p.x, p.y, tr(p.name), 'town');
     for (const w of things().views) if (w.id !== v.id && w.what === 'mill') addL(w.x, w.y, tr(w.name), 'mill', W.views[w.id] ? undefined : { q: true });
-    for (const p of d.posts) { const m = meta(p.mission); addL(p.x, p.y, tr(m.p), p.mission === active() ? 'order' : done(p.mission) ? 'won' : 'mission'); }
+    for (const p of d.posts) { const m = meta(p.mission); addL(p.x, p.y, tr(m.p), ...postMark(p.mission, active())); }
     for (const P of live()) if (P.vista) for (const q of P.vista(v)) addL(q.x, q.y, q.name, q.kind, q.o);
     const DUR = 16000, t0 = performance.now(), a0 = L.length ? L.reduce((b, q) => q.d < b.d ? q : b).a - 0.6 : 0;
     VISTA.on = true; paused = true; vistaEl.classList.add('on');
@@ -698,7 +698,9 @@
   // real») ----------
   // The badge of a mission place, a viewpoint or a story is chosen here and nowhere else: the 3D marks, the minimap, the
   // map and its legend all draw the same kind of icons.js with the same options.
-  const postMark = (id, a) => id === a ? ['order'] : done(id) ? ['won'] : ['mission', { dim: true }];
+  // (owner, 25 December 2026: the missions' symbols unified) A mission of the campaign is always the star: red for the
+  // order of the day, ticked once won, greyed while it is to come. An errand is always the ❗ (quests.js MARK).
+  const postMark = (id, a) => id === a ? ['order'] : done(id) ? ['order', { ok: true }] : ['order', { dim: true }];
   const viewMark = v => [v.what === 'church' ? 'tower' : 'mill', W.views[v.id] ? undefined : { q: true }];
 
   // ---------- the map (M) ----------
@@ -712,7 +714,7 @@
     MV.s = clamp(Math.min((cv.clientWidth - 420) / (x1 - x0 + 60), (cv.clientHeight - 200) / (y1 - y0 + 60)), 0.2, Math.min(cv.clientWidth / D().w, cv.clientHeight / D().h) * 1.6);
     MV.x = (x0 + x1) / 2 + 100 / MV.s; MV.y = (y0 + y1) / 2;
     const lr = (k, t, o) => '<div class="row">' + PICTO.svg(k, 20, o) + tr(t) + '</div>';
-    map.querySelector('.lg').innerHTML = lr('order', 'les ordres') + lr('mission', 'missió per venir', { dim: true }) + lr('won', 'missió guanyada') + (feat('views') ? '<div class="row">' + PICTO.svg('mill', 20) + PICTO.svg('tower', 20) + tr('mirador') + '</div>' + '<div class="row">' + PICTO.svg('mill', 20, { q: true }) + PICTO.svg('tower', 20, { q: true }) + tr('mirador per descobrir') + '</div>' : '') +
+    map.querySelector('.lg').innerHTML = lr('order', 'les ordres') + lr('order', 'missió per venir', { dim: true }) + lr('order', 'missió guanyada', { ok: true }) + (feat('views') ? '<div class="row">' + PICTO.svg('mill', 20) + PICTO.svg('tower', 20) + tr('mirador') + '</div>' + '<div class="row">' + PICTO.svg('mill', 20, { q: true }) + PICTO.svg('tower', 20, { q: true }) + tr('mirador per descobrir') + '</div>' : '') +
       lr('story', 'història d\'en Biberon') + (feat('letters') ? lr('letter', 'carta') : '') + (feat('cantiniere') ? lr('cantiniere', 'cantinera') : '') + live().map(P => { if (!P.legend) return ''; const L = P.legend(); return L.startsWith('<div') ? L : '<div class="row">' + L + '</div>'; }).join('') + lr('waypoint', 'la fita (clic dret: treure-la)') + lr('company', 'la companyia');
     mapDraw();
   }
@@ -766,7 +768,7 @@
     const a = active();
     for (const p of d.posts.slice().sort((p, q) => (p.mission === a) - (q.mission === a))) { const m = meta(p.mission); ico(p.x, p.y, postMark(p.mission, a)[0], '', p.mission === a ? 26 : 20, m.n + ' · ' + tr(m.p),
       { up: d.posts.some(q => q !== p && q.y >= p.y && (q.y - p.y) * MV.s < 60 && Math.abs(q.x - p.x) * MV.s < 110),   // (the name goes above when another place stands just below)
-        dim: !!(postMark(p.mission, a)[1] || {}).dim, name: tr(m.p), d: (p.mission === a ? tr('L\'ordre del dia: cal anar-hi ara.') : done(p.mission) ? tr('Missió guanyada.') : tr('Missió per venir: encara no.')) + ' ' + tr('Missió') + ' ' + m.n + (p.mission === a || done(p.mission) ? ' · ' + tr(m.t) : '') }); }
+        dim: !!(postMark(p.mission, a)[1] || {}).dim, ok: !!(postMark(p.mission, a)[1] || {}).ok, name: tr(m.p), d: (p.mission === a ? tr('L\'ordre del dia: cal anar-hi ara.') : done(p.mission) ? tr('Missió guanyada.') : tr('Missió per venir: encara no.')) + ' ' + tr('Missió') + ' ' + m.n + (p.mission === a || done(p.mission) ? ' · ' + tr(m.t) : '') }); }
     // the waypoint and the route to it, a dotted line along the roads
     if (WP.on && WP.R) {
       g.save(); g.setLineDash([7 / MV.s, 6 / MV.s]); g.lineCap = 'round'; g.lineJoin = 'round';
@@ -818,7 +820,7 @@
   function mapMenu(cx, cy, x, y, h) {
     tipEl.classList.remove('on');
     const t = head(), dd = Math.hypot(x - t[0], y - t[1]), seen = seenAt(x, y), name = h ? (h.info.name || h.txt || tr(PICTO.NAME[h.kind])) : seen ? tr('Aquest lloc') : tr('Terra per descobrir');
-    const R = route(t, [x, y]), L = routeLen(R), hrs = L / 1100 * 1.5, ord = !!(h && h.kind === 'order');   // (the order's place: the courier shows the way, seen or not)
+    const R = route(t, [x, y]), L = routeLen(R), hrs = L / 1100 * 1.5, ord = !!(h && h.kind === 'order' && !h.o.dim && !h.o.ok);   // (the order's place: the courier shows the way, seen or not)
     menuEl.innerHTML = '<div class="mh">' + (window.PICTO ? PICTO.svg(h ? h.kind : 'waypoint', 30, h ? h.o : undefined) : '') + '<b>' + esc(name) + '</b></div>' +
       '<button type="button" data-mm="walk"' + (dd < 15 ? ' disabled' : '') + '>' + tr('Caminar-hi') + '<small>' + fmtD(L) + ' · ' + fmtH(hrs) + ' ' + tr('per la carretera') + '</small></button>' +
       (!feat('travel') && !ord ? '' : '<button type="button" data-mm="go"' + ((seen || ord) && dd > 120 ? '' : ' disabled') + '>' + tr('Anar-hi directament') + '<small>' + (seen || ord ? (dd > 120 ? tr('passen') + ' ' + fmtH(hrs) + ', ' + tr('els homes es cansen') : tr('és massa a prop')) : tr('només als llocs que el 9e ja ha vist')) + '</small></button>') +

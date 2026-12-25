@@ -354,17 +354,17 @@
   const Q = {}; for (const q of QDEF) Q[q.id] = q;
 
   // ---------- the local errands (owner, 9 December 2026) ----------
-  // Every errand has a kind of its own, with its icon and colour (icons.js): Rescat (a person to find), Recol·lecta
+  // Every errand has a kind of its own, in words: Rescat (a person to find), Recol·lecta
   // (gathering and hunting), Encàrrec (to carry, to fetch, a thing lost), Feina (a hand at work), Exploració (to look
   // from a height) and Militar (the army's service); the campaign's orders are the Principal ones. Beside the errands
   // written by hand above, each town has two or three of its own, each city four or five, and each road between two
   // neighbouring towns one: they are made from the templates below when the world is first built, the same every time
   // (their ids come from the town and the template), in Catalan and in English (the English is added to the dictionary).
-  const CAT = {
-    rescat: { ico: 'qrescue', t: 'Rescat' }, recol: { ico: 'qgather', t: 'Recol·lecta' }, encarrec: { ico: 'qerrand', t: 'Encàrrec' },
-    feina: { ico: 'qwork', t: 'Feina' }, explora: { ico: 'qexplore', t: 'Exploració' }, militar: { ico: 'qmil', t: 'Militar' }
-  };
-  const CATS = Object.keys(CAT);
+  // One badge for all (owner, 25 December 2026: the symbols changed with whoever asked, and are to be one): every errand,
+  // of any kind and giver, carries the same one, the ❗ the game's texts speak of (icons.js 'errand'), over the head, on
+  // the compass, the minimap, the map and in the legend. The kind is only a word on the map's card.
+  const MARK = 'errand';
+  const CAT = { rescat: 'Rescat', recol: 'Recol·lecta', encarrec: 'Encàrrec', feina: 'Feina', explora: 'Exploració', militar: 'Militar' };
   const catOf = q => q.cat || (q.mil ? 'militar' : q.kind === 'gather' || q.kind === 'hunt' ? 'recol' : q.kind === 'help' ? 'feina' : q.kind === 'scout' ? 'explora'
     : q.kind === 'find' ? (q.x && q.x.obj ? 'encarrec' : 'rescat') : 'encarrec');
   // the English of the generated texts: pairs kept here and put into the dictionary whenever it is (re)loaded
@@ -670,7 +670,7 @@
     for (const p of towns) {
       const city = isCity(p), h = hashS(p.id), want = city ? 4 + (h % 2) : 2 + (h % 2), n = Math.max(0, want - (have[p.id] || 0)), bio = bioOf(p), reg = regOf(p);
       const near = nearest(p, 3);
-      const order = CATS.filter(k => k !== 'militar'); for (let i = order.length - 1; i > 0; i--) { const j = (h >> i) % (i + 1); [order[i], order[j]] = [order[j], order[i]]; }
+      const order = Object.keys(CAT).filter(k => k !== 'militar'); for (let i = order.length - 1; i > 0; i--) { const j = (h >> i) % (i + 1); [order[i], order[j]] = [order[j], order[i]]; }
       if (city) order.unshift('militar');
       let made = 0;
       for (let i = 0; made < n && i < order.length * 3; i++) {
@@ -1057,7 +1057,7 @@
   }
   const activeList = () => QDEF.filter(q => rec(q.id) && rec(q.id).s === 'on');
   function trackTarget() {
-    const as = q => { const t = targetOf(q); if (!t) return t; const p = [t[0], t[1]]; p.ico = CAT[catOf(q)].ico; return p; };   // with the badge of its kind
+    const as = q => { const t = targetOf(q); if (!t) return t; return [t[0], t[1]]; };
     const tk = window.JOURNAL ? JOURNAL.tracked() : null;
     if (tk && Q[tk] && !done(tk)) return as(Q[tk]);
     if (tk === 'order') return null;                                      // the order is followed: its star is already there
@@ -1066,7 +1066,7 @@
   }
 
 
-  // the kinds hidden on the map (kept in the world's save)
+  // the errands hidden on the map (qoff.all, kept in the world's save; a save from before may still hold the six kinds, not read any more)
   const qoff = () => { const W = WD().state(); if (!W.qoff) W.qoff = {}; return W.qoff; };
   document.addEventListener('click', e => {
     const el = e.target && e.target.closest && e.target.closest('[data-qcat]'); if (!el) return;
@@ -1100,40 +1100,39 @@
       const out = [];
       for (const A of asked()) {
         if (!A.vis) continue; const d = Math.hypot(A.x - t[0], A.y - t[1]);
-        if (A.key === 'x') { if (d < (A.def.ir || 30)) out.push([A.x, A.y, A.obj ? 1 : 2.4, A.obj ? 'pickup' : CAT[catOf(A.q)].ico, tr(A.name)]); }
-        else if (d < (asked() === ACT ? 45 : 90) && wantsTalk(A)) { out.push([A.x, A.y, 2.4, CAT[catOf(A.q)].ico, tr(A.name)]); if (A.key === 'g' && !(rec(A.q.id) || {}).known) { reveal(A.q.id); save(); } }   // seen on the road: on the map from now on
+        if (A.key === 'x') { if (d < (A.def.ir || 30)) out.push([A.x, A.y, A.obj ? 1 : 2.4, MARK, tr(A.name)]); }
+        else if (d < (asked() === ACT ? 45 : 90) && wantsTalk(A)) { out.push([A.x, A.y, 2.4, MARK, tr(A.name)]); if (A.key === 'g' && !(rec(A.q.id) || {}).known) { reveal(A.q.id); save(); } }   // seen on the road: on the map from now on
       }
       return out;
     },
     clicks(t) { const out = []; for (const A of asked()) if (A.vis && !A.obj && Math.hypot(A.x - t[0], A.y - t[1]) < 60) out.push({ x: A.x, y: A.y, name: tr(A.name), h: 2 }); return out; },
-    compass(t) { const J = asked() !== ACT && asked().find(A => A.vis && wantsTalk(A)), q = J ? Object.assign([J.x, J.y], { ico: CAT[catOf(J.q)].ico }) : trackTarget(); return q ? [['p', ico(q.ico || 'errand', 16), Math.atan2(q[1] - t[1], q[0] - t[0]), Math.hypot(q[0] - t[0], q[1] - t[1])]] : []; },
+    compass(t) { const J = asked() !== ACT && asked().find(A => A.vis && wantsTalk(A)), q = J ? [J.x, J.y] : trackTarget(); return q ? [['p', ico(MARK, 16), Math.atan2(q[1] - t[1], q[0] - t[0]), Math.hypot(q[0] - t[0], q[1] - t[1])]] : []; },
     marks() {                                                               // the errand followed (kept on the rim), and every giver and find near, with the badge they carry in the 3D view
       const q = trackTarget(), out = [], t = WD().head();
       for (const A of asked()) {
         if (!A.vis || (q && Math.hypot(A.x - q[0], A.y - q[1]) < 3)) continue; const d = Math.hypot(A.x - t[0], A.y - t[1]);
-        if (A.key === 'x' ? d < (A.def.ir || 30) : d < 160 && wantsTalk(A)) out.push({ x: A.x, y: A.y, t: '', k: 'q', ico: A.key === 'x' && A.obj ? 'pickup' : CAT[catOf(A.q)].ico, px: 15 });
+        if (A.key === 'x' ? d < (A.def.ir || 30) : d < 160 && wantsTalk(A)) out.push({ x: A.x, y: A.y, t: '', k: 'q', ico: MARK, px: 15 });
       }
-      if (q) out.push({ x: q[0], y: q[1], t: '', k: 'q', ico: q.ico || 'errand', px: 17, rim: true });
+      if (q) out.push({ x: q[0], y: q[1], t: '', k: 'q', ico: MARK, px: 17, rim: true });
       return out;
     },
-    // on the map: every errand the company knows of (heard of, taken or done), with the icon of its kind, at its giver (an
+    // on the map: every errand the company knows of (heard of, taken or done), with the one badge, at its giver (an
     // errand under way: where it leads now); the hover says what, who and where, the kind, the state and the reward
     map(ic) {
-      const off = qoff();
+      if (qoff().all) return;
       for (const q of QDEF) {
-        const r = rec(q.id), cat = catOf(q); if (!r || !(r.known || r.s) || off[cat]) continue;
+        const r = rec(q.id); if (!r || !(r.known || r.s)) continue;
         const st = r.s === 'done' ? 'done' : r.s === 'on' ? 'on' : 'known';
         if (st === 'known' && !avail(q)) continue;
         const A = actor(q, 'g'), p = (st === 'on' && targetOf(q)) || (A && [A.x, A.y]); if (!p) continue;
         const g = actorDef(q, 'g');
-        ic(p[0], p[1], CAT[cat].ico, '', st === 'on' ? 13 : 11, '', { dim: st === 'known', ok: st === 'done', name: tr(q.t),
+        ic(p[0], p[1], MARK, '', st === 'on' ? 13 : 11, '', { ok: st === 'done', name: tr(q.t),
           d: st === 'on' ? tr((curStep(q) || {}).d || '') : '',
-          lines: [tr(g.n) + ', ' + tr(g.r) + ' · ' + giverPlace(q), tr(st === 'done' ? 'Fet' : st === 'on' ? 'En curs' : 'Descobert'), tr('Recompensa') + ': ' + rwText(q.rw || {})] });
+          lines: [tr(g.n) + ', ' + tr(g.r) + ' · ' + giverPlace(q), tr(CAT[catOf(q)]) + ' · ' + tr(st === 'done' ? 'Fet' : st === 'on' ? 'En curs' : 'Descobert'), tr('Recompensa') + ': ' + rwText(q.rw || {})] });
       }
     },
-    // the legend: one row for each kind, which shows or hides that kind on the map
-    legend: () => { const off = qoff(); return '<div class="qh">' + tr('Encàrrecs') + ' <span style="text-transform:none;letter-spacing:0;font-weight:600">(' + tr('clica per filtrar') + ')</span></div>' +
-      CATS.map(k => '<div class="row qf' + (off[k] ? ' off' : '') + '" data-qcat="' + k + '">' + ico(CAT[k].ico, 20) + tr(CAT[k].t) + '</div>').join(''); }
+    // the legend: one row, which shows or hides the errands on the map
+    legend: () => '<div class="row qf' + (qoff().all ? ' off' : '') + '" data-qcat="all">' + ico(MARK, 20) + tr('Encàrrecs') + ' <span style="opacity:.7">(' + tr('clica per filtrar') + ')</span></div>'
   });
 
   // ---------- the diary (journal.js) ----------
