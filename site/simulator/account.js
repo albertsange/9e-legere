@@ -168,6 +168,7 @@
   }
   async function deleteAccount() {
     const { error } = await sb.rpc('delete_my_account'); if (error) return { error };
+    { const q = scoreQ(); delete q[user().id]; scoreQSave(q); }
     meta = {}; await signOut(); return {};
   }
   // For the game's own requests (scores, ranking): the REST path on the game's project with the player's token.
@@ -178,6 +179,39 @@
       .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r; });
   }
 
+  // ---- the scores: kept in this browser until the ranking has them ----
+  // SCOREQ_KEY holds { uid: { level: { score, detail } } }, the best of each level not yet received. A score is queued
+  // before it is sent, so a lost connection, an expired session or a closed tab loses nothing. The server's refusal
+  // (400: it does not agree with its detail, or the level does not count) drops it; anything else leaves it for the next try:
+  // at the start, on a sign-in or a renewed session, when the connection returns, with the next score, and each minute.
+  const SCOREQ_KEY = '9eScoreQ', SCOREQ_EVERY = 60000;
+  const scoreQ = () => { const q = json(get(SCOREQ_KEY), {}); return q && typeof q === 'object' && !Array.isArray(q) ? q : {}; };
+  const scoreQSave = q => { for (const u of Object.keys(q)) if (!Object.keys(q[u] || {}).length) delete q[u]; if (Object.keys(q).length) put(SCOREQ_KEY, JSON.stringify(q)); else del(SCOREQ_KEY); };
+  let scoreRun = null;
+  function scoresFlush() {                                       // one at a time; resolves to { level: 'sent' | 'refused' | 'queued' }
+    return scoreRun = (scoreRun || Promise.resolve()).then(async () => {
+      const out = {}, a = auth(); if (!a) return out;
+      for (const level of Object.keys(scoreQ()[a.id] || {})) {
+        const e = scoreQ()[a.id][level]; if (!e) continue;
+        try { await gameFetch('/rest/v1/rpc/game_submit_score', { method: 'POST', body: JSON.stringify({ p_level: +level, p_score: e.score, p_detail: e.detail }) }); out[level] = 'sent'; }
+        catch (x) { out[level] = /^http 400$/.test(x && x.message) ? 'refused' : 'queued'; if (out[level] === 'refused') console.warn('score refused: level ' + level); }
+        if (out[level] === 'queued') continue;
+        const q = scoreQ(), now = q[a.id] && q[a.id][level];
+        if (now && now.score === e.score) { delete q[a.id][level]; scoreQSave(q); }      // a better one queued meanwhile stays
+      }
+      return out;
+    }).catch(() => ({}));
+  }
+  // Resolves to 'sent', 'refused', 'queued' or 'none' (no account to give it to).
+  async function submitScore(level, sc) {
+    const uid = (user() && user().id) || meta.uid; if (!uid) return 'none';
+    const q = scoreQ(), mine = q[uid] || (q[uid] = {}), old = mine[level];
+    if (!old || sc.total > old.score) { mine[level] = { score: sc.total, detail: sc }; scoreQSave(q); }
+    return (await scoresFlush())[level] || 'queued';
+  }
+  addEventListener('online', scoresFlush);
+  setInterval(() => { const u = user(); if (u && scoreQ()[u.id]) scoresFlush(); }, SCOREQ_EVERY);
+
   let recovery = false;
   ready = (async () => {
     await loadLib();
@@ -186,6 +220,7 @@
       session = s || null;
       if (ev === 'PASSWORD_RECOVERY') { recovery = true; emit(); }
       if (ev === 'TOKEN_REFRESHED' || ev === 'USER_UPDATED') emit();
+      if (ev === 'TOKEN_REFRESHED' || ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION') setTimeout(scoresFlush, 0);   // not inside the library's lock
     });
     const { data } = await sb.auth.getSession(); session = data.session || null;
     if (session) { await loadProfile(); try { const r = await sync(false); if (r.reload) return; } catch (e) { synced = false; } }
@@ -199,7 +234,7 @@
     get ready() { return ready; }, get user() { return user(); }, get profile() { return profile; }, get synced() { return synced; },
     get lastSync() { return lastSync; }, get dirty() { return !!meta.dirty; }, get recovery() { return recovery; }, set recovery(v) { recovery = !!v; },
     get guest() { return LOCAL && get(GUEST_KEY) === '1'; }, get known() { return get(KNOWN_KEY) === '1'; },   // known: someone has signed in on this browser
-    signIn, signUp, signOut, resetPassword, updatePassword, setNom, deleteAccount, resolve, push, auth, fetch: gameFetch,
+    signIn, signUp, signOut, resetPassword, updatePassword, setNom, deleteAccount, resolve, push, auth, fetch: gameFetch, submitScore, scoresFlush,
     onChange(f) { listeners.add(f); return () => listeners.delete(f); },
     save: { exportFile, readFile, importKeys, snapshot, summary, keys: SAVE_KEYS, version: SAVE_V, hasProgress: () => summary(snapshot()).score > 0 }
   };

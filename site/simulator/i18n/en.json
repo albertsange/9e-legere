@@ -3523,6 +3523,8 @@
  "No s'ha pogut carregar el reconeixement local. Comprova la connexió i torna-ho a provar": "Couldn't load the local recognition. Check your connection and try again",
  "No s'ha pogut carregar el rànquing.": "The leaderboard couldn't be loaded.",
  "No s'ha pogut copiar": "Couldn't copy",
+ "El rànquing no ha acceptat la puntuació.": "The leaderboard didn't accept the score.",
+ "Ara no es pot enviar la puntuació: queda desada i s'enviarà sola quan torni la connexió.": "The score can't be sent right now: it's saved and will be sent automatically when the connection is back.",
  "No s'ha pogut enviar la puntuació al rànquing.": "The score couldn't be sent to the leaderboard.",
  "No s'ha pogut iniciar el reconeixement de veu.": "Couldn't start speech recognition.",
  "No s'ha sentit res. Comprova que el micròfon és el correcte i no està silenciat.": "Nothing heard. Check that it's the right microphone and that it isn't muted.",

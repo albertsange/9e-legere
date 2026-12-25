@@ -20,9 +20,9 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 })();
 </script>
 <script>try { document.documentElement.dataset.theme = localStorage.getItem('web3d.theme') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }</script>   <!-- the theme, before the boot check is drawn (ui.js sets it again) -->
-<script src="fail.js?v=1.11.73"></script>
-<script src="credits.js?v=1.11.73"></script>   <!-- the opening credits, before the title screen (owner, 22 December 2026) -->
-<script src="account.js?v=1.11.73"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
+<script src="fail.js?v=1.11.74"></script>
+<script src="credits.js?v=1.11.74"></script>   <!-- the opening credits, before the title screen (owner, 22 December 2026) -->
+<script src="account.js?v=1.11.74"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>9e Simulator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -594,7 +594,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.11.73';
+const GAME_VERSION = '1.11.74';
 // The checks' shortcuts in the address (#nivell10, #mon, ?campok, ?awake=…) and the open levels work only on a local
 // copy (owner, 2026-12-16, before the public beta); the published game ignores them.
 window.DEV_HOST = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
@@ -7673,18 +7673,21 @@ function scoreShow(n) {
   el.innerHTML = '<div class="big">' + sc.total + ' <small>/ 1000 <span>punts</span></small></div><table>' +
     '<tr><td><span>Temps</span> · ' + fmtT(sc.time) + '</td><td>' + P.t + ' / 250</td></tr><tr><td><span>Baixes</span> · ' + sc.dead + '</td><td>' + P.d + ' / 250</td></tr>' +
     (typeof n === 'string' ? '<tr><td><span>Enemics derrotats</span> · ' + sc.kills.pts + ' <small>(' + i18nTr('infanteria') + ' ' + sc.kills.inf + ', ' + i18nTr('cavalleria') + ' ' + sc.kills.cav + ', ' + i18nTr('canons') + ' ' + sc.kills.guns + ')</small></td><td>' + P.o + ' / 250</td></tr>' : '<tr><td><span>Ordres donades</span> · ' + sc.orders + '</td><td>' + P.o + ' / 250</td></tr>') + '<tr><td><span>Ordre mitjà</span> · ' + sc.avg + ' %</td><td>' + P.a + ' / 250</td></tr></table><div class="sv"></div>';
-  const sv = el.querySelector('.sv'), a = progAuth();
+  const sv = el.querySelector('.sv');
   let lvN = n; if (typeof n === 'string') { const q = /n(\d+)$/.exec(n); lvN = q ? 100 + +q[1] : 0; if (!lvN) return; }
-  if (!a) { sv.textContent = 'Passa llista (inicia sessió) per entrar al rànquing.'; return; }
   sv.textContent = 'Desant la puntuació…';
-  ACCOUNT.fetch('/rest/v1/rpc/game_submit_score', { method: 'POST', body: JSON.stringify({ p_level: lvN, p_score: sc.total, p_detail: sc }) })
-    .then(() => { sv.textContent = 'Puntuació enviada al rànquing (compta la teva millor del nivell).'; }).catch(() => { sv.textContent = 'No s\'ha pogut enviar la puntuació al rànquing.'; });
+  if (!window.ACCOUNT) { sv.textContent = 'No s\'ha pogut enviar la puntuació al rànquing.'; return; }
+  ACCOUNT.submitScore(lvN, sc).then(r => {                // account.js keeps it and tries again until the ranking has it
+    sv.textContent = r === 'sent' ? 'Puntuació enviada al rànquing (compta la teva millor del nivell).' : r === 'none' ? 'Passa llista (inicia sessió) per entrar al rànquing.'
+      : r === 'refused' ? 'El rànquing no ha acceptat la puntuació.' : 'Ara no es pot enviar la puntuació: queda desada i s\'enviarà sola quan torni la connexió.';
+  });
 }
 async function rankLoad() {
   const body = document.getElementById('rankBody'), a = progAuth();
   const msg = t => { body.innerHTML = '<p id="rankMsg">' + vEsc(t) + '</p>'; };
   if (!a) { msg('Passa llista (inicia sessió) per veure el rànquing.'); if (window.LOGIN) { const b = document.createElement('button'); b.className = 'btn-main'; b.style.margin = '1rem auto 0'; b.textContent = 'Passar llista'; b.onclick = () => LOGIN.open('manual-in'); body.appendChild(b); } return; }
   msg('Carregant…');
+  await Promise.race([ACCOUNT.scoresFlush(), new Promise(r => setTimeout(r, 3000))]);   // the scores still to be sent go first
   let rows;
   try { rows = await (await ACCOUNT.fetch('/rest/v1/rpc/game_ranking', { method: 'POST', body: '{}' })).json(); } catch (e) { msg('No s\'ha pogut carregar el rànquing.'); return; }
   if (!rows.length) { msg('Encara no hi ha cap puntuació. Completa un nivell per ser el primer!'); return; }
@@ -8105,16 +8108,16 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.11.73"></script>
-<script src="combat.js?v=1.11.73"></script>   <!-- the rules of fire and of the front (owner, 22 December 2026) -->
-<script src="cadre.js?v=1.11.73"></script>
-<script src="voicetpl.js?v=1.11.73"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
+<script src="drill.js?v=1.11.74"></script>
+<script src="combat.js?v=1.11.74"></script>   <!-- the rules of fire and of the front (owner, 22 December 2026) -->
+<script src="cadre.js?v=1.11.74"></script>
+<script src="voicetpl.js?v=1.11.74"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.11.73"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.11.74"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.
