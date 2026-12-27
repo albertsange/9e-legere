@@ -427,13 +427,20 @@
     }
     plan.towers = towers;
     // mixed: earth bastions (lunettes) in the moat before the corners, not before a gate nor by the water
+    // nor on a road: a road that slants away from its gate ran straight into the mound (Namur's west and south gates), so
+    // the road's whole line is measured, not only the gate (the mound's foot stands 1.2 m out, the deck is 2.6 m a side)
+    const onRoad = L => (spec.roads || []).some(R => R.some((A, s) => {
+      const Z = R[s + 1] || A, m = Math.max(1, Math.ceil(len(sub(Z, A))));
+      for (let k = 0; k <= m; k++) { const p = lerp(A, Z, k / m); if (inPoly(p[0], p[1], L) || polyDist(p[0], p[1], L) < 4.8) return true; }
+      return false;
+    }));
     plan.lunettes = [];
     if (mixed && plan.Dout) for (let i = 0; i < n; i++) {
       if (i % 2 || !plan.dry[i] || !plan.dry[(i - 1 + n) % n]) continue;
       const a = Wp[i], o = nrm(sub(plan.Wo[i], a)), q = perp(o), base = P.tw / 2 + P.berm + 3;
       const V = add(a, mul(o, base + 13)), sh = 8.5;
       const L = [add(add(a, mul(o, base)), mul(q, -sh * 0.7)), add(add(a, mul(o, base + 5)), mul(q, -sh)), V, add(add(a, mul(o, base + 5)), mul(q, sh)), add(add(a, mul(o, base)), mul(q, sh * 0.7))];
-      if (gateNear(V, 18) || L.some(p => wDist(p[0], p[1]) < 5 || kept(p[0], p[1], 2))) continue;
+      if (gateNear(V, 18) || onRoad(L) || L.some(p => wDist(p[0], p[1]) < 5 || kept(p[0], p[1], 2))) continue;
       plan.lunettes.push(L);
     }
     return plan;

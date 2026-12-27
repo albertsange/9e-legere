@@ -20,9 +20,9 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 })();
 </script>
 <script>try { document.documentElement.dataset.theme = localStorage.getItem('web3d.theme') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }</script>   <!-- the theme, before the boot check is drawn (ui.js sets it again) -->
-<script src="fail.js?v=1.11.76"></script>
-<script src="credits.js?v=1.11.76"></script>   <!-- the opening credits, before the title screen (owner, 22 December 2026) -->
-<script src="account.js?v=1.11.76"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
+<script src="fail.js?v=1.11.77"></script>
+<script src="credits.js?v=1.11.77"></script>   <!-- the opening credits, before the title screen (owner, 22 December 2026) -->
+<script src="account.js?v=1.11.77"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>9e Simulator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -594,7 +594,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.11.76';
+const GAME_VERSION = '1.11.77';
 // The checks' shortcuts in the address (#nivell10, #mon, ?campok, ?awake=…) and the open levels work only on a local
 // copy (owner, 2026-12-16, before the public beta); the published game ignores them.
 window.DEV_HOST = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
@@ -2032,9 +2032,12 @@ function updateCo(dt) {
   const stepPeriod = 60 / curCadence();
   // Desplaçament respecte a la direcció en què mira cada home:
   // recte (0), oblic a 45° (MA-07) o enrere (MA-02)
-  // Oblic: un pas endavant i un pas en diagonal, alternats (ziga-zaga)
-  const off = co.mode === 'oblic' ? ((co.stepIdx % 2 === 1) ? co.obSide * Math.PI / 4 : 0)
+  // Oblic: el pas del reglament (OWNER.oblic), sempre igual; webOblic: el del web, un pas endavant i un en diagonal
+  const obl = co.mode === 'oblic', oblEven = obl && !OWNER.webOblic;
+  const off = oblEven ? co.obSide * OWNER.oblic.ang
+            : obl ? ((co.stepIdx % 2 === 1) ? co.obSide * Math.PI / 4 : 0)
             : co.mode === 'enrere' ? Math.PI : 0;
+  const dm = oblEven ? d * OWNER.oblic.k : d;
   const pf = co.pf;
 
   if (pf) {
@@ -2074,8 +2077,8 @@ function updateCo(dt) {
 
   for (const m of co.members) {
     if (m.row && m.row.turning) continue;   // filera girant
-    m.x += Math.cos(m.h + off) * d;
-    m.y += Math.sin(m.h + off) * d;
+    m.x += Math.cos(m.h + off) * dm;
+    m.y += Math.sin(m.h + off) * dm;
   }
 
   if (pf && pf.rows.every(r => !r.turning && r.k >= pf.turns.length)) clearParFile();
@@ -3458,6 +3461,10 @@ const busyHard = () => !!(co.flank || co.fix);                                  
 // ---------- Owner rules of the 3D port (docs/OWNER_RULES.md, docs/PORT_AUDIT.md §10, §17, §19, §23) ----------
 const OWNER = {
   pfPivot: 0.5, webPivot: false, webCm: false,   // webCm: the Contremarche wing man as the web (slides facing the rear)                 // Par file: pivot 0.5 m beyond the inner man (webPivot: the web's centre)
+  // The oblique step of 1791 (owner, 27 December 2026; École du soldat 28-42): the foot of that side goes 24 pouces
+  // (a step) at 45 degrees, the other 17 pouces (24 / sqrt 2) straight before its heel. Every two steps: sqrt 2 steps on and
+  // 1 / sqrt 2 aside, evenly (École de peloton 92). k: the way of one step, in steps; ang: its direction. webOblic: the web's zigzag.
+  oblic: { k: Math.sqrt(5 / 8), ang: Math.atan(1 / 2) }, webOblic: false,
   bosc: { vel: 0.7, desordre: 2.5 },             // a line in a wood: speed factor when all are inside; drift factor inside
   fill: { wait: 3.4, next: 0.6, speed: 0.4 }     // filling a hole: wait for the fallen man, next man 0.6 s later, 0.4 m/s
 };
@@ -8110,16 +8117,16 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.11.76"></script>
-<script src="combat.js?v=1.11.76"></script>   <!-- the rules of fire and of the front (owner, 22 December 2026) -->
-<script src="cadre.js?v=1.11.76"></script>
-<script src="voicetpl.js?v=1.11.76"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
+<script src="drill.js?v=1.11.77"></script>
+<script src="combat.js?v=1.11.77"></script>   <!-- the rules of fire and of the front (owner, 22 December 2026) -->
+<script src="cadre.js?v=1.11.77"></script>
+<script src="voicetpl.js?v=1.11.77"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.11.76"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.11.77"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.

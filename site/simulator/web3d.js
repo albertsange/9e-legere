@@ -1303,8 +1303,10 @@
   const COLMEN = new WeakMap();                                          // level 8's column: its drawn men (level.column), kept for their step
   function cadence(u) { let g = CADENCE.get(u); if (!g) { g = { ph: 0, acc: 0, n: 0, idle: 0 }; CADENCE.set(u, g); } LIVE.add(g); return g; }
   function stepCadences() {
+    // in the oblique of 1791 (OWNER.oblic) a step gains less ground than STEP_M: the legs keep the cadence
+    const og = co.mode === 'oblic' && co.state === 'marxa' && !OWNER.webOblic ? CADENCE.get(co) : null;
     for (const g of LIVE) {
-      if (g.n) { g.ph += FRAME_DT * (g.acc / g.n) / STEP_M * Math.PI; g.idle = 0; }
+      if (g.n) { g.ph += FRAME_DT * (g.acc / g.n) / (g === og ? STEP_M * OWNER.oblic.k : STEP_M) * Math.PI; g.idle = 0; }
       else if ((g.idle += FRAME_DT) > 0.5) g.ph = 0;
       g.acc = g.n = 0;
     }
