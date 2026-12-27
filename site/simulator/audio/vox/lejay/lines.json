@@ -314,5 +314,117 @@
  "Aquí no hi ha lloc per plantar les tendes. Marxem fins a un terreny pla i obert.": [
   "camp4-1",
   5.21
+ ],
+ "El camp ja és fet. Aquí hi ha sempre quants homes tenim disponibles, quants treballen i quants fan guàrdia.": [
+  "first1-1",
+  7.71
+ ],
+ "Comencem pel sopar. Prem [E], o clica el foc de la cuina.": [
+  "first1-2",
+  4.21
+ ],
+ "Cada feina diu què gasta i quantes hores demana. Amb els bolets i els ous podem fer una truita: clica Triar els homes.": [
+  "first1-3",
+  10.01
+ ],
+ "Cada home sap uns oficis, i treballant n'aprèn. Tria els millors és el més ràpid; amb Que n'aprenguin, un que en sap ensenya els altres.": [
+  "first1-4",
+  10.31
+ ],
+ "Aquí baix veus quant trigaran. Clica Començar i s'hi posaran.": [
+  "first1-5",
+  4.71
+ ],
+ "Ja hi van. Tanca la finestra i mira com treballen.": [
+  "first2-1",
+  3.51
+ ],
+ "Al campament el temps passa de debò: la feina es fa hora a hora. Amb [T] el rellotge va més de pressa: ×4 o ×16.": [
+  "first2-2",
+  9.41
+ ],
+ "Mentre cuinen, els altres estan lliures: si vols, dona'ls feina amb [E]. Si no, esperem el sopar.": [
+  "first2-3",
+  6.91
+ ],
+ "I per marxar, [W]: aixequem el camp. El que quedi a mitges ho reprendrem al pròxim campament.": [
+  "first2-4",
+  7.11
+ ],
+ "Bon profit! Un àpat calent refà els homes, i demà començaran la missió amb més energia.": [
+  "first2-5",
+  5.01
+ ],
+ "Aquesta feina no era un àpat. Un sopar calent refà els homes, i l'endemà comencen la missió amb més energia.": [
+  "first3-1",
+  8.21
+ ],
+ "Sense llum només es cuina: les altres feines s'aturen i continuen l'endemà. Prem [K] i anem a dormir.": [
+  "first3-2",
+  7.81
+ ],
+ "Sense llum només es cuina: les altres feines s'aturen i continuen l'endemà. Quan vulguem dormir fins a l'alba, premerem [K].": [
+  "first3-3",
+  9.51
+ ],
+ "Es fa fosc. Quan trobem un bon lloc, acampem i fem un sopar calent.": [
+  "first3-4",
+  4.91
+ ],
+ "Tenim homes que no es troben bé. A la infermeria, un que en sàpiga els pot curar.": [
+  "trade1-1",
+  5.31
+ ],
+ "Hi ha homes mal calçats. A la sabateria els poden posar soles noves.": [
+  "trade1-2",
+  4.01
+ ],
+ "Més d'un capot està estripat. A la costura els poden apedaçar.": [
+  "trade1-3",
+  4.21
+ ],
+ "Hi ha fusells bruts. A l'armeria els poden netejar.": [
+  "trade1-4",
+  3.41
+ ],
+ "Encara queda llum. Podem enviar uns quants homes a buscar llenya o menjar.": [
+  "trade1-5",
+  4.21
+ ],
+ "Tenim una estona. Al tambor podem fer instrucció: el que hi aprenguin es notarà a les missions.": [
+  "trade2-1",
+  5.31
+ ],
+ "Ja no s'hi veu per treballar. La feina continuarà demà.": [
+  "work1-1",
+  3.61
+ ],
+ "La partida ja torna. De seguida hi som tots.": [
+  "work1-2",
+  3.21
+ ],
+ "Toqueu a reunió! Que torni la partida.": [
+  "work1-3",
+  2.25
+ ],
+ "Molt ben fet. Així s'ha de fer davant l'enemic.": [
+  "work1-4",
+  3.21
+ ],
+ "Bé. Encara hi ha qui mira el veí.": [
+  "work1-5",
+  2.88
+ ],
+ "Va sortint. Demà hi tornarem.": [
+  "work2-1",
+  2.49
+ ],
+ "Cal més pràctica. Demà, una altra vegada.": [
+  "work2-2",
+  2.37
+ ],
+ "Aquí no hi ha lloc per a les tendes. Sortim a camp obert i acampem allà.": [
+  "work2-3",
+  4.21
  ]
 }

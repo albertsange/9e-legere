@@ -32,6 +32,9 @@
 
   // a step, as those of the first day: g (its lesson), t, goal, hl(), enter(), ok(), next or quiet() (a «Continuar» button),
   // need() with from: when need() no longer holds, the lesson goes back to `from`
+  // a text put together: t in the player's language, vo in Catalan, by which Le Jay's recording is found (lejay.js)
+  const EATEN = T => T(fedKey() !== fed0 ? 'Bon profit! Un àpat calent refà els homes, i demà començaran la missió amb més energia.' : 'Aquesta feina no era un àpat. Un sopar calent refà els homes, i l\'endemà comencen la missió amb més energia.');
+  const SLEEP = T => T('Sense llum només es cuina: les altres feines s\'aturen i continuen l\'endemà.') + ' ' + T(dark() ? 'Prem [K] i anem a dormir.' : 'Quan vulguem dormir fins a l\'alba, premerem [K].');
   const STEPS = [
     { id: 'men', g: 1, t: 'El camp ja és fet. Aquí hi ha sempre quants homes tenim disponibles, quants treballen i quants fan guàrdia.', hl: () => ['#campHud'], next: true, enter: larder },
     { id: 'kitchen', g: 2, t: 'Comencem pel sopar. Prem [E], o clica el foc de la cuina.', hl: () => [fire(), '#wMenu [data-m="act"]'], ok: () => !!win() || !!kitchen() },
@@ -43,8 +46,8 @@
     { id: 'close', g: 4, t: 'Ja hi van. Tanca la finestra i mira com treballen.', hl: () => ['.campw [data-a="close"]'], ok: () => !win(), enter() { fed0 = fedKey(); } },
     { id: 'clock', g: 4, t: 'Al campament el temps passa de debò: la feina es fa hora a hora. Amb [T] el rellotge va més de pressa: ×4 o ×16.', hl: () => ['#campHud .sp'], ok: () => C3().speed() > 1 || !kitchen() },
     { id: 'cook', g: 5, t: 'Mentre cuinen, els altres estan lliures: si vols, dona\'ls feina amb [E]. Si no, esperem el sopar.', hl: () => [], ok: () => !kitchen() },
-    { id: 'eaten', g: 5, t: () => tr(fedKey() !== fed0 ? 'Bon profit! Un àpat calent refà els homes, i demà començaran la missió amb més energia.' : 'Aquesta feina no era un àpat. Un sopar calent refà els homes, i l\'endemà comencen la missió amb més energia.'), hl: () => [], next: true },
-    { id: 'sleep', g: 6, t: () => tr('Sense llum només es cuina: les altres feines s\'aturen i continuen l\'endemà.') + ' ' + tr(dark() ? 'Prem [K] i anem a dormir.' : 'Quan vulguem dormir fins a l\'alba, premerem [K].'),
+    { id: 'eaten', g: 5, t: () => EATEN(tr), vo: () => EATEN(String), hl: () => [], next: true },
+    { id: 'sleep', g: 6, t: () => SLEEP(tr), vo: () => SLEEP(String),
       quiet: () => !dark(), enter() { day0 = W().day; }, hl: () => (dark() ? ['#wMenu [data-m="camp"]'] : []), ok: () => !BV().open() || W().day > day0 },
     { id: 'march', g: 6, t: 'I per marxar, [W]: aixequem el camp. El que quedi a mitges ho reprendrem al pròxim campament.', hl: () => [], next: true }
   ];
@@ -73,7 +76,7 @@
     if (S.step === 'sleep' && !BV().open()) { go(); }
     if (busy || !BV().open()) { if (GUEST.on) { GUEST.on = 0; off(); } return; }   // (asleep, or another window: it waits)
     const s = now();
-    if (entered !== s.id) { entered = s.id; t0 = performance.now(); okT = 0; if (s.enter) s.enter(); if (window.LEJAY) { off.said = 1; LEJAY.line(typeof s.t === 'function' ? '' : s.t, true); } }
+    if (entered !== s.id) { entered = s.id; t0 = performance.now(); okT = 0; if (s.enter) s.enter(); if (window.LEJAY) { off.said = 1; LEJAY.line(s.vo ? s.vo() : s.t, true); } }
     if (s.need && !s.need() && age() > 0.7) { go(s.from); return; }
     if (s.ok && age() > 0.4 && s.ok()) { if (!okT) okT = performance.now(); if (performance.now() - okT > 350) { go(); return; } } else okT = 0;
     GUEST.on = 1; FIRST.panel.show(GUEST, s, !!win());

@@ -4,7 +4,7 @@
 // - Before each level he says the words of its first card aloud, page by page, as each page is read: in the tutorial, the
 //   lesson; in the campaign, the lines between quotation marks (the last page, the game's rules, is only written). The card
 //   waits under the campaign level's context cinematic, so he begins when Biberon has finished: one voice at a time.
-// - In the open world (27 December 2026) his words before an errand's stage and the camp's lines are spoken as they are written
+// - In the open world (27 December 2026) his words before an errand's stage, the camp's lines, the first camp's lesson, the trades and the camp's work are spoken as they are written
 //   (line(text): journal.js's talk box, interlude.js's sayNow, world.js's quiet lines); never while Biberon is telling a story.
 // - Between the lessons and at the end of the tutorial, opening.js plays his lines itself (iv-N, fin-N).
 // The files: audio/vox/lejay/<id>.ogg|mp3, with lines.json (Catalan text without tags -> [id, seconds]), all made by
