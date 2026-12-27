@@ -28,30 +28,49 @@
   const CATS = [['food', 'Menjar'], ['kit', 'Roba i armes'], ['mat', 'Materials'], ['cur', 'Curiositats'], ['quest', 'Encàrrecs']];
   const I = {
     bread: { n: 'Pa de munició', cat: 'food', v: 1, d: 'Pa de sègol i segó, cuit per als exèrcits. Una ració dona pa a tota la companyia per un dia.', h: 'El pa de munició es coïa per a quatre dies; el quart dia es partia amb la baioneta.', use: 'ration' },
-    cheese: { n: 'Formatge', cat: 'food', v: 3, eat: [2, 3], d: 'Un formatge del país, de pasta tova i escorça rentada.', h: 'El de Maroilles el fan els monjos des de fa segles. Fa molta pudor.', use: 'eat' },
-    eggs: { n: 'Ous', cat: 'food', v: 1, eat: [1, 2], d: 'Una dotzena d\'ous de masia, embolicats amb palla.', h: 'Els pagesos els amagaven a la palla quan passava la tropa, fos de l\'exèrcit que fos.', use: 'eat' },
-    mushrooms: { n: 'Bolets', cat: 'food', v: 1, eat: [1, 2], d: 'Ceps del bosc, collits a la vora del camí.', h: 'En Lefon diu que els coneix tots. Els bons tenen el barret bru i el peu gruixut.', use: 'eat' },
+    cheese: { n: 'Formatge', cat: 'food', v: 3, eat: [1, 2], d: 'Un formatge del país, de pasta tova i escorça rentada.', h: 'El de Maroilles el fan els monjos des de fa segles. Fa molta pudor.', use: 'eat' },
+    eggs: { n: 'Ous', cat: 'food', v: 1, d: 'Una dotzena d\'ous de masia, embolicats amb palla.', h: 'Els pagesos els amagaven a la palla quan passava la tropa, fos de l\'exèrcit que fos.', use: 'cook' },
+    mushrooms: { n: 'Bolets', cat: 'food', v: 1, d: 'Ceps del bosc, collits a la vora del camí.', h: 'En Lefon diu que els coneix tots. Els bons tenen el barret bru i el peu gruixut.', use: 'cook' },
     berries: { n: 'Mores', cat: 'food', v: 1, eat: [0, 3], d: 'Mores de les bardisses dels marges. No treuen la gana, però agraden.', h: 'Els soldats tornaven de la farratjada amb les mans i la boca morades.', use: 'eat' },
-    honey: { n: 'Mel', cat: 'food', v: 3, eat: [1, 4], d: 'Una olla de mel de bruc, espessa i fosca.', h: 'El cirurgià en posa a les ferides perquè no s\'infectin.', use: 'eat' },
-    venison: { n: 'Carn de caça', cat: 'food', v: 4, eat: [3, 5], d: 'Una cuixa de cabirol o de cérvol, per a l\'olla de la companyia.', h: 'Caçar als boscos d\'un senyor era un delicte. Ara els boscos són de la nació.', use: 'eat' },
-    hare: { n: 'Llebre', cat: 'food', v: 2, eat: [2, 3], d: 'Una llebre dels camps, per fer un civet.', h: 'Amb una llebre, ceba i una mica de vi, el civet dona per a deu homes.', use: 'eat' },
-    ham: { n: 'Pernil fumat', cat: 'food', v: 6, eat: [4, 5], d: 'Un pernil de les Ardenes, fumat amb ginebró.', h: 'A les Ardenes, els pernils es fumen a la xemeneia tot l\'hivern. Per això fan olor de bosc.', use: 'eat' },
+    honey: { n: 'Mel', cat: 'food', v: 3, eat: [0, 3], d: 'Una olla de mel de bruc, espessa i fosca.', h: 'El cirurgià en posa a les ferides perquè no s\'infectin.', use: 'eat' },
+    venison: { n: 'Carn de caça', cat: 'food', v: 4, d: 'Una cuixa de cabirol o de cérvol, per a l\'olla de la companyia.', h: 'Caçar als boscos d\'un senyor era un delicte. Ara els boscos són de la nació.', use: 'cook' },
+    hare: { n: 'Llebre', cat: 'food', v: 2, d: 'Una llebre dels camps, per fer un civet.', h: 'Amb una llebre, ceba i una mica de vi, el civet dona per a deu homes.', use: 'cook' },
+    ham: { n: 'Pernil fumat', cat: 'food', v: 6, d: 'Un pernil de les Ardenes, fumat amb ginebró.', h: 'A les Ardenes, els pernils es fumen a la xemeneia tot l\'hivern. Per això fan olor de bosc.', use: 'cook' },
     brandy: { n: 'Aiguardent', cat: 'food', v: 4, d: 'Una cantimplora d\'aiguardent de gra. Un glop per home abans de l\'acció.', h: 'La ració d\'aiguardent es repartia abans de l\'atac i després de les marxes amb pluja.', use: 'brandy' },
     tobacco: { n: 'Tabac', cat: 'food', v: 2, d: 'Una bossa de tabac de pipa i unes fulles seques.', h: 'El tabac de Flandes es cultiva a la vall del Lys. Els soldats el fumen, el masteguen i l\'esnifen.', use: 'tobacco' },
-    herbs: { n: 'Herbes remeieres', cat: 'food', v: 2, d: 'Un pom de sàlvia, farigola i milfulles. En tisana, per als malalts.', h: 'Les monges dels hospitals les cultivaven al claustre, i els soldats en coneixien les més comunes.', use: 'herbs' },
+    herbs: { n: 'Herbes remeieres', cat: 'food', v: 2, d: 'Un pom de sàlvia, farigola i milfulles. En tisana, per als malalts.', h: 'Les monges dels hospitals les cultivaven al claustre, i els soldats en coneixien les més comunes.', use: 'cook' },
+    flour: { n: 'Farina', cat: 'food', v: 2, d: 'Un sac de farina de sègol. Al campament se\'n fa pa a les brases.', h: 'Els comissaris paguen la farina en assignats. Els moliners prefereixen no trobar-los.', use: 'cook' },
+    cabbage: { n: 'Cols i naps', cat: 'food', v: 1, d: 'Una col, uns naps i una ceba: el que hi ha a tots els horts del país.', h: 'La sopa del soldat: aigua, pa, una col i el que es trobi.', use: 'cook' },
+    salt: { n: 'Sal', cat: 'food', v: 1, d: 'Un saquet de sal grossa. Sense sal, la carn no té gust i no es conserva.', h: 'L\'impost de la sal, la gabella, es va abolir el 1790. Des de llavors és barata.', use: 'cook' },
+    biscuits: { n: 'Galetes de mel', cat: 'food', v: 4, d: 'Galetes de farina i mel fetes al campament. Aguanten dies a la motxilla.', h: 'Abans d\'una marxa llarga, en Terry en guarda una a cada butxaca.', use: 'biscuits' },
     shoes: { n: 'Sabates de recanvi', cat: 'kit', v: 6, d: 'Un parell de sabates de soldat, de vaqueta, amb sivella. Iguals per a tots dos peus.', h: 'Les sabates no tenien dreta ni esquerra: es canviaven de peu cada dia perquè es gastessin igual.', use: 'shoes' },
     socks: { n: 'Mitjons de llana', cat: 'kit', v: 2, d: 'Mitjons gruixuts de llana crua, teixits a mà.', h: 'Amb els peus mullats surten nafres, i un home amb nafres no pot marxar.', use: 'socks' },
     gaiters: { n: 'Polaines', cat: 'kit', v: 3, d: 'Polaines negres de drap, botonades al costat, fins al genoll.', h: 'Protegeixen les calces i les sabates del fang. Botonar-les cada matí costa un quart d\'hora.', use: 'gaiters' },
     greatcoat: { n: 'Capot', cat: 'kit', v: 10, d: 'Un capot de llana grisa, llarg fins als genolls. Abriga de nit i a la pluja.', h: 'L\'exèrcit no en tenia per a tothom: molts homes es tapaven amb una manta.', use: 'coat' },
+    habit: { n: 'Casaca de chasseur', cat: 'kit', v: 14, d: 'Una casaca nova d\'infanteria lleugera, blava, amb el coll i els punys escarlata.', h: 'Una casaca havia de durar dos anys. En campanya, amb sort, durava una tardor.', use: 'habit' },
+    bandage: { n: 'Embenats', cat: 'kit', v: 1, d: 'Benes de lli net, enrotllades. Per a les ferides i els peus nafrats.', h: 'Les ciutadanes de les viles desfeien llençols per fer-ne benes i fils de curar.', use: 'bandage' },
     shirt: { n: 'Camisa de lli', cat: 'kit', v: 3, d: 'Una camisa blanca de lli, neta. Un luxe.', h: 'Cada soldat n\'havia de tenir dues. La majoria en tenia una, i bruta.', use: 'shirt' },
     flints: { n: 'Pedres de foguer', cat: 'kit', v: 1, d: 'Pedres rosses de Meusnes, tallades per al pany del fusell. Una dura una cinquantena de trets.', h: 'Els talladors de pedra de Meusnes, al Berry, en feien milions l\'any per als exèrcits.', use: 'flints' },
     cartridges: { n: 'Cartutxos', cat: 'kit', v: 2, d: 'Un paquet de cartutxos de paper: pólvora i bala, lligats amb fil.', h: 'Es mossega el paper, una mica de pólvora a la cassoleta, la resta al canó, i la bala a dins.', use: 'cartridges' },
     bayonet: { n: 'Baioneta', cat: 'kit', v: 3, d: 'Una baioneta de dolla, model 1777, perduda per algú.', h: 'En Biberon diu que la baioneta serveix més per torrar pa que per lluitar.', use: 'sell' },
     oilkit: { n: 'Estris de neteja', cat: 'kit', v: 3, d: 'Un flascó d\'oli i un tornavís per desmuntar i greixar els panys dels fusells.', h: 'Un pany ben greixat falla menys a la pluja.', use: 'oil' },
-    bluecloth: { n: 'Drap blau', cat: 'mat', v: 5, d: 'Una peça de drap de llana blau, del de les casaques.', h: 'El blau dels uniformes ve de l\'anyil, que ja no arriba: ara es tenyeix amb pastell i surt més clar.', use: 'tailor' },
-    leather: { n: 'Cuir', cat: 'mat', v: 4, d: 'Un tros de cuir adobat, enrotllat. El sabater en fa sabates i soles.', h: 'Les adoberies de Namur i de Liège cobrien mig exèrcit, quan no eren cremades.', use: 'cobbler' },
-    deerhide: { n: 'Pell de cérvol', cat: 'mat', v: 5, d: 'Una pell de cérvol sencera, crua. L\'adober la converteix en cuir.', h: 'Una pell de cérvol fa dos parells de sabates o un sarró, diu el sabater.', use: 'cobbler' },
-    pelts: { n: 'Pells de conill', cat: 'mat', v: 2, d: 'Unes quantes pells de conill i de llebre, assecades.', h: 'Folrades dins de les sabates o del shako, escalfen tot l\'hivern.', use: 'tailor' },
+    // (26 December 2026) the company's materials: two cloths that are not the same (the habit's blue, the greatcoat's grey), the
+    // linen, the wool and what the camp's workshops need (camp.js RECIPES); each has more than one way to be got: the
+    // shops, the roads, the farms, the fields won, the camp's own fatigue parties and the camp's own hands
+    bluecloth: { n: 'Drap blau', cat: 'mat', v: 5, d: 'Una peça de drap fi de llana blau, el de les casaques. No serveix per a capots: és massa prim.', h: 'El blau dels uniformes ve de l\'anyil, que ja no arriba: ara es tenyeix amb pastell i surt més clar.', use: 'camp' },
+    greycloth: { n: 'Drap de capot', cat: 'mat', v: 3, d: 'Una peça de drap gruixut de llana, gris cru, sense tenyir. Se\'n fan capots i polaines; amb pastell, es pot tenyir de blau.', h: 'Els pagesos de les Ardenes el teixeixen a casa, a l\'hivern, amb la llana de les seves ovelles.', use: 'camp' },
+    linen: { n: 'Tela de lli', cat: 'mat', v: 2, d: 'Una peça de tela de lli, blanca i forta. Per fer camises, folres i embenats.', h: 'El lli de la vall del Lys s\'amara al riu i es blanqueja estès als prats.', use: 'camp' },
+    wool: { n: 'Llana crua', cat: 'mat', v: 1, d: 'Un velló d\'ovella, encara amb el greix. Al campament es fila i se\'n fan mitjons.', h: 'Un velló sencer pesa quatre lliures. Un cop rentat, la meitat.', use: 'camp' },
+    thread: { n: 'Fil i agulles', cat: 'mat', v: 1, d: 'Un cabdell de fil encerat i un parell d\'agulles. Sense fil no es cus res.', h: 'Cada home havia de dur a la motxilla fil, agulles i un tros de drap per apedaçar-se la roba.', use: 'camp' },
+    woad: { n: 'Pastell', cat: 'mat', v: 2, d: 'Fulles de pastell, la planta que tenyeix de blau. Amb un drap gris, se\'n fa drap blau.', h: 'El pastell es feia servir abans de l\'anyil. Amb els ports bloquejats, ha tornat als camps.', use: 'camp' },
+    nails: { n: 'Tatxes', cat: 'mat', v: 1, d: 'Un grapat de tatxes de ferro de cap gros, per ferrar les soles.', h: 'Una sola ferrada porta una quarantena de tatxes i dura el doble.', use: 'camp' },
+    tallow: { n: 'Sèu', cat: 'mat', v: 1, d: 'Un bloc de sèu embolicat amb un drap. Engreixa el cuir i el fa aguantar la pluja.', h: 'Del sèu se\'n fan espelmes, sabó i greix per a les sabates.', use: 'camp' },
+    lead: { n: 'Plom', cat: 'mat', v: 1, d: 'Uns lingots de plom i bales velles, per fondre-les i fer-ne de noves.', h: 'D\'una lliura de plom surten vint bales de fusell francès.', use: 'camp' },
+    powder: { n: 'Pólvora', cat: 'mat', v: 3, d: 'Un barrilet de pólvora negra, ben sec. Amb plom i paper, se\'n fan cartutxos.', h: 'El salnitre es rascava de les parets dels cellers: tota la República en buscava.', use: 'camp' },
+    oldcoat: { n: 'Casaca vella', cat: 'mat', v: 1, d: 'Una casaca blanca esparracada, d\'un soldat de l\'emperador. Descosida, encara dona drap i fil.', h: 'Els regiments es vestien amb el que trobaven: les casaques de l\'enemic es descosien i es tenyien.', use: 'camp' },
+    leather: { n: 'Cuir', cat: 'mat', v: 3, d: 'Un tros de cuir adobat, enrotllat. El sabater en fa sabates i soles.', h: 'Les adoberies de Namur i de Liège cobrien mig exèrcit, quan no eren cremades.', use: 'camp' },
+    deerhide: { n: 'Pell de cérvol', cat: 'mat', v: 5, d: 'Una pell de cérvol sencera, crua. L\'adober la converteix en cuir.', h: 'Una pell de cérvol fa dos parells de sabates o un sarró, diu el sabater.', use: 'camp' },
+    pelts: { n: 'Pells de conill', cat: 'mat', v: 2, d: 'Unes quantes pells de conill i de llebre, assecades.', h: 'Folrades dins de les sabates o del shako, escalfen tot l\'hivern.', use: 'camp' },
     feathers: { n: 'Plomes', cat: 'mat', v: 1, d: 'Plomes d\'oca i de garsa, recollides vora l\'aigua.', h: 'Amb una ploma d\'oca ben tallada es poden escriure moltes cartes.', use: 'sell' },
     firewood: { n: 'Llenya', cat: 'mat', v: 1, d: 'Un feix de llenya seca. Al bivac, un bon foc fa descansar més.', h: 'Les ordres prohibien tallar arbres fruiters, així que els soldats cremaven les tanques.', use: 'wood' },
     rope: { n: 'Corda', cat: 'mat', v: 1, d: 'Una corda de cànem, enrotllada. Serveix per a tot: lligar, estirar, penjar la caça.', h: 'Al bivac sempre cal corda: per a les tendes, per lligar la llenya, per estendre la roba.', use: 'keep' },
@@ -97,11 +116,14 @@
   const S = () => W().stats;
   const say = (t, ms = 5000) => IL() && IL().sayNow('biberon_somriu', t, ms);
   const USE = {
-    eat: { b: 'Cuinar per a la companyia', go(it) { const [r, m] = it.eat; S().pa = clamp(S().pa + r, 0, 12); S().mor = clamp(S().mor + m, 0, 100); return (r ? '+' + r + ' ' + tr('racions') + ', ' : '') + '+' + m + ' ' + tr('de moral'); } },
+    eat: { b: 'Repartir-ho fred', go(it) { const [r, m] = it.eat; S().pa = clamp(S().pa + r, 0, 12); S().mor = clamp(S().mor + m, 0, 100); return (r ? '+' + r + ' ' + tr('racions') + ', ' : '') + '+' + m + ' ' + tr('de moral'); } },
     ration: { b: null },
     brandy: { b: 'Repartir un glop', go() { S().mor = clamp(S().mor + 7, 0, 100); S().fat = clamp(S().fat - 4, 0, 100); return '+7 ' + tr('de moral') + ', −4 ' + tr('de fatiga'); } },
     tobacco: { b: 'Repartir el tabac', go() { S().mor = clamp(S().mor + 5, 0, 100); return '+5 ' + tr('de moral'); } },
-    herbs: { b: 'Fer tisanes per als malalts', go() { const L = men().filter(m => m.hp < 70); for (const m of L) m.hp = Math.min(100, m.hp + 25); return L.length ? L.length + ' ' + tr('homes es troben millor') : tr('Ningú no està malalt'); } },
+    // (26 December 2026) the kitchen and the crafts are the camp's (camp.js): from the knapsacks only what is eaten cold is shared out
+    biscuits: { b: 'Repartir les galetes', go() { for (const m of men()) m.fa = Math.max(0, m.fa - 6); S().mor = clamp(S().mor + 5, 0, 100); return '+5 ' + tr('de moral') + ', −6 ' + tr('de fatiga'); } },
+    habit: { b: 'Donar-la al que la té més gastada', ok: () => men().some(m => m.hb < 80), go() { const m = men().sort((a, b) => a.hb - b.hb)[0]; if (!m) return ''; m.hb = 100; m.mo = clamp(m.mo + 8, 0, 100); return m.n.split(' (')[0] + ' ' + tr('estrena casaca'); } },
+    bandage: { b: 'Embenar els peus i les ferides', ok: () => men().some(m => m.cd === 'peus' || m.hp < 60), go() { const m = men().filter(q => q.cd === 'peus').concat(men().filter(q => q.hp < 60).sort((a, b) => a.hp - b.hp))[0]; if (!m) return ''; if (m.cd === 'peus') { m.cd = ''; m.cdd = 0; } m.hp = Math.min(100, m.hp + 20); return m.n.split(' (')[0] + ' ' + tr('ja camina millor'); } },
     shoes: { b: 'Donar-les a qui les porta rebentades', ok: () => men().some(m => m.sh < 35), go() { const m = men().sort((a, b) => a.sh - b.sh)[0]; if (!m) return ''; m.sh = 100; m.mo = clamp(m.mo + 4, 0, 100); add('shoes', 0); return m.n.split(' (')[0] + ' ' + tr('estrena sabates'); }, keepCount: true },
     socks: { b: 'Repartir els mitjons', go() { for (const m of men()) { m.sh = Math.min(100, m.sh + 6); m.fa = Math.max(0, m.fa - 4); } return tr('Peus calents: menys fatiga'); } },
     gaiters: { b: 'Donar-les a qui les necessita', ok: () => men().some(m => (m.po == null ? 100 : m.po) < 70), go() { const m = men().sort((a, b) => a.po - b.po)[0]; if (m) { m.po = 100; m.mo = clamp(m.mo + 3, 0, 100); } return m ? m.n.split(' (')[0] + ' ' + tr('té polaines noves') : ''; } },
@@ -112,13 +134,13 @@
     oil: { b: 'Netejar els fusells', go() { for (const m of men()) m.mu = Math.min(100, m.mu + 18); return tr('Panys greixats: els fusells fallaran menys'); } },
     gift: { b: 'Donar-ho a un home', go(it) { const m = men().sort((a, b) => a.mo - b.mo)[0]; if (m) m.mo = clamp(m.mo + 8, 0, 100); S().mor = clamp(S().mor + 1, 0, 100); return m ? m.n.split(' (')[0] + ' ' + tr('ho guarda com un tresor') : ''; } },
     cash: { b: 'Canviar-lo (3 sous)', go() { S().sous += 3; return '+3 sous'; } },
-    wood: { b: null }, tailor: { b: null }, cobbler: { b: null }, sell: { b: null }, keep: { b: null }, passive: { b: null }
+    wood: { b: null }, camp: { b: null }, cook: { b: null }, sell: { b: null }, keep: { b: null }, passive: { b: null }
   };
   const HOWTO = {
     ration: 'La companyia en menja una ració cada dia. El forner i la cantinera en venen.',
     wood: 'No cal fer res: quan acampis (K), es cremarà i els homes descansaran millor.',
-    tailor: 'Porta-ho al sastre d\'una vila: en fa capots, camises i polaines.',
-    cobbler: 'Porta-ho al sabater d\'una vila: en fa sabates.',
+    camp: 'Al campament (K), els homes en fan roba, calçat i cartutxos als tallers. També ho treballen el sastre i el sabater d\'una vila.',
+    cook: 'Es cuina al campament (K): la cuina té les receptes.',
     sell: 'Es pot vendre a les botigues i a la cantinera (pestanya Vendre).',
     keep: 'Es guarda per a un encàrrec.',
     passive: 'N\'hi ha prou de portar-la.'
@@ -136,15 +158,15 @@
   // the woods give mushrooms, firewood, herbs and now and then a tusk; the hedged country berries and eggs; the marsh
   // feathers and eggs; every road its lost things. A spot is renewed after four days.
   const TABLE = {
-    ardennes: [['mushrooms', 5], ['firewood', 4], ['herbs', 2], ['berries', 1], ['tusk', 0.6], ['honey', 0.6]],
-    bocage: [['berries', 4], ['eggs', 3], ['herbs', 2], ['firewood', 1.5], ['honey', 1]],
-    brabant: [['eggs', 2], ['berries', 2], ['herbs', 1], ['feathers', 1.5], ['tobacco', 0.8]],
-    marsh: [['feathers', 4], ['eggs', 2], ['herbs', 1.5]],
-    flanders: [['eggs', 2], ['feathers', 2], ['tobacco', 1], ['berries', 1]],
-    valley: [['mushrooms', 2], ['berries', 2], ['herbs', 2], ['firewood', 2], ['eggs', 1]]
+    ardennes: [['mushrooms', 5], ['firewood', 4], ['herbs', 2], ['berries', 1], ['wool', 1.5], ['tusk', 0.6], ['honey', 0.6]],
+    bocage: [['berries', 4], ['eggs', 3], ['herbs', 2], ['firewood', 1.5], ['wool', 1.5], ['cabbage', 1.5], ['honey', 1]],
+    brabant: [['eggs', 2], ['berries', 2], ['herbs', 1], ['feathers', 1.5], ['cabbage', 2], ['woad', 1.5], ['tobacco', 0.8]],
+    marsh: [['feathers', 4], ['eggs', 2], ['herbs', 1.5], ['linen', 0.6]],
+    flanders: [['eggs', 2], ['feathers', 2], ['tobacco', 1], ['berries', 1], ['woad', 2], ['linen', 1], ['cabbage', 1.5]],
+    valley: [['mushrooms', 2], ['berries', 2], ['herbs', 2], ['firewood', 2], ['eggs', 1], ['wool', 1], ['cabbage', 1]]
   };
   const ROADSIDE = [['pipe', 3], ['cards', 2], ['rosary', 1.5], ['rope', 2.5], ['socks', 1.5], ['bayonet', 1.2], ['cartridges', 2], ['flints', 2.5], ['buttons', 1.2],
-    ['shirt', 0.8], ['oilkit', 1], ['medal', 0.35], ['compass', 0.25], ['spyglass', 0.2], ['brandy', 0.8]];
+    ['shirt', 0.8], ['oilkit', 1], ['oldcoat', 2.2], ['thread', 2], ['nails', 1.6], ['lead', 1.6], ['salt', 0.8], ['medal', 0.35], ['compass', 0.25], ['spyglass', 0.2], ['brandy', 0.8]];
   const pickW = (L, u) => { const t = L.reduce((a, b) => a + b[1], 0); let s = 0; for (const [k, w] of L) { s += w / t; if (u < s) return k; } return L[L.length - 1][0]; };
   let SPOTS = null;
   function spots() {

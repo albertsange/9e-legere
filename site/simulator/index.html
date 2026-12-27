@@ -20,9 +20,9 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 })();
 </script>
 <script>try { document.documentElement.dataset.theme = localStorage.getItem('web3d.theme') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }</script>   <!-- the theme, before the boot check is drawn (ui.js sets it again) -->
-<script src="fail.js?v=1.11.75"></script>
-<script src="credits.js?v=1.11.75"></script>   <!-- the opening credits, before the title screen (owner, 22 December 2026) -->
-<script src="account.js?v=1.11.75"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
+<script src="fail.js?v=1.11.76"></script>
+<script src="credits.js?v=1.11.76"></script>   <!-- the opening credits, before the title screen (owner, 22 December 2026) -->
+<script src="account.js?v=1.11.76"></script>   <!-- the save and the game's own accounts (owner 2026-12-16); before any script reads the storage -->   <!-- the no-3D message and the notice on an error while playing (owner 2026-12-16) -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>9e Simulator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -594,7 +594,7 @@ if (new URLSearchParams(location.search).has('mute')) (() => {
 <script>
 // The game's version. Kept here, near the top of the page: the start-up check (bootGame) reads the published page only
 // up to this line.
-const GAME_VERSION = '1.11.75';
+const GAME_VERSION = '1.11.76';
 // The checks' shortcuts in the address (#nivell10, #mon, ?campok, ?awake=…) and the open levels work only on a local
 // copy (owner, 2026-12-16, before the public beta); the published game ignores them.
 window.DEV_HOST = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
@@ -2229,7 +2229,7 @@ function setArm(a, text) { say(text); co.arm = a; SFX.rustle(); lastKey = ''; }
 function startLoad() {
   const T = TUNE.mosquet, slow = (1 + T.cansats * (1 - co.cansament / 100)) * (COMBAT.inv() ? COMBAT.RULES.invLoad : 1); co.fireDir = null; co.fireSide = null;   // combat.js: the rear rank ahead loads slower
   say('Chargez vos armes!'); co.arm = 'charge'; co.rlEnd = false; lastKey = '';
-  for (const m of co.members) { m.ld = 0; m.ldDur = T.carrega * (1 - T.varia / 2 + Math.random() * T.varia) * slow; m.okT = 0; }
+  for (const m of co.members) { m.ld = 0; m.ldDur = T.carrega * (1 - T.varia / 2 + Math.random() * T.varia) * slow * ((level && level.ownLoad) || 1); m.okT = 0; }
 }
 function makeStrip(men, h, a, open) {             // franja de foc d'un grup d'homes: origen al front de la línia, amplada de la línia, s'obre «open» rad a cada banda
   const c = { x: 0, y: 0 }; for (const m of men) { c.x += m.x; c.y += m.y; } c.x /= men.length; c.y /= men.length;
@@ -2468,7 +2468,7 @@ function serrezTick(dt) {                          // «Serrez les rangs» camin
 function skAvail() {
   return armOrder(() => !co.open ? 'cal estar en tiradors (files obertes)' : !co.loaded ? 'primer cal carregar (Chargez)' : co.arm !== 'portez' ? 'cal tenir l\'arma a l\'espatlla' : true);
 }
-const loadDur = () => { const T = TUNE.mosquet; return T.carrega * (1 - T.varia / 2 + Math.random() * T.varia) * (1 + T.cansats * (1 - co.cansament / 100)); };
+const loadDur = () => { const T = TUNE.mosquet; return T.carrega * (1 - T.varia / 2 + Math.random() * T.varia) * (1 + T.cansats * (1 - co.cansament / 100)) * ((level && level.ownLoad) || 1); };   // level.ownLoad, level.ownAim (3D open world): what the company has practised at the camp (camp.js)
 function skStart(mode) {
   co.vp = {};
   for (const m of co.members) { m.sh = true; m.rl = false; m.wt = 0.3 + Math.random() * 2.5; }
@@ -2775,7 +2775,7 @@ function feu() {
   }
   SFX.rumble(0.08, tMax + 1.2);
   if (typeof MUSIC !== 'undefined' && ENEMY.length) MUSIC.fire();               // the battle music (MUSIC): the company's volley in close order begins it too (owner, 18 December 2026)
-  const S = fireStrip(), nSh = co.members.length / 20 * (1 - ((level && level.ownMisfire) || 0)) * COMBAT.ownK(); co.fireDir = null; co.fireSide = null;   // 3D open world: level.ownMisfire, the company's worn muskets and missing flints (company.js)
+  const S = fireStrip(), nSh = co.members.length / 20 * (1 - ((level && level.ownMisfire) || 0)) * COMBAT.ownK() * ((level && level.ownAim) || 1); co.fireDir = null; co.fireSide = null;   // 3D open world: level.ownMisfire, the company's worn muskets and missing flints (company.js)
   if (co.open && ENEMY.length) { feuTiradors(); COMBAT.fired(co); return; }
   const why = COMBAT.own().filter(q => q.f < 0.9).sort((p, q) => p.f - q.f)[0];   // what took most from this volley, for the report
   if (ENEMY.length) {                                                       // efecte sobre els homes enemics dins la franja
@@ -8110,16 +8110,16 @@ resizeCanvas();
 showScreen('title');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
-<script src="drill.js?v=1.11.75"></script>
-<script src="combat.js?v=1.11.75"></script>   <!-- the rules of fire and of the front (owner, 22 December 2026) -->
-<script src="cadre.js?v=1.11.75"></script>
-<script src="voicetpl.js?v=1.11.75"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
+<script src="drill.js?v=1.11.76"></script>
+<script src="combat.js?v=1.11.76"></script>   <!-- the rules of fire and of the front (owner, 22 December 2026) -->
+<script src="cadre.js?v=1.11.76"></script>
+<script src="voicetpl.js?v=1.11.76"></script>   <!-- 3D port: the player's own acoustic templates for the voice mode -->
 <script type="importmap">{"imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.min.js",
   "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" }}</script>   <!-- one copy of three.js for boot3d.js and the add-ons (post-processing, cascaded shadows) -->
-<script type="module" src="boot3d.js?v=1.11.75"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
+<script type="module" src="boot3d.js?v=1.11.76"></script>   <!-- versioned (1.10.1): an unversioned copy was kept by the service worker and loaded the scripts of an older version; three.js r180 (WebGPU, WebGL2 fallback), then web3d.js … config.js in this order -->
 <script>
 // The service worker (sw.js): returning players load the game from their own cache. Only on the published site, or
 // with «?sw» in the address for tests; on localhost a worker left from a test is removed, so edited files stay fresh.

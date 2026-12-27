@@ -45,19 +45,28 @@
     company: [['M12 3l7 17-7-4.5L5 20z', 'f']],
     shop: [['M3 9.5l1.6-5h14.8l1.6 5z', 'f'], ['M4.5 10.5h15v10h-15z', 'f'], ['M9.5 20.5v-6h5v6', 'k', 1]],
     cow: [['M6 7.5c-2.2 0-3.4-1.6-3.4-3 1.6 0 2.8.6 3.4 1.6M18 7.5c2.2 0 3.4-1.6 3.4-3-1.6 0-2.8.6-3.4 1.6', 's', 1.4], ['M6.5 7h11c.8 3 .4 6-1 8.2v2.5a3 3 0 0 1-3 3h-3a3 3 0 0 1-3-3v-2.5c-1.4-2.2-1.8-5.2-1-8.2z', 'f'], ['M10 18a.9.9 0 1 1 0-.01zM14 18a.9.9 0 1 1 0-.01z', 'd']],
+    // the camp (camp.js) and the small parties (stages.js), 26 December 2026
+    drill: [['M4 8.5c0-2 3.6-3.4 8-3.4s8 1.4 8 3.4v8.5c0 2-3.6 3.5-8 3.5s-8-1.5-8-3.5z', 'f'], ['M4 8.5c0 2 3.6 3.4 8 3.4s8-1.4 8-3.4', 'k', 1], ['M5.4 11l3 8.6 3.6-7.7 3.6 7.7 3-8.6', 'k', 0.9], ['M5.5 2.5l5 5M18.5 2.5l-5 5', 's', 1.5]],
+    kitchen: [['M4 9h16c0 6-2.6 9.5-8 9.5S4 15 4 9z', 'f'], ['M3 9h18', 's', 1.8], ['M7 9C7 2.6 17 2.6 17 9', 's', 1.4], ['M8.5 22l1.5-2.4M12 22v-2.4M15.5 22L14 19.6', 's', 1.6]],
+    search: [['M10 16.8a6.8 6.8 0 1 1 .01 0z', 'f'], ['M10 14.2a4.2 4.2 0 1 1 .01 0z', 'k', 1.2], ['M15.2 15.2l6 6', 's', 2.8]],
+    rope: [['M11 19.5a8 8 0 1 1 .01 0z', 's', 2], ['M11 15.6a4.1 4.1 0 1 1 .01 0z', 's', 1.9], ['M17 17l4.5 4.5', 's', 2.1]],
+    door: [['M5.5 21.5V3h13v18.5z', 'f'], ['M8.5 21.5V6h7v15.5', 'k', 1], ['M13.8 14a.9.9 0 1 1 .01 0z', 'd'], ['M3 21.5h18', 's', 1.4]],
+    eye: [['M2 12q10-10 20 0q-10 10-20 0z', 'f'], ['M12 15.4a3.4 3.4 0 1 1 .01 0z', 'd']],
+    build: [['M5 20.5L14 9.5', 's', 2.6], ['M9.6 4.4l9.4 7.4-2.6 3.3-9.4-7.4z', 'f']],
+    goal: [['M6 21.5V3', 's', 1.9], ['M7 3.8h12.5l-3.2 4.2 3.2 4.2H7z', 'f']],
     item: [['M4 8.5l8-4 8 4v8l-8 4-8-4z', 'f'], ['M4 8.5l8 4 8-4M12 12.5v8', 'k', 0.9]]
   };
   const COL = {
     order: '#b3261e', mission: '#6f6046', won: '#2f6b3a', errand: '#c4620f', talk: '#4a6b8a', story: '#a77a1c', letter: '#3f5f80', assignat: '#62508a',
     trophy: '#7a2e2e', mill: '#2f6b5a', tower: '#2f6b5a', cantiniere: '#6b4a2b', camp: '#556b2f', cobbler: '#2e4a6b', baker: '#9a6420', tailor: '#7a2e46',
     armourer: '#3b3b44', tavern: '#2f5a2e', surgeon: '#a8322c', hunt: '#6b5232', pickup: '#8a6a3a', town: '#5b3a14', waypoint: '#1f5fa8', company: '#1f3a78',
-    shop: '#6b4a2b', cow: '#8a6a3a', item: '#6b5a3a'
+    shop: '#6b4a2b', cow: '#8a6a3a', drill: '#1f3a78', kitchen: '#9a4a20', search: '#4a6b8a', rope: '#7a5a2a', door: '#5b3a14', eye: '#a8322c', build: '#6b5232', goal: '#2f6b3a', item: '#6b5a3a'
   };
   const NAME = {
     order: 'L\'ordre del dia', mission: 'Propera missió', won: 'Missió acabada', errand: 'Un encàrrec', talk: 'Algú amb qui parlar', story: 'Una història d\'en Biberon',
     letter: 'Una carta', assignat: 'Un assignat', trophy: 'Un trofeu', mill: 'Un mirador (molí)', tower: 'Un mirador (campanar)', cantiniere: 'La cantinera', camp: 'Un camp',
     cobbler: 'El sabater', baker: 'El forner', tailor: 'El sastre', armourer: 'L\'armer', tavern: 'La taverna', surgeon: 'El cirurgià', hunt: 'Caça', pickup: 'Una cosa per recollir',
-    town: 'Una vila', waypoint: 'La fita', company: 'La companyia', shop: 'Una botiga', cow: 'Una bèstia', item: 'Un objecte'
+    town: 'Una vila', waypoint: 'La fita', company: 'La companyia', shop: 'Una botiga', cow: 'Una bèstia', drill: 'La instrucció', kitchen: 'La cuina', search: 'Una pista', rope: 'Un punt per a la corda', door: 'Una porta', eye: 'Un sentinella', build: 'Una feina', goal: 'El punt d\'arribada', item: 'Un objecte'
   };
   const LIGHT = '#fbf4e2', DARK = 'rgba(25,18,8,.55)';
   function body(kind, o = {}) {

@@ -71,47 +71,50 @@
   const KINDS = {
     cobbler: { n: 'El sabater', ic: '👞', wood: '#4a3526', board: '#2e4a6b', who: ['Mestre Deprez', 'Mestre Wathelet', 'Mestre Lambrecht', 'Mestre Desmet', 'Mestre Gillard'],
       hi: ['«Sabates de vaqueta cosides a dues mans, ciutadans. Aguanten cent llegües si no les eixugueu al foc.»', '«Ensenyeu-me aquestes soles… Mare de Déu. Han caminat des de París, aquestes?»', '«Per a soldats, claus a la sola. Fan soroll al carrer però duren el doble.»'],
-      wares: [{ it: 'shoes', n: 1, p: 6 }, { it: 'leather', n: 1, p: 4 }, { k: 'greix', s: 'Greix per a les sabates', p: 1, fx: { sab: 8 }, img: 'oilkit' },
+      wares: [{ it: 'shoes', n: 1, p: 6 }, { it: 'leather', n: 1, p: 3 }, { it: 'nails', n: 2, p: 1 }, { it: 'tallow', n: 1, p: 1 }, { k: 'greix', s: 'Greix per a les sabates', p: 1, fx: { sab: 8 }, img: 'oilkit' },
         { k: 'adob', s: 'Adobar les sabates de la companyia', p: 5, fx: { sab: 35 }, img: 'leather' }, { k: 'nova', s: 'Sabates noves per a tothom', p: 12, fx: { sab: 100 }, img: 'shoes' }],
-      buys: ['leather', 'deerhide', 'shoes', 'gaiters'],
+      buys: ['leather', 'deerhide', 'shoes', 'gaiters', 'nails', 'tallow'],
       craft: [{ k: 'sab1', s: 'Un parell de sabates', need: [['leather', 1]], p: 3, out: 'shoes', on: 1 },
         { k: 'sab2', s: 'Un parell de sabates', need: [['deerhide', 1]], p: 3, out: 'shoes', on: 1 },
         { k: 'tan', s: 'Adobar la pell', need: [['deerhide', 1]], p: 1, out: 'leather', on: 2, later: 1 }] },
     baker: { n: 'El forner', ic: '🍞', wood: '#9b7044', board: '#9a6a2a', who: ['Mestressa Collin', 'Mestre Dupont', 'Mestressa Claes', 'Mestre Collard'],
       hi: ['«Pa de sègol, que el blat se l\'emporten els comissaris. Però és de la fornada d\'avui.»', '«Si veniu a primera hora, el pa encara és calent. Ara només queda el que veieu.»', '«En assignats, el doble. En plata, el preu de sempre.»'],
-      wares: [{ it: 'bread', n: 2, p: 2 }, { it: 'bread', n: 6, p: 5 }, { it: 'cheese', n: 1, p: 3 }, { it: 'honey', n: 1, p: 3 }, { k: 'coca', s: 'Coques per als homes', p: 3, fx: { pa: 1, mor: 3 }, img: 'bread' }],
-      buys: ['eggs', 'honey', 'berries', 'mushrooms', 'firewood'] },
+      wares: [{ it: 'bread', n: 2, p: 2 }, { it: 'bread', n: 6, p: 5 }, { it: 'cheese', n: 1, p: 3 }, { it: 'honey', n: 1, p: 3 }, { it: 'flour', n: 1, p: 2 }, { it: 'salt', n: 1, p: 1 }, { k: 'coca', s: 'Coques per als homes', p: 3, fx: { pa: 1, mor: 3 }, img: 'bread' }],
+      buys: ['eggs', 'honey', 'berries', 'mushrooms', 'firewood', 'flour', 'biscuits'] },
     tailor: { n: 'El sastre', ic: '🧵', wood: '#6e3328', board: '#6b2e3a', who: ['Mestre Vandenberghe', 'Mestre Pirard', 'Mestre Leroy'],
       hi: ['«Drap blau de Lille i fil fort. Una casaca de chasseur s\'ha de cosir bé.»', '«Aquests colzes foradats… ho farem en una tarda, si els homes s\'esperen en camisa.»'],
-      wares: [{ it: 'socks', n: 1, p: 2 }, { it: 'shirt', n: 1, p: 3 }, { it: 'gaiters', n: 1, p: 3 }, { it: 'greatcoat', n: 1, p: 10 }, { it: 'bluecloth', n: 1, p: 5 },
+      wares: [{ it: 'socks', n: 1, p: 2 }, { it: 'shirt', n: 1, p: 3 }, { it: 'gaiters', n: 1, p: 3 }, { it: 'greatcoat', n: 1, p: 10 }, { it: 'bluecloth', n: 1, p: 5 }, { it: 'greycloth', n: 1, p: 3 }, { it: 'linen', n: 1, p: 2 }, { it: 'thread', n: 2, p: 1 },
         { k: 'peda', s: 'Pedaços per a les casaques', p: 4, fx: { mor: 4 }, img: 'bluecloth' }, { k: 'bot', s: 'Cosir els botons i els galons', p: 2, fx: { mor: 2 }, img: 'buttons' }],
-      buys: ['bluecloth', 'pelts', 'feathers', 'shirt', 'greatcoat', 'gaiters', 'socks'],
-      craft: [{ k: 'cap', s: 'Un capot', need: [['bluecloth', 1]], p: 6, out: 'greatcoat', on: 1 },
-        { k: 'pol', s: 'Dos parells de polaines', need: [['bluecloth', 1]], p: 2, out: 'gaiters', on: 2 },
-        { k: 'cam', s: 'Dues camises', need: [['bluecloth', 1]], p: 1, out: 'shirt', on: 2, why: 'El sastre canvia el drap per lli i cus les camises.' },
+      buys: ['bluecloth', 'greycloth', 'linen', 'wool', 'woad', 'pelts', 'feathers', 'shirt', 'greatcoat', 'habit', 'gaiters', 'socks', 'oldcoat'],
+      craft: [{ k: 'cas', s: 'Una casaca', need: [['bluecloth', 2], ['linen', 1]], p: 6, out: 'habit', on: 1 },
+        { k: 'cap', s: 'Un capot', need: [['greycloth', 2]], p: 4, out: 'greatcoat', on: 1 },
+        { k: 'pol', s: 'Dos parells de polaines', need: [['greycloth', 1]], p: 2, out: 'gaiters', on: 2 },
+        { k: 'cam', s: 'Dues camises', need: [['linen', 1]], p: 1, out: 'shirt', on: 2 },
+        { k: 'tei', s: 'Teixir la llana', need: [['wool', 3]], p: 1, out: 'greycloth', on: 1, why: 'El sastre porta la llana al teixidor i te\'n torna el drap fet.' },
+        { k: 'tin', s: 'Tenyir el drap de blau', need: [['greycloth', 1], ['woad', 1]], p: 1, out: 'bluecloth', on: 1 },
         { k: 'fol', s: 'Folrar els capots amb pells', need: [['pelts', 2]], p: 2, fx: { mor: 6, fat: -3 }, img: 'pelts', why: 'Amb pells dins dels capots, els homes passen menys fred a la nit.' }] },
     armourer: { n: 'L\'armer', ic: '⚒', wood: '#3c3833', board: '#3b3b40', who: ['Mestre Fraipont', 'Mestre Dethier', 'Mestre Masuy'],
       hi: ['«Pedres rosses de Meusnes, les millors. Les grises de la frontera fallen un tret de cada tres.»', '«Un Charleville ben cuidat no us fallarà mai. Oli cada setmana, i la pedra ben collada.»'],
-      wares: [{ it: 'flints', n: 10, p: 2 }, { it: 'flints', n: 30, p: 5 }, { it: 'cartridges', n: 1, p: 2 }, { it: 'oilkit', n: 1, p: 3 }, { it: 'bayonet', n: 1, p: 3 },
+      wares: [{ it: 'flints', n: 10, p: 2 }, { it: 'flints', n: 30, p: 5 }, { it: 'cartridges', n: 1, p: 2 }, { it: 'powder', n: 1, p: 3 }, { it: 'lead', n: 1, p: 1 }, { it: 'oilkit', n: 1, p: 3 }, { it: 'bayonet', n: 1, p: 3 },
         { k: 'pany', s: 'Revisar els panys dels fusells', p: 5, fx: { ped: 3, mor: 3 }, img: 'oilkit' }],
-      buys: ['bayonet', 'cartridges', 'oilkit', 'flints', 'compass', 'spyglass', 'medal'] },
+      buys: ['bayonet', 'cartridges', 'lead', 'powder', 'nails', 'oilkit', 'flints', 'compass', 'spyglass', 'medal'] },
     tavern: { n: 'La taverna', ic: '🍺', wood: '#4d3520', board: '#2f5a2e', who: ['La vídua Stassart', 'Mestre Verhaegen', 'La Grosse Marie', 'Mestre Bodson'],
       hi: ['«Entreu, entreu! Hi ha cervesa del país i un racó prop del foc.»', '«Aquí hi beuen soldats de tots dos exèrcits. Mentre paguin, a mi tant me fa.»', '«Sopa de cols i cansalada, i ben calenta.»'],
       wares: [{ k: 'cerv', s: 'Cervesa per a tota la companyia', p: 3, fx: { mor: 5, fat: -4 }, img: 'brandy' }, { k: 'vi', s: 'Vi per a tothom', p: 6, fx: { mor: 9 }, img: 'brandy' },
         { k: 'sopa', s: 'Sopa calenta', p: 3, fx: { pa: 1, fat: -6 }, img: 'ham' }, { it: 'brandy', n: 1, p: 4 }, { it: 'tobacco', n: 1, p: 2 }, { it: 'ham', n: 1, p: 6 },
-        { it: 'pipe', n: 1, p: 1 }, { it: 'cards', n: 1, p: 1 }],
-      buys: ['venison', 'hare', 'ham', 'eggs', 'mushrooms', 'tobacco', 'honey', 'cheese', 'tusk'] },
+        { it: 'cabbage', n: 2, p: 1 }, { it: 'salt', n: 1, p: 1 }, { it: 'pipe', n: 1, p: 1 }, { it: 'cards', n: 1, p: 1 }],
+      buys: ['cabbage', 'flour', 'biscuits', 'venison', 'hare', 'ham', 'eggs', 'mushrooms', 'tobacco', 'honey', 'cheese', 'tusk'] },
     surgeon: { n: 'El cirurgià', ic: '⚕', wood: '#a8977a', board: '#e9e4d4', who: ['El cirurgià Lemaire', 'El cirurgià Dumont', 'La ciutadana Hélène'],
       hi: ['«La meitat dels que entren per aquesta porta tenen mal de peus, chasseurs. Renteu-los, emboliqueu-los i no marxeu mai amb els mitjons molls.»', '«Aquí curem qui arriba, porti la cocarda que porti.»'],
       wares: [{ k: 'peus', s: 'Embenar els peus de la companyia', p: 3, fx: { fat: -10 }, img: 'socks' }, { k: 'fer', s: 'Curar els ferits', p: 2, fx: {}, img: 'herbs' }, { k: 'mal', s: 'Tractar els refredats i les febres', p: 2, fx: {}, img: 'quinine' },
-        { it: 'herbs', n: 1, p: 2 }, { it: 'quinine', n: 1, p: 3 }],
-      buys: ['herbs', 'honey', 'quinine'] },
+        { it: 'herbs', n: 1, p: 2 }, { it: 'quinine', n: 1, p: 3 }, { it: 'bandage', n: 2, p: 2 }],
+      buys: ['herbs', 'honey', 'quinine', 'linen', 'bandage'] },
     // the cantinière of the camps (world.js opens her through SHOPS.cantiniere); prices as before, f = 1
     cantiniere: { n: 'La cantinera', ic: '⛺', wood: '#6b5a44', board: '#556b2f', who: ['La Mère Rigaud'],
       hi: ['«Pa tou, aiguardent de Lille, sabates de Namur! Pagueu en sous, chasseurs. Assignats també, però al doble.»'],
-      wares: [{ it: 'bread', n: 2, p: 3 }, { it: 'brandy', n: 1, p: 4 }, { it: 'tobacco', n: 1, p: 2 }, { it: 'shoes', n: 1, p: 6 }, { it: 'flints', n: 10, p: 2 },
+      wares: [{ it: 'bread', n: 2, p: 3 }, { it: 'brandy', n: 1, p: 4 }, { it: 'tobacco', n: 1, p: 2 }, { it: 'shoes', n: 1, p: 6 }, { it: 'flints', n: 10, p: 2 }, { it: 'thread', n: 2, p: 1 }, { it: 'cabbage', n: 2, p: 1 }, { it: 'salt', n: 1, p: 1 }, { it: 'linen', n: 1, p: 2 },
         { k: 'sa', s: 'Sabates noves per a tothom', p: 12, fx: { sab: 100 }, img: 'shoes' }],
-      buys: ['pelts', 'buttons', 'feathers', 'tusk'], cats: ['cur'] }
+      buys: ['pelts', 'buttons', 'feathers', 'tusk', 'oldcoat', 'wool'], cats: ['cur'] }
   };
   const hashS = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 1000003; return h; };
   const fOf = S => S.f || 1;
@@ -275,7 +278,7 @@
   }
   function craftPane(S) {
     const K = KINDS[S.kind], St = W_().stats, W = W_(), tan = (W.tan || {})[S.id];
-    let h = '<div class="why">' + tr(S.kind === 'tailor' ? 'Porta el drap o les pells i paga la feina: el sastre t\'ho cus aquí mateix.' : 'Porta el cuir o les pells i paga la feina. Una pell de cérvol també es pot deixar a adobar: l\'endemà és cuir.') + '</div>';
+    let h = '<div class="why">' + tr(S.kind === 'tailor' ? 'Porta el drap, la llana o les pells i paga la feina: el sastre t\'ho cus aquí mateix. Al campament ho poden fer els homes, sense pagar.' : 'Porta el cuir o les pells i paga la feina. Una pell de cérvol també es pot deixar a adobar: l\'endemà és cuir.') + '</div>';
     if (tan) h += '<div class="rm" style="margin-bottom:14px"><img src="' + thumb('leather') + '" alt="" style="width:48px;height:48px;object-fit:contain"><div class="mk">' +
       (W.day >= tan.ready ? tr('El cuir de la pell que vas deixar ja és adobat.') + ' <button class="sb" type="button" style="width:auto;padding:5px 14px;margin-left:8px" data-a="v_tanget">' + tr('Recollir') + ' (' + tan.n + ')</button>'
         : tr('A l\'adoberia') + ': <b>' + (tan.h || 1) + ' ' + tr(tan.h > 1 ? 'pells de cérvol' : 'pell de cérvol') + '</b>. ' + tr('Demà serà cuir') + ' (×' + tan.n + ').') + '</div></div>';

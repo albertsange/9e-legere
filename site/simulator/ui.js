@@ -89,7 +89,7 @@
   /* the tutorial line, Le Jay's and Louis's words */
   #tmini{top:20px!important;background:var(--gf)!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid var(--ge)!important;border-left:4px solid var(--gred)!important;border-radius:12px!important;
     color:var(--gt)!important;font-family:var(--glab)!important;font-size:15px!important;box-shadow:var(--gsh)!important;max-width:min(560px,46vw)!important}
-  #tmini b{color:var(--ga)}
+  #tmini:has(.t:empty){display:none!important} #tmini b{color:var(--ga)}
   #reac{left:20px!important;bottom:276px!important}
   body.hasSq #reac{bottom:336px!important}
   #reac .t{background:var(--gf)!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid var(--ge)!important;border-radius:12px!important;color:var(--gt)!important;box-shadow:var(--gsh)!important}

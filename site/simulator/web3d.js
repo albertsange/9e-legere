@@ -554,6 +554,31 @@
     // add(id, [[x, z, r]...]) circles in scene coordinates, or add(id, (x, z) => bool) a test in the world's coordinates
     add(id, c) { CLEARS.set(id, typeof c === 'function' ? c : c.map(q => q.slice())); CLEAR_API.ver++; if (world && world.root) clearAll(); },
     remove(id) { if (!CLEARS.delete(id)) return; CLEAR_API.ver++; if (world && world.root) clearAll(); },
+    // fell(circles, minH): copies of the scenery that stands in the circles now (whole trees, bushes), to be brought down
+    // in sight before the ground is claimed (bivouac.js: the camp in a wood, owner 27 December 2026). Each { x, z, h, set(ang,
+    // dir, k) }: leaning ang radians towards dir (web angle), its size times k; flush() after the frame's changes, dispose() at the end.
+    fell(circles, minH = 0.5) {
+      const by = new Map(), made = [], M = new T3.Matrix4(), A = new T3.Matrix4(), ax = new T3.Vector3(), col1 = new T3.Color();
+      for (const m of clearMeshes()) {
+        if (!m.visible || !m.count || m.layers.mask !== 1 || (m.material && (m.material.colorWrite === false || (m.material.transparent && m.renderOrder === 4)))) continue;
+        if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+        const top = m.geometry.boundingBox.max.y, got = []; m.updateMatrixWorld();
+        for (let i = 0; i < m.count; i++) {
+          m.getMatrixAt(i, M); if (M.elements[5] === 0) continue; M.premultiply(m.matrixWorld); const e = M.elements, x = e[12], z = e[14], g = hgtW(x, z), h = e[13] + top * Math.hypot(e[4], e[5], e[6]) - g;
+          if (h < minH || e[13] - g > 6 || !circles.some(c => Math.hypot(x - c[0], z - c[1]) < c[2] + CLEAR_REACH)) continue;
+          got.push([i, M.clone(), x, z, h]);
+        }
+        if (!got.length || got.length > 400) continue;
+        const c = new T3.InstancedMesh(m.geometry, m.material, got.length); c.castShadow = c.receiveShadow = true; c.frustumCulled = false; c.name = 'felled'; scene.add(c); made.push(c);
+        got.forEach(([i, M0, x, z, h], j) => { c.setMatrixAt(j, M0); if (m.instanceColor) { m.getColorAt(i, col1); c.setColorAt(j, col1); }
+          const k = Math.round(x * 5) + ',' + Math.round(z * 5); let t = by.get(k); if (!t) by.set(k, t = { x, z, h: 0, parts: [] }); t.h = Math.max(t.h, h); t.parts.push([c, j, M0]); });
+      }
+      const list = [...by.values()]; for (const t of list) { const y = hgtW(t.x, t.z);
+        t.set = (ang, dir, k) => { A.makeRotationAxis(ax.set(Math.sin(dir), 0, -Math.cos(dir)), -ang); A.scale(_cS.set(k, k, k)); const e = A.elements, a = -t.x, b = -y, d = -t.z;   // about its foot
+          const tx = e[0] * a + e[4] * b + e[8] * d, ty = e[1] * a + e[5] * b + e[9] * d, tz = e[2] * a + e[6] * b + e[10] * d; e[12] = tx + t.x; e[13] = ty + y; e[14] = tz + t.z;
+          for (const [c, j, M0] of t.parts) c.setMatrixAt(j, M.multiplyMatrices(A, M0)); }; }
+      return { list, flush() { for (const c of made) c.instanceMatrix.needsUpdate = true; }, dispose() { for (const c of made) { scene.remove(c); c.dispose(); } made.length = 0; } };
+    },
     has: id => CLEARS.has(id), get size() { return CLEARS.size; }, stat: () => CLR_STAT,
     // (16 December 2026) at(x, z, m): is the point (world coordinates) claimed, within m metres; for the builders
     // that place scenery of their own after the world (wildlife.js's plants), so that they skip claimed ground
@@ -1844,7 +1869,8 @@
       if (blob && blob.n < MAXMEN * 3) BLOBS.setMatrixAt(blob.n++, _m4.compose(_v.set(x, gy + 0.03, y), _q.identity(), _s.set(1, 1, 1)));
       return;
     }
-    let clip = tool ? 'sergent' : pose ? SK_POSE[pose.name] || 'garde' : 'garde', t, loop = false;
+    const bare = !tool && !pose && !!(extra && extra.bare);                    // the muskets are in the stacks: empty hands, at work where the man is at a table (bare 'work')
+    let clip = tool ? 'sergent' : pose ? SK_POSE[pose.name] || 'garde' : bare ? extra.bare === 'work' ? 'bras' : 'epaule' : 'garde', t, loop = false;
     if (!C.clips[clip]) clip = 'garde';
     if (a.amp > 0.35 && clip === 'sergent' && C.clips.march_sg) { clip = 'march_sg'; t = ((a.ph % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * C.clips.march_sg.dur; loop = true; }
     else if (clip === 'sergent') { t = SIM_T + a.seed * 4; loop = true; }
@@ -1863,7 +1889,7 @@
     if (clip !== 'apprete' && clip !== 'joue' && clip !== 'joue2' && clip !== 'croise' && clip !== 'croise2' && clip !== 'reposez' && clip !== 'bras' && clip !== 'epaule' && clip !== 'volonte') a.skc = null;
     const hh = skHead(h);
     skLayer(k, x, y).put(x, gy, y, hh, clip, t, SKIN_K, loop);
-    if (!tool) skGun(k, x, y).put(x, gy, y, hh, clip, t, SKIN_K, loop);
+    if (!tool) { if (!bare) skGun(k, x, y).put(x, gy, y, hh, clip, t, SKIN_K, loop); }
     else if (tool !== 'colour') SKIN.tool[skKey(k)][tool].put(x, gy, y, hh, clip, t, SKIN_K, loop);
     if (extra && extra.ins && SKIN.ins && C === SKIN.Cs.fr) for (const kind of extra.ins[0]) for (const L of SKIN.ins[kind] || []) L.put(x, gy, y, hh, clip, t, SKIN_K, loop);
     if (clip === 'sergent' || clip === 'march_sg') {                            // the musket's frame, for the fanion at its muzzle
@@ -2397,9 +2423,10 @@
   // in its own coordinates (hgtW) inside a group shifted by LES (ox, h0, oy), and the lesson's men, marks and camera keep
   // the web's coordinates, whose ground is hgt. WSTAT > 0 while the world is being built or streamed: hgt is then the
   // world's, as every builder expects.
-  let LES = null, WSTAT = 0;
+  let LES = null, WSTAT = 0, ROOM = null;
   function hgt(x, z) { return LES && !WSTAT ? hgtW(x + LES.ox, z + LES.oy) - LES.h0 : hgtW(x, z); }
   function hgtW(x, z) {
+    if (ROOM && !WSTAT && x > ROOM.x0 && x < ROOM.x1 && z > ROOM.y0 && z < ROOM.y1) return ROOM.h;   // the room of a house entered alone (stages.js), built above the house
     if (BAKE) { const b = BAKE.at(x, z); if (b !== null) return b; }
     let h = 0.42 * Math.sin(x * 0.09 + 1.3) * Math.sin(z * 0.11 + 0.4) + 0.25 * Math.sin(x * 0.043 - z * 0.061 + 2);
     for (const m of MGRID ? MGRID.get(Math.floor(x / 100) * 4096 + Math.floor(z / 100)) || NOMOUNDS : MOUNDS) { const d = Math.hypot(x - m.x, z - m.y); if (d < m.r) { const k = 1 - d / m.r; h += m.h * k * k * (3 - 2 * k); } }
@@ -2423,7 +2450,7 @@
   const surfAt = (x, z) => SURF.size ? SURF.get(surfKey(Math.round(x / SURF_C), Math.round(z / SURF_C))) || 0 : 0;
   function hgtFoot(x, z) { return hgt(x, z) + (LES && !WSTAT ? surfAt(x + LES.ox, z + LES.oy) : surfAt(x, z)); }
   // Kit for country.js (the props and the country round the map, built at load time; filled in by that file).
-  const KIT = window.V3D_KIT = { clear: CLEAR_API, surf: (x, z, y) => surfPut(x, z, y - hgtW(x, z)), ANIM, SKY, skyColor, hemi, T3, piece, merge, box, cyl, col, MAT, hgt: (x, z) => hgtW(x, z),
+  const KIT = window.V3D_KIT = { room: r => { ROOM = r; }, clear: CLEAR_API, surf: (x, z, y) => surfPut(x, z, y - hgtW(x, z)), ANIM, SKY, skyColor, hemi, T3, piece, merge, box, cyl, col, MAT, hgt: (x, z) => hgtW(x, z),
     // the 3D canvas's box without a layout read (19 December 2026): it is fixed at the window's top left, as large as the
     // game's canvas, and the labels that asked getBoundingClientRect every frame forced the page's layout each time
     viewRect: () => { const W = canvas.width, H = canvas.height; return { left: 0, top: 0, width: W, height: H, right: W, bottom: H }; },
@@ -3438,7 +3465,7 @@
     const W = canvas.width, H = canvas.height;
     if (glc.width !== Math.round(W * R3.getPixelRatio()) || glc.height !== Math.round(H * R3.getPixelRatio())) R3.setSize(W, H, true);
     cam3.aspect = W / Math.max(1, H);
-    const CI = [window.V3D_BENCH, window.V3D_STORY, window.V3D_CTX, window.V3D_VISTA, window.V3D_OPEN].find(c => c && c.on && c.cam) || window.V3D_CINE;   // a story scene (interlude.js), a level's context cinematic (context.js) or the menu's (cinema.js)   // a level's context cinematic (context.js) or the menu's (cinema.js)
+    const CI = [window.V3D_BENCH, window.V3D_PARTY, window.V3D_STORY, window.V3D_CTX, window.V3D_VISTA, window.V3D_OPEN].find(c => c && c.on && c.cam) || window.V3D_CINE;   // a story scene (interlude.js), a level's context cinematic (context.js) or the menu's (cinema.js)   // a level's context cinematic (context.js) or the menu's (cinema.js)
     CINE.focus = 0;
     if (CI && CI.on && CI.cam) {                                        // the cinematic's own camera
       const q = CI.cam; cam3.fov = q.fov;
@@ -3746,7 +3773,7 @@
     const arms = armMode();   // (m.armed: a man who keeps his musket while the others' are stacked, the camp's guard: bivouac.js)
     if (TAPS.size && co.state !== 'auto') for (const [m, p] of TAPS) if (p.t < 0) TAPS.delete(m);   // a new order: no more taps pending
     for (const k in INS) INS[k].count = 0;
-    const ours = (u) => { for (const m of u.members) { const tp = u === co && TAPS.size ? tapOf(m) : 0, ins = ROLL.get(m); put(m.uni || 'fr', m, m.x, m.y, m.h + (m.hd || 0), arms ? POSE[armOf(m, u)] || POSE.portez : m.armed ? POSE.portez : null, 0, m.ld ?? 1, tp || ins ? { tap: tp, ins } : null, cadence(u)); } };
+    const ours = (u) => { for (const m of u.members) { if (m.away) continue; const tp = u === co && TAPS.size ? tapOf(m) : 0, ins = ROLL.get(m); put(m.uni || 'fr', m, m.x, m.y, m.h + (m.hd || 0), arms ? POSE[armOf(m, u)] || POSE.portez : m.armed ? POSE[m.armed] || POSE.portez : null, 0, m.ld ?? 1, !arms && !m.armed ? { tap: tp, ins, bare: m.work ? 'work' : true } : tp || ins ? { tap: tp, ins } : null, cadence(u)); } };
     ours(co); if (typeof SQ !== 'undefined' && SQ && SQ.G && SQ.G.members) ours(SQ.G);
     if (window.V3D_EXTRA) { for (const u of V3D_EXTRA) if (u !== co && u.members && !(typeof SQ !== 'undefined' && SQ && u === SQ.G)) ours(u); V3D_EXTRA.clear(); }   // other units the level draws as ours (drawCo inside withCo), e.g. the guard squad of campaign 1 level 4
     const aiPose = (u) => u.script ? (u.rest ? POSE.repose : POSE.portez) : u.ai ? (u.ph === 'aim' || u.ph === 'fire' ? POSE.joue : u.ph === 'load' && u.reload > 0 ? POSE.charge : POSE.portez) : (u.shoots && u.alert && u.reload > 0 ? POSE.charge : u.aimT > 0 ? POSE.joue : POSE.portez);
@@ -3805,6 +3832,7 @@
     for (const k in GUNS3) { const G3 = GUNS3[k]; G3.count = gn[k]; G3.instanceMatrix.needsUpdate = true; if (G3.instanceColor) G3.instanceColor.needsUpdate = true; }
     let fi = 0;
     if (window.V3D_CADRE) for (const c of V3D_CADRE.list()) {
+      if (c.ref && c.ref.away) continue;                                                       // the company waits on the road while a few men, or Le Jay alone, play a stage (stages.js)
       put(c.uni, c.ref, c.x, c.y, c.h, c.pose ? POSE[c.pose] : null, 0, 1, c.sabre ? { sabre: true } : c.role === 'gd' || c.role === 'gi' ? { ins: [['sg', 'c2'], ['sg']] } : c.role === 't' ? { ins: [['sgm', 's3'], ['sgm']], lo: true } : null, cadence(co));
       if (c.fanion && fi < FANIONS.length) { const a = MEM.get(c.ref); if (a) placeFanion(FANIONS[fi++], c, a); }
     }
@@ -3813,6 +3841,8 @@
     { const SN = level && level.sentries; if (SN) for (const c of SN) put(c.uni || 'ln', c, c.x, c.y, c.h, POSE.portez, 0, 1, null); }
     // civilians (and idle soldiers) a level puts on the map (level.civils: [{ x, y, h, uni }]), with no weapon
     { const CV = (level && level.civils) || window.V3D_CIVILS; if (CV) for (const c of CV) put(c.uni || 'cvl', c.ref || c, c.x, c.y, c.h, null, 0, 1, c.sc ? (c._ex || (c._ex = { sc: c.sc })) : null); }
+    // the people of a stage of an errand (stages.js): the squad, Le Jay, the townsfolk, the enemy's sentries
+    { const SF = window.STAGE && STAGE.figs(); if (SF) for (const c of SF) if (c.dead >= 0 && skOn(c.uni)) { c.a = c.h; c.t = c.dead; const gm = skDead(c.uni, c); if (gm) MUSKETS.setMatrixAt(shared.m.n++, gm); } else put(c.uni, c, c.x, c.y, c.h, c.pose ? POSE[c.pose] : null, c.dead >= 0 ? 1 : 0, c.ld ?? 1, c.ex || null); }
     for (let i = fi; i < FANIONS.length; i++) FANIONS[i].visible = false;
     // the cadre of every other regiment (drill.js): captain and lieutenant with the sabre, the guides and the colour's
     // sergeants with the musket upright (the British and Austrian one with the spontoon), the French right guide with the

@@ -502,7 +502,7 @@
     let g;
     const fg = firstOn() && FIRST.goal();
     if (fg) g = tr(fg);
-    else if (window.BIVOUAC && BIVOUAC.active()) g = tr('Acampats. E: feines del camp. W: aixecar el camp i marxar.');
+    else if (window.BIVOUAC && BIVOUAC.active()) g = tr('Acampats. E: el campament. K: a dormir. W: aixecar el camp i marxar.');
     else if (!id || !m) g = tr('Recorre el país com vulguis.');
     else if (p && Math.hypot(p.x - t[0], p.y - t[1]) < 30) g = tr('Ja hi som: fes Halte (Espai) davant de la guàrdia i prem E per començar la missió.');
     else g = tr('Marxa (W) fins a la guàrdia de {P} (★ a la brúixola), a {D} m.').replace('{P}', tr(m.p)).replace('{D}', p ? Math.round(Math.hypot(p.x - t[0], p.y - t[1]) / 10) * 10 : '?');
@@ -588,7 +588,7 @@
   function act() {
     if (ACT_AT && performance.now() - ACT_AT.t < 12000) { const o = nearest([ACT_AT.x, ACT_AT.y]); if (o) near = o; } else ACT_AT = null;
     const c = ST().col, halted = c && c.mode === 'halt' && c.v === 0;
-    if (window.BIVOUAC && BIVOUAC.active() && (!near || near.k !== 'shop')) { ACT_AT = null; campCard(); return; }   // at the bivouac, E is the camp's work
+    if (window.BIVOUAC && BIVOUAC.active() && (!near || near.k !== 'shop')) { const p = ACT_AT; ACT_AT = null; CAMP3D.open(p && CAMP3D.at(p.x, p.y)); return; }   // at the bivouac, E is the camp's work
     if (!near && ACT_AT) { ACT_AT = null; return; }                           // walked to a thing by the road: the men picked it up on the way
     if (!near) { bsay('biberon', 'Aquí no hi ha res a fer.', 5000, 'Prem E davant d\'una guàrdia, un molí, un campanar, la cantinera, una botiga o algú amb qui parlar.'); return; }
     if (!halted) { haltThen(act); return; }                                   // the column halts by itself (owner, 4 December 2026)
@@ -668,48 +668,27 @@
   }
   addEventListener('keydown', e => { if (VISTA.on) { e.preventDefault(); e.stopImmediatePropagation(); vistaEnd(); } }, true);
   addEventListener('pointerdown', e => { if (VISTA.on) { e.preventDefault(); e.stopImmediatePropagation(); vistaEnd(); } }, true);
-  // ---------- the camp as the company's workshop (owner, 21 December 2026) ----------
-  // «m'agradaria que el campament actués com a centre neuràlgic des de on es poguessin fer coses que altrament necessites
-  // llocs específics per fer, tipus arreglar sabates»: at the bivouac (E), the men do with their own hands, from the
-  // company's store and at no cost in sous, what the town's trades do better: each work once a camp, and a mend by the
-  // men is smaller than the tradesman's (COMPANY.mendAll keeps every piece under its MENDTO, as the shops' mends do).
-  const CAMP_WORK = [
-    { k: 'sab', n: 'Adobar les sabates i les motxilles', d: 'Els homes posen soles i cusen les corretges amb el cuir del magatzem.', need: [['leather', 1]], go: () => COMPANY.mendAll(['sh', 'mx'], 25) },
-    { k: 'cus', n: 'Apedaçar la roba', d: 'Cada home cus el que pot de l\'habit, l\'armilla i les calces amb el drap del magatzem.', need: [['bluecloth', 1], ['pelts', 1]], any: true, go: () => COMPANY.mendAll(['sk', 'hb', 'ar', 'ca', 'po', 'ct'], 15) },
-    { k: 'mu', n: 'Netejar i revisar els fusells', d: 'Desmuntar el pany, greixar-lo i treure el rovell del canó. Sense armer, però millor que res.', go: () => COMPANY.mendAll(['mu'], 10) },
-    { k: 'fl', n: 'Repartir pedres de foguer', d: 'Una pedra nova a qui no en té, de les del magatzem.', ok: () => COMPANY.stock.get('flints') > 0, go: () => COMPANY.act.allFlints() },
-    { k: 'sh', n: 'Repartir les sabates de recanvi', d: 'Les sabates noves del magatzem, als qui les porten rebentades.', ok: () => COMPANY.stock.get('shoes') > 0, go: () => COMPANY.act.allShoes() },
-    { k: 'pe', n: 'Curar els peus nafrats', d: 'Aigua tèbia, sèu i draps nets: les nafres dels peus es curen a la vora del foc.', ok: () => COMPANY.ill(['peus']) > 0, go: () => COMPANY.treat(['peus']) }
-  ];
-  const haveOf = w => !w.need ? true : w.any ? w.need.some(([id, n]) => ITEMS.count(id) >= n) : w.need.every(([id, n]) => ITEMS.count(id) >= n);
-  function campCard(msg) {
-    const B = BIVOUAC.state, done = (B && (B.work = B.work || {})) || {};
-    const rows = CAMP_WORK.map(w => { const can = window.COMPANY && window.ITEMS && !done[w.k] && haveOf(w) && (!w.ok || w.ok());
-      const need = w.need ? ' <small>(' + w.need.map(([id, n]) => n + ' ' + tr((ITEMS.I[id] || {}).n || id) + ' · ' + ITEMS.count(id)).join(w.any ? ' / ' : ', ') + ')</small>' : '';
-      return '<span title="' + esc(tr(w.d)) + '">' + tr(w.n) + need + '</span><em>' + tr(done[w.k] ? 'fet' : '') + '</em><button class="btn-sec" data-a="campdo" data-v="' + w.k + '"' + (can ? '' : ' disabled') + '>' + tr('Fer-ho') + '</button>'; }).join('');
-    openCard('<small class="k">' + tr('El campament') + '</small><h3>' + tr('Feines del camp') + '</h3><p>' + tr('Al bivac, els homes fan amb les seves mans el que a les viles fan els oficis: amb el que porta el magatzem i sense pagar res. Cada feina, un cop per camp.') + '</p>' +
-      '<div class="shop">' + rows + '</div>' + (msg ? '<div class="eff">' + msg + '</div>' : '') + '<div class="row"><button class="btn-main" data-a="close">' + tr('Tancar') + '</button></div>');
-  }
-  ACT.campdo = k => {
-    const B = BIVOUAC.state, w = CAMP_WORK.find(q => q.k === k); if (!B || !w || !window.COMPANY || !window.ITEMS) return;
-    B.work = B.work || {}; if (B.work[k] || !haveOf(w) || (w.ok && !w.ok())) return;
-    if (w.need) { const it = w.any ? w.need.find(([id, n]) => ITEMS.count(id) >= n) : null; for (const [id, n] of it ? [it] : w.need) ITEMS.take(id, n); }
-    w.go(); B.work[k] = true; COMPANY.sync(); save(); SFX.click && SFX.click(); campCard('✓ ' + tr(w.n));
-  };
+  // ---------- the camp (owner, 21 and 26 December 2026): its workshops, kitchen, drill and fatigue parties are camp.js ----------
   function camp() {
     if (!feat('camp')) { IL().sayNow('biberon', 'Encara és d\'hora per acampar. Aprofitem la llum i caminem una mica més.', 4000); return; }
-    if (window.BIVOUAC && BIVOUAC.active()) { IL().sayNow('biberon', 'Ja som acampats, chasseur.', 3000); return; }
+    if (window.BIVOUAC && BIVOUAC.active()) { if (!BIVOUAC.sleep()) IL().sayNow('biberon', 'Ja som acampats, chasseur.', 3000); return; }   // K in the camp: the order to sleep
     const c = ST().col; if (!(c && c.mode === 'halt' && c.v === 0)) { bsay('biberon', 'Per acampar, primer ens hem d\'aturar.', 3500, 'Fes <b>Halte</b> (Espai) i després K.'); return; }
     const t = head(), S = W.stats;
-    const town = D().places.some(p => p.k === 'town' && Math.hypot(p.x - t[0], p.y - t[1]) < p.r + 40) || things().shops.some(s => Math.hypot(s.x - t[0], s.y - t[1]) < 60);
+    let town = D().places.some(p => p.k === 'town' && Math.hypot(p.x - t[0], p.y - t[1]) < p.r + 40) || things().shops.some(s => Math.hypot(s.x - t[0], s.y - t[1]) < 60);
+    // phase 4: the bivouac built in front of the player (bivouac.js); it answers true, or why it cannot be made here: 'roof' (in
+    // a fortress or on its works: the garrison lodges the company), 'room' (no level, free ground near)
+    const r = !town && window.BIVOUAC ? BIVOUAC.start() : false;
+    if (r === 'room') { bsay('biberon_assenyala', 'Aquí no hi ha lloc per plantar les tendes. Marxem fins a un terreny pla i obert.', 4500, 'Busqueu un prat o un bosc a la vora del camí, lluny de cases, muralles i aigua.'); return; }
+    if (r === 'roof') town = true;
     // a bundle of firewood from the knapsacks (items.js): a good fire, the men rest better
     if (!town && window.ITEMS && ITEMS.take('firewood', 1)) { S.mor = clamp(S.mor + 3, 0, 100); S.fat = clamp(S.fat - 8, 0, 100); setTimeout(() => IL().sayNow('biberon_somriu', 'Amb la llenya que vam recollir farem un bon foc. Els homes dormiran calents.', 5000), 2500); }
-    if (!town && window.BIVOUAC && BIVOUAC.start()) return;                   // phase 4: the bivouac built in front of the player (bivouac.js)
+    if (r === true) return;
     fade.textContent = tr(town ? 'La companyia s\'allotja i dorm sota teulada…' : 'La companyia acampa al ras…'); fade.classList.add('on');
     setTimeout(() => {
       const hr = W.hour % 24, add = hr < 6 ? 6 - hr : 30 - hr; W.hour += add; if (W.hour >= 24) { W.hour -= 24; W.day++; }
       if (window.COMPANY) COMPANY.rest({ town }); else { S.fat = town ? 0 : 15; S.mor = clamp(S.mor + (town ? 6 : 2), 0, 100); }   // phase 4: each man rests (company.js)
       if (S.pa > 0) S.pa--; else S.mor = clamp(S.mor - 6, 0, 100);
+      if (window.CAMP3D) CAMP3D.slept();
       save(); fade.classList.remove('on');
       IL().sayNow('biberon_somriu', town ? 'Bon dia, chasseur! Amb un sostre i palla per dormir, els homes estan com nous.' : 'Bon dia. Hem passat fred, però hem descansat.', 6000);
     }, 1600);
@@ -1034,7 +1013,7 @@
     hint() {
       const a = active(), p = a && postOf(a), t = head(), c = ST().col;
       if (firstOn()) return '';                                              // the guided first day's own panel says what to do (journal.js)
-      if (window.BIVOUAC && BIVOUAC.active()) return BIVOUAC.state && BIVOUAC.state.ph === 'night' ? tr('Els homes dormen fins a l\'alba.') : tr('<b>E</b>: feines del camp · <b>W</b>: aixecar el camp i marxar.');
+      if (window.BIVOUAC && BIVOUAC.active()) return BIVOUAC.state && BIVOUAC.state.ph === 'night' ? tr('Els homes dormen fins a l\'alba.') : tr(BIVOUAC.open() ? '<b>E</b>: el campament · <b>K</b>: a dormir · <b>W</b>: aixecar el camp i marxar.' : 'Els homes planten el camp.');
       if (near && near.k === 'post' && near.id === a) return tr('Fes <b>Halte</b> (Espai) davant de la guàrdia per començar la missió.');
       if (near && near.k === 'view') return tr('Un mirador: fes <b>Halte</b> i prem <b>E</b> per pujar-hi.');
       if (near && near.k === 'shop') return tr('La cantinera: fes <b>Halte</b> i prem <b>E</b>.');
@@ -1107,7 +1086,7 @@
     document.body.classList.toggle('vista', VISTA.on);                      // up a tower the compass leaves its place to the name of the view
     // (four times a second: the card's box is a layout read, and the card seldom moves)
     if (document.body.classList.contains('wrld') && !(iconsTick.n = ((iconsTick.n || 0) + 1) % 15)) hudPlace();
-    const on = inWorld() && !paused && document.body.classList.contains('wrld');
+    const on = inWorld() && !paused && !(window.STAGE && STAGE.on()) && document.body.classList.contains('wrld');
     if (!on) { if (icons.childElementCount) icons.innerHTML = ''; return; }
     const V = window.V3D_VIEW, K = window.V3D_KIT, cv = document.getElementById('c3d'); if (!V || !K || !cv) return;
     if (!D()) return;                                                       // the world's data is still being fetched
@@ -1227,6 +1206,7 @@
   }
   // a thing to act on at (x, y): walk there, or act at once if the company is already there
   function goAct(x, y, name) {
+    if (window.BIVOUAC && BIVOUAC.active() && CAMP3D.at(x, y)) { CAMP3D.open(CAMP3D.at(x, y)); return; }   // a workshop of the camp (camp.js)
     const t = head(), dd = Math.hypot(x - t[0], y - t[1]);
     if (dd < 24) { const o = nearest([x, y]); if (o) { near = o; ACT_AT = { x, y, t: performance.now() }; haltThen(act); return; } }
     setWaypoint(x, y, name, { then: true, kind: 'waypoint' });
@@ -1261,7 +1241,7 @@
     if (hovQ) { hovQ = e; return; } hovQ = e;
     requestAnimationFrame(() => {
       const q = hovQ; hovQ = null;
-      if (!q || !inWorld() || paused || !document.body.classList.contains('wrld') || card.classList.contains('show') || map.classList.contains('show') || (window.DLG && DLG.on && DLG.on())) return hovOff();
+      if (!q || !inWorld() || paused || (window.STAGE && STAGE.on()) || !document.body.classList.contains('wrld') || card.classList.contains('show') || map.classList.contains('show') || (window.DLG && DLG.on && DLG.on())) return hovOff();
       const mk = q.target && q.target.closest && q.target.closest('i[data-gx]');   // the marks are redrawn as the view moves: the target may be detached
       let o = null;
       if (mk) { const x = +mk.dataset.gx, y = +mk.dataset.gy; o = clickables().sort((u, v) => Math.hypot(u.x - x, u.y - y) - Math.hypot(v.x - x, v.y - y))[0]; if (!o || Math.hypot(o.x - x, o.y - y) > 2) o = { x, y, name: '' }; }
@@ -1279,7 +1259,7 @@
   addEventListener('pointerup', e => {
     const q = pdn; pdn = null;
     if (!q || e.button !== 0 || Math.hypot(e.clientX - q.x, e.clientY - q.y) > 6 || performance.now() - q.t > 600) return;
-    if (paused || card.classList.contains('show') || map.classList.contains('show') || (window.DLG && DLG.on && DLG.on())) return;
+    if (paused || (window.STAGE && STAGE.on()) || card.classList.contains('show') || map.classList.contains('show') || (window.DLG && DLG.on && DLG.on())) return;
     const mark = q.tg.closest && q.tg.closest('i[data-gx]');
     if (mark) { const x = +mark.dataset.gx, y = +mark.dataset.gy, o = clickables().sort((u, v) => Math.hypot(u.x - x, u.y - y) - Math.hypot(v.x - x, v.y - y))[0]; goAct(x, y, o && Math.hypot(o.x - x, o.y - y) < 2 ? o.name : ''); return; }
     if (q.tg.tagName !== 'CANVAS') return;
@@ -1289,7 +1269,7 @@
   // a click on the ground in the view: the column marches there by the way round what stands on it (pathfind.js); a
   // right click (without a drag) takes the waypoint away (owner, 15 December 2026; docs/CONTROLS_AUDIT.md D1)
   PATHF.groundClicks(
-    () => inWorld() && !paused && document.body.classList.contains('wrld') && !card.classList.contains('show') && !map.classList.contains('show') && !(window.DLG && DLG.on && DLG.on()) && !(IL().chapOn && IL().chapOn()),
+    () => inWorld() && !paused && !(window.STAGE && STAGE.on()) && !(window.BIVOUAC && BIVOUAC.active()) && document.body.classList.contains('wrld') && !card.classList.contains('show') && !map.classList.contains('show') && !(window.DLG && DLG.on && DLG.on()) && !(IL().chapOn && IL().chapOn()),
     (cx, cy) => !!pickAt(cx, cy),
     (x, y) => {
       const d = D(), t = head(); if (!d || x < 2 || y < 2 || x > d.w - 2 || y > d.h - 2 || Math.hypot(x - t[0], y - t[1]) < 6) return;
@@ -1304,13 +1284,14 @@
     const r = _start.apply(this, arguments);
     document.body.classList.toggle('wrld', inWorld());
     if (!inWorld()) { map.classList.remove('show'); card.classList.remove('show'); }
-    if (level) level.ownMisfire = 0;
+    if (level) { level.ownMisfire = 0; level.ownLoad = level.ownAim = 1; }
     if (typeof i === 'string' && W.from && W.from.mission === i && level && co && feat('stats')) {   // the company's state tells a little in the mission (owner)
       const S = W.stats, A = window.COMPANY ? COMPANY.agg() : null;          // phase 4: the aggregates of the men present (company.js)
       const fat = A ? A.fat : S.fat, worn = A ? A.badShoes > 0.25 : S.sab < 25, mor = A ? A.mor : S.mor, sick = A ? A.sick > 0.2 : false;
       co.cansament = clamp(100 - fat * 0.5 - (worn ? 10 : 0) - (sick ? 5 : 0), 35, 100);
       level.driftScale = (level.driftScale || 1) * (mor >= 75 ? 0.85 : mor < 35 ? 1.2 : 1);
       level.ownMisfire = A ? A.mis : 0;                                       // worn muskets and missing flints: the company's own volleys misfire (company.js, owner 14 December 2026)
+      if (window.CAMP3D) CAMP3D.toMission(level, co);                             // what has been practised and cooked at the camp (camp.js, owner 26 December 2026)
     }
     return r;
   };

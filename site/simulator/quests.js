@@ -31,6 +31,9 @@
   const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
   const hashS = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 1000003; return h; };
   const rng = seed => { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; };
+  // the people of an errand: the giver, the receiver, the one to find, and two more (errands.js)
+  const KEYS = ['g', 'r', 'x', 'a', 'b'];
+  const LEJAY = { name: 'Capità Le Jay', role: 'cap de la companyia', img: 'img/av/lp/lejay.webp' };
   const hour = () => { const h = WD().state().hour % 24; return h < 0 ? h + 24 : h; };
   const ico = (k, px) => (window.PICTO ? PICTO.svg(k, px) : '');
   // the way from a person to a point, in words (shops.js): «cap al nord», «a uns 300 metres»
@@ -351,6 +354,9 @@
       rw: { pa: 4, mor: 5, fat: 15 }, rwT: '3 dies de pa (4 racions) i +5 de moral; +15 de fatiga.' }
   ];
   for (const q of OLD) QDEF.push(q);
+  // the errands' stages (owner, 26 December 2026: more depth; errands.js): the steps, words and people of errands.js take
+  // the place of the hours of work and the plain finds written above, and its own new errands are added
+  if (window.ERRANDS) ERRANDS.edit(QDEF);
   const Q = {}; for (const q of QDEF) Q[q.id] = q;
 
   // ---------- the local errands (owner, 9 December 2026) ----------
@@ -632,7 +638,7 @@
     const nearest = (p, n) => towns.filter(o => o !== p).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, n);
     const roadNear = (a, b) => { const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; let best = null; for (const r of d.roads) if (r.kind === 'main' || r.kind === 'path') { const s = segNear(r.pts, mx, my); if (s && (!best || s.d < best.d)) best = s; } return best && best.d < 90; };
     const views = WD().things().views;
-    const SEEN = new Set(); for (const q of QDEF) for (const k of ['g', 'r', 'x']) if (q[k] && q[k].n) SEEN.add(q[k].n);
+    const SEEN = new Set(); for (const q of QDEF) for (const k of KEYS) if (q[k] && q[k].n) SEEN.add(q[k].n);
     const viewOf = p => views.some(v => v.what === 'church' && Math.hypot(v.x - p.x, v.y - p.y) < 90);
     // how many each town has already
     const have = {};
@@ -657,11 +663,13 @@
         v };
       return c;
     };
+    const tag = (def, k) => { if (def) def.tpl = k; return def; };
     const finishDef = (def, id, reg, c) => {
       if (!def) return null;
+      if (window.ERRANDS) ERRANDS.gen(def.tpl, def, c);      // its stages (errands.js)
       def.id = id; def.reg = reg; def.gen = true; def.cat = def.cat || null; def.cat = catOf(def);
       // the role names in English
-      for (const k of ['g', 'r', 'x']) if (def[k] && def[k].rEN) { ENP.push([def[k].r, (e => () => e)(def[k].rEN)]); delete def[k].rEN; }
+      for (const k of KEYS) if (def[k] && def[k].rEN) { ENP.push([def[k].r, (e => () => e)(def[k].rEN)]); delete def[k].rEN; }
       return def;
     };
     const add = def => { if (!def || Q[def.id]) return; QDEF.push(def); Q[def.id] = def; NEW.push(def); };
@@ -676,7 +684,7 @@
       for (let i = 0; made < n && i < order.length * 3; i++) {
         const cat = order[i % order.length], L = TPL[cat], ti = (h + i * 7) % L.length;
         const c = ctx(p, near[(h + i) % Math.max(1, near.length)] || null, h * 31 + i * 101, bio);
-        const def = finishDef(L[ti](c), 'g_' + p.id.replace(':', '_') + '_' + cat + ti, reg, c);
+        const def = finishDef(tag(L[ti](c), cat + ti), 'g_' + p.id.replace(':', '_') + '_' + cat + ti, reg, c);
         if (def && !Q[def.id]) { add(def); made++; }
       }
     }
@@ -686,7 +694,7 @@
       const key = [p.id, o.id].sort().join('|'); if (seen.has(key)) continue; seen.add(key);
       if (Math.hypot(o.x - p.x, o.y - p.y) > 1400 || !roadNear(p, o)) continue;
       const h = hashS(key), L = TPL.road, c = ctx(p, o, h, bioOf(p)); c.at = 'road@' + p.id + ',' + o.id;
-      add(finishDef(L[h % L.length](c), 'g_road_' + key.replace(/[:|]/g, '_'), regOf(p), c));
+      add(finishDef(tag(L[h % L.length](c), 'road' + h % L.length), 'g_road_' + key.replace(/[:|]/g, '_'), regOf(p), c));
     }
     // the diary
     if (window.JOURNAL) for (const q of NEW) journalAdd(q);
@@ -709,6 +717,8 @@
     }
     delete W.errands; delete W.errGiver; WD().save();
   }
+  // an errand under way whose steps have changed since it was taken (q.v) starts again at its first step
+  function refit() { const R = ST_(); for (const q of QDEF) { const r = R[q.id]; if (r && r.s === 'on' && q.v && r.v !== q.v) { r.v = q.v; r.i = 0; r.seen = 0; } } }
   const rec = id => ST_()[id] || null;
   const save = () => WD().save();
   const done = id => !!(rec(id) && rec(id).s === 'done');
@@ -778,6 +788,33 @@
   // the viewpoint nearest a place (world.js's things().views)
   const viewNear = (id, what) => { const p = placeOf(id), V = WD().things().views; if (!p) return null; let best = null; for (const v of V) { if (what && v.what !== what) continue; const d = Math.hypot(v.x - p.x, v.y - p.y); if (!best || d < best.d) best = { v, d }; } return best && best.v; };
 
+  // ---------- the stages (stages.js): a step played on the spot by a few men, or by Le Jay alone ----------
+  // { k: 'game', at: an actor's key or a place as an actor's, def: the stage, say: Le Jay's words before it, win: after it }
+  const SITE = new Map();
+  function siteOf(q, s) {
+    const id = q.id + '#' + q.steps.indexOf(s); let p = SITE.get(id); if (p) return p;
+    if (q[s.at]) { const A = actor(q, s.at); if (!A) return null; p = [A.x, A.y]; } else { const L = locate(s.at, hashS(id) % 997); if (!L) return null; p = [L[0], L[1]]; }
+    SITE.set(id, p); return p;
+  }
+  function stage(q, i) {
+    const s = q.steps[i], p = siteOf(q, s), H = s.hours, h = hour(); if (!p) return;
+    const go = () => { STAGE.play(s.def, { at: p, t: q.t, id: s.def.g === 'haul' ? q.id : null }, (ok, res) => {
+      if (!ok || stepAt(q) !== i) return; advance(q, i);
+      if (s.win) DLG.run({ who: { b: LEJAY }, start: 'a', nodes: { a: { who: 'b', t: s.win, go: 'end' } } });
+    }); return 'end'; };
+    if (H && (h < H[0] || h >= H[1])) { DLG.run({ who: { b: LEJAY }, start: 'a', nodes: { a: { who: 'b', t: tr('A aquesta hora no s\'hi veu prou. Hi tornarem de dia, entre {A} i {B}.').replace('{A}', hourText(H[0])).replace('{B}', hourText(H[1])), go: 'end' } } }); return; }
+    DLG.run({ who: { b: LEJAY }, start: 'a', nodes: { a: { who: 'b', t: s.say || (s.def.who === 'jay' ? 'Hi aniré sol. Vosaltres espereu-me aquí, i sense fer soroll.' : 'Un caporal i uns quants homes. Els altres, descanseu aquí mateix.'), ch: [{ t: s.go || '«Som-hi.»', go, cls: 'em' }, { t: '«Encara no.»', go: 'end', cls: 'dim' }] } } });
+  }
+  // the scene of a stuck cart stands by its carter before the errand is even taken
+  function scenes(head) {
+    if (!window.STAGE || STAGE.on()) return; const want = new Set();
+    for (const q of QDEF) { const i = q.steps.findIndex(s => s.k === 'game' && s.def.g === 'haul'); if (i < 0 || done(q.id) || !avail(q) || (rec(q.id) && rec(q.id).i > i)) continue; const s = q.steps[i]; if (i > 0 && stepAt(q) !== i) continue; const p = siteOf(q, s); if (p && Math.hypot(p[0] - head[0], p[1] - head[1]) < 220) { want.add(q.id); STAGE.dress(q.id, s.def, p); } }
+    for (const id of [...STAGE.scenes.keys()]) if (!want.has(id)) STAGE.undress(id);
+  }
+  let sceneT = 0;
+  // a dish or a piece made at the camp (camp.js) for an errand
+  if (window.CAMP3D) CAMP3D.hooks.made.push(id => { for (const q of activeList()) { const i = stepAt(q), s = q.steps[i]; if (s && s.k === 'made' && s.r.includes(id)) { advance(q, i); return; } } });
+
   // ---------- the figures ----------
   // an actor: { q, key ('g' | 'r' | 'x'), def, x, y, h, h0, uni, f, sc, role, name, rl, on, vis, obj }. A person who
   // stands for two errands (the brothers of Thuin and Charleroi: { same: 'q_carta.r' }) is one figure; parts(A) lists
@@ -788,8 +825,9 @@
   let PARTS = new Map();
   function build() {
     ACT = []; USED = []; PARTS = new Map();
-    for (const q of QDEF) for (const key of ['g', 'r', 'x']) if (q[key]) { const r = refOf(q, key); if (!PARTS.has(r)) PARTS.set(r, []); PARTS.get(r).push({ q, key }); }
-    for (const q of QDEF) for (const key of ['g', 'r', 'x']) {
+    for (const q of QDEF) for (const key of KEYS) if (q[key]) { const r = refOf(q, key); if (!PARTS.has(r)) PARTS.set(r, []); PARTS.get(r).push({ q, key }); }
+    SITE.clear();
+    for (const q of QDEF) for (const key of KEYS) {
       const a = q[key]; if (!a || a.same || a.any) continue;
       if (a.beast) {                                                       // an animal of the country (bindBeasts finds it)
         const L = D()[a.beast]; if (!L) continue;
@@ -832,9 +870,10 @@
   function wanted(A) {
     for (const P of parts(A)) {
       if (P.key === 'x') { const s = curStep(P.q); if (s && (s.k === 'find' || (s.k === 'near' && s.a === 'x')) && (!A.beast || A.ref)) return true; continue; }
+      if (A.def.only) { const s = curStep(P.q); if (s && s.k === 'talk' && s.a === P.key) return true; continue; }   // met only when the errand comes to him (the deserter)
       if (!hourOk(A)) continue;
       if (P.key === 'g' && (taken(P.q.id) || avail(P.q))) return true;
-      if (P.key === 'r' && taken(P.q.id)) return true;
+      if (P.key !== 'g' && taken(P.q.id) && (P.key === 'r' || !done(P.q.id))) return true;
     }
     return false;
   }
@@ -843,14 +882,14 @@
     for (const P of parts(A)) {
       if (P.key === 'x') return true;
       if (P.key === 'g' && !taken(P.q.id) && avail(P.q)) return true;
-      const s = curStep(P.q); if (s && ((s.k === 'talk' && s.a === P.key) || (s.k === 'time' && P.key === 'g'))) return true;
+      const s = curStep(P.q); if (s && ((s.k === 'talk' && s.a === P.key) || (s.k === 'time' && P.key === 'g') || (s.k === 'game' && s.at === P.key))) return true;
     }
     return false;
   }
   function show(A) { if (A.on || A.obj || A.beast) return; A.on = true; if (level && level.civils) level.civils.push(A); }
   function hide(A) { if (!A.on) return; A.on = false; const C = level && level.civils; if (C) { const i = C.indexOf(A); if (i >= 0) C.splice(i, 1); } }
   function tick(dt, head) {
-    leadTick(dt, head);
+    leadTick(dt, head); if ((sceneT -= dt) <= 0) { sceneT = 1; scenes(head); }
     for (const A of ACT) {
       if (A.beast) { if (A.ref) { A.x = A.ref.x; A.y = A.ref.y; } A.vis = Math.hypot(A.x - head[0], A.y - head[1]) < 250 && wanted(A); continue; }
       const d = Math.hypot(A.x - head[0], A.y - head[1]), want = d < 250 && wanted(A);
@@ -934,7 +973,7 @@
   }
   function accept(id) {
     const q = Q[id]; if (!q || taken(id)) return false;
-    const R = ST_(); R[id] = Object.assign(R[id] || {}, { s: 'on', i: 0, seen: 0, known: 1 });
+    const R = ST_(); R[id] = Object.assign(R[id] || {}, { s: 'on', i: 0, seen: 0, known: 1 }); if (q.v) R[id].v = q.v;
     for (const it in q.give || {}) IT() && IT().add(it, q.give[it]);
     const W = WD().state(); if (!W.track || W.track === 'order' || (Q[W.track] && done(W.track))) W.track = id;
     save();
@@ -956,6 +995,8 @@
   function advance(q, i) {
     const s = q.steps[i];
     if (i > 0) for (let j = 0; j < i; j++) { const p = q.steps[j]; if (p.k === 'have' && j >= (rec(q.id).i || 0)) IT() && IT().take(p.it, p.n); }
+    for (const it in s.give || {}) IT() && IT().add(it, s.give[it]);
+    for (const it in s.take || {}) IT() && IT().take(it, s.take[it]);
     for (const it in (s.a === 'r' || i === q.steps.length - 1) ? q.take || {} : {}) IT() && IT().take(it, q.take[it]);
     rec(q.id).i = i + 1; rec(q.id).seen = i + 1; save();
     if (i + 1 >= q.steps.length) finish(q);
@@ -997,7 +1038,7 @@
         nodes['late_' + q.id] = { who: 'p', t: q.late || (() => lateText(q, s)), go: 'end' };
         ch.push({ t: q.acc, go: id, cls: 'em' });
       } else if (s && s.k === 'talk' && s.a === B.key) {
-        const lines = B.key === 'r' ? q.rcv : q.back, idx = i;
+        const lines = s.say || (B.key === 'r' ? q.rcv : q.back), idx = i;
         let tail = 'end';
         if (q.next && Q[q.next] && Q[q.next].chain && idx === q.steps.length - 1) {          // the chained errand, asked at once
           const q2 = Q[q.next], s2 = seq(q2.ask, null), last = 'n' + (n - 1);
@@ -1008,8 +1049,11 @@
         if (B.key === 'r' && q.rcvB) tail = seq([q.rcvB], tail, 'b');
         const st = seq(lines, tail);
         nodes[st].on = () => { advance(q, idx); return null; };
-        const label = q.lbl && B.key === 'r' ? q.lbl : q.lblB && B.key === 'g' ? q.lblB : B.key === 'r' ? (q.mil ? '«Portem un bo de requisa.»' : q.give && q.give.letter ? '«Us portem una carta.»' : '«Us portem una cosa.»') : q.kind === 'find' ? (q.x && q.x.obj ? '«Ja ho tenim.»' : '«L\'hem trobat.»') : q.kind === 'scout' ? '«Ja hi hem pujat.»' : q.kind === 'deliver' ? '«Ja està fet.»' : '«Us portem el que demanàveu.»';
-        ch.push({ t: label, go: st, cls: 'em' });
+        if (s.ask) {                                                         // a question first: what the company has seen or found out
+          const A0 = s.ask, no = 'q_no_' + q.id; nodes['q_' + q.id] = { who: 'p', t: A0.q, ch: A0.ops.map((t, k) => ({ t, go: k === (A0.ok || 0) ? st : no, cls: 'em' })).sort((a, b) => (hashS(q.id + a.t) % 7) - (hashS(q.id + b.t) % 7)) }; nodes[no] = { who: 'p', t: A0.bad, go: 'end' };
+        }
+        const label = s.lbl ? s.lbl : q.lbl && B.key === 'r' ? q.lbl : q.lblB && B.key === 'g' ? q.lblB : B.key === 'r' ? (q.mil ? '«Portem un bo de requisa.»' : q.give && q.give.letter ? '«Us portem una carta.»' : '«Us portem una cosa.»') : q.kind === 'find' ? (q.x && q.x.obj ? '«Ja ho tenim.»' : '«L\'hem trobat.»') : q.kind === 'scout' ? '«Ja hi hem pujat.»' : q.kind === 'deliver' ? '«Ja està fet.»' : '«Us portem el que demanàveu.»';
+        ch.push({ t: label, go: s.ask ? 'q_' + q.id : st, cls: 'em' });
       } else if (B.key === 'g' && taken(q.id) && !done(q.id)) {
         nodes['rem_' + q.id] = { who: 'p', t: typeof q.rem === 'function' ? () => q.rem(A) : q.rem, go: 'menu' };
         ch.push({ t: '«Pel que ens vau demanar…»', go: 'rem_' + q.id });
@@ -1053,6 +1097,7 @@
     if (s.k === 'view') { const v = viewNear(s.near, s.what); return v ? [v.x, v.y] : null; }
     if (s.k === 'have' && s.shop && SH()) { const S = SH().nearestShop(s.shop, WD().head()); return S ? [S.x, S.y] : null; }
     if (s.k === 'time') { const A = actor(q, 'g'); return A ? [A.x, A.y] : null; }
+    if (s.k === 'game') return siteOf(q, s);
     return null;
   }
   const activeList = () => QDEF.filter(q => rec(q.id) && rec(q.id).s === 'on');
@@ -1085,10 +1130,14 @@
         const d = Math.hypot(A.x - t[0], A.y - t[1]), r = A.key === 'x' ? (A.def.r || (A.obj ? 9 : 11)) : TALK_R;
         if (d < r && (!best || d < best.d)) best = { k: A.key === 'x' ? 'qfind' : 'qtalk', x: A.x, y: A.y, d: d + 0.4, a: A };
       }
+      if (asked() === ACT) for (const q of activeList()) {
+        const i = stepAt(q), s = q.steps[i]; if (!s || s.k !== 'game') continue; const p = siteOf(q, s); if (!p) continue;
+        const d = Math.hypot(p[0] - t[0], p[1] - t[1]); if (d < 13 && (!best || d < best.d + 6)) best = { k: 'qgame', x: p[0], y: p[1], d, q, i };
+      }
       return best;
     },
-    act(o) { if (o.k === 'qfind') found(o.a); else talk(o.a); },
-    hint: o => o.k === 'qfind' && o.a.def.hint ? tr(o.a.def.hint) : o.k === 'qfind' ? tr(o.a.obj ? o.a.name : o.a.name) + ': ' + tr('fes <b>Halte</b> i prem <b>E</b>.') : tr(o.a.name) + ', ' + tr(o.a.rl) + ': ' + tr('fes <b>Halte</b> i prem <b>E</b> per parlar.'),
+    act(o) { if (o.k === 'qgame') stage(o.q, o.i); else if (o.k === 'qfind') found(o.a); else talk(o.a); },
+    hint: o => o.k === 'qgame' ? tr(o.q.t) + ': ' + tr('fes <b>Halte</b> i prem <b>E</b> per començar.') : o.k === 'qfind' && o.a.def.hint ? tr(o.a.def.hint) : o.k === 'qfind' ? tr(o.a.obj ? o.a.name : o.a.name) + ': ' + tr('fes <b>Halte</b> i prem <b>E</b>.') : tr(o.a.name) + ', ' + tr(o.a.rl) + ': ' + tr('fes <b>Halte</b> i prem <b>E</b> per parlar.'),
     icons(t) {
       const out = [];
       for (const A of asked()) {
@@ -1096,6 +1145,7 @@
         if (A.key === 'x') { if (d < (A.def.ir || 30)) out.push([A.x, A.y, A.obj ? 1 : 2.4, MARK, tr(A.name)]); }
         else if (d < (asked() === ACT ? 45 : 90) && wantsTalk(A)) { out.push([A.x, A.y, 2.4, MARK, tr(A.name)]); if (A.key === 'g' && !(rec(A.q.id) || {}).known) { reveal(A.q.id); save(); } }   // seen on the road: on the map from now on
       }
+      if (asked() === ACT) for (const q of activeList()) { const s = curStep(q); if (s && s.k === 'game' && (!q[s.at] || (actor(q, s.at) || {}).vis === false)) { const p = siteOf(q, s); if (p && Math.hypot(p[0] - t[0], p[1] - t[1]) < 60) out.push([p[0], p[1], 2, MARK, tr(q.t)]); } }
       return out;
     },
     clicks(t) { const out = []; for (const A of asked()) if (A.vis && !A.obj && Math.hypot(A.x - t[0], A.y - t[1]) < 60) out.push({ x: A.x, y: A.y, name: tr(A.name), h: 2 }); return out; },
@@ -1191,7 +1241,7 @@
   // ---------- hooks ----------
   const H = window.WORLD_HOOKS;
   if (H) {
-    const r0 = H.reset; H.reset = function () { r0.apply(this, arguments); ACT.forEach(A => { A.on = false; }); try { genLocal(); build(); bindBeasts(); } catch (e) { console.warn('quests: ', e); ACT = []; } };
+    const r0 = H.reset; H.reset = function () { r0.apply(this, arguments); ACT.forEach(A => { A.on = false; }); try { genLocal(); refit(); build(); bindBeasts(); } catch (e) { console.warn('quests: ', e); ACT = []; } };
     const t0 = H.tick; H.tick = function (dt, h) { t0.apply(this, arguments); if (WD().inWorld() && !WD().cardOn()) tick(Math.min(dt, 0.1), h); };
   }
   window.QUESTS = {
@@ -1202,6 +1252,7 @@
     accept: id => { const q = Q[id]; if (!q || !offerable(q)) return false; return accept(id); },
     target: id => Q[id] ? targetOf(Q[id]) : null,
     actors: () => ACT, talk: A => talk(A), found: A => found(A),
+    play: id => { const q = Q[id], i = q ? stepAt(q) : -1; if (i >= 0 && q.steps[i] && q.steps[i].k === 'game') stage(q, i); },   // the stage of an errand now (for the checks)
     townTalk, townWants: P => townDue(P).length > 0, wares, bought
   };
 })();

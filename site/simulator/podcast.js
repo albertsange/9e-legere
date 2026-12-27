@@ -799,6 +799,7 @@
     // a podcast goes on through the map, the journal, the pause and the cards; only a conversation, a chapter of the
     // story on the screen, a song, the bivouac or the sound turned off silence him)
     if (window.DLG && DLG.on()) return false;
+    if (window.V3D_PARTY && V3D_PARTY.on) return false;                     // a piece of work of an errand or an exercise of the camp (stages.js, camp.js)
     if (IL().chapOn && IL().chapOn()) return false;
     if (window.BIVOUAC && BIVOUAC.active()) return false;
     if (IL().songOn && IL().songOn()) return false;
