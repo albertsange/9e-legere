@@ -61,7 +61,7 @@ function smoothWalk(T, root, bones, sample, frames) {
 }
 // The stride of the men of models/lp: their steps were drawn 65 cm long for a man one unit to the metre, and the game draws
 // them at SKIN_K. The feet go k times as far (sideways too, for the oblique), so that a planted foot stays where it is on the
-// ground, and the body comes down the little that the leading leg needs. Returns the corrector of frame f, as smoothWalk.
+// ground (in a skirt or a cassock, drawn with a short step, a little farther), and the body comes down the little that the leading leg needs. Returns the corrector of frame f, as smoothWalk.
 function stride(T, bones, sample, frames, k) {
   const B = Object.fromEntries(bones.map(b => [b.name, b])), V = () => new T.Vector3(), Q = () => new T.Quaternion(), at = b => b.getWorldPosition(V());
   const setQ = (b, q) => { b.quaternion.copy(b.parent.getWorldQuaternion(Q()).invert().multiply(q)); b.updateWorldMatrix(false, true); };
@@ -98,7 +98,7 @@ function bake(T, root, mixer, mesh, animations, k = 0) {
   for (const [name, c] of Object.entries(clips)) {
     mixer.stopAllAction(); const act = mixer.clipAction(c.clip); act.play();
     const sample = f => { mixer.setTime(Math.min(c.dur - 1e-4, f / BAKE_FPS)); root.updateMatrixWorld(true); };   // (never the very end: the mixer goes back to the first frame there, and a held position, Joue, sprang back to Apprêtez)
-    const walk = /^(march|oblique|apprete_walk|croise_walk|walk$)/.test(name) ? k ? stride(T, bones, sample, c.frames, k) : smoothWalk(T, root, bones, sample, c.frames) : null;
+    const walk = /^(march|oblique|apprete_walk|croise_walk|walk(_|$))/.test(name) ? k ? stride(T, bones, sample, c.frames, /^walk_/.test(name) ? k * 1.2 : k) : smoothWalk(T, root, bones, sample, c.frames) : null;
     for (let f = 0; f < c.frames; f++) {
       sample(f); const undo = walk && walk(f);
       const r = c.start + f, band = Math.floor(r / H), y = r % H;
@@ -224,6 +224,7 @@ export function crowdLayer(T, C, geo, material, max, atlas = 0) {
   const mat = new T.MeshStandardNodeMaterial(), flat = !geo.attributes.normal;
   if (flat) mat.flatShading = true;                                       // the men of models/lp: one normal per facet, from the screen
   if (material.map && !atlas) mat.map = material.map;
+  if (material.two) mat.side = T.DoubleSide;                              // aprons and skirts are seen from inside too
   if (geo.attributes.color) mat.vertexColors = true;
   mat.color.set(material.map ? 0xffffff : material.color); mat.roughness = 0.85; mat.metalness = 0;
   const aPlace = instancedBufferAttribute(place), aRow = instancedBufferAttribute(row);

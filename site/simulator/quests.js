@@ -1006,7 +1006,9 @@
   const hourText = h => { const n = h > 12 ? h - 12 : h; return tr(h < 12 ? 'les {N} del matí' : h < 20 ? 'les {N} de la tarda' : 'les {N} del vespre').replace('{N}', n); };
   const lateText = (q, s) => { const H = q.hours || [7, 18]; return tr('Ara no és hora, soldats. Torneu de dia, entre {A} i {B}.').replace('{A}', hourText(H[0])).replace('{B}', hourText(H[1] - s.h)); };
   // one talk with an actor: every errand he has a part in, in order (a giver who is also a receiver: the brothers)
+  let TALK = null;                                                             // whom the talk is with (web3d.js: his gestures)
   function talk(A) {
+    TALK = A;
     if (window.FIRST) FIRST.met(A);                                           // the guided first day waits for this talk (journal.js)
     const nodes = {}, W = WD().state(), roles = parts(A);
     const ch = [];
@@ -1244,7 +1246,7 @@
     const r0 = H.reset; H.reset = function () { r0.apply(this, arguments); ACT.forEach(A => { A.on = false; }); try { genLocal(); refit(); build(); bindBeasts(); } catch (e) { console.warn('quests: ', e); ACT = []; } };
     const t0 = H.tick; H.tick = function (dt, h) { t0.apply(this, arguments); if (WD().inWorld() && !WD().cardOn()) tick(Math.min(dt, 0.1), h); };
   }
-  window.QUESTS = {
+  window.QUESTS = { talking: () => TALK,
     defs: Q,
     list: () => QDEF.map(q => ({ id: q.id, title: q.t, kind: q.kind, cat: catOf(q), region: q.reg, mil: !!q.mil, state: done(q.id) ? 'done' : taken(q.id) ? 'on' : avail(q) ? 'open' : 'locked', known: !!(rec(q.id) || {}).known })),
     active: () => activeList().map(q => ({ id: q.id, title: q.t, region: q.reg, step: (curStep(q) || {}).d || '', target: targetOf(q) })),

@@ -514,7 +514,7 @@
     size: [40, 18], intro: 'Mireu bé les petjades abans de triar: només un dels rastres és el bo.', start: () => [-4, 0],
     init(S) {
       claim(S.site, 38, 16); S.nodes = S.def.steps || 4; S.err = 0; S.i = -1; S.trail = []; S.lookd = 0; this.node(0);
-      if (S.def.find) { const e = this.endAt(); S.E = fig(S.def.find.uni || 'cvl', e[0], e[1], S.site.h + 2.4, { pose: S.def.find.pose || null, ex: S.def.find.sc ? { sc: S.def.find.sc } : null }); }
+      if (S.def.find) { const e = this.endAt(); S.E = fig(S.def.find.uni || 'cvl', e[0], e[1], S.site.h + 2.4, { pose: S.def.find.pose || null, civ: (S.def.quarry === 'old' ? 'vell ' : '') + (S.def.near || ''), ex: S.def.find.sc ? { sc: S.def.find.sc } : null }); }
     },
     endAt: () => at(S.nodes * 8.5 + 1.5, 0, 0.5),
     node(i) {
@@ -661,7 +661,7 @@
         return;
       }
       (D.clues || []).forEach((c, i) => { const [x, y] = put_(c.f, c.v); if (c.k) prop(c.k, x, y, { h: c.h || i, dy: c.dy || 0, sc: c.sc }); const p = point(x, y, () => tr(c.l || 'Mirar-ho'), 'search', () => { if (!p.seen) { p.seen = true; if (!c.no) S.got++; p.ico = 'eye'; } note(tr(c.t), 14000); if (c.end) return end(true, tr(D.win || c.t)); if (S.got >= S.need && !S.done && D.ask) { S.done = true; } }, { r: D.room ? 1.5 : 1.9, z: c.z || 1.2, see: D.room ? 40 : c.far ? 40 : 11 }); });
-      (D.people || []).forEach((c, i) => { const [x, y] = put_(c.f, c.v), q = fig(c.uni || 'cvl', x, y, c.h ?? Math.PI / 2, { pose: c.pose || null, ex: c.sc ? { sc: c.sc } : null }); S.block.push({ x, y, r: 0.35 }); point(x, y, () => D.give ? tr('Donar-l\'hi') : tr('Parlar-hi'), 'talk', () => { q.h = Math.atan2(S.lead.y - y, S.lead.x - x); if (D.give) { ask('<span>«' + tr(c.t) + '»</span>', [tr(D.give), tr('Preguntar a un altre')], a => { if (a) return; if (c.ok) end(true, tr(D.win)); else end(false, tr(D.lose || 'No era qui havia de ser. Ara caldrà recuperar-ho.')); }); S.q.free = true; } else { if (!c.seen) { c.seen = true; if (!c.no) S.got++; } note('«' + tr(c.t) + '»', 14000); } }, { r: 1.7, z: 2.1, tag: c.n ? tr(c.n) : '' }); });
+      (D.people || []).forEach((c, i) => { const [x, y] = put_(c.f, c.v), q = fig(c.uni || 'cvl', x, y, c.h ?? Math.PI / 2, { pose: c.pose || null, civ: c.n || '', ex: c.sc ? { sc: c.sc } : null }); S.block.push({ x, y, r: 0.35 }); point(x, y, () => D.give ? tr('Donar-l\'hi') : tr('Parlar-hi'), 'talk', () => { q.h = Math.atan2(S.lead.y - y, S.lead.x - x); if (D.give) { ask('<span>«' + tr(c.t) + '»</span>', [tr(D.give), tr('Preguntar a un altre')], a => { if (a) return; if (c.ok) end(true, tr(D.win)); else end(false, tr(D.lose || 'No era qui havia de ser. Ara caldrà recuperar-ho.')); }); S.q.free = true; } else { if (!c.seen) { c.seen = true; if (!c.no) S.got++; } note('«' + tr(c.t) + '»', 14000); } }, { r: 1.7, z: 2.1, tag: c.n ? tr(c.n) : '' }); });
       for (const p of (D.people || [])) p.seen = false; S.need = Math.min(S.need + (D.give ? 0 : (D.people || []).filter(c => !c.no).length), 99);
     },
     key(S, k) { if (k === 'q' && S.def.ask && S.got >= S.need && !S.q) { this.ask(); return true; } },
