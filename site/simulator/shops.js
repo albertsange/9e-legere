@@ -467,7 +467,7 @@
     for (let k = 0; k < 3 && !r; k++) r = F[order[(i0 + k) % 3]](t, S);
     W.rumN = (W.rumN || 0) + 1;
     const RUM = (window.PEOPLE && PEOPLE.rumours) ? PEOPLE.rumours(S.x, S.y) : [];
-    const q = RUM.length ? tr(RUM[(hashS(S.id) + W.day + Math.floor(W.hour) + W.rumN) % RUM.length]).replace(/^«|»$/g, '') : '';
+    const q = RUM.length ? tr(RUM[(hashS(S.id) + W.day + Math.floor(W.hour) + W.rumN) % RUM.length]).replace(/^[«“]|[»”]$/g, '') : '';
     if (!r) { W.stats.sous += 1; say(tr('Avui la taverna està tranquil·la: ningú no sap res de nou. No et cobren res.')); WD().save(); shopCard(S); return; }
     W.rumTold = W.rumTold || {}; if (r.id) W.rumTold[r.id] = W.day + 1;
     if (r.x != null) { W.rumMarks = (W.rumMarks || []).filter(m => m.id !== r.id).concat([{ id: r.id, x: r.x, y: r.y, k: r.k, mark: r.mark || '' }]).slice(-12); }

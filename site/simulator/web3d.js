@@ -1522,7 +1522,7 @@
   (async () => {
     try {
       const ver = typeof GAME_VERSION === 'string' ? '?v=' + GAME_VERSION : '';
-      const CR = await import('./crowd.js' + ver), B = await CR.loadBase(T3, 'models/lp/', ver, SKIN_K);
+      const CR = await import('./crowd.js' + ver), WC = await import('./workclips.js' + ver), B = await CR.loadBase(T3, 'models/lp/', ver, SKIN_K, WC.workClips);
       SKIN.CR = CR; SKIN_FIST = B.fist.toArray(); civStart(CR, B);
       const files = {}, file = (n) => files[n] || (files[n] = B.load(n));        // a body is read once, whoever wears it
       const get = async ([n, own]) => { const C = await file(n); if (!own) return C;
@@ -1543,7 +1543,7 @@
       const [men, O] = await Promise.all([Promise.all(Object.entries(SKIN.keys).map(async ([k, f]) => [k, await get(f)])), get(['officer'])]);
       for (const [k, C] of men) build(k, C);
       SKIN.guns.lo = SKIN.guns.fr;
-      const C = SKIN.C = SKIN.Cs.fr; SKIN.ins = skInsignia(CR, C);
+      const C = SKIN.C = SKIN.Cs.fr; SKIN.ins = skInsignia(CR, C); SKIN.props = skWork(CR, WC, C, MUSKET3 ? MUSKET3.charleville(T3, { lod: 1, top: [0, 0, 1], bayonet: false }) : musketGeo);
       // the officers: Le Jay (every officer of the 9e), and each nation's, asked the first time a level shows one (the soldier till then)
       SKIN.of = { C: O, set: O.lods.map(g => layer(O, g, O.material, 120)), sab: tool(O, sabre, 240), nat: {},
         load: (k) => { if (SKIN.asked['of-' + k]) return; SKIN.asked['of-' + k] = true;
@@ -1631,6 +1631,20 @@
   // In the frame of the forearm or upper arm, every point of a lace or a chevron is cast onto the model's own
   // surface from outside and lifted a hair above it, so the ribbon follows the sleeve's shape; the pieces are small
   // skinned layers that play each man's clip.
+  // The tools of the camp's trades (workclips.js): one layer for each trade, drawn only while a man is at it.
+  function skWork(CR, WC, C, musket) {
+    const names = Object.keys(C.boneIndex), bn = (s) => names.find(n => n.replace(/^mixamorig:?/, '') === s), out = {}, K = 1 / SKIN_K, at = (b) => new T3.Vector3().setFromMatrixPosition(C.boneInverses[C.boneIndex[bn(b)]].clone().invert());
+    const along = (b) => new T3.Quaternion().setFromUnitVectors(new T3.Vector3(0, 1, 0), at(b.replace('ForeArm', 'Hand')).sub(at(b)).normalize());   // a piece of its own bone: +Y down the forearm
+    for (const [act, L] of Object.entries(WC.workProps(T3, { piece, merge, box, cyl }, musket))) {
+      const clip = act === 'wood' || act === 'sack' ? 'w_cargo' : 'w_' + act; if (!C.clips[clip]) continue;
+      const G = L.map(([b, g, own]) => { g = g.index ? g.toNonIndexed() : g.clone(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'color') g.deleteAttribute(k); return own ? CR.onBone(T3, C, g.applyQuaternion(along(b)), bn(b), K) : CR.inPose(T3, C, g, bn(b), clip, K); });
+      const g = new T3.BufferGeometry(); for (const k of ['position', 'normal', 'color', 'skinIndex', 'skinWeight']) { const A = G.map(o => o.attributes[k].array), a = new A[0].constructor(A.reduce((n, o) => n + o.length, 0)); let o = 0; for (const q of A) { a.set(q, o); o += q.length; } g.setAttribute(k, new T3.BufferAttribute(a, G[0].attributes[k].itemSize)); }
+      g.setIndex([...Array(g.attributes.position.count).keys()]);
+      const lay = CR.crowdLayer(T3, C, g, { color: new T3.Color('#ffffff') }, 32); lay.mesh.material.vertexColors = true; lay.mesh.visible = false; scene.add(lay.mesh);
+      out[act] = { mesh: lay.mesh, n: 0, begin() { this.n = 0; lay.begin(); }, put(...a) { this.n++; lay.put(...a); }, end() { lay.end(); } };
+    }
+    return out;
+  }
   function skInsignia(CR, C) {
     const names = Object.keys(C.boneIndex), bn = (s) => names.find(n => n.replace(/^mixamorig:?/, '') === s);
     const lod = C.lods[0], pos = lod.attributes.position, idx = lod.index, K = 1 / SKIN_K;   // model units per metre
@@ -1762,12 +1776,13 @@
   const skInsL = () => SKIN.ins ? Object.values(SKIN.ins).flat() : [];
   const skLayers = () => [...Object.values(SKIN.set).flat(), ...Object.values(SKIN.guns).flat(), ...Object.values(SKIN.tool).flatMap(t => [t.sabre, t.pike]), ...skInsL(), ...(SKIN.of ? [...SKIN.of.set, SKIN.of.sab, ...Object.values(SKIN.of.nat || {}).flat()] : [])];
   const civLayers = () => Object.values(CIV3.M).flatMap(M => M.set);
-  function skBegin() { for (const L of civLayers()) L.begin(); if (!SKIN.ready) return; for (const L of skLayers()) L.begin(); }
+  function skBegin() { for (const L of civLayers()) L.begin(); if (!SKIN.ready) return; for (const L of skLayers()) L.begin(); for (const k in SKIN.props) SKIN.props[k].begin(); }
   function skEnd() {
     for (const L of civLayers()) { if (gfx.men === 'simple') L.begin(); L.end(); L.mesh.visible = L.mesh.geometry.instanceCount > 0; }   // (nobody in it: not drawn)
     if (!SKIN.ready) return;
     const on = gfx.men !== 'simple';
     for (const L of skLayers()) { if (!on) L.begin(); L.end(); L.mesh.visible = on; }
+    for (const k in SKIN.props) { const L = SKIN.props[k]; if (L.n || L.mesh.visible) L.end(); L.mesh.visible = on && L.n > 0; }
   }
   function skLayer(k, x, y) { k = skKey(k); const d = Math.hypot(cam3.position.x - x, cam3.position.z - y); return SKIN.set[k][d < SKIN_LOD[0] ? 0 : d < SKIN_LOD[1] ? 1 : Math.min(2, SKIN.set[k].length - 1)]; }
   function skGun(k, x, y) { const G = SKIN.guns[skKey(k)], d = Math.hypot(cam3.position.x - x, cam3.position.z - y); return G[Math.min(G.length - 1, d < SKIN_LOD[0] ? 0 : d < SKIN_LOD[1] ? 1 : 2)]; }   // the musket's detail by distance
@@ -1795,15 +1810,30 @@
     if (extra && extra.lo && SKIN.set.lo) k = 'lo';                            // sergent-major Louis: his own texture
     const C = SKIN.Cs[skKey(k)], gy = hgtFoot(x, y), rank1 = m && m.rank === 1;
     const tool = skTool(extra);
-    const bare = !tool && !pose && !!(extra && extra.bare), work = bare && extra.bare === 'work' && !(a.amp > 0.35);   // the muskets are in the stacks: empty hands, at work where the man is at a table (bare 'work')
-    if (k === 'ga' || k === 'ba' || k === 'cv' || bare && !work) {                      // no musket: they stand or walk
+    const bare = !tool && !pose && !!(extra && extra.bare);                    // the muskets are in the stacks: empty hands
+    // at work in the camp (bivouac.js writes them on the man): sitting down or rising (m.low, m.dn), at his trade (m.act), or
+    // walking back with a load (m.load); m.wt is the camp's own clock, so a faster camp works faster
+    if (bare && C === SKIN.Cs.fr && m && (m.act || m.dn > 0 || m.load)) {
+      const hh = skHead(h), D = C.clips, w = 'w_' + m.act, walk = a.amp > 0.35; let clip = null, t = 0, prop = null, loop = true;
+      if (m.dn > 0 && (m.dn < 1 || !D[w])) { clip = 'in_' + m.low; t = m.dn * D[clip].dur; loop = false; }
+      else if (m.act && D[w] && !walk) { clip = w; t = m.wt * (0.92 + a.seed * 0.16) + a.seed * 9; prop = m.act; }
+      else if (m.load) { clip = walk ? 'walk_cargo' : 'w_cargo'; prop = m.load; t = walk ? skStep(a) * D.walk_cargo.dur : 0; }
+      if (clip) {
+        a.skc = null; skLayer(k, x, y).put(x, gy, y, hh, clip, t, SKIN_K, loop);
+        if (prop && SKIN.props && SKIN.props[prop]) SKIN.props[prop].put(x, gy, y, hh, clip, t, SKIN_K, loop);
+        if (extra.ins && SKIN.ins) for (const kind of extra.ins[0]) for (const L of SKIN.ins[kind] || []) L.put(x, gy, y, hh, clip, t, SKIN_K, loop);
+        if (blob && blob.n < MAXMEN * 3) BLOBS.setMatrixAt(blob.n++, _m4.compose(_v.set(x, gy + 0.03, y), _q.identity(), _s.set(1, 1, 1)));
+        return;
+      }
+    }
+    if (k === 'ga' || k === 'ba' || k === 'cv' || bare) {                      // no musket: they stand or walk
       const walk = a.amp > 0.35, clip = walk ? 'walk' : 'idle', hh = skHead(h);
       const t = walk ? skStep(a) * C.clips.walk.dur : SIM_T + a.seed * 7;
       skLayer(k, x, y).put(x, gy, y, hh, clip, t, SKIN_K, true);
       if (blob && blob.n < MAXMEN * 3) BLOBS.setMatrixAt(blob.n++, _m4.compose(_v.set(x, gy + 0.03, y), _q.identity(), _s.set(1, 1, 1)));
       return;
     }
-    let clip = tool ? 'sergent' : pose ? SK_POSE[pose.name] || 'garde' : work ? 'bras' : 'garde', t, loop = false;
+    let clip = tool ? 'sergent' : pose ? SK_POSE[pose.name] || 'garde' : 'garde', t, loop = false;
     if (!C.clips[clip]) clip = 'garde';
     if (a.amp > 0.35 && clip === 'sergent' && C.clips.march_sg) { clip = 'march_sg'; t = skStep(a) * C.clips.march_sg.dur; loop = true; }
     else if (clip === 'sergent') { t = SIM_T + a.seed * 4; loop = true; }
@@ -1822,7 +1852,7 @@
     if (clip !== 'apprete' && clip !== 'joue' && clip !== 'joue2' && clip !== 'croise' && clip !== 'croise2' && clip !== 'reposez' && clip !== 'bras' && clip !== 'epaule' && clip !== 'volonte') a.skc = null;
     const hh = skHead(h);
     skLayer(k, x, y).put(x, gy, y, hh, clip, t, SKIN_K, loop);
-    if (!tool) { if (!work) skGun(k, x, y).put(x, gy, y, hh, clip, t, SKIN_K, loop); }
+    if (!tool) { skGun(k, x, y).put(x, gy, y, hh, clip, t, SKIN_K, loop); }
     else if (tool !== 'colour') SKIN.tool[skKey(k)][tool].put(x, gy, y, hh, clip, t, SKIN_K, loop);
     if (extra && extra.ins && SKIN.ins && skKey(k) === 'fr') for (const kind of extra.ins[0]) for (const L of SKIN.ins[kind] || []) L.put(x, gy, y, hh, clip, t, SKIN_K, loop);
     if (clip === 'sergent' || clip === 'march_sg') skHold(a, C, clip, t, loop, x, gy, y, hh);   // the musket's frame, for the fanion at its muzzle
@@ -3697,7 +3727,7 @@
     const arms = armMode();   // (m.armed: a man who keeps his musket while the others' are stacked, the camp's guard: bivouac.js)
     if (TAPS.size && co.state !== 'auto') for (const [m, p] of TAPS) if (p.t < 0) TAPS.delete(m);   // a new order: no more taps pending
     for (const k in INS) INS[k].count = 0;
-    const ours = (u) => { for (const m of u.members) { if (m.away) continue; const tp = u === co && TAPS.size ? tapOf(m) : 0, ins = ROLL.get(m), ob = u.mode === 'oblic' && u.state === 'marxa' && !OWNER.webOblic ? u.obSide : 0; put(m.uni || 'fr', m, m.x, m.y, m.h + (m.hd || 0), arms ? POSE[armOf(m, u)] || POSE.portez : m.armed ? POSE[m.armed] || POSE.portez : null, 0, m.ld ?? 1, !arms && !m.armed ? { tap: tp, ins, bare: m.work ? 'work' : true } : tp || ins || ob ? { tap: tp, ins, ob } : null, cadence(u)); } };
+    const ours = (u) => { for (const m of u.members) { if (m.away) continue; const tp = u === co && TAPS.size ? tapOf(m) : 0, ins = ROLL.get(m), ob = u.mode === 'oblic' && u.state === 'marxa' && !OWNER.webOblic ? u.obSide : 0; put(m.uni || 'fr', m, m.x, m.y, m.h + (m.hd || 0), arms ? POSE[armOf(m, u)] || POSE.portez : m.armed ? POSE[m.armed] || POSE.portez : null, 0, m.ld ?? 1, !arms && !m.armed ? { tap: tp, ins, bare: true } : tp || ins || ob ? { tap: tp, ins, ob } : null, cadence(u)); } };
     ours(co); if (typeof SQ !== 'undefined' && SQ && SQ.G && SQ.G.members) ours(SQ.G);
     if (window.V3D_EXTRA) { for (const u of V3D_EXTRA) if (u !== co && u.members && !(typeof SQ !== 'undefined' && SQ && u === SQ.G)) ours(u); V3D_EXTRA.clear(); }   // other units the level draws as ours (drawCo inside withCo), e.g. the guard squad of campaign 1 level 4
     const aiPose = (u) => u.script ? (u.rest ? POSE.repose : POSE.portez) : u.ai ? (u.ph === 'aim' || u.ph === 'fire' ? POSE.joue : u.ph === 'load' && u.reload > 0 ? POSE.charge : POSE.portez) : (u.shoots && u.alert && u.reload > 0 ? POSE.charge : u.aimT > 0 ? POSE.joue : POSE.portez);

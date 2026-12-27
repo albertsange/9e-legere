@@ -4,6 +4,8 @@
 // - Before each level he says the words of its first card aloud, page by page, as each page is read: in the tutorial, the
 //   lesson; in the campaign, the lines between quotation marks (the last page, the game's rules, is only written). The card
 //   waits under the campaign level's context cinematic, so he begins when Biberon has finished: one voice at a time.
+// - In the open world (27 December 2026) his words before an errand's stage and the camp's lines are spoken as they are written
+//   (line(text): journal.js's talk box, interlude.js's sayNow, world.js's quiet lines); never while Biberon is telling a story.
 // - Between the lessons and at the end of the tutorial, opening.js plays his lines itself (iv-N, fin-N).
 // The files: audio/vox/lejay/<id>.ogg|mp3, with lines.json (Catalan text without tags -> [id, seconds]), all made by
 // tools/audio/lejay.mjs. A line is found by its text: a text that was changed, or is not recorded yet, is silent. Going
@@ -58,6 +60,15 @@
     if (L) play(L[0]); else hush();
     const N = c && c.next && LINES[key(c.next)]; if (N && vol() && audio()) load(N[0]);
   }
+  // a line of his shown outside the lesson's card, by its Catalan text; returns its seconds, 0 when it is not recorded. A line
+  // that is only written ends the one still being spoken here, so that the voice never says something else than the text
+  let lineOn = null;
+  function line(t, now) {                                 // now: a talk or the camp, which stop Biberon at once
+    const L = LINES[key(t)];
+    if (!L || !vol() || (!now && window.PODCAST && PODCAST.speaking())) { unline(); return 0; }
+    lineOn = L[0]; play(L[0]); return L[1];
+  }
+  function unline() { if (lineOn && (!cur || cur.id === lineOn)) hush(); lineOn = null; }
   setInterval(() => { try { tick(); } catch (e) { console.error(e); } }, 120);
-  window.LEJAY = { has: id => ids.has(id), speaking: () => !!cur, hush, dbg: () => ({ page, id: cur && cur.id, lines: ids.size, ac: ac && ac.state }) };
+  window.LEJAY = { has: id => ids.has(id), speaking: () => !!cur, hush, line, unline, dbg: () => ({ page, id: cur && cur.id, lines: ids.size, ac: ac && ac.state }) };
 })();

@@ -174,5 +174,145 @@
  "Ja no sou reclutes. Ara sou chasseurs del 9e, i a la frontera ens espera la guerra. Vive le 9e!": [
   "fin-2",
   8.31
+ ],
+ "Un escamot i jo. Els altres, a la vora del bosc, i que no surti ningú. Trets junts, i després la baioneta.": [
+  "er1-1",
+  7.31
+ ],
+ "Quatre homes, i ningú no obre la boca. Hem vingut a comptar, no pas a disparar.": [
+  "er1-2",
+  4.61
+ ],
+ "Hi aniré sol: un home fa menys soroll que una companyia. Si sentiu trets, veniu-me a buscar.": [
+  "er1-3",
+  6.51
+ ],
+ "Ja sóc a dins. Ara, els ulls ben oberts.": [
+  "er1-4",
+  2.88
+ ],
+ "Hi entraré sol i amb bones maneres. Davant de trenta fusells tothom és innocent.": [
+  "er1-5",
+  5.11
+ ],
+ "Esperen un home sol. Hi trobaran un escamot.": [
+  "er2-1",
+  3.31
+ ],
+ "Són lladres, no soldats: a la segona descàrrega s'ho pensaran. No perseguiu ningú.": [
+  "er2-2",
+  5.91
+ ],
+ "La frase, paraula per paraula. No n'accepto cap altra.": [
+  "er2-3",
+  4.51
+ ],
+ "Hi ha una avançada austríaca al camí. Quatre homes i jo, d'ombra en ombra. Els altres, quiets fins que us faci senyal.": [
+  "er2-4",
+  9.61
+ ],
+ "Els hem vist nosaltres primer. Un escamot, de roca en roca, i foc quan jo ho digui.": [
+  "er2-5",
+  8.01
+ ],
+ "Bandolers. Ens han vist passar i esperen la nit: no els donarem el gust. Un escamot, amb mi.": [
+  "er3-1",
+  7.21
+ ],
+ "Hi aniré sol. Vosaltres espereu-me aquí, i sense fer soroll.": [
+  "er3-2",
+  4.31
+ ],
+ "Un caporal i uns quants homes. Els altres, descanseu aquí mateix.": [
+  "er3-3",
+  5.61
+ ],
+ "A aquesta hora no s'hi veu prou. Hi tornarem de dia, entre les 7 del matí i les 7 de la tarda.": [
+  "dark-1",
+  7.21
+ ],
+ "A aquesta hora no s'hi veu prou. Hi tornarem de dia, entre les 6 del matí i les 8 del vespre.": [
+  "dark-2",
+  8.21
+ ],
+ "A aquesta hora no s'hi veu prou. Hi tornarem de dia, entre les 5 del matí i les 8 del vespre.": [
+  "dark-3",
+  6.51
+ ],
+ "A aquesta hora no s'hi veu prou. Hi tornarem de dia, entre les 5 del matí i les 9 del vespre.": [
+  "dark-4",
+  7.41
+ ],
+ "A aquesta hora no s'hi veu prou. Hi tornarem de dia, entre les 4 del matí i les 10 del vespre.": [
+  "dark-5",
+  6.81
+ ],
+ "A aquesta hora no s'hi veu prou. Hi tornarem de dia, entre les 8 del matí i les 8 del vespre.": [
+  "dark-6",
+  8.31
+ ],
+ "Formeu pavellons! Acampem al bosc: fem lloc entre els arbres.": [
+  "camp1-1",
+  5.01
+ ],
+ "Formeu pavellons! Acamparem allà, en terreny pla i fora del pas.": [
+  "camp1-2",
+  4.81
+ ],
+ "Formeu pavellons! Acampem aquí, a la vora del camí.": [
+  "camp1-3",
+  3.51
+ ],
+ "Rompeu files! Cada esquadra, la seva tenda; la corvea, llenya i aigua, i els oficis, a parar els tallers.": [
+  "camp1-4",
+  9.51
+ ],
+ "El camp és fet. Ara, a la feina: cuina, costura, sabates i instrucció. I després, a dormir.": [
+  "camp1-5",
+  8.51
+ ],
+ "Bona nit, chasseur. Fins demà.": [
+  "camp2-1",
+  2.73
+ ],
+ "Bon dia, chasseur. Els homes han descansat. Quan vulguem, aixequem el camp i marxem.": [
+  "camp2-2",
+  6.81
+ ],
+ "Bon dia, chasseur. No hi ha pa per esmorzar. Quan vulguem, aixequem el camp i marxem.": [
+  "camp2-3",
+  6.31
+ ],
+ "Armes recollides. La companyia ja és formada.": [
+  "camp2-4",
+  2.98
+ ],
+ "Els homes dormen, chasseur. Marxarem a l'alba.": [
+  "camp2-5",
+  3.11
+ ],
+ "Toca desmuntar les tendes. Aixequem el camp.": [
+  "camp3-1",
+  3.41
+ ],
+ "Toca formar. Aixequem el camp.": [
+  "camp3-2",
+  2.95
+ ],
+ "Som acampats, chasseur.": [
+  "camp3-3",
+  1.98
+ ],
+ "Encara estem muntant el camp. De seguida hi som.": [
+  "camp3-4",
+  3.11
+ ],
+ "Ja som acampats, chasseur.": [
+  "camp3-5",
+  3.11
+ ],
+ "Aquí no hi ha lloc per plantar les tendes. Marxem fins a un terreny pla i obert.": [
+  "camp4-1",
+  5.21
  ]
 }

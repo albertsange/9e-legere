@@ -394,6 +394,7 @@
       $('.pt').innerHTML = w.img ? '<img src="' + w.img + '" alt="">' : (w.svg || '');
       $('.nm b').textContent = tr(w.name || ''); $('.nm small').textContent = tr(w.role || '');
       full = tr(typeof n.t === 'function' ? n.t() : n.t || ''); shown = 0; hi = -1;
+      if (window.LEJAY) { if (/Le Jay$/.test(w.name || '')) LEJAY.line(n.vo || (typeof n.t === 'string' ? n.t : ''), true); else LEJAY.unline(); }   // his recorded lines aloud (lejay.js); vo: the Catalan of a text put together
       POINT.set('dlg', n.hl);                                              // the buttons it speaks of, ringed in red while it is read
       $('.ch').innerHTML = ''; $('.nx').style.display = 'none';
       clearInterval(typeT); typeT = setInterval(type, 22); type();
@@ -417,7 +418,7 @@
       if (node._ch) return;
       go(node.go || 'end');
     }
-    function close() { clearInterval(typeT); POINT.set('dlg', null); dlg.classList.remove('in'); dlg.classList.remove('show'); document.body.classList.remove('dlgon'); const f = S && S.done; S = null; node = null; paused = false; if (f) f(); }
+    function close() { clearInterval(typeT); if (window.LEJAY) LEJAY.unline(); POINT.set('dlg', null); dlg.classList.remove('in'); dlg.classList.remove('show'); document.body.classList.remove('dlgon'); const f = S && S.done; S = null; node = null; paused = false; if (f) f(); }
     dlg.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) pick(+b.dataset.i); else next(); });
     function key(e, k) {
       if (!S) return false;
@@ -584,13 +585,14 @@
       enter() { near = 1e9; WD().awaken('items', 'stores'); layFind(); }, hl: () => (S().item ? [{ g: S().item }] : []).concat(halted() ? [ord('march')] : []), ok: () => !!S().got, tick() { if (!S().item) return; const d = Math.hypot(S().item[0] - head()[0], S().item[1] - head()[1]); near = Math.min(near, d); if (d > 75 || d > near + 14) { near = 1e9; layFind(true); } } },
     { id: 'stores', g: 10, t: 'Tot el que trobem va al magatzem de la companyia. Obre\'l: prem [I].', goal: 'Obre el magatzem: I.', hl: () => [menuB('stores')], ok: () => book('stores') },
     { id: 'thing', g: 10, from: 'stores', need: () => book('stores'), t: 'Clica els bolets: aquí veuràs què és cada cosa i per a què serveix.', goal: 'Al magatzem, clica els bolets.', hl: () => ['#jPanel [data-it="mushrooms"]'], enter() { clicked.item = 0; }, ok: () => clicked.item },
-    { id: 'storesx', g: 10, t: 'El que no ens calgui, ho vendrem a les botigues de les viles. Tanca el magatzem amb [I].', goal: 'Tanca el magatzem: I.', hl: () => ['#jPanel .qx'], ok: () => !shown('#jPanel') },
+    { id: 'storesx', g: 10, t: 'Guardem-los: aquest vespre, al campament, en farem una truita. I el que no ens calgui, ho vendrem a les botigues de les viles. Tanca el magatzem amb [I].', goal: 'Tanca el magatzem: I.', hl: () => ['#jPanel .qx'], ok: () => !shown('#jPanel') },
     { id: 'tower', g: 11, t: () => tr('Allà davant tenim Sautour i el seu campanar. Clica\'l quan el vegis, o marxa-hi, fes Halte al peu i prem [E]. Des de dalt es veu tot el país.') + passed(tower()), goal: () => tr('Puja al campanar de Sautour, a {D} m: fes Halte al peu i prem E.').replace('{D}', m10(dist(tower()))),
       enter() { near = 1e9; WD().awaken('views', 'travel'); }, hl: () => (seen(tower()) ? [{ g: [tower().x, tower().y] }] : dist(tower()) > near + 12 ? [ord(halted() ? 'about' : 'halt')] : halted() ? [ord('march')] : ['#open3 .cmp']).concat(dist(tower()) < 16 ? [menuB('act')] : []), ok: () => !!WD().state().views[tower().id] && !WD().climbing() },
     { id: 'people', g: 12, t: () => tr('Tot el que hem vist des de dalt ja és al mapa. I ara, la gent: una dona del poble ens fa senyals. Clica-la, o acosta-t\'hi, fes Halte i prem [E].') + passed(mother()), goal: () => { const A = mother(); return tr('Parla amb la Jeanne Martin, la bugadera de Sautour, a {D} m: fes Halte al seu costat i prem E.').replace('{D}', A ? m10(dist(A)) : '?'); },
       enter() { near = 1e9; WD().awaken('errands'); }, hl: () => { const A = mother(); return A && A.vis ? (seen(A) ? [{ g: [A.x, A.y] }] : dist(A) > near + 12 ? [ord(halted() ? 'about' : 'halt')] : halted() ? [ord('march')] : ['#open3 .cmp']).concat(Math.hypot(A.x - head()[0], A.y - head()[1]) < 10 ? [menuB('act')] : []) : []; },
       away: () => { const A = mother(); return !(A && A.vis); }, ok: () => !!S().met && !DLG.on() },
-    { id: 'errand', g: 12, t: 'Els favors no són ordres: els fem si volem, i la gent ens ho agraeix amb pa o amb sous. Els que acceptis queden al diari, [L], amb els seus passos.', goal: 'Els encàrrecs acceptats són al diari (L).', hl: () => [menuB('diary')], next: true },
+    { id: 'errand', g: 12, enter() { if (S().met && !S().eggs && window.ITEMS) { S().eggs = 1; ITEMS.add('eggs', 1); WD().save(); WD().toast('+1 ' + tr('Ous'), 4000); } },
+      t: () => (S().met ? tr('La Jeanne ens ha donat una dotzena d\'ous per al sopar.') + ' ' : '') + tr('Els favors no són ordres: els fem si volem, i la gent ens ho agraeix amb pa o amb sous. Els que acceptis queden al diari, [L], amb els seus passos.'), goal: 'Els encàrrecs acceptats són al diari (L).', hl: () => [menuB('diary')], next: true },
     { id: 'fast', g: 13, t: 'Philippeville encara és lluny. Quan el camí és llarg, [T] fa passar el temps més de pressa mentre marxem; per tornar al pas normal, [T] un altre cop.', goal: 'Posa la marxa ràpida: T.', hl: () => [ord('fast')], ok: () => !!ST().fast },
     { id: 'bye', g: 13, goal: 'Escolta el capità Le Jay.' }
   ];
@@ -632,22 +634,26 @@
     body.firston #tmini{display:none!important}
     body.first1:not(.first1low) #note3{top:calc(var(--fbot,250px) + 10px)}
     body.first1low #jPanel,body.first1low #jour3,body.first1low #chap3{align-items:flex-start!important}
+    body.first1low #intl3{visibility:hidden}
+    body.first1low #wCard:has(>.campw){align-items:flex-start!important} body.first1low #wCard>.card.campw{margin-top:16px;height:calc(100vh - 176px)!important}
     body.first1low #jPanel .jc,body.first1low #jour3 .card,body.first1low #chap3 .card{margin-top:16px;max-height:calc(100vh - 190px)!important}`;
   document.head.appendChild(css);
   const el = document.createElement('div'); el.id = 'wFirst'; el.className = 'g3p';
   el.innerHTML = '<div class="pt"><img alt=""></div><div class="bd"><div class="nm"><b></b><small></small></div><p></p><div class="ft"><div class="bar"><i></i></div><button type="button" class="go"></button><button type="button" class="sk"></button></div></div>';
   document.body.appendChild(el);
   const $ = q => el.querySelector(q);
-  $('.go').onclick = () => { if (on()) go(); };
-  $('.sk').onclick = () => { if (on()) finish(true); };
+  // another course may borrow the panel while this one is over (firstcamp.js): { title, last, go, skip, skipT }
+  let guest = null;
+  $('.go').onclick = () => { if (guest) guest.go(); else if (on()) go(); };
+  $('.sk').onclick = () => { if (guest) guest.skip(); else if (on()) finish(true); };
   let drawn = '';
   function draw(s) {
     const w = s.who || LJ, t = POINT.keys(tr(typeof s.t === 'function' ? s.t() : s.t)), cont = !!(s.next || (s.quiet && s.quiet()) || (s.away && s.away() && age() > 6));
     const k = s.id + t + cont + (typeof I18N !== 'undefined' ? I18N.lang : ''); if (k === drawn) return;
     const fresh = !drawn.startsWith(s.id + t.slice(0, 20)); drawn = k;
-    $('img').src = w.img; $('.nm b').textContent = tr(w.name); $('.nm small').textContent = tr('El primer dia') + ' · ' + s.g + ' / ' + LAST;
-    $('p').innerHTML = t; $('.bar i').style.width = Math.round((s.g - 1) / LAST * 100) + '%';
-    $('.go').textContent = tr('Continuar'); $('.go').style.display = cont ? '' : 'none'; $('.sk').textContent = tr('Saltar el primer dia');
+    $('img').src = w.img; $('.nm b').textContent = tr(w.name); $('.nm small').textContent = tr(guest ? guest.title : 'El primer dia') + ' · ' + s.g + ' / ' + (guest ? guest.last : LAST);
+    $('p').innerHTML = t; $('.bar i').style.width = Math.round((s.g - 1) / (guest ? guest.last : LAST) * 100) + '%';
+    $('.go').textContent = tr('Continuar'); $('.go').style.display = cont ? '' : 'none'; $('.sk').textContent = tr(guest ? guest.skipT : 'Saltar el primer dia');
     if (fresh) { el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); }
   }
   function hide() { el.classList.remove('on'); document.body.classList.remove('first1', 'first1low'); drawn = ''; POINT.set('first', null); }
@@ -690,7 +696,7 @@
   };
   function loop() {
     document.body.classList.toggle('firston', on());
-    if (!on() || screen !== 'game' || (window.V3D_LOADSCR && V3D_LOADSCR.on())) { if (el.classList.contains('on')) hide(); return; }
+    if (!on() || screen !== 'game' || (window.V3D_LOADSCR && V3D_LOADSCR.on())) { if (el.classList.contains('on') && !guest) hide(); return; }
     if (WD().active() !== 'c1n1') { finish(); return; }
     if (!onEnd && !entered && !ready) return;
     const s = now();
@@ -724,7 +730,12 @@
   addEventListener('keydown', e => { if (e.key === 'Enter' && el.classList.contains('on') && $('.go').style.display !== 'none') { $('.go').click(); e.preventDefault(); } }, true);
   document.addEventListener('click', e => { if (!on() || !e.target.closest) return; if (e.target.closest('#jPanel ol.steps li.now')) clicked.step = 1; if (e.target.closest('#jPanel [data-it="mushrooms"]')) clicked.item = 1; }, true);
 
-  window.FIRST = { on, enter, finish: () => finish(true), steps: STEPS, step: () => (on() ? S().step : null), goal: () => { const g = now().goal; return typeof g === 'function' ? g() : g ? tr(g) : null; },
+  const panel = {
+    show(G, s, low) { guest = G; draw(s); el.classList.add('on'); el.classList.remove('aside'); el.classList.toggle('low', low); document.body.classList.add('first1'); document.body.classList.toggle('first1low', low);
+      if (!low) document.body.style.setProperty('--fbot', Math.round(el.getBoundingClientRect().bottom) + 'px'); POINT.set('first', s.hl ? s.hl() : null); },
+    hide() { if (guest) { hide(); guest = null; } }
+  };
+  window.FIRST = { on, panel, enter, finish: () => finish(true), steps: STEPS, step: () => (on() ? S().step : null), goal: () => { const g = now().goal; return typeof g === 'function' ? g() : g ? tr(g) : null; },
     voice: () => on() && S().step === 'biberon',                            // podcast.js: Biberon may speak now (his greeting only)
     poi: id => on() && S().step === 'cross' && id === 'int1:abril',         // interlude.js: the one story that can be found now
     met: A => { if (on() && A && A.q && A.q.id === 'nen') { S().met = 1; WD().save(); } } };   // quests.js: the talk with Jeanne Martin was opened

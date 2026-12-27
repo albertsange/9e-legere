@@ -802,7 +802,7 @@
       if (!ok || stepAt(q) !== i) return; advance(q, i);
       if (s.win) DLG.run({ who: { b: LEJAY }, start: 'a', nodes: { a: { who: 'b', t: s.win, go: 'end' } } });
     }); return 'end'; };
-    if (H && (h < H[0] || h >= H[1])) { DLG.run({ who: { b: LEJAY }, start: 'a', nodes: { a: { who: 'b', t: tr('A aquesta hora no s\'hi veu prou. Hi tornarem de dia, entre {A} i {B}.').replace('{A}', hourText(H[0])).replace('{B}', hourText(H[1])), go: 'end' } } }); return; }
+    if (H && (h < H[0] || h >= H[1])) { const dark = t => t('A aquesta hora no s\'hi veu prou. Hi tornarem de dia, entre {A} i {B}.').replace('{A}', hourText(H[0], t)).replace('{B}', hourText(H[1], t)); DLG.run({ who: { b: LEJAY }, start: 'a', nodes: { a: { who: 'b', t: dark(tr), vo: dark(s => s), go: 'end' } } }); return; }
     DLG.run({ who: { b: LEJAY }, start: 'a', nodes: { a: { who: 'b', t: s.say || (s.def.who === 'jay' ? 'Hi aniré sol. Vosaltres espereu-me aquí, i sense fer soroll.' : 'Un caporal i uns quants homes. Els altres, descanseu aquí mateix.'), ch: [{ t: s.go || '«Som-hi.»', go, cls: 'em' }, { t: '«Encara no.»', go: 'end', cls: 'dim' }] } } });
   }
   // the scene of a stuck cart stands by its carter before the errand is even taken
@@ -955,7 +955,7 @@
       if (home && Math.hypot(a.x - home.x, a.y - home.y) < home.r + 30 && Math.hypot(a.x - head[0], a.y - head[1]) < 120) {
         a.x0 = a.x; a.y0 = a.y; a.r = 4; a.tx = null; A.ls = null;
         advance(q, i);
-        if (s.say && IL().sayNow) IL().sayNow('biberon_somriu', tr(s.say), 7000);
+        if (s.say && IL().sayNow) IL().sayNow('biberon_somriu', s.say, 7000);
       }
     }
   }
@@ -1003,7 +1003,7 @@
     else window.JOURNAL && JOURNAL.notify(tr('Pas complert'), tr(q.t), tr(q.steps[i + 1].d));
   }
   // the words out of hours: «entre les 7 del matí i les 4 de la tarda»
-  const hourText = h => { const n = h > 12 ? h - 12 : h; return tr(h < 12 ? 'les {N} del matí' : h < 20 ? 'les {N} de la tarda' : 'les {N} del vespre').replace('{N}', n); };
+  const hourText = (h, t = tr) => { const n = h > 12 ? h - 12 : h; return t(h < 12 ? 'les {N} del matí' : h < (t === tr && typeof I18N !== 'undefined' && I18N.lang !== 'ca' ? 18 : 20) ? 'les {N} de la tarda' : 'les {N} del vespre').replace('{N}', n); };
   const lateText = (q, s) => { const H = q.hours || [7, 18]; return tr('Ara no és hora, soldats. Torneu de dia, entre {A} i {B}.').replace('{A}', hourText(H[0])).replace('{B}', hourText(H[1] - s.h)); };
   // one talk with an actor: every errand he has a part in, in order (a giver who is also a receiver: the brothers)
   let TALK = null;                                                             // whom the talk is with (web3d.js: his gestures)

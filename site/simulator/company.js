@@ -73,7 +73,27 @@
     const W = WS(); if (!W) return [];
     const M = window.WORLD.men ? window.WORLD.men() : W.men || [];
     if (W.menV !== 3) migrate(W, M);
+    if (W.ofV !== 1 || M.some(m => !m.of)) apprentice(W, M);
     return M;
+  }
+
+  // ---------- the trades (owner, 27 December 2026: «els nivells tindria sentit que anessin per soldat») ----------
+  // Each man has his own skill at each work of the camp (m.of, in hours worked at it) and at each exercise of the drill (in
+  // points): what he did before the war gives him his start, and he learns by working (camp.js).
+  const HOURS_L = [0, 6, 18, 40, 80], DRILL_L = [0, 3, 8, 16, 28], EXER = { car: 1, tir: 1, esc: 1 };
+  const START = { 0: { arm: 4 }, 1: { cuina: 3 }, 2: { cur: 3, par: 2 }, 3: { cus: 3 }, 4: { arm: 3 }, 5: { par: 2 }, 6: { par: 3 }, 7: { sab: 2, arm: 2 }, 8: { cuina: 2, par: 2 }, 9: { cus: 2, cuina: 2 },
+    10: { arm: 2, cuina: 2 }, 11: { sab: 3 }, 12: { cuina: 3 }, 13: { par: 2 }, 14: { par: 2 }, 15: { cus: 3 }, 16: { sab: 4 }, 17: { par: 2 }, 18: { cus: 2 }, 19: { cur: 2, esc: 2 } };
+  const steps = k => EXER[k] ? DRILL_L : HOURS_L;
+  const skill = (m, k) => steps(k).filter(v => ((m.of && m.of[k]) || 0) >= v).length;
+  // a man gains n (hours or points) in k; true when he reaches the next level
+  function teach(m, k, n) { const a = skill(m, k); m.of[k] = +((m.of[k] || 0) + n).toFixed(3); return skill(m, k) > a; }
+  function apprentice(W, M) {
+    M.forEach((m, i) => { if (m.of) return; m.of = {}; const b = START[i] || {}; for (const k in b) m.of[k] = steps(k)[b[k] - 1];
+      for (const k of ['cus', 'sab', 'arm', 'cuina', 'par']) if (!m.of[k]) m.of[k] = Math.round(hash(m.n + 'of' + k) * 4); });
+    const O = W.ofV === 1 ? null : W.craft;                                   // what the company knew before each man had his own (26 December 2026)
+    if (O) { for (const k of ['cus', 'sab', 'arm', 'cuina']) { const l = DRILL_L.filter(v => (O[k] || 0) >= v).length; if (l > 1) for (const m of M.slice().sort((a, b) => b.of[k] - a.of[k]).slice(0, 2)) m.of[k] = Math.max(m.of[k], HOURS_L[l - 1]); }
+      for (const k in EXER) if (O[k]) for (const m of M) m.of[k] = Math.max(m.of[k] || 0, O[k]); delete W.craft; }
+    W.ofV = 1;
   }
   function migrate(W, M) {
     const S = W.stats;
@@ -255,21 +275,20 @@
   // «Terry, dit Biberon» → Terry «Biberon» (English: Terry “Biberon”)
   const short = m => { const n = m.n.replace(/ \(.*\)$/, ''), k = n.indexOf(', dit '), en = typeof I18N !== 'undefined' && I18N.lang && I18N.lang !== 'ca';
     return k < 0 ? n : n.slice(0, k) + (en ? ' “' : ' «') + n.slice(k + 6) + (en ? '”' : '»'); };
-  // A night's rest (bivouac.js, or a billet in a town): the sentries (bivouac.js picks them) rest less; a worn
+  // A night's rest (bivouac.js): the sentries (bivouac.js picks them) rest less; a worn
   // greatcoat in the open gives a cold.
   function rest(o) {
     const M = men(), W = WS(), wet = !!(window.level && level.rain);
     for (const m of M) {
       if (!present(m)) continue;
       const g = o.guards && o.guards.includes(m), c = o.corvee && o.corvee.includes(m);
-      const to = o.town ? 0 : g ? 35 : c ? 22 : 12;
+      const to = g ? 35 : c ? 22 : 12;
       m.fa = clamp(Math.min(m.fa, to + (100 - m.sh) * 0.05 + (m.cd === 'peus' ? 10 : 0)), 0, 100);
-      m.mo = clamp(m.mo + (o.town ? 6 : 2) + (o.cooked ? 3 : 0) - (g ? 1 : 0), 0, 100);
-      m.hp = clamp(m.hp + (o.cooked || o.town ? 5 : 1) - (m.ct < 30 && !o.town ? 3 : 0), 0, 100);
-      if (!o.town) m.mu = clamp(m.mu + 2, 0, 100);                             // the evening's cleaning of the arms
+      m.mo = clamp(m.mo + 2 + (o.cooked ? 3 : 0) - (g ? 1 : 0), 0, 100);
+      m.hp = clamp(m.hp + (o.cooked ? 5 : 1) - (m.ct < 30 ? 3 : 0), 0, 100);
+      m.mu = clamp(m.mu + 2, 0, 100);                             // the evening's cleaning of the arms
       const r = rnd(m, 'nt');
-      if (!o.town && !m.cd && m.ct < 35 && r < (wet ? 0.35 : 0.18) * (1 - m.ct / 50)) { m.cd = 'refredat'; m.cdd = 0; }
-      if (o.town && m.cd === 'refredat' && r < 0.45) { m.cd = ''; m.cdd = 0; }
+      if (!m.cd && m.ct < 35 && r < (wet ? 0.35 : 0.18) * (1 - m.ct / 50)) { m.cd = 'refredat'; m.cdd = 0; }
     }
     W._agg = null; sync();
   }
@@ -322,6 +341,7 @@
     #coPanel .pd button,#coPanel .orders button{width:auto;padding:.3rem .8rem;font:600 13.5px var(--glab,sans-serif);margin:6px 6px 0 0}
     #coPanel .pd button[disabled],#coPanel .orders button[disabled]{opacity:.35;cursor:default}
     #coPanel .orders{margin-top:10px}
+    #coPanel .of{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;font:600 13px var(--glab,sans-serif);color:var(--gt,#2a2620)} #coPanel .of>span:first-child{font:700 12px var(--glab,sans-serif);letter-spacing:.06em;text-transform:uppercase;color:var(--gtm,#776);margin-right:4px}
     #coPanel .row{display:flex;gap:.7rem;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-top:12px}
     #coPanel .row small{font:600 13px var(--glab,sans-serif);color:#7b6a48} #coPanel .row button{width:auto;padding:.5rem 1.3rem;font-size:1rem}`;
   document.head.appendChild(css);
@@ -386,6 +406,7 @@
       '<div class="bio">' + b[0] + ' ' + tr('anys') + ' · ' + tr('nascut a') + ' ' + tr(b[1]) + ' · ' + tr('abans') + ' ' + tr(b[2]) + ' · ' + m.v + ' ' + tr(m.v === 1 ? 'campanya' : 'campanyes') + '</div>' +
       '<div class="cond' + (m.cd || !here ? ' bad' : '') + '">' + (!here ? tr('A l\'hospital') + ' · ' + tr('torna d\'aquí a') + ' ' + (m.w - W.day) + ' ' + tr('dies') : tr(c[0])) + (c[1] && here ? '<small>' + tr(c[1]) + '</small>' : '') + '</div>' +
       '<div class="stats3"><div>' + tr('Salut') + '<b>' + Math.round(m.hp) + '</b>' + bar(m.hp) + '</div><div>' + tr('Fatiga') + '<b>' + Math.round(m.fa) + '</b>' + bar(m.fa, true) + '</div><div>' + tr('Moral') + '<b>' + Math.round(m.mo) + '</b>' + bar(m.mo) + '</div></div>' +
+      (window.CAMP3D ? '<div class="of"><span>' + tr('Oficis') + '</span>' + CAMP3D.badges(m) + '</div>' : '') +
       '<div class="orders"><button class="btn-sec" type="button" data-c="surgeon"' + (here ? '' : ' disabled') + '>' + tr('Al cirurgià de l\'exèrcit') + '</button>' +
       (sel ? '<button class="btn-sec" type="button" data-c="cpl"' + (!m.cp && (!here || nCpl >= MAX_CPL) ? ' disabled' : '') + '>' + tr(m.cp ? 'Treure-li els galons' : 'Fer-lo caporal') + '</button>' : '') + '</div></div></div>' +
       '<div class="kit">' + figure(m) + '<div><div class="pl">' + plist + '</div><div class="pd">' + detail + '</div></div></div></div>';
@@ -420,5 +441,5 @@
   const _show = showScreen;
   showScreen = function (name) { if (name !== 'game') { panel.classList.remove('show'); } return _show.apply(this, arguments); };
 
-  window.COMPANY = { men, agg, sync, tick, rest, stock, open, close, isOpen, act: ACT, present, short, render, mend, mendAll, needs, treat, ill, PIECES, photo, BIO };
+  window.COMPANY = { men, agg, sync, tick, rest, stock, open, close, isOpen, act: ACT, present, short, render, mend, mendAll, needs, treat, ill, PIECES, photo, BIO, skill, teach, steps };
 })();

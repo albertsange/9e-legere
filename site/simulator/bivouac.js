@@ -11,6 +11,10 @@
 // (COMPANY.rest in company.js). On the order to march (W) they strike the tents, fall in on the road at the open order
 // of the pas de route, take their arms («Aux faisceaux! — Rompez les faisceaux!») and march off.
 //
+// While the camp works (owner, 27 December 2026: «el jugador ho pot veure mentre ho fan») camp.js gives each man a task and a
+// place (q.task, q.act, q.seat); he walks there, sits or kneels down (q.down: 0 standing … 1 down), and works until he is
+// sent elsewhere. The free men sit round the fires; a fatigue party leaves by B.exit, out of sight (q.out), and comes back.
+//
 // The men walk by the rules of drill.js (DRILL.walkCadre and DRILL.giveWay): they face the way they walk, never step
 // sideways or backwards, step round one another, the tents, the stacks and the fires, and never jump. While the camp
 // stands it holds the column (the interlude's own placing of the men is overridden after each frame) and the cadre;
@@ -54,7 +58,7 @@
     fire.push(rod(0.07, '#5b3b22', [-0.4, 0.1, -0.15], [0.4, 0.18, 0.15]), rod(0.07, '#5b3b22', [-0.3, 0.12, 0.35], [0.3, 0.2, -0.35]), piece(cyl(0.38, 0.42, 0.05, 8), '#3d3530', 0, 0.03, 0));
     const wood = [];
     for (let r = 0; r < 3; r++) for (let k = 0; k < 4 - r; k++) wood.push(rod(0.11, k % 2 ? '#8b6040' : '#7a5232', [-0.7, 0.12 + r * 0.2, -0.33 + k * 0.22 + r * 0.11], [0.7, 0.12 + r * 0.2, -0.33 + k * 0.22 + r * 0.11], 6));
-    const pot = new T3.IcosahedronGeometry(0.3, 1); pot.scale(1, 0.8, 1);
+    const pot = new T3.LatheGeometry([[0, 0.31], [0.16, 0.33], [0.26, 0.42], [0.3, 0.54], [0.27, 0.67], [0.245, 0.715], [0.275, 0.735], [0.27, 0.75], [0.225, 0.72], [0.235, 0.66]].map(p => new T3.Vector2(p[0], p[1])), 12);
     const oRoof = new T3.ConeGeometry(1, 1.5, 4, 1); oRoof.rotateY(Math.PI / 4); oRoof.scale(5.0 / 2 / 0.7071, 1, 3.9 / 2 / 0.7071);
     GEO = {
       K, T3,
@@ -68,10 +72,12 @@
       // (owner, 21 December 2026: «tendes amb el model nou, piquets d'armes amb les armes noves») the troop tent of
       // houses3d.js (V3D_HOUSES.tentGeo: sagging canvas, apse, door flaps, guy lines) and the stack of three Charlevilles of
       // country.js (K.PROPS.armsStack) when they are loaded; the old prism and rods otherwise
+      stool: merge([piece(cyl(0.19, 0.21, 0.4, 9), '#6d5138', 0, 0.2, 0), piece(cyl(0.18, 0.18, 0.02, 9), '#cdae7f', 0, 0.408, 0)]),
       stump: merge([piece(cyl(0.34, 0.46, 0.5, 10), '#6d5138', 0, 0.2, 0), piece(cyl(0.32, 0.32, 0.03, 10), '#cdae7f', 0, 0.455, 0), piece(cyl(0.17, 0.17, 0.034, 9), '#b08b5c', 0, 0.457, 0)]),
       stack: K.PROPS && K.PROPS.armsStack ? merge(K.PROPS.armsStack()) : merge(stack), fire: merge(fire), wood: merge(wood),
       pot: merge([rod(0.035, WOOD2, [0, 0, -0.75], [0, 1.25, -0.75]), rod(0.035, WOOD2, [0, 0, 0.75], [0, 1.25, 0.75]), rod(0.025, IRON, [0, 1.2, -0.8], [0, 1.2, 0.8]),
-        rod(0.01, IRON, [0, 1.2, 0], [0, 0.7, 0]), piece(pot, '#2b2b2e', 0, 0.55, 0)]),
+        rod(0.01, IRON, [0, 1.2, 0], [0, 0.98, 0]), ...[-1, 1].map(k => rod(0.009, IRON, [0, 0.98, 0], [0, 0.73, k * 0.26])), piece(pot, '#2b2b2e', 0, 0, 0),
+        piece(cyl(0.235, 0.235, 0.012, 12), '#a8793c', 0, 0.67, 0), ...[[0.08, 0.05, '#c9a04e'], [-0.1, 0.02, '#6f8a3c'], [0.02, -0.12, '#d8b98a'], [-0.03, 0.12, '#7f9a48'], [0.13, -0.06, '#c9a04e']].map(([x, z, c]) => piece(cyl(0.032, 0.026, 0.02, 6), c, x, 0.678, z))]),   // open, with the soup in it (27 December 2026)
       flame: merge([piece(new T3.ConeGeometry(0.28, 0.75, 6), '#ff8a2a', 0, 0.45, 0), piece(new T3.ConeGeometry(0.16, 0.5, 6), '#ffd25a', 0.05, 0.42, 0.04)]),
       flameMat: new T3.MeshBasicMaterial({ vertexColors: true }),
       lights: []
@@ -178,15 +184,30 @@
   const lp = (o, lx, lz, h) => ({ x: o.x + Math.cos(o.door) * lx - Math.sin(o.door) * lz, y: o.y + Math.sin(o.door) * lx + Math.cos(o.door) * lz, h: h === undefined ? o.door + Math.PI : h });
   const ringSpot = (F, k, n) => { const r = Math.max(1.7, n * 0.8 / TAU), a = F.a0 + k * TAU / n, x = F.x + Math.cos(a) * r, y = F.y + Math.sin(a) * r; return { x, y, h: Math.atan2(F.y - y, F.x - x) }; };
 
-  // why the company cannot camp here: 'roof' inside a fortress or on its works (the garrison lodges it), 'room' where the
-  // plan does not fit anywhere near, '' when it can
+  // why the company cannot camp here: 'room' inside a fortress or on its works, and where the plan does not fit anywhere
+  // near; '' when it can
+  const inWorks = (x, y) => { const g = IL().g, FP = (g.D && g.D._fortPlans) || []; return !!window.V3D_FORT && FP.some(p => { const z = V3D_FORT.zone(p, x, y); return z && z !== 1; }); };
   let PLAN = null;
   function survey() {
-    PLAN = null; const M = co.members, g = IL().g, FP = (g.D && g.D._fortPlans) || [];
+    PLAN = null; const M = co.members;
     const files = IL().state.files || [], nP = Math.max(1, Math.ceil(files.length / 2)), LY = layout(nP, nP), t = M[0];
-    if (window.V3D_FORT && FP.some(p => { const z = V3D_FORT.zone(p, t.x, t.y); return z && z !== 1; })) return 'roof';
+    if (inWorks(t.x, t.y)) return 'room';
     left(true); const S = site(M, IL().state.hd, LY); if (!S) return 'room';
     PLAN = { S, LY, n: M.length }; return '';
+  }
+  // The nearest point of a road with room for the camp beside it, reached on foot, for a company in a street or a fortress
+  // (world.js, camp()): [x, y], or null.
+  function nearest() {
+    const g = IL().g, t = co.members[0], nP = Math.max(1, Math.ceil((IL().state.files || []).length / 2)), LY = layout(nP, nP), C = [];
+    for (const r of g.roads || []) for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 20));
+      for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, y = a[1] + (b[1] - a[1]) * k / n, d = Math.hypot(x - t.x, y - t.y); if (d > 45 && d < 700) C.push([d, x, y, Math.atan2(b[1] - a[1], b[0] - a[0])]); } }
+    C.sort((p, q) => p[0] - q[0]); const no = []; let n = 0;
+    for (const [, x, y, h] of C) {
+      if (no.some(q => Math.hypot(q[0] - x, q[1] - y) < 38) || inWorks(x, y)) continue; no.push([x, y]); if (++n > 24) break;
+      const S = site([-24, -12, 0].map(k => ({ x: x + Math.cos(h) * k, y: y + Math.sin(h) * k })), h, LY); if (!S || Math.hypot(S.x - x, S.y - y) > 40) continue;
+      const R = window.WORLD && WORLD.waypoint.route([t.x, t.y], [x, y]); if (R && !R.blind) return [x, y];
+    }
+    return null;
   }
   function start() {
     if (B || !co || !co.members || !co.members.length || !window.V3D_KIT || !window.V3D_VIEW || !window.DRILL || !IL() || !IL().state.col) return false;
@@ -230,7 +251,7 @@
     const hb = Math.atan2(-f[1], -f[0]), e = (B.stacks.length - 1) / 2 * 2.1 + 2.6;
     B.posts = [Object.assign(P(-e - 1.6, FRONT), { h: hb }), Object.assign(P(e, FRONT), { h: hf }), Object.assign(P(-LY.E - 2, LY.depth - 2), { h: away }), Object.assign(P(LY.E + 2, LY.depth - 2), { h: away })];
     // the men on duty: the sergeant's own choice (the company screen no longer sets guard or fatigue duty, owner 14 December 2026)
-    { const T = B.tents[B.tents.length - 1]; B.guards = T.men.slice(-2); }
+    { const T = B.tents.flatMap(t => t.men), idle = T.filter(q => !(window.CAMP3D && CAMP3D.jobOf(q.i))); B.guards = (idle.length > 1 ? idle : T).slice(-2); }   // (the men of a task left half done go back to it)
     B.corvee = B.tents.slice(0, 3).map(T => T.men.find(q => !B.guards.includes(q))).filter(Boolean);
     // one man of each full squad to a workshop, to set up its table
     { const free = B.tents.map(T => T.men.filter(q => !B.guards.includes(q) && !B.corvee.includes(q))).filter(L => L.length > 1).map(L => L[L.length - 1]); B.shops.forEach((S1, k) => { S1.man = free[k] || null; }); }
@@ -255,6 +276,12 @@
     const wood = B.trees && B.trees.length > 3;
     // where the corvée finds its wood: by the felled trees, or beyond the ends of the camp
     { const T = (B.trees || []).filter(t => t.h > 3).sort((a, b) => Math.hypot(a.x - B.fires[0].x, a.z - B.fires[0].y) - Math.hypot(b.x - B.fires[0].x, b.z - B.fires[0].y)); B.wood = T.length > 6 ? [T[3], T[6]].map(t => ({ x: t.x, y: t.z })) : [P(-LY.E - 1.5, SQ_B), P(LY.E + 1.5, SQ_B)]; }
+    // where the fatigue parties leave the camp and come back: the longest free way out, at most 46 m; and where they unload
+    { let X = null; for (const sg of [-1, 1]) for (const b of [SQ_B, 1, -3, TENT_B + 4]) for (const t of [0, 0.35, -0.35, 0.8, -0.8]) {
+        const p = P(sg * (LY.E + 1), b), a = Math.atan2(f[1] * sg, f[0] * sg) + t; let d = 0; while (d < 46 && S.G.code(p.x + Math.cos(a) * (d + 1), p.y + Math.sin(a) * (d + 1)) < 3) d++;
+        const n = d - Math.abs(t) * 4 - (b === SQ_B ? 0 : 1); if (!X || n > X.n) X = { n, x0: p.x, y0: p.y, x1: p.x + Math.cos(a) * d, y1: p.y + Math.sin(a) * d, h: a }; } B.exit = X; }
+    { const p = one('cart') || op, d = one('cart') ? 2.4 : 5; B.store = { x: p.x - s[0] * d, y: p.y - s[1] * d }; }
+    B.stools = new Map(); B.wt = 0;
     B.dist = Math.hypot(S.x - M[0].x, S.y - M[0].y);
     say('biberon_assenyala', wood ? 'Formeu pavellons! Acampem al bosc: fem lloc entre els arbres.' : B.dist > 26 ? 'Formeu pavellons! Acamparem allà, en terreny pla i fora del pas.' : 'Formeu pavellons! Acampem aquí, a la vora del camí.', 4000);
     return true;
@@ -267,7 +294,7 @@
   function offObst(list) { if (B.off.kp < 0.3) return; for (const lx of [-2, -1, 0, 1, 2]) for (const lz of [-1.4, 0, 1.4]) list.push(Object.assign(lp(B.off, lx, lz), { own: B.off })); }
 
   // ---------- the walking ----------
-  function go(q, pts, wait = 0) { q.path = pts.slice(); q.wait = wait; q.stuck = 0; q.hold = 0; q.pr = null; }
+  function go(q, pts, wait = 0) { if (q.inside) { pts = [door(q.tent, q.slot % 2 ? -1 : 1)].concat(pts); q.inside = false; } q.path = pts.slice(); q.wait = wait; q.stuck = 0; q.hold = 0; q.pr = null; }
   const there = q => !q.path.length && q.wait <= 0;
   function walk(q, dt, everyone, obst, home) {
     if (q.wait > 0 && !q.path.length) { q.wait -= dt; return; }
@@ -301,7 +328,8 @@
     const L = B.fell.list; let live = false, noise = false;
     for (const q of L) {
       if (q.t >= 4) continue; live = true;
-      if (q.t < 0) { if (go_ && B.ph === 'fell' && (q.man ? (there(q.man) && B.phT > 0.6) || B.phT > 9 : B.phT > q.at) || (go_ && B.ph === 'build')) { q.t = 0; if (q.stump) q.stump.visible = true; } else continue; }
+      if (q.t < 0) { if (go_ && q.man && there(q.man)) q.ct = (q.ct || 0) + dt;   // a few strokes of the axe before it falls
+        if (go_ && B.ph === 'fell' && (q.man ? q.ct > 3.4 || B.phT > 13 : B.phT > q.at) || (go_ && B.ph === 'build')) { q.t = 0; if (q.stump) q.stump.visible = true; } else continue; }
       q.t += dt;
       if (q.h > 2.4) { const k = clamp(q.t / 1.6, 0, 1), g = clamp((q.t - 2.5) / 1.3, 0, 1); q.set(1.5 * k * k - (k >= 1 ? 0.05 * Math.max(0, Math.sin((q.t - 1.6) * 9)) * clamp(2.2 - q.t, 0, 1) : 0), q.dir, Math.max(0.001, 1 - g));
         if (k >= 1 && !q.down) { q.down = noise = true; dust(q.x + Math.cos(q.dir) * q.h * 0.55, q.z + Math.sin(q.dir) * q.h * 0.55, 3, 1.2); } }
@@ -320,20 +348,26 @@
   const door = (T, side, k = 0) => lp(T, T_L / 2 + 0.9 + k * 0.7, side * 0.55);
   const inside = (T, q) => { const n = Math.max(1, T.men.length), w = Math.min(0.8, (T_L - 0.8) / n); return lp(T, (q.slot - (n - 1) / 2) * w, 0, T.door); };
   const fireOf = q => B.fires[(q.tent ? q.tent.k : 0) % B.fires.length];
-  function ringAll() {                                                      // every man not on guard to the fire of his row, in a ring
-    for (const q of B.men) q.shop = null;
-    const free = B.men.filter(q => !B.guards.includes(q)); let i = 0;         // two men at each workshop, others each day
-    for (const S of B.shops) for (const lx of [-0.55, 0.55]) { if (free.length - i < 8) break;
-      const q = free[(i++ * 3 + (WS().day || 0) * 5) % free.length]; if (q.shop) continue; const p = lp(S, 0, lx); q.shop = S; q.ring = { x: p.x + Math.cos(S.door) * -0.95, y: p.y + Math.sin(S.door) * -0.95, h: S.door }; }
+  function ringAll() {                                                      // every man not on guard has his place at the fire of his row, in a ring
     for (const F of B.fires) {
-      const qs = B.men.filter(q => fireOf(q) === F && !B.guards.includes(q) && !q.shop);
-      qs.forEach((q, k) => { const r = ringSpot(F, k, qs.length); q.ring = r; });
+      const qs = B.men.filter(q => fireOf(q) === F && !B.guards.includes(q)); F.n = Math.max(3, qs.length); F.r0 = Math.max(1.7, F.n * 0.8 / TAU);
+      qs.forEach((q, k) => { q.ring = ringSpot(F, k, F.n); });
     }
   }
-  // every man to his place of the evening or the morning: the workers to their workshops (camp.js), the others round the fires
-  function toPlaces(out) {
+  // every man to his place of the evening or the morning: the fires; those with a task go on to it (camp.js placeAll)
+  function toPlaces() {
     ringAll();
-    for (const q of B.men) if (!B.guards.includes(q)) go(q, (out ? [door(q.tent, q.slot % 2 ? -1 : 1)] : []).concat([q.ring]));
+    for (const q of B.men) if (!B.guards.includes(q)) { q.act = 'rest'; go(q, [q.ring]); }
+    if (window.CAMP3D) CAMP3D.placeAll();
+  }
+  // a log to sit on, at the workshops, once a man works there
+  function stool(p) { const k = Math.round(p.x * 5) + ',' + Math.round(p.y * 5); let m = B.stools.get(k); if (!m) { m = mesh(geo().stool, p.x, p.y, 0); B.stools.set(k, m); } if (!m.visible) grow(m); }
+  const LOW = { sew: 'sit', cobble: 'sit', clean: 'sit', patient: 'sit', peel: 'ground', rest: 'ground', tend: 'kneel' };   // how he gets down to it (workclips.js)
+  // sitting down and standing up take a moment: nobody walks before he is on his feet
+  function lowTick(q, dt) {
+    const low = open() && !q.drill && there(q) ? LOW[q.act] : null;
+    if (low && (!q.low || q.low === low)) { q.low = low; q.down = Math.min(1, (q.down || 0) + dt / 0.9); }
+    else if (q.down > 0) { q.down = Math.max(0, q.down - dt / 0.8); if (!q.down) q.low = null; } else q.low = null;
   }
   function breakRanks() {
     say('biberon', 'Rompeu files! Cada esquadra, la seva tenda; la corvea, llenya i aigua, i els oficis, a parar els tallers.', 5500);
@@ -350,7 +384,8 @@
     const W = WS(), all = B.men.concat(B.cadre), obst = B.obst.slice();
     for (const T of B.tents) tentObst(T, obst); offObst(obst);
     // the men and the cadre walk
-    for (const q of B.men) walk(q, dt, all, obst, B.ph === 'night' || B.ph === 'dawn' ? q.tent : null);
+    if (B.men.some(q => q.out)) for (let i = all.length - 1; i >= 0; i--) if (all[i].out) all.splice(i, 1);
+    for (const q of B.men) { if (q.out) continue; lowTick(q, dt); if (q.down > 0 && q.path.length) continue; walk(q, dt, all, obst, B.ph === 'night' || B.ph === 'dawn' ? q.tent : null); }
     for (const c of B.cadre) walk(c, dt, all, obst, B.ph === 'night' || B.ph === 'dawn' ? B.off : null);
     const ph = B.ph, t = B.phT;
     if (B.fell) felling(dt, ph !== 'arms');
@@ -390,14 +425,16 @@
       if (tentsUp && B.off.kp >= 1 && B.fires.every(F => F.lit) && B.shops.every(S => S.on) && B.rise.every(R => R.on)) {
         for (const F of B.fires) if (!F.pot.visible) grow(F.pot);
         phase('evening'); toPlaces();
-        say('biberon_assenyala', 'El camp és fet. Ara, a la feina: cuina, costura, sabates i instrucció. I després, a dormir.', 6500);
+        const tip = window.FIRSTCAMP ? FIRSTCAMP.tip() : null;                // the first camp's lesson speaks instead ('' ), or a trade not told yet (firstcamp.js)
+        if (tip) say('biberon_assenyala', tip, 6500);
+        else if (tip === null) say('biberon_assenyala', 'El camp és fet. Ara, a la feina: cuina, costura, sabates i instrucció. I després, a dormir.', 6500);
         if (window.CAMP3D) CAMP3D.ready();
       }
     } else if ((ph === 'evening' || ph === 'up') && B.sleep) {                 // (owner, 26 December 2026: the camp is the centre of everything) the evening lasts until the order to sleep (camp.js, or K)
       {
         phase('night'); B.sleep = false; B.asleep = false;
         const hr = ((W.hour % 24) + 24) % 24; B.left = hr < 6 ? 6 - hr : 30 - hr; B.rate = B.left / NIGHT_S;
-        for (const q of B.men) if (!B.guards.includes(q)) go(q, [door(q.tent, q.slot % 2 ? -1 : 1), inside(q.tent, q)]);
+        for (const q of B.men) if (!B.guards.includes(q)) { q.act = ''; go(q, [door(q.tent, q.slot % 2 ? -1 : 1), inside(q.tent, q)]); q.inside = true; }
         for (const c of B.cadre) { if (c.role === 'gd') continue; const k = B.cadre.indexOf(c); go(c, [lp(B.off, 3.4, 0), lp(B.off, -1.4 + k * 0.9, 0, B.off.door)]); }
         say('biberon', 'Bona nit, chasseur. Fins demà.', 5000);
       }
@@ -408,7 +445,7 @@
       for (const F of B.fires) F.k = 1 - (NIGHT_S - B.left / Math.max(B.rate, 1e-6)) / NIGHT_S * 0.6;
       if (B.left <= 1e-6) {
         dawnRest(); phase('dawn');
-        toPlaces(true);
+        toPlaces();
         const sp = [lp(B.off, 3.2, 1.2, B.off.door + Math.PI), lp(B.off, 3.2, -1.2, B.off.door + Math.PI), lp(B.off, 3.6, 2.4, B.off.door), lp(B.off, 3.6, -2.4, B.off.door)], order = { cp: 0, t: 1, gd: 2, gi: 3 };
         B.cadre.forEach((c, k) => { if (c.role !== 'gd') go(c, [lp(B.off, 3.4, 0), sp[(order[c.role] ?? k) % 4]]); });
         const S = W.stats;
@@ -427,14 +464,14 @@
           }
         }
       }
-      for (const m of B.shops.map(S => S.m).concat(B.rise.map(R => R.m))) if (m.visible && t > 1 + (B.shops.length ? 0.35 : 0) * (m.id % 7)) { m.userData.g = undefined; m.scale.y = Math.max(0.03, m.scale.y - dt * 1.6); if (m.scale.y <= 0.03) m.visible = false; }   // the tables, the cart and the stall are packed
+      for (const m of B.shops.map(S => S.m).concat(B.rise.map(R => R.m), [...B.stools.values()])) if (m.visible && t > 1 + (B.shops.length ? 0.35 : 0) * (m.id % 7)) { m.userData.g = undefined; m.scale.y = Math.max(0.03, m.scale.y - dt * 1.6); if (m.scale.y <= 0.03) m.visible = false; }   // the tables, the cart and the stall are packed
       if (B.off.kp > 0 && (B.cadre.every(there) || t > 20)) B.off.kp = Math.max(0, B.off.kp - dt / STRIKE_S);
       if (B.off.kp <= 0) for (const c of B.cadre) if (!c.back) { c.back = true; go(c, [{ x: c.x0, y: c.y0, h: c.h0 }]); }
       if (B.tents.every(o => o.kp <= 0) && B.off.kp <= 0 && B.men.every(there) && B.cadre.every(there)) {
         phase('fallin'); say('biberon_assenyala', 'Armes recollides. La companyia ja és formada.', 4000);
       }
     } else if (ph === 'fallin') {
-      if (t >= 1.2 && level.musket === false) { level.musket = B.musket0; for (const q of B.men) delete q.m.armed; for (const p of B.stacks) p.mesh.visible = false; for (const S of B.shops) S.m.visible = false; for (const R of B.rise) R.m.visible = false; if (window.SFX && SFX.stomp) SFX.stomp(); }
+      if (t >= 1.2 && level.musket === false) { level.musket = B.musket0; for (const q of B.men) delete q.m.armed; for (const p of B.stacks) p.mesh.visible = false; for (const S of B.shops) S.m.visible = false; for (const R of B.rise) R.m.visible = false; for (const m of B.stools.values()) m.visible = false; if (window.SFX && SFX.stomp) SFX.stomp(); }
       if (t >= 2.4) { finish(); return; }
     }
     view(dt);
@@ -450,6 +487,8 @@
   function strike(k) {
     if (B.ph === 'night' || B.sleep) { say('biberon', 'Els homes dormen, chasseur. Marxarem a l\'alba.', 3500); return; }
     if (B.ph === 'strike' || B.ph === 'fallin') { B.after = k; return; }
+    if (B.ph === 'build' || B.ph === 'fell' || B.ph === 'arms') { /* nobody has a task yet */ } else if (window.CAMP3D && CAMP3D.hold(k)) { B.wait = CAMP3D.jobs().some(J => J.p && J.ph === 'back') ? k : null; return; }
+    B.wait = null;
     B.after = k;
     fallInPlaces(); if (window.CAMP3D) CAMP3D.stopDrill();
     say('biberon_assenyala', B.tents.some(o => o.kp > 0) ? 'Toca desmuntar les tendes. Aixequem el camp.' : 'Toca formar. Aixequem el camp.', 4000);
@@ -458,6 +497,7 @@
       F.lit = false; F.flame.visible = false; F.pot.visible = false;
     }
     for (const q of B.men) {
+      q.act = ''; q.task = 0; q.seat = null; q.pat = 0; q.load = false;
       if (q.tent && q.tent.kp > 0) { q.job = 'strike'; go(q, Math.hypot(q.x - q.tent.x, q.y - q.tent.y) < 2 ? [door(q.tent, q.slot % 2 ? -1 : 1), corner(q.tent, q)] : [corner(q.tent, q)]); }
       else { q.job = 'fall'; go(q, [{ x: q.x0, y: q.y0, h: q.h0 }]); }
     }
@@ -511,7 +551,7 @@
     if (B.fell) B.fell.dispose();
     for (const m of B.meshes) if (!stay.has(m)) { m.visible = false; if (m.parent) m.parent.remove(m); }
     if (GEO) for (const L of GEO.lights) L.intensity = 0;
-    if (level === B.level && level.musket === false) level.musket = B.musket0; for (const q of B.men) { delete q.m.armed; delete q.m.work; }
+    if (level === B.level && level.musket === false) level.musket = B.musket0; for (const q of B.men) { for (const k of ['armed', 'act', 'wt', 'dn', 'low', 'load', 'away']) delete q.m[k]; }
     const c = B.c0, l = B.level; B = null;
     if (keep) LEFT = { x: c.x, y: c.y, level: l, meshes: [...stay] }; else if (window.V3D_KIT && V3D_KIT.clear) V3D_KIT.clear.remove('bivouac');
   }
@@ -530,9 +570,10 @@
     if (B) {
       if (level !== B.level || screen !== 'game') cleanup();
       else if (IL().state.t !== t0) {
-        const F = FAST[B.ph] || 1, n = Math.ceil(F); for (let i = 0; i < n && B; i++) step(dt * F / n);
+        const F = FAST[B.ph] || (window.CAMP3D && open() ? CAMP3D.body() : 1), n = Math.ceil(F); B.wt += dt * F; for (let i = 0; i < n && B; i++) step(dt * F / n);
+        if (B && B.wait && !CAMP3D.jobs().some(J => J.p)) { const k = B.wait; B.wait = null; strike(k); }
         if (B) {
-          for (const q of B.men) { q.m.x = q.x; q.m.y = q.y; q.m.h = q.h; q.m.work = !!q.shop && !q.drill && there(q) && open(); }
+          for (const q of B.men) { q.m.x = q.x; q.m.y = q.y; q.m.h = q.h; const m = q.m; m.away = !!q.out; m.wt = B.wt; m.dn = q.down || 0; m.low = q.low; m.load = q.load || false; m.act = B.ph === 'fell' && q.cut && q.cut.t < 0 && there(q) ? 'chop' : q.act && !q.drill && there(q) && open() ? q.act : ''; }
           for (const c of B.cadre) { c.c.x = c.x; c.c.y = c.y; c.c.h = c.h; }
         }
       }
@@ -547,18 +588,20 @@
   function order(k) {
     if (!B) return false;
     if (MARCH[k]) { strike(k); return true; }
+    if (k === 'fast' && open()) { CAMP3D.cycle(); return true; }              // T: the camp's clock, ×1, ×4, ×16
     if (FREE[k]) return false;
     if (B.ph === 'night') say('biberon', 'Els homes dormen, chasseur. Marxarem a l\'alba.', 3500);
-    else { say('biberon', 'Som acampats, chasseur.', 3500); const h = '<b>E</b>: el campament · <b>K</b>: a dormir · <b>W</b>: aixecar el camp i marxar.'; if (window.WORLD && WORLD.toast) WORLD.toast(typeof i18nTr === 'function' ? i18nTr(h) : h, 3500); }
+    else { say('biberon', 'Som acampats, chasseur.', 3500); const h = '<b>E</b>: el campament · <b>T</b>: la velocitat · <b>K</b>: a dormir · <b>W</b>: aixecar el camp i marxar.'; if (window.WORLD && WORLD.toast) WORLD.toast(typeof i18nTr === 'function' ? i18nTr(h) : h, 3500); }
     return true;
   }
 
   // the order to sleep: the evening's work is over (camp.js, or K). false when the camp is not ready for it
   function sleep() {
     if (!B || (B.ph !== 'evening' && B.ph !== 'up') || B.sleep) return false;
+    if (window.CAMP3D && CAMP3D.hold('sleep')) return true;
     if (window.CAMP3D) CAMP3D.stopDrill(); B.sleep = true; return true;
   }
   // the camp stands and the men are awake: its workshops are open
   const open = () => !!B && (B.ph === 'evening' || B.ph === 'dawn' || B.ph === 'up') && !B.sleep;
-  window.BIVOUAC = { survey, go, there, toPlaces, sleep, open, lp, start, order, active: () => !!B, get state() { return B; }, strike: k => B && strike(k || 'march') };
+  window.BIVOUAC = { survey, nearest, go, there, toPlaces, stool, sleep, open, lp, start, order, active: () => !!B, get state() { return B; }, strike: k => B && strike(k || 'march') };
 })();

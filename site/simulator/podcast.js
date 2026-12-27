@@ -809,6 +809,7 @@
   function soft() {                                                         // these let the sentence being said end first
     const ST = IL().state;
     if (ST.q.length) return false;                                          // somebody else has a line waiting
+    if (window.LEJAY && LEJAY.speaking()) return false;                     // the captain is speaking (lejay.js)
     if (ST.busy > myBusy + 0.05 && ST.t < ST.busy) return false;            // somebody else is speaking
     return true;
   }

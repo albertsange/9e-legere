@@ -29,7 +29,7 @@
   let QIL = null;
   const IL = () => {
     const I = window.INTERLUDE; if (!I || !window.NOTE) return I;
-    if (!QIL || QIL.__i !== I) { QIL = Object.create(I); QIL.__i = I; QIL.sayNow = (pose, text, ms, hint) => NOTE('<span class="who">' + tr('Capità Le Jay') + '</span>' + tr(text) + (hint ? '<small>' + tr(hint) + '</small>' : ''), { ms: Math.min(ms || 4000, 6000) }); }
+    if (!QIL || QIL.__i !== I) { QIL = Object.create(I); QIL.__i = I; QIL.sayNow = (pose, text, ms, hint) => { const s = window.LEJAY && !firstOn() ? LEJAY.line(text) : 0; NOTE('<span class="who">' + tr('Capità Le Jay') + '</span>' + tr(text) + (hint ? '<small>' + tr(hint) + '</small>' : ''), { ms: Math.max(Math.min(ms || 4000, 6000), s * 1000 + 600) }); }; }
     return QIL;
   };
   // his line, with what the player can press as an interface hint under it (never in his mouth)
@@ -185,7 +185,7 @@
     #wIcons i small{display:block;font:700 11px var(--glab,sans-serif);color:#fff;text-shadow:0 1px 3px #000;text-align:center;margin-top:3px;white-space:nowrap}
     @keyframes wglow{0%,100%{transform:var(--t) scale(1)}50%{transform:var(--t) scale(1.08)}}
     #wToast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:40;pointer-events:none;opacity:0;transition:opacity .45s;padding:9px 18px;border-radius:12px;font:600 15px var(--glab);color:var(--ga);white-space:nowrap}
-    #wToast.on{opacity:1} #wToast b{color:var(--ggold,#e3c172)}
+    #wToast.on{opacity:1} #wToast b{color:var(--ga)}
     #wCard{position:fixed;inset:0;z-index:97;display:none;align-items:center;justify-content:center;background:rgba(14,20,40,.45)}
     #wCard.show{display:flex}
     #wCard .card{background:#fbf7ec;color:#2a2620;border:1px solid var(--line,#999);border-top:4px solid var(--chasseur,#2f6b3a);border-radius:4px;padding:20px 24px;width:min(560px,calc(100vw - 32px));box-sizing:border-box;box-shadow:0 18px 50px rgba(0,0,0,.35);max-height:calc(100vh - 40px);overflow:auto}
@@ -377,7 +377,7 @@
     camp: (x, names) => {
       const h = ((W.hour % 24) + 24) % 24, late = h >= 17 || h < 5, L = [];
       L.push(['b', late ? 'Es fa tard, i els homes porten moltes hores caminant. Podríem aturar-nos aquí i acampar.' : 'Els homes estan cansats. Podríem aturar-nos aquí i acampar.']);
-      L.push(['bs', 'Fes Halte i prem [K]: plantarem les tendes, farem foc i dormirem fins a l\'alba. Si som dins d\'una vila, dormim sota teulada.', ['#wMenu [data-m="camp"]']]);
+      L.push(['bs', 'Fes Halte i prem [K]: plantarem les tendes, farem foc, soparem i dormirem fins a l\'alba. Al costat d\'una vila, acampem a fora.', ['#wMenu [data-m="camp"]']]);
       if (names.includes('cantiniere')) L.push(['c', 'On va el batalló, hi vaig jo, chasseurs! Tinc parada a cada camp de l\'exèrcit: pa, aiguardent, tabac, sabates i pedres de foguer. I si recolliu botons de l\'enemic, us els compro.']);
       return L;
     },
@@ -530,11 +530,11 @@
   function tick(dt, h) {
     const S = W.stats, c = ST().col, moving = c && c.mode !== 'halt' && c.v > 0, n = ST().fast && moving ? 3 : 1, rest = ST().rest;
     // the clock and the state
-    const dh = dt * n / 90; W.hour += dh; W.hungerT += dh;
+    const sp = window.CAMP3D ? CAMP3D.speed() : 1, dh = dt * n * sp / 90; W.hour += dh; W.hungerT += dh;   // (sp: the camp's clock, camp.js)
     if (W.hour >= 24) { W.hour -= 24; W.day++; }
     if (W.hungerT >= 10) { W.hungerT = 0; if (S.pa > 0) S.pa--; }
     if (moving) { S.fat += dt * n * (c.mode === 'closed' ? 0.05 : 0.035) * ({ accelerat: 1.6, carrega: 2.5 }[c.pace] || 1) * (S.sab < 15 ? 1.5 : 1); S.sab -= dt * n * 0.012; }   // the faster paces tire the men more
-    else S.fat -= dt * (rest ? 0.3 : 0.05);
+    else S.fat -= dt * sp * (rest ? 0.3 : 0.05);
     if (IL().songOn()) S.mor += dt * 0.03;
     if (S.pa <= 0) S.mor -= dt * 0.02;
     if (S.fat > 80) S.mor -= dt * 0.01;
@@ -669,28 +669,36 @@
   addEventListener('keydown', e => { if (VISTA.on) { e.preventDefault(); e.stopImmediatePropagation(); vistaEnd(); } }, true);
   addEventListener('pointerdown', e => { if (VISTA.on) { e.preventDefault(); e.stopImmediatePropagation(); vistaEnd(); } }, true);
   // ---------- the camp (owner, 21 and 26 December 2026): its workshops, kitchen, drill and fatigue parties are camp.js ----------
-  function camp() {
-    if (!feat('camp')) { IL().sayNow('biberon', 'Encara és d\'hora per acampar. Aprofitem la llum i caminem una mica més.', 4000); return; }
+  // (owner, 27 December 2026: «si està massa a prop d'una ciutat simplement se'n van a dormir els soldats a dintre… això no ha
+  // de passar») The company always makes its camp, by a town too: it is never lodged in houses any more. Where the tents have no
+  // room (a street, a fortress), the company marches by itself to the nearest ground that has it, and camps there (again: it
+  // comes from such a march, and does not look for another place).
+  function camp(again) {
+    if (!feat('camp')) {
+      if (firstOn()) { IL().sayNow('biberon', 'Encara és d\'hora per acampar. Aprofitem la llum i caminem una mica més.', 4000); return; }
+      W.awake.camp = true; save(); hud._h = ''; if (window.JOURNAL) JOURNAL.menuSync(true);   // the player asks for it before Le Jay has spoken of it
+    }
     if (window.BIVOUAC && BIVOUAC.active()) { if (!BIVOUAC.sleep()) IL().sayNow('biberon', 'Ja som acampats, chasseur.', 3000); return; }   // K in the camp: the order to sleep
-    const c = ST().col; if (!(c && c.mode === 'halt' && c.v === 0)) { bsay('biberon', 'Per acampar, primer ens hem d\'aturar.', 3500, 'Fes <b>Halte</b> (Espai) i després K.'); return; }
-    const t = head(), S = W.stats;
-    let town = D().places.some(p => p.k === 'town' && Math.hypot(p.x - t[0], p.y - t[1]) < p.r + 40) || things().shops.some(s => Math.hypot(s.x - t[0], s.y - t[1]) < 60);
-    // phase 4: the bivouac built in front of the player (bivouac.js); it answers true, or why it cannot be made here: 'roof' (in
-    // a fortress or on its works: the garrison lodges the company), 'room' (no level, free ground near)
-    const r = !town && window.BIVOUAC ? BIVOUAC.start() : false;
-    if (r === 'room') { bsay('biberon_assenyala', 'Aquí no hi ha lloc per plantar les tendes. Marxem fins a un terreny pla i obert.', 4500, 'Busqueu un prat o un bosc a la vora del camí, lluny de cases, muralles i aigua.'); return; }
-    if (r === 'roof') town = true;
+    const c = ST().col; if (!(c && c.mode === 'halt' && c.v < 0.02)) { bsay('biberon', 'Per acampar, primer ens hem d\'aturar.', 3500, 'Fes <b>Halte</b> (Espai) i després K.'); return; }
+    const S = W.stats;
+    // phase 4: the bivouac built in front of the player (bivouac.js); it answers true, or 'room' (no level, free ground near)
+    const r = window.BIVOUAC ? BIVOUAC.start() : false;
+    if (r === 'room') {
+      const p = again !== 1 && BIVOUAC.nearest();
+      if (p) { bsay('biberon_assenyala', 'Aquí no hi ha lloc per a les tendes. Sortim a camp obert i acampem allà.', 5000); setWaypoint(p[0], p[1], tr('Lloc per acampar'), { fn: () => camp(1) }); return; }
+      bsay('biberon_assenyala', 'Aquí no hi ha lloc per plantar les tendes. Marxem fins a un terreny pla i obert.', 4500, 'Busqueu un prat o un bosc a la vora del camí, lluny de cases, muralles i aigua.'); return;
+    }
     // a bundle of firewood from the knapsacks (items.js): a good fire, the men rest better
-    if (!town && window.ITEMS && ITEMS.take('firewood', 1)) { S.mor = clamp(S.mor + 3, 0, 100); S.fat = clamp(S.fat - 8, 0, 100); setTimeout(() => IL().sayNow('biberon_somriu', 'Amb la llenya que vam recollir farem un bon foc. Els homes dormiran calents.', 5000), 2500); }
+    if (window.ITEMS && ITEMS.take('firewood', 1)) { S.mor = clamp(S.mor + 3, 0, 100); S.fat = clamp(S.fat - 8, 0, 100); setTimeout(() => IL().sayNow('biberon_somriu', 'Amb la llenya que vam recollir farem un bon foc. Els homes dormiran calents.', 5000), 2500); }
     if (r === true) return;
-    fade.textContent = tr(town ? 'La companyia s\'allotja i dorm sota teulada…' : 'La companyia acampa al ras…'); fade.classList.add('on');
+    fade.textContent = tr('La companyia acampa al ras…'); fade.classList.add('on');      // (without the 3D view's camp)
     setTimeout(() => {
       const hr = W.hour % 24, add = hr < 6 ? 6 - hr : 30 - hr; W.hour += add; if (W.hour >= 24) { W.hour -= 24; W.day++; }
-      if (window.COMPANY) COMPANY.rest({ town }); else { S.fat = town ? 0 : 15; S.mor = clamp(S.mor + (town ? 6 : 2), 0, 100); }   // phase 4: each man rests (company.js)
+      if (window.COMPANY) COMPANY.rest({}); else { S.fat = 15; S.mor = clamp(S.mor + 2, 0, 100); }   // phase 4: each man rests (company.js)
       if (S.pa > 0) S.pa--; else S.mor = clamp(S.mor - 6, 0, 100);
       if (window.CAMP3D) CAMP3D.slept();
       save(); fade.classList.remove('on');
-      IL().sayNow('biberon_somriu', town ? 'Bon dia, chasseur! Amb un sostre i palla per dormir, els homes estan com nous.' : 'Bon dia. Hem passat fred, però hem descansat.', 6000);
+      IL().sayNow('biberon_somriu', 'Bon dia. Hem passat fred, però hem descansat.', 6000);
     }, 1600);
   }
 
@@ -1013,7 +1021,7 @@
     hint() {
       const a = active(), p = a && postOf(a), t = head(), c = ST().col;
       if (firstOn()) return '';                                              // the guided first day's own panel says what to do (journal.js)
-      if (window.BIVOUAC && BIVOUAC.active()) return BIVOUAC.state && BIVOUAC.state.ph === 'night' ? tr('Els homes dormen fins a l\'alba.') : tr(BIVOUAC.open() ? '<b>E</b>: el campament · <b>K</b>: a dormir · <b>W</b>: aixecar el camp i marxar.' : 'Els homes planten el camp.');
+      if (window.BIVOUAC && BIVOUAC.active()) return BIVOUAC.state && BIVOUAC.state.ph === 'night' ? tr('Els homes dormen fins a l\'alba.') : tr(BIVOUAC.open() ? '<b>E</b>: el campament · <b>T</b>: la velocitat · <b>K</b>: a dormir · <b>W</b>: aixecar el camp i marxar.' : 'Els homes planten el camp.');
       if (near && near.k === 'post' && near.id === a) return tr('Fes <b>Halte</b> (Espai) davant de la guàrdia per començar la missió.');
       if (near && near.k === 'view') return tr('Un mirador: fes <b>Halte</b> i prem <b>E</b> per pujar-hi.');
       if (near && near.k === 'shop') return tr('La cantinera: fes <b>Halte</b> i prem <b>E</b>.');
@@ -1171,14 +1179,14 @@
   }
   const WP = { on: false, x: 0, y: 0, name: '', kind: 'waypoint', R: null, i: 0, walk: false, then: false, stuck: 0, mine: false };
   function setWaypoint(x, y, name, o = {}) {
-    WP.on = true; WP.x = x; WP.y = y; WP.name = name || tr('La fita'); WP.kind = o.kind || 'waypoint'; WP.then = !!o.then;
+    WP.on = true; WP.x = x; WP.y = y; WP.name = name || tr('La fita'); WP.kind = o.kind || 'waypoint'; WP.then = !!o.then; WP.fn = o.fn || null;
     WP.R = route(head(), [x, y]); WP.i = 0; WP.stuck = 0; WP.tries = 0; WP.about = false; WP.abouts = 0; WP.aboutAt = null; WP.walk = o.walk !== false; WP.t0 = performance.now();
     if (WP.R.blind && WP.walk) { WP.walk = false; bsay('biberon_assenyala', 'No veig com arribar-hi: hi ha aigua, tanques o cases pel mig.', 6000, 'Tria un altre lloc al mapa (M), o gira amb A i D.'); }
     W.wp = { x, y, name: WP.name, kind: WP.kind }; save();
     if (WP.walk) setTimeout(() => { const c = ST().col; if (c && c.mode === 'halt' && WP.walk) { WP.t0 = performance.now(); IL().order('march'); } }, 60);   // after the map closes
     if (map.classList.contains('show')) mapDraw();
   }
-  function clearWaypoint(quiet) { WP.on = false; WP.walk = false; WP.then = false; WP.R = null; W.wp = null; save(); if (!quiet && map.classList.contains('show')) mapDraw(); }
+  function clearWaypoint(quiet) { WP.on = false; WP.walk = false; WP.then = false; WP.fn = null; WP.R = null; W.wp = null; save(); if (!quiet && map.classList.contains('show')) mapDraw(); }
   const routeLen = R => { let L = 0; for (let i = 1; i < R.length; i++) L += Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1]); return L; };
   // the turn the head wants (−1…1), or null when the player steers: called by interlude.js's openStep
   function steer(hd, h) {
@@ -1192,9 +1200,10 @@
   }
   const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
   function arrive() {
-    const then = WP.then; WP.walk = false; WP.mine = true;
+    const then = WP.then, fn = WP.fn; WP.walk = false; WP.mine = true;
     IL().order('halt');
-    if (then) { ACT_AT = { x: WP.x, y: WP.y, t: performance.now() }; haltThen(() => { WP.mine = false; clearWaypoint(true); act(); }); }
+    if (fn) haltThen(() => { WP.mine = false; clearWaypoint(true); fn(); });
+    else if (then) { ACT_AT = { x: WP.x, y: WP.y, t: performance.now() }; haltThen(() => { WP.mine = false; clearWaypoint(true); act(); }); }
     else { IL().sayNow('biberon_somriu', tr('Ja hi som') + ': ' + tr(WP.name) + '.', 3500); WP.mine = false; clearWaypoint(true); }
   }
   // halt, wait until the column stands, then do fn (no more «Primer, Halte»)

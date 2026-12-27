@@ -12,9 +12,9 @@
     #note3{position:fixed;left:50%;top:128px;transform:translate(-50%,-6px);z-index:41;pointer-events:none;opacity:0;
       transition:opacity .4s,transform .4s;max-width:min(560px,80vw);padding:7px 15px;border-radius:11px;
       font:600 14px/1.35 var(--glab);color:var(--ga);text-align:center}
-    #note3.on{opacity:1;transform:translate(-50%,0)} #note3 b{color:var(--ggold,#e3c172)}
+    #note3.on{opacity:1;transform:translate(-50%,0)} #note3 b{color:var(--ga)}
     #note3 small{display:block;font-weight:500;opacity:.75;font-size:12px}
-    #note3 .who{font-variant:small-caps;letter-spacing:.06em;color:var(--ggold,#e3c172);margin-right:4px}
+    #note3 .who{font-variant:small-caps;letter-spacing:.06em;color:var(--ga);margin-right:4px}
     #note3 .rows div{display:inline-block;margin:0 7px} #note3 .rows em{font-style:normal;opacity:.7;margin-left:4px}
     #note3 .rows .ar{margin-right:3px}
     @media (max-height:760px){#note3{font-size:13px}}`;

@@ -98,7 +98,7 @@ function bake(T, root, mixer, mesh, animations, k = 0) {
   for (const [name, c] of Object.entries(clips)) {
     mixer.stopAllAction(); const act = mixer.clipAction(c.clip); act.play();
     const sample = f => { mixer.setTime(Math.min(c.dur - 1e-4, f / BAKE_FPS)); root.updateMatrixWorld(true); };   // (never the very end: the mixer goes back to the first frame there, and a held position, Joue, sprang back to Apprêtez)
-    const walk = /^(march|oblique|apprete_walk|croise_walk|walk(_|$))/.test(name) ? k ? stride(T, bones, sample, c.frames, /^walk_/.test(name) ? k * 1.2 : k) : smoothWalk(T, root, bones, sample, c.frames) : null;
+    const walk = /^(march|oblique|apprete_walk|croise_walk|walk(_|$))/.test(name) ? k ? stride(T, bones, sample, c.frames, /^walk_[frv]$/.test(name) ? k * 1.2 : k) : smoothWalk(T, root, bones, sample, c.frames) : null;
     for (let f = 0; f < c.frames; f++) {
       sample(f); const undo = walk && walk(f);
       const r = c.start + f, band = Math.floor(r / H), y = r % H;
@@ -156,7 +156,8 @@ export async function loadCrowd(T, url, extra) {
 // clips of its own (then it has a texture of rows of its own). loadBase gives the function that loads a figure: the same
 // object as loadCrowd's (clips, tex, lods, material...), with guns (the musket's details) and mus (the frame of the game's
 // arms in the rest pose: the origin 0.37 m up the musket from the butt, +Y to the muzzle, +Z the top of the barrel).
-export async function loadBase(T, dir, ver, metre) {
+// work: the clips of the camp's trades (workclips.js), baked once with the others.
+export async function loadBase(T, dir, ver, metre, work) {
   const { GLTFLoader } = await import('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/GLTFLoader.js');
   const L = new GLTFLoader(), g = await L.loadAsync(dir + 'chasseur.glb' + ver), b = await L.loadAsync(dir + 'base.glb' + ver);
   let mesh = null; g.scene.traverse(o => { if (o.isSkinnedMesh && !mesh) mesh = o; });
@@ -168,7 +169,7 @@ export async function loadBase(T, dir, ver, metre) {
     out.push(rideClip(T, g.scene, mixer, bones, A.sergent)); return out;
   };
   const set = (list) => { const B = bake(T, g.scene, mixer, mesh, more(list), 1 / metre); for (const [n, o] of [['joue2', 'joue'], ['charge2', 'charge'], ['croise2', 'croise'], ['epaule', 'volonte'], ['march_epaule', 'march_volonte']]) B.clips[n] = B.clips[o]; return B; };   // (one motion for both ranks; L'arme sur l'épaule droite is this À volonté: the musket on the right shoulder, the hand at the butt)
-  const all = set(b.animations), boneIndex = Object.fromEntries(bones.map((q, i) => [q.name, i])), boneInverses = mesh.skeleton.boneInverses.map(m => m.clone());
+  const all = set(work ? b.animations.concat(work(T, g.scene, mixer, bones, Object.fromEntries(b.animations.map(c => [c.name, c])))) : b.animations), boneIndex = Object.fromEntries(bones.map((q, i) => [q.name, i])), boneInverses = mesh.skeleton.boneInverses.map(m => m.clone());
   const at = new T.Vector3().setFromMatrixPosition(boneInverses[boneIndex.Musket].clone().invert()), mus = new T.Matrix4().makeTranslation(at.x, at.y + 0.37 / metre, at.z);
   const common = { boneIndex, boneInverses, mus, bind: mesh.bindMatrix.clone(), BAKE_FPS, lp: true };
   const read = (gl) => { const o = { lods: [], guns: [] }; gl.scene.traverse(q => { if (!q.isSkinnedMesh) return; const [k, l] = q.name.split('_'); o[k === 'gun' ? 'guns' : 'lods'][+l] = q.geometry; o.material = q.material; }); return o; };
@@ -267,6 +268,14 @@ export function crowdLayer(T, C, geo, material, max, atlas = 0) {
     },
     end() { g.instanceCount = n; place.needsUpdate = true; row.needsUpdate = true; place.clearUpdateRanges(); row.clearUpdateRanges(); place.addUpdateRange(0, n * 4); row.addUpdateRange(0, n * 2); }
   };
+}
+
+// A thing in a man's hands or on his knees, authored in the position itself (the first frame of a clip: metres, the man at
+// the origin facing +Z) and carried by a bone from there (the camp's tools, workclips.js).
+export function inPose(T, C, geo, bone, clip, unitsPerMetre) {
+  const g = geo.clone().scale(unitsPerMetre, unitsPerMetre, unitsPerMetre), B = C.boneInverses[C.boneIndex[bone]];
+  g.applyMatrix4(boneMatrix(T, C, bone, clip, 0, false).clone().invert()); g.applyMatrix4(B);       // armature space of the pose -> the bone's frame
+  return onBone(T, C, g, bone, 1);
 }
 
 // A rigid prop (the musket) on one bone: geo is in metres in the prop's own frame (the bone's frame: for the Musket

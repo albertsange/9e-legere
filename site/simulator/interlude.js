@@ -1160,13 +1160,15 @@
   }
 
   // ---- Biberon's voice: one line at a time ----
-  const quietNow = () => (window.PODCAST && PODCAST.speaking()) || guided();
+  const camping = () => !!(window.BIVOUAC && BIVOUAC.active());   // the camp stops Biberon's story at once (podcast.js)
+  const quietNow = () => (window.PODCAST && PODCAST.speaking() && !camping()) || guided();
   function say(pose, text, ms = 9000) { ST.q.push([pose, text, ms]); }
   function sayNow(pose, text, ms) {                // a world's hooks may lend the line another voice (the depot: Captain Le Jay)
     const v = O && O.D.world && WH() && WH().voice ? WH().voice(pose) : null;
     // one voice at a time (owner, 23 December 2026): in the open world, while Biberon tells a story aloud or the guided
     // first day goes on, a line of somebody else is a quiet notice; it never cuts him short
     if (D0w() && window.NOTE && (quietNow())) { NOTE('<b>' + tr(v ? v[1] : 'Biberon') + ':</b> ' + tr(text), { ms: Math.min(ms || 5000, 7000) }); return; }
+    if (v && window.LEJAY && /Le Jay$/.test(v[1])) ms = Math.max(ms, LEJAY.line(text, camping()) * 1000 + 600);   // spoken, when it is recorded (lejay.js)
     reac(v ? v[0] : pose, '<b>' + tr(v ? v[1] : 'Biberon') + ':</b> ' + tr(text), ms); ST.busy = ST.t + ms / 1000 + 0.8; ST.quiet = 0; }
   function speechTick(dt) {
     ST.quiet += dt;
