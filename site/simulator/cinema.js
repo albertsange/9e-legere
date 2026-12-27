@@ -54,7 +54,7 @@
   const fade = document.createElement('div'); fade.id = 'cineFade'; document.body.appendChild(fade);
 
   // ---- the film ----
-  const FILM = 'video/menu.mp4?f=2', POSTER = 'video/menu.jpg?f=2';                        // a new film takes a new number (the browsers keep the old one)
+  const FILM = 'video/menu.mp4?f=3', POSTER = 'video/menu.jpg?f=3';                        // a new film takes a new number (the browsers keep the old one)
   let film = null, noFilm = false;
   const wanted = () => screen === 'title' && !(window.DEV_HOST && /nivell(10|6)/.test(location.hash));
   function startFilm() {
