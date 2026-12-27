@@ -1,6 +1,6 @@
 // 9e Simulator · web3d: skinned crowds on the GPU.
-// The chasseur (models/chasseur.glb: three LODs on one Mixamo skeleton with the Musket and Ramrod bones, and the drill
-// and camp-life clips of the Godot port) is drawn for hundreds of men in a few draw calls. At load, every clip is
+// Each man (models/lp/: three LODs on one skeleton with the Musket and Ramrod bones, and one set of drill and camp-life
+// clips in base.glb) is drawn for hundreds of men in a few draw calls. At load, every clip is
 // sampled at BAKE_FPS and the skinning matrices of every bone are written into one float texture (one row of
 // 4 x bones texels per frame). Each man is one instance with his place, his heading, his scale and the texture row of
 // his current frame; the vertex shader reads the four bone matrices of each vertex from that row. The simulation
@@ -59,6 +59,64 @@ function smoothWalk(T, root, bones, sample, frames) {
     }
   };
 }
+// The stride of the men of models/lp: their steps were drawn 65 cm long for a man one unit to the metre, and the game draws
+// them at SKIN_K. The feet go k times as far (sideways too, for the oblique), so that a planted foot stays where it is on the
+// ground, and the body comes down the little that the leading leg needs. Returns the corrector of frame f, as smoothWalk.
+function stride(T, bones, sample, frames, k) {
+  const B = Object.fromEntries(bones.map(b => [b.name, b])), V = () => new T.Vector3(), Q = () => new T.Quaternion(), at = b => b.getWorldPosition(V());
+  const setQ = (b, q) => { b.quaternion.copy(b.parent.getWorldQuaternion(Q()).invert().multiply(q)); b.updateWorldMatrix(false, true); };
+  const point = (b, to, dir) => { const d = at(to).sub(at(b)).normalize(); setQ(b, Q().setFromUnitVectors(d, dir).multiply(b.getWorldQuaternion(Q()))); };
+  const legs = () => [['Left', 1], ['Right', -1]].map(([s, sd]) => { const u = B[s + 'UpLeg'], n = B[s + 'Leg'], t = B[s + 'Foot'], o = B[s + 'ToeBase'], ank = at(t), toe = at(o), x = (ank.x - sd * 0.11) * (k - 1), z = ank.z * (k - 1);
+    ank.x += x; ank.z += z; toe.x += x; toe.z += z; const hip = at(u), knee = at(n); return { u, n, t, o, hip, knee, ank, toe, a: hip.distanceTo(knee), b: knee.distanceTo(at(t)), qt: t.getWorldQuaternion(Q()), qo: o.getWorldQuaternion(Q()) }; });
+  let drop = 0;
+  for (let f = 0; f < frames; f++) { sample(f); for (const l of legs()) if (l.ank.z > 0) { const m = (l.a + l.b) * 0.997, h = Math.hypot(l.ank.x - l.hip.x, l.ank.z - l.hip.z); drop = Math.max(drop, l.hip.y - l.ank.y - Math.sqrt(m * m - h * h)); } }
+  const own = [B.Root, ...['Left', 'Right'].flatMap(q => ['UpLeg', 'Leg', 'Foot', 'ToeBase'].map(n => B[q + n]))];
+  return () => {
+    const was = own.map(b => [b.position.clone(), b.quaternion.clone()]);
+    const L = legs(), w = at(B.Root); w.y -= drop; B.Root.position.copy(B.Root.parent.worldToLocal(w)); B.Root.updateWorldMatrix(false, true);
+    for (const l of L) {
+      const H = at(l.u), max = (l.a + l.b) * 0.9992, r = l.ank.clone().sub(l.toe), side = V().set(1, 0, 0), A = l.ank.clone(), q = Q(); let th = 0;
+      while (A.distanceTo(H) > max && th < 1.3) { th += 0.02; q.setFromAxisAngle(side, th); A.copy(r).applyQuaternion(q).add(l.toe); }   // a rear foot too far behind rises on its toes
+      const d = A.sub(H), m = Math.min(max, d.length()); d.normalize();
+      const pole = l.knee.clone().sub(l.hip); pole.addScaledVector(d, -pole.dot(d)); pole.z += 0.004 * l.a; pole.addScaledVector(d, -pole.dot(d)).normalize();
+      const c = Math.max(-1, Math.min(1, (l.a * l.a + m * m - l.b * l.b) / (2 * l.a * m)));
+      point(l.u, l.n, d.clone().multiplyScalar(c).addScaledVector(pole, Math.sqrt(1 - c * c))); point(l.n, l.t, H.clone().addScaledVector(d, m).sub(at(l.n)).normalize());
+      setQ(l.t, q.multiply(l.qt)); setQ(l.o, l.qo);
+    }
+    return () => own.forEach((b, i) => { b.position.copy(was[i][0]); b.quaternion.copy(was[i][1]); });   // (the mixer writes a bone again only when its value changes)
+  };
+}
+// Every clip sampled at BAKE_FPS into the float texture (see the head of this file). k = 0: the old drill
+// clips, whose hips are smoothed in the walks (smoothWalk); k > 0: the men of models/lp, whose strides are lengthened (stride).
+function bake(T, root, mixer, mesh, animations, k = 0) {
+  const skel = mesh.skeleton, bones = skel.bones, NB = bones.length;
+  const clips = {}; let rows = 0;
+  for (const c of animations) { const n = Math.max(1, Math.round(c.duration * BAKE_FPS) + 1); clips[c.name] = { start: rows, frames: n, dur: c.duration, clip: c }; rows += n; }
+  // texture: W = 4 * NB texels wide, rows wrapped into bands so the height stays under 4096
+  const W0 = 4 * NB, BANDS = Math.ceil(rows / 4096), H = Math.ceil(rows / BANDS), W = W0 * BANDS;
+  const data = new Float32Array(W * H * 4), m = new T.Matrix4();
+  for (const [name, c] of Object.entries(clips)) {
+    mixer.stopAllAction(); const act = mixer.clipAction(c.clip); act.play();
+    const sample = f => { mixer.setTime(Math.min(c.dur - 1e-4, f / BAKE_FPS)); root.updateMatrixWorld(true); };   // (never the very end: the mixer goes back to the first frame there, and a held position, Joue, sprang back to Apprêtez)
+    const walk = /^(march|oblique|apprete_walk|croise_walk|walk$)/.test(name) ? k ? stride(T, bones, sample, c.frames, k) : smoothWalk(T, root, bones, sample, c.frames) : null;
+    for (let f = 0; f < c.frames; f++) {
+      sample(f); const undo = walk && walk(f);
+      const r = c.start + f, band = Math.floor(r / H), y = r % H;
+      for (let b = 0; b < NB; b++) {
+        m.multiplyMatrices(bones[b].matrixWorld, skel.boneInverses[b]);
+        // armature space: undo the skinned mesh's own world matrix (bind matrix)
+        m.premultiply(mesh.bindMatrixInverse).multiply(mesh.bindMatrix);
+        const e = m.elements, o = ((y * W) + band * W0 + b * 4) * 4;
+        for (let i = 0; i < 16; i++) data[o + i] = e[i];               // four texels = the matrix's four columns
+      }
+      if (undo) undo();
+    }
+    act.stop(); mixer.uncacheClip(c.clip);
+  }
+  const tex = new T.DataTexture(data, W, H, T.RGBAFormat, T.FloatType);
+  tex.needsUpdate = true;
+  return { clips, tex, data, NB, H, W, W0, rows };
+}
 export async function loadCrowd(T, url, extra) {
   const { GLTFLoader } = await import('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/GLTFLoader.js');
   const gltf = await new GLTFLoader().loadAsync(url);
@@ -85,34 +143,42 @@ export async function loadCrowd(T, url, extra) {
   // the sabre stays in the closed right hand; the thighs over the horse, the shins down its sides, the left hand at the reins.
   { const A = Object.fromEntries(gltf.animations.map(c => [c.name, c])), base = A.sergent || (skel.bones.some(b => b.name === 'Sabre') && A.garde);
     if (base) gltf.animations.push(rideClip(T, gltf.scene, mixer, bones, base)); }
-  const clips = {}; let rows = 0;
-  for (const c of gltf.animations) { const n = Math.max(1, Math.round(c.duration * BAKE_FPS) + 1); clips[c.name] = { start: rows, frames: n, dur: c.duration, clip: c }; rows += n; }
-  // texture: W = 4 * NB texels wide, rows wrapped into bands so the height stays under 4096
-  const W0 = 4 * NB, BANDS = Math.ceil(rows / 4096), H = Math.ceil(rows / BANDS), W = W0 * BANDS;
-  const data = new Float32Array(W * H * 4), m = new T.Matrix4();
-  for (const [name, c] of Object.entries(clips)) {
-    mixer.stopAllAction(); const act = mixer.clipAction(c.clip); act.play();
-    const sample = f => { mixer.setTime(Math.min(c.dur - 1e-4, f / BAKE_FPS)); gltf.scene.updateMatrixWorld(true); };   // (never the very end: the mixer goes back to the first frame there, and a held position, Joue, sprang back to Apprêtez)
-    const walk = /^(march|oblique|apprete_walk|croise_walk|walk$)/.test(name) ? smoothWalk(T, gltf.scene, bones, sample, c.frames) : null;
-    for (let f = 0; f < c.frames; f++) {
-      sample(f); if (walk) walk(f);
-      const r = c.start + f, band = Math.floor(r / H), y = r % H;
-      for (let b = 0; b < NB; b++) {
-        m.multiplyMatrices(bones[b].matrixWorld, skel.boneInverses[b]);
-        // armature space: undo the skinned mesh's own world matrix (bind matrix)
-        m.premultiply(skinned[0].bindMatrixInverse).multiply(skinned[0].bindMatrix);
-        const e = m.elements, o = ((y * W) + band * W0 + b * 4) * 4;
-        for (let k = 0; k < 16; k++) data[o + k] = e[k];               // four texels = the matrix's four columns
-      }
-    }
-    act.stop(); mixer.uncacheClip(c.clip);
-  }
-  const tex = new T.DataTexture(data, W, H, T.RGBAFormat, T.FloatType);
-  tex.needsUpdate = true;
+  const { clips, tex, data, NB: _nb, H, W, W0, rows } = bake(T, gltf.scene, mixer, skinned[0], gltf.animations);
   const boneIndex = Object.fromEntries(bones.map((b, i) => [b.name, i]));
   const bind = skinned[0].bindMatrix.clone();
   const boneInverses = skel.boneInverses.map(m => m.clone());
-  return { mended, clips, tex, data, NB, H, W, W0, rows, boneIndex, boneInverses, lods: skinned.map(s => s.geometry), material: skinned[0].material, bind, BAKE_FPS };
+  return { mended, clips, tex, data, NB, H, W, W0, rows, boneIndex, boneInverses, mus: boneIndex.Musket === undefined ? null : boneInverses[boneIndex.Musket].clone().invert(), lods: skinned.map(s => s.geometry), material: skinned[0].material, bind, BAKE_FPS };
+}
+
+// ---------- The low-poly men of December 2026 (models/lp, made in Blender; tools/blender/pack_lowpoly.py) ----------
+// Every figure stands on one skeleton in one rest pose. base.glb holds the skeleton and all the clips, baked once for
+// everybody; a figure's file holds its three details (body_0..2 and, apart, the musket gun_0..2), its texture and the few
+// clips of its own (then it has a texture of rows of its own). loadBase gives the function that loads a figure: the same
+// object as loadCrowd's (clips, tex, lods, material...), with guns (the musket's details) and mus (the frame of the game's
+// arms in the rest pose: the origin 0.37 m up the musket from the butt, +Y to the muzzle, +Z the top of the barrel).
+export async function loadBase(T, dir, ver, metre) {
+  const { GLTFLoader } = await import('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/GLTFLoader.js');
+  const L = new GLTFLoader(), g = await L.loadAsync(dir + 'chasseur.glb' + ver), b = await L.loadAsync(dir + 'base.glb' + ver);
+  let mesh = null; g.scene.traverse(o => { if (o.isSkinnedMesh && !mesh) mesh = o; });
+  const bones = mesh.skeleton.bones, mixer = new T.AnimationMixer(g.scene);
+  const more = (list) => {                                                 // the clips the game makes itself (see loadCrowd): Apprêtez on the move, in the saddle
+    const A = Object.fromEntries(list.map(c => [c.name, c])), low = t => /(Root|Hips|Leg|Foot|Toe)[^.]*\./.test(t.name), out = [...list];
+    const held = A.apprete.tracks.filter(t => !low(t)).map(t => { const n = t.getValueSize(); return new t.constructor(t.name, [0], t.values.slice(t.values.length - n)); });
+    out.push(new T.AnimationClip('apprete_walk', A.march.duration, A.march.tracks.filter(low).concat(held)));
+    out.push(rideClip(T, g.scene, mixer, bones, A.sergent)); return out;
+  };
+  const set = (list) => { const B = bake(T, g.scene, mixer, mesh, more(list), 1 / metre); for (const [n, o] of [['joue2', 'joue'], ['charge2', 'charge'], ['croise2', 'croise'], ['epaule', 'volonte'], ['march_epaule', 'march_volonte']]) B.clips[n] = B.clips[o]; return B; };   // (one motion for both ranks; L'arme sur l'épaule droite is this À volonté: the musket on the right shoulder, the hand at the butt)
+  const all = set(b.animations), boneIndex = Object.fromEntries(bones.map((q, i) => [q.name, i])), boneInverses = mesh.skeleton.boneInverses.map(m => m.clone());
+  const at = new T.Vector3().setFromMatrixPosition(boneInverses[boneIndex.Musket].clone().invert()), mus = new T.Matrix4().makeTranslation(at.x, at.y + 0.37 / metre, at.z);
+  const common = { boneIndex, boneInverses, mus, bind: mesh.bindMatrix.clone(), BAKE_FPS, lp: true };
+  const read = (gl) => { const o = { lods: [], guns: [] }; gl.scene.traverse(q => { if (!q.isSkinnedMesh) return; const [k, l] = q.name.split('_'); o[k === 'gun' ? 'guns' : 'lods'][+l] = q.geometry; o.material = q.material; }); return o; };
+  const load = async (name) => { const gl = name === 'chasseur' ? g : await L.loadAsync(dir + name + '.glb' + ver), own = gl.animations, has = new Set(own.map(c => c.name));
+    return { ...common, ...(own.length ? set(b.animations.filter(c => !has.has(c.name)).concat(own)) : all), ...read(gl) }; };
+  // the closed right hand in the sergeant's hold, in the frame of mus and in metres, and the height of that frame's origin
+  const C = { ...common, ...all }, m = boneMatrix(T, C, 'RightHand', 'sergent', 0, true), B = boneMatrix(T, C, 'Musket', 'sergent', 0, true), p = new T.Vector3();
+  for (const n of ['RightFingers', 'RightFingers2', 'RightThumb']) p.add(new T.Vector3().setFromMatrixPosition(boneMatrix(T, C, n, 'sergent', 0, true).multiply(boneInverses[boneIndex[n]].clone().invert())));
+  const F = B.clone().multiply(mus), fist = p.divideScalar(3).applyMatrix4(F.clone().invert()).multiplyScalar(metre), high = new T.Vector3().setFromMatrixPosition(F).y * metre;
+  return { load, fist, high };
 }
 
 // The man faces +Z, his left is +X; each limb's bone is turned the short way until it points along its direction.
@@ -155,7 +221,8 @@ export function crowdLayer(T, C, geo, material, max, atlas = 0) {
   const place = new T.InstancedBufferAttribute(new Float32Array(max * 4), 4); place.setUsage(T.DynamicDrawUsage);
   const row = new T.InstancedBufferAttribute(new Float32Array(max * 2), 2); row.setUsage(T.DynamicDrawUsage);
   g.instanceCount = 0;
-  const mat = new T.MeshStandardNodeMaterial();
+  const mat = new T.MeshStandardNodeMaterial(), flat = !geo.attributes.normal;
+  if (flat) mat.flatShading = true;                                       // the men of models/lp: one normal per facet, from the screen
   if (material.map && !atlas) mat.map = material.map;
   if (geo.attributes.color) mat.vertexColors = true;
   mat.color.set(material.map ? 0xffffff : material.color); mat.roughness = 0.85; mat.metalness = 0;
@@ -168,12 +235,12 @@ export function crowdLayer(T, C, geo, material, max, atlas = 0) {
   mat.positionNode = Fn(() => {
     const si = attribute('skinIndex', 'vec4'), sw = attribute('skinWeight', 'vec4'), r = aRow.x;
     const M = boneMat(si.x, r).mul(sw.x).add(boneMat(si.y, r).mul(sw.y)).add(boneMat(si.z, r).mul(sw.z)).add(boneMat(si.w, r).mul(sw.w));
-    const p = M.mul(vec4(positionLocal, 1)).xyz, n = M.mul(vec4(normalLocal, 0)).xyz;
+    const p = M.mul(vec4(positionLocal, 1)).xyz, n = flat ? null : M.mul(vec4(normalLocal, 0)).xyz;
     // glTF armature: Y up, the man faces +Z; heading h turns him about Y; scale from aRow.y
     const h = aPlace.w, c = cos(h), s = sin(h), k = atlas ? aRow.y.sub(floor(aRow.y.div(4)).mul(4)) : aRow.y;
     const q = p.mul(k);
     const out = vec4(q.x.mul(c).add(q.z.mul(s)), q.y, q.z.mul(c).sub(q.x.mul(s)), 1).xyz.add(aPlace.xyz);
-    normalLocal.assign(vec4(n.x.mul(c).add(n.z.mul(s)), n.y, n.z.mul(c).sub(n.x.mul(s)), 0).xyz.normalize());
+    if (!flat) normalLocal.assign(vec4(n.x.mul(c).add(n.z.mul(s)), n.y, n.z.mul(c).sub(n.x.mul(s)), 0).xyz.normalize());
     return out;
   })();
   // The uniform's colour (23 December 2026): exact close by; from the game's camera a true indigo is almost black and
@@ -205,7 +272,7 @@ export function crowdLayer(T, C, geo, material, max, atlas = 0) {
 // bone, origin at the trigger, +Y to the muzzle, +Z the top of the barrel); unitsPerMetre converts it to armature units.
 export function onBone(T, C, geo, bone, unitsPerMetre) {
   const g = geo.clone().scale(unitsPerMetre, unitsPerMetre, unitsPerMetre);
-  g.applyMatrix4(C.boneInverses[C.boneIndex[bone]].clone().invert());          // bone frame -> armature (bind) space
+  g.applyMatrix4(bone === 'Musket' && C.mus || C.boneInverses[C.boneIndex[bone]].clone().invert());   // bone frame -> armature (bind) space
   const n = g.attributes.position.count, bi = C.boneIndex[bone];
   g.setAttribute('skinIndex', new T.Uint16BufferAttribute(new Uint16Array(n * 4).fill(0).map((v, i) => i % 4 ? 0 : bi), 4));
   g.setAttribute('skinWeight', new T.Float32BufferAttribute(new Float32Array(n * 4).map((v, i) => i % 4 ? 0 : 1), 4));
