@@ -304,6 +304,18 @@
     const FP = (window.V3D_FORT && D && D._fortPlans) || [];
     for (const p of FP) if (p.R) pput('p', p, p.R.x0 - 8, p.R.y0 - 8, p.R.x0 + p.R.w + 8, p.R.y0 + p.R.h + 8);
     const fortNear = (x, y) => { const e = near4(x, y); if (!e) return null; for (const p of e.p) { const Rr = p.R; if (Rr && x > Rr.x0 - 8 && y > Rr.y0 - 8 && x < Rr.x0 + Rr.w + 8 && y < Rr.y0 + Rr.h + 8) return p; } return null; };
+    // (27 December 2026) what a fortress's own deck or paved passage carries over: its ditch (3) or its rampart (4) before
+    // the roads' corridors were cut. A row's alpha is 0 there, but the triangles from the last drawn row to it faded out
+    // over the deck, 8 cm above them, and the depth offset drew them on the planks (a green streak, patches, stones and
+    // puddles): every piece of a way that reaches over the works is left out whole (step 4)
+    const overWorks = (x, y) => { const p = FP.length ? fortNear(x, y) : null; if (!p || !p.R.base) return false; const R = p.R, i = Math.floor(x - R.x0), j = Math.floor(y - R.y0); if (i < 1 || j < 1 || i >= R.w - 1 || j >= R.h - 1) return false; if (R.base[j * R.w + i] === 4) return true; const m = p.kind === 'medieval' ? 1 : 0;
+      for (let dj = -m; dj <= m; dj++) for (let di = -m; di <= m; di++) if (R.base[(j + dj) * R.w + i + di] === 3) return true; return false; };   // a metre more round a medieval moat: its deck runs on over the bank as a paved apron (a Vauban deck ends at the ditch, where the way must meet it)
+    const BARY = []; for (let i = 0; i <= 6; i++) for (let j = 0; i + j <= 6; j++) BARY.push([i / 6, j / 6, (6 - i - j) / 6]);   // points over a triangle, some 0.3 m apart
+    const clearWorks = (P, I) => { if (!FP.length) return I; const out = [];
+      for (let t = 0; t < I.length; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3; let hit = false;
+        if (fortNear(P[a], P[a + 2])) for (const [u, v, w] of BARY) if (overWorks(P[a] * u + P[b] * v + P[c] * w, P[a + 2] * u + P[b + 2] * v + P[c + 2] * w)) { hit = true; break; }
+        if (!hit) out.push(I[t], I[t + 1], I[t + 2]); }
+      return out; };
     const onDeck = (x, y, tx, ty) => { const q = bridgeAt(x, y, tx, ty); return !!q && Math.abs(q.u) <= q.b.Ld / 2 + 0.3; };
     // the marsh (14 December 2026): across a swamp a way is a raised causeway of planks, laid here on the drawn line
     // (country.js laid them on the data's line, over the ribbon, which showed in slanting strips beside and under the
@@ -794,7 +806,7 @@
     }
     const pud = new Map();                                                       // the puddles: a mesh of their own (a wet, glossy material)
     for (const p of puddles) {
-      const { r, sd } = p, o = sd * p.rut, cx = r.x + r.nx * o, cy = r.y + r.ny * o, tx = r.ny, ty = -r.nx, Lh = (p.big ? 0.8 : 0.45) + R() * 0.6, Wh = (p.big ? 0.34 : 0.22) + R() * 0.14, N = 9;
+      const { r, sd } = p, o = sd * p.rut, cx = r.x + r.nx * o, cy = r.y + r.ny * o, tx = r.ny, ty = -r.nx; if (overWorks(cx, cy)) continue; const Lh = (p.big ? 0.8 : 0.45) + R() * 0.6, Wh = (p.big ? 0.34 : 0.22) + R() * 0.14, N = 9;
       const key = Math.floor(cx / CHUNK) * 4096 + Math.floor(cy / CHUNK); let q = pud.get(key); if (!q) pud.set(key, q = { P: [], C: [] });
       const ring = []; for (let k = 0; k < N; k++) { const a = k / N * Math.PI * 2, f = 0.75 + 0.35 * R(), u = Math.cos(a) * Lh * f, v = Math.sin(a) * Wh * f, x = cx + tx * u + r.nx * v, y = cy + ty * u + r.ny * v; ring.push([x, y]); }
       const hs = ring.map(([x, y]) => H(x, y)), lo = Math.min(...hs), hi = Math.max(...hs); if (hi - lo > 0.07) continue;   // only where the ground is nearly level
@@ -836,6 +848,7 @@
     const PMAT = new T3.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     let nVert = 0;
     for (const c of chunks.values()) {
+      c.I = clearWorks(c.P, c.I); c.sI = clearWorks(c.sP, c.sI);
       if (c.I.length) {
         const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(c.P, 3)); g.setAttribute('color', new T3.Float32BufferAttribute(c.C, 3)); g.setAttribute('ralpha', new T3.Float32BufferAttribute(c.A, 1)); g.setAttribute('grav', new T3.Float32BufferAttribute(Float32Array.from(c.A, (_, i) => c.G[i] || 0), 1));
         g.setIndex(c.P.length / 3 > 65535 ? new T3.Uint32BufferAttribute(c.I, 1) : new T3.Uint16BufferAttribute(c.I, 1)); g.computeVertexNormals(); g.computeBoundingSphere();

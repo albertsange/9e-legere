@@ -1866,10 +1866,15 @@
     const { plan, G, B, T3 } = ctx, P = plan.P, R = rv.R, Hr = P.Hr, earthen = plan.spec.finish === 'earth';
     const cuts = outerCuts(plan, R), hw = P.passHW;
     const skip = (x, y) => cuts.some(k => { const v = [x - k.p[0], y - k.p[1]]; return Math.abs(dot(v, perp(k.d))) < hw && Math.abs(dot(v, k.d)) < 30; });
-    const ts = (A, Bp) => { const o = []; for (const k of cuts) { const q = perp(k.d), e = sub(Bp, A); for (const s of [-1, 1]) { const den = dot(q, e); if (Math.abs(den) < 1e-9) continue; const t = (s * hw - dot(q, sub(A, k.p))) / den; if (t > 0 && t < 1) o.push(t); } } return o; };
+    const tk = (A, Bp) => { const o = []; for (const k of cuts) { const q = perp(k.d), e = sub(Bp, A); for (const s of [-1, 1]) { const den = dot(q, e); if (Math.abs(den) < 1e-9) continue; const t = (s * hw - dot(q, sub(A, k.p))) / den; if (t > 0 && t < 1) o.push([t, k.d]); } } return o; };
+    const ts = (A, Bp) => tk(A, Bp).map(o => o[0]);
+    // (owner, 27 December 2026: two stone slabs standing alone beside Mons's bridge) what a road takes off a face is
+    // decided on the escarp's top line R for every row: strip() asks at its first row, the foot, which stands a metre
+    // further out, so at a shoulder the road cuts off whole the escarp stayed up with nothing behind it
+    const skipR = (x, y, i, t) => { const p = lerp(R[i], R[(i + 1) % 4], t); return skip(p[0], p[1]); };
     const st = i => { const a = R[i], b = R[(i + 1) % 4], L = len(sub(b, a)), o = [0, 1, ...ts(a, b)]; for (let u = 2.2; u < L - 0.5; u += 2.2) o.push(u / L); return o.sort((x, y) => x - y); };
     const brick = plan.spec.stone === 'brick', pal = brick ? PAL.brick : PAL.stone;
-    strip(B, [{ P: Rout, h: (x, y) => floor(x, y) - 0.3, col: (i, t0, t1) => earthen ? COL.earthBank : pal.m, hint: i => { const o = outNormal(R, i); return [o[0], 0.3, o[1]]; } }, { P: R, h: (x, y) => G(x, y) + Hr }], { stations: st, skip });
+    strip(B, [{ P: Rout, h: (x, y) => floor(x, y) - 0.3, col: (i, t0, t1) => earthen ? COL.earthBank : pal.m, hint: i => { const o = outNormal(R, i); return [o[0], 0.3, o[1]]; } }, { P: R, h: (x, y) => G(x, y) + Hr }], { stations: st, skip: skipR });
     if (!earthen) for (let i = 0; i < 4; i++) {                                    // its stones, the salient's quoins
       const a = R[i], b = R[(i + 1) % 4], cs = [0, 1, ...ts(a, b)].sort((x, y) => x - y), on = outNormal(R, i), wet = plan.spec.ditch === 'wet';
       for (let k = 1; k < cs.length; k++) { const t0 = cs[k - 1], t1 = cs[k], pm = lerp(a, b, (t0 + t1) / 2); if (t1 - t0 < 1e-4 || skip(pm[0], pm[1])) continue;
@@ -1880,19 +1885,25 @@
     // escarp stopped open: between its top at R, its foot at Rout and the cut's cheek the earth inside showed. Each end
     // is closed by a wall of the escarp's own colour, from the top (over the cordon) down to the ditch floor.
     for (let i = 0; i < 4; i++) {
-      const a = R[i], b = R[(i + 1) % 4], e = nrm(sub(b, a));
-      for (const t of ts(a, b)) {
+      const a = R[i], b = R[(i + 1) % 4], e = nrm(sub(b, a)), L = len(sub(b, a));
+      for (const [t, d] of tk(a, b)) {
+        // (27 December 2026) a cap only where the escarp stands on one side of the cut's edge and not on the other
+        const kept = u => { if (u <= 0 || u >= 1) return false; const p = lerp(a, b, u); return !skip(p[0], p[1]); };
+        if (kept(t - 0.1 / L) === kept(t + 0.1 / L)) continue;
         const top = lerp(a, b, t), foot = lerp(Rout[i], Rout[(i + 1) % 4], t), yT = G(top[0], top[1]) + Hr + 0.16, yF = Math.min(floor(top[0], top[1]), floor(foot[0], foot[1])) - 0.3;
-        const inw = mul(nrm(sub(top, foot)), 0.9), back = add(top, inw);                         // the cap reaches 0.9 m into the work, under the cheek
+        // the cap reaches 0.9 m into the work along the road, under the cheek (square to the face it stood out over a
+        // road that crosses the face at a slant)
+        const inw = mul(d, dot(d, sub(top, foot)) < 0 ? -0.9 : 0.9), back = add(top, inw), col = earthen ? COL.earthBank : pal.m;
         for (const sg of [-1, 1]) {
           const h = [sg * e[0], 0, sg * e[1]];
-          B.quad(h3(top, yT), h3(foot, yF), h3(back, yF), h3(back, yT), earthen ? COL.earthBank : pal.m, h);
+          B.tri(h3(top, yT), h3(foot, yF), h3(top, yF), col, h);
+          B.quad(h3(top, yT), h3(top, yF), h3(back, yF), h3(back, yT), col, h);
         }
       }
     }
     // (v4) a cordon along the ravelin's escarp top (a half-round moulding of light stone), cut where a road passes
     if (!earthen) { const prof = [[0, -0.22, -0.9], [0.12, -0.12, -0.4], [0.18, 0.0, 0.2], [0.12, 0.11, 0.8], [-0.02, 0.14]];
-      strip(B, prof.map(([o, h, ny]) => ({ P: o ? offsetPoly(R, o) : R, h: (x, y) => G(x, y) + Hr + h, col: COL.cordon, hint: i => { const on = outNormal(R, i); return [on[0], ny == null ? 1 : ny, on[1]]; } })), { stations: st, skip }); }
+      strip(B, prof.map(([o, h, ny]) => ({ P: o ? offsetPoly(R, o) : R, h: (x, y) => G(x, y) + Hr + h, col: COL.cordon, hint: i => { const on = outNormal(R, i); return [on[0], ny == null ? 1 : ny, on[1]]; } })), { stations: st, skip: skipR }); }
     const faces = i => i === 0 || i === 1;                                       // ga->V and V->gb are the faces; the gorge has no parapet
     // (round 5, owner 16 December 2026: «trencades en molts llocs, formes més orgàniques») the ravelin's top is one
     // mound of turf (9e_ref-fort-v5-ravelin): a height field over a Delaunay mesh of points 1.5 m apart, the parapet a
